@@ -33,6 +33,7 @@
 #include <QToolButton>
 
 using namespace Core;
+using namespace Utils;
 
 namespace Help::Internal {
 
@@ -74,6 +75,26 @@ void SearchWidget::showEvent(QShowEvent *event)
         tbLayout->setContentsMargins(0, 0, 0, 0);
         tbLayout->addWidget(resultWidget = searchEngine->resultWidget());
         toolbar2->setLayout(tbLayout);
+
+        // There are tool buttons with icons in the result widget
+        // fix them for Qt Creator's theme
+        const QList<Icon> icons{
+            Icon({{":/utils/images/first-hor.png", Theme::IconsBaseColor}}),
+            Icon({{":/utils/images/prev.png", Theme::IconsBaseColor}}),
+            Icon({{":/utils/images/next.png", Theme::IconsBaseColor}}),
+            Icon({{":/utils/images/last-hor.png", Theme::IconsBaseColor}}),
+        };
+        const QList<QObject *> children = resultWidget->children();
+        auto iconIt = icons.constBegin();
+        for (auto childIt = children.constBegin();
+             childIt != children.constEnd() && iconIt != icons.constEnd();
+             ++childIt) {
+            if (auto button = qobject_cast<QToolButton *>(*childIt)) {
+                button->setIcon(iconIt->icon());
+                button->setIconSize({}); // QtHelp sets a 12x12 icon size
+                ++iconIt;
+            }
+        }
 
         m_indexingIndicator = new Utils::ProgressIndicator(Utils::ProgressIndicatorSize::Medium,
                                                            resultWidget);

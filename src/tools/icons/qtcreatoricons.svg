@@ -5405,6 +5405,36 @@
          id="path2-9" />
     </g>
     <g
+       id="src/libs/utils/images/first-hor">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#src/libs/utils/images/prev"
+         id="use166-2"
+         style="display:inline"
+         transform="translate(481)" />
+      <path
+         style="display:inline;stroke:#000000"
+         d="m 733.5,571 v 10"
+         id="path177"
+         sodipodi:nodetypes="cc" />
+    </g>
+    <g
+       id="src/libs/utils/images/last-hor">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#src/libs/utils/images/next"
+         id="use174"
+         style="display:inline"
+         transform="translate(480)" />
+      <path
+         style="display:inline;stroke:#000000"
+         d="m 757.5,571 v 10"
+         id="path177-9"
+         sodipodi:nodetypes="cc" />
+    </g>
+    <g
        transform="translate(710,268)"
        style="display:inline"
        id="src/plugins/qmldesigner/components/formeditor/no_snapping">
