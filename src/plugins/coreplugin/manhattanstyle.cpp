@@ -1388,6 +1388,8 @@ void ManhattanStyle::drawComplexControl(ComplexControl control, const QStyleOpti
                 label.state.setFlag(State_On);
             drawControl(CE_ToolButtonLabel, &label, painter, widget);
 
+            // In a square of this size, StyleHelper::drawArrow() draws 5 x 3 px at 100 %.
+            constexpr int kMenuArrowSize = 7;
             if (toolbutton->subControls & SC_ToolButtonMenu) {
                 tool.state = mflags;
                 tool.rect = menuarea.adjusted(1, 1, -1, -1);
@@ -1403,16 +1405,18 @@ void ManhattanStyle::drawComplexControl(ComplexControl control, const QStyleOpti
                         painter->fillRect(tool.rect.adjusted(0, -1, 1, 1), shade);
                     }
                 }
-                tool.rect = tool.rect.adjusted(2, 2, -2, -2);
+                QRect arrowRect(0, 0, kMenuArrowSize, kMenuArrowSize);
+                arrowRect.moveCenter(tool.rect.center());
+                tool.rect = arrowRect;
                 drawPrimitive(PE_IndicatorArrowDown, &tool, painter, widget);
             } else if (toolbutton->features & QStyleOptionToolButton::HasMenu
                        && widget && !widget->property(StyleHelper::C_NO_ARROW).toBool()) {
-                int arrowSize = 6;
                 QRect ir = toolbutton->rect.adjusted(1, 1, -1, -1);
                 QStyleOptionToolButton newBtn = *toolbutton;
                 newBtn.palette = panelPalette(option->palette);
-                newBtn.rect = QRect(ir.right() - arrowSize - 1,
-                                    ir.height() - arrowSize - 2, arrowSize, arrowSize);
+                // Next to the lower end of the icon, which is centered, in any tool bar style.
+                newBtn.rect = QRect(ir.right() - kMenuArrowSize, ir.center().y() + 3,
+                                    kMenuArrowSize, kMenuArrowSize);
                 drawPrimitive(PE_IndicatorArrowDown, &newBtn, painter, widget);
             }
         }
@@ -1471,9 +1475,9 @@ void ManhattanStyle::drawComplexControl(ComplexControl control, const QStyleOpti
                 arrowOpt.state &= ~(State_Enabled | State_Sunken);
 
             if (styleHint(SH_ComboBox_Popup, option, widget)) {
-                arrowOpt.rect.translate(0, -3);
+                arrowOpt.rect.translate(0, -4);
                 drawPrimitive(PE_IndicatorArrowUp, &arrowOpt, painter, widget);
-                arrowOpt.rect.translate(0, 6);
+                arrowOpt.rect.translate(0, 7);
                 drawPrimitive(PE_IndicatorArrowDown, &arrowOpt, painter, widget);
             } else {
                 drawPrimitive(PE_IndicatorArrowDown, &arrowOpt, painter, widget);

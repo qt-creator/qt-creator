@@ -378,29 +378,47 @@ void StyleHelper::drawArrow(QStyle::PrimitiveElement element, QPainter *painter,
     if (!QPixmapCache::find(pixmapName, &pixmap)) {
         QImage image(size * devicePixelRatio, size * devicePixelRatio, QImage::Format_ARGB32_Premultiplied);
         image.fill(Qt::transparent);
-        QPainter painter(&image);
 
-        QStyleOption tweakedOption(*option);
-        tweakedOption.state = QStyle::State_Enabled;
+        auto drawCommonStyleArrow = [element, &image, devicePixelRatio](const QRect &rect,
+                                                                        const QColor &color)
+        {
+            // The corners of the triangle of QCommonStyle, at the centers of their device pixels.
+            int width = rect.width() - 3;
+            // A tip between two pixels would be blurry at 100 %.
+            if (devicePixelRatio == 1 && width % 2 == 1)
+                --width;
+            int height = width / 2;
+            if (element == QStyle::PE_IndicatorArrowLeft
+                || element == QStyle::PE_IndicatorArrowRight) {
+                std::swap(width, height);
+            }
+            const qreal w = width;
+            const qreal h = height;
+            QPolygonF arrow;
+            switch (element) {
+            case QStyle::PE_IndicatorArrowUp:
+                arrow = {{0, h}, {w / 2, 0}, {w, h}};
+                break;
+            case QStyle::PE_IndicatorArrowRight:
+                arrow = {{0, 0}, {w, h / 2}, {0, h}};
+                break;
+            case QStyle::PE_IndicatorArrowLeft:
+                arrow = {{w, 0}, {0, h / 2}, {w, h}};
+                break;
+            default:
+                arrow = {{0, 0}, {w / 2, h}, {w, 0}};
+                break;
+            }
+            arrow.translate(rect.x() + (rect.width() - width) / 2 + 0.5,
+                            rect.y() + (rect.height() - height) / 2 + 0.5);
 
-        const QCommonStyle *const style = qobject_cast<QCommonStyle *>(QApplication::style());
-        auto drawCommonStyleArrow = [&tweakedOption,
-                                     element,
-                                     &painter,
-                                     style](const QRect &rect, const QColor &color) -> void {
-            if (!style)
-                return;
-
-            // Workaround for QTCREATORBUG-28470
-            QPalette pal = tweakedOption.palette;
-            pal.setBrush(QPalette::Base, pal.text()); // Base and Text differ, causing a detachment.
-                                                      // Inspired by tst_QPalette::cacheKey()
-            pal.setColor(QPalette::ButtonText, color.rgb());
-
-            tweakedOption.palette = pal;
-            tweakedOption.rect = rect;
-            painter.setOpacity(color.alphaF());
-            style->QCommonStyle::drawPrimitive(element, &tweakedOption, &painter);
+            QPainter painter(&image);
+            painter.setRenderHint(QPainter::Antialiasing);
+            // Work around Qt's cosmetic stroker shifting capped lines by half a pixel.
+            constexpr qreal kMinArrowPenWidth = 1.01;
+            painter.setPen(QPen(color, qMax(devicePixelRatio, kMinArrowPenWidth), Qt::SolidLine,
+                                Qt::RoundCap, Qt::RoundJoin));
+            painter.drawPolyline(arrow);
         };
 
         if (!enabled) {
@@ -410,7 +428,6 @@ void StyleHelper::drawArrow(QStyle::PrimitiveElement element, QPainter *painter,
                 drawCommonStyleArrow(image.rect().translated(0, devicePixelRatio), toolBarDropShadowColor());
             drawCommonStyleArrow(image.rect(), creatorColor(Theme::IconsBaseColor));
         }
-        painter.end();
         pixmap = QPixmap::fromImage(image);
         pixmap.setDevicePixelRatio(devicePixelRatio);
         QPixmapCache::insert(pixmapName, pixmap);
