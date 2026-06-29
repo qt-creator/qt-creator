@@ -132,7 +132,7 @@ SessionManager::SessionManager()
     });
 
     connect(ModeManager::instance(), &ModeManager::currentModeChanged, [](Id mode) {
-        if (mode != Core::Constants::MODE_WELCOME)
+        if (mode != Core::Constants::MODE_WELCOME && mode != Core::Constants::MODE_MINIWELCOME)
             setValue("ActiveMode", mode.toString());
     });
 

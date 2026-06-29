@@ -418,4 +418,8 @@ qtc_add_resources(Core "actionbar_images"
     images/mode_edit_mask@2x.png
     images/mode_design_mask.png
     images/mode_design_mask@2x.png
+    images/mode_welcome.png
+    images/mode_welcome@2x.png
+    images/mode_welcome_mask.png
+    images/mode_welcome_mask@2x.png
 )

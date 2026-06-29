@@ -93,6 +93,7 @@
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/actionmanager/command.h>
 #include <coreplugin/coreconstants.h>
+#include <coreplugin/coreicons.h>
 #include <coreplugin/documentmanager.h>
 #include <coreplugin/editormanager/documentmodel.h>
 #include <coreplugin/editormanager/editormanager.h>
@@ -129,6 +130,7 @@
 #include <utils/checkablemessagebox.h>
 #include <utils/fileutils.h>
 #include <utils/infobar.h>
+#include <utils/layoutbuilder.h>
 #include <utils/macroexpander.h>
 #include <utils/mimeutils.h>
 #include <utils/processinterface.h>
@@ -385,6 +387,39 @@ public:
         setPriority(Constants::P_MODE_SESSION);
         setId(Constants::MODE_SESSION);
     }
+};
+
+// A minimal stand-in for the Welcome mode, showing only sessions and recent
+// files. Instantiated only when the real Welcome plugin is not present.
+class MiniWelcomeMode : public IMode
+{
+public:
+    explicit MiniWelcomeMode(ProjectWelcomePage *welcomePage)
+    {
+        setDisplayName(Tr::tr("Session"));
+        setIcon(Icon::sideBarIcon(Core::Icons::MODE_WELCOME_CLASSIC,
+                                  Core::Icons::MODE_WELCOME_FLAT));
+        setPriority(Core::Constants::P_MODE_MINIWELCOME);
+        setId(Core::Constants::MODE_MINIWELCOME);
+        setContext(Context(Core::Constants::C_WELCOME_MODE));
+        m_modeWidget = new QWidget;
+        using namespace Layouting;
+        Column {
+            new StyledBar,
+            welcomePage->createWidget(),
+            noMargin,
+            spacing(0),
+        }.attachTo(m_modeWidget);
+        setWidget(m_modeWidget);
+    }
+
+    ~MiniWelcomeMode() override
+    {
+        delete m_modeWidget;
+    }
+
+private:
+    QWidget *m_modeWidget = nullptr;
 };
 
 class ProjectEnvironmentWidget : public QWidget
@@ -755,6 +790,7 @@ public:
     CustomWizardMetaFactory<CustomWizard> m_fileWizard{IWizardFactory::FileWizard};
 
     ProjectsMode m_projectsMode;
+    MiniWelcomeMode *m_miniWelcomeMode = nullptr;
 
     ProjectManager m_sessionManager;
     ProjectTree m_projectTree;
@@ -865,6 +901,7 @@ ProjectExplorerPlugin::~ProjectExplorerPlugin()
 {
     QTC_ASSERT(dd, return);
 
+    delete dd->m_miniWelcomeMode;
     delete dd->m_proWindow; // Needs access to the kit manager.
 
     // Force sequence of deletion:
@@ -2298,7 +2335,10 @@ void ProjectExplorerPluginPrivate::closeAllProjects()
     ProjectManager::closeAllProjects();
     updateActions();
 
-    ModeManager::activateMode(Core::Constants::MODE_WELCOME);
+    if (dd->m_miniWelcomeMode)
+        ModeManager::activateMode(Core::Constants::MODE_MINIWELCOME);
+    else
+        ModeManager::activateMode(Core::Constants::MODE_WELCOME);
 }
 
 void ProjectExplorerPlugin::extensionsInitialized()
@@ -2362,6 +2402,13 @@ void ProjectExplorerPlugin::extensionsInitialized()
         }
         return path;
     });
+
+    // Provide a minimal Welcome stand-in only if the real one is not present.
+    if (!ModeManager::findMode(Core::Constants::MODE_WELCOME)) {
+        dd->m_miniWelcomeMode = new MiniWelcomeMode(&dd->m_welcomePage);
+        if (!SessionManager::loadsSessionOrFileAtStartup())
+            ModeManager::activateMode(Core::Constants::MODE_MINIWELCOME);
+    }
 }
 
 bool ProjectExplorerPlugin::delayedInitialize()
@@ -2680,7 +2727,7 @@ void ProjectExplorerPluginPrivate::currentModeChanged(Id mode, Id oldMode)
         // complete.
         QTimer::singleShot(0, ICore::instance(), [] { ICore::saveSettings(ICore::ModeChanged); });
     }
-    if (mode == Core::Constants::MODE_WELCOME)
+    if (mode == Core::Constants::MODE_WELCOME || mode == Core::Constants::MODE_MINIWELCOME)
         updateWelcomePage();
 }
 

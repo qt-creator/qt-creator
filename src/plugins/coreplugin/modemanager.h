@@ -37,6 +37,7 @@ public:
     static ModeManager *instance();
 
     static IMode *currentMode();
+    static IMode *findMode(Utils::Id id);
     static Utils::Id currentModeId();
 
     static void addAction(QAction *action, int priority,

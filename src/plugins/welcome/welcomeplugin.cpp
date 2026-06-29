@@ -11,6 +11,7 @@
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/actionmanager/command.h>
 #include <coreplugin/coreconstants.h>
+#include <coreplugin/coreicons.h>
 #include <coreplugin/icore.h>
 #include <coreplugin/imode.h>
 #include <coreplugin/iwelcomepage.h>
@@ -209,10 +210,8 @@ public:
     {
         setDisplayName(Tr::tr("Welcome"));
 
-        const Icon CLASSIC(":/welcome/images/mode_welcome.png");
-        const Icon FLAT({{":/welcome/images/mode_welcome_mask.png",
-                          Theme::IconsBaseColor}});
-        setIcon(Icon::sideBarIcon(CLASSIC, FLAT));
+        setIcon(Icon::sideBarIcon(Core::Icons::MODE_WELCOME_CLASSIC,
+                                  Core::Icons::MODE_WELCOME_FLAT));
 
         setPriority(Constants::P_MODE_WELCOME);
         setId(Constants::MODE_WELCOME);

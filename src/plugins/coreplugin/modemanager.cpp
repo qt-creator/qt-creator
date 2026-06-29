@@ -184,11 +184,19 @@ Id ModeManager::currentModeId()
     return d->m_modes.at(currentIndex)->id();
 }
 
-static IMode *findMode(Id id)
+/*!
+    Returns the mode with the ID \a id, or \c nullptr if no such mode
+    has been registered.
+
+    \sa activateMode()
+    \sa currentMode()
+*/
+IMode *ModeManager::findMode(Id id)
 {
-    const int index = indexOf(id);
-    if (index >= 0)
-        return d->m_modes.at(index);
+    for (const QPointer<IMode> &mode : std::as_const(d->m_modes)) {
+        if (mode && mode->id() == id)
+            return mode;
+    }
     return nullptr;
 }
 
@@ -323,7 +331,7 @@ QList<QPointer<IMode>> ModeManagerPrivate::modesInPreferenceOrder()
     });
     QList<QPointer<IMode>> result;
     for (const Id &id : ids) {
-        IMode *mode = findMode(id);
+        IMode *mode = ModeManager::findMode(id);
         if (!mode)
             continue;
         result.append(mode);

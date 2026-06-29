@@ -20,10 +20,6 @@ QtcPlugin {
         prefix: "images/"
         files: [
             "border.png",
-            "mode_welcome.png",
-            "mode_welcome_mask.png",
-            "mode_welcome_mask@2x.png",
-            "mode_welcome@2x.png",
             "link.png",
             "link@2x.png",
         ]

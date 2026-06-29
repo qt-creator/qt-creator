@@ -9,10 +9,12 @@ namespace Core::Constants {
 
 // Modes
 inline constexpr char MODE_WELCOME[]          = "Welcome";
+inline constexpr char MODE_MINIWELCOME[]      = "MiniWelcome";
 inline constexpr char MODE_EDIT[]             = "Edit";
 inline constexpr char MODE_DESIGN[]           = "Design";
 inline constexpr char MODE_SETTINGS[]         = "Settings";
 inline constexpr int  P_MODE_WELCOME          = 100;
+inline constexpr int  P_MODE_MINIWELCOME      = 99;
 inline constexpr int  P_MODE_EDIT             = 90;
 inline constexpr int  P_MODE_DESIGN           = 89;
 inline constexpr int  P_MODE_SETIINGS         = 20;
