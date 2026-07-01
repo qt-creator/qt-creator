@@ -26,6 +26,9 @@ private slots:
     void testSilenceWhileBeingDestroyed();
     void testForeignConnectionsAreLeftAlone();
     void testExpandPathOnUnknownDevice();
+    void testDefaultSuffix_data();
+    void testDefaultSuffix();
+    void testDefaultSuffixTrailingSeparator();
 };
 
 // A chooser deleted while it holds the focus - what a settings panel does to its
@@ -126,6 +129,62 @@ void tst_PathChooser::testExpandPathOnUnknownDevice()
 
     QCOMPARE(expanded, input);
     QVERIFY2(s_softAsserts.isEmpty(), qPrintable(s_softAsserts.join(", ")));
+}
+
+void tst_PathChooser::testDefaultSuffix_data()
+{
+    QTest::addColumn<PathChooserKind>("kind");
+    QTest::addColumn<QString>("filter");
+    QTest::addColumn<QString>("fileName");
+    QTest::addColumn<QString>("expectedError");
+    QTest::addColumn<QString>("fileNameAfterEditing");
+
+    const PathChooserKind save = PathChooserKind::SaveFile;
+    const QString ui = "UI Files (*.ui)";
+    QTest::newRow("missing") << save << ui << "foo" << "lacks the extension" << "foo.ui";
+    QTest::newRow("other") << save << ui << "foo.txt" << "" << "foo.txt";
+    QTest::newRow("several") << save << "A (*.a);;B (*.b)" << "foo" << "" << "foo";
+    QTest::newRow("literal") << save << "Doxygen (Doxyfile)" << "Doxyfile" << "" << "Doxyfile";
+    QTest::newRow("all") << save << "All Files (*.*)" << "foo" << "" << "foo";
+    QTest::newRow("bare") << save << "*.ui" << "foo" << "lacks the extension" << "foo.ui";
+    QTest::newRow("existing")
+        << PathChooserKind::File << ui << "foo" << "does not exist" << "foo";
+}
+
+void tst_PathChooser::testDefaultSuffix()
+{
+    QFETCH(PathChooserKind, kind);
+    QFETCH(QString, filter);
+    QFETCH(QString, fileName);
+    QFETCH(QString, expectedError);
+    QFETCH(QString, fileNameAfterEditing);
+
+    PathChooser chooser;
+    chooser.setExpectedKind(kind);
+    chooser.setPromptDialogFilter(filter);
+    chooser.setFilePath(FilePath::fromString(QDir::tempPath()) / fileName);
+
+    if (expectedError.isEmpty())
+        QTRY_VERIFY2(chooser.isValid(), qPrintable(chooser.errorMessage()));
+    else
+        QTRY_VERIFY2(chooser.errorMessage().contains(expectedError),
+                     qPrintable(chooser.errorMessage()));
+    QCOMPARE(chooser.filePath().fileName(), fileName);
+
+    emit chooser.lineEdit()->editingFinished();
+    QCOMPARE(chooser.filePath().fileName(), fileNameAfterEditing);
+}
+
+void tst_PathChooser::testDefaultSuffixTrailingSeparator()
+{
+    PathChooser chooser;
+    chooser.setExpectedKind(PathChooserKind::SaveFile);
+    chooser.setPromptDialogFilter("UI Files (*.ui)");
+    const QString text = QDir::tempPath() + "/dir/";
+    chooser.lineEdit()->setText(text);
+
+    emit chooser.lineEdit()->editingFinished();
+    QCOMPARE(chooser.lineEdit()->text(), text);
 }
 
 QTEST_MAIN(tst_PathChooser)

@@ -24,6 +24,7 @@
 #include <QMenu>
 #include <QPointer>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 QString findMacOSAppByBundleId(const QString &appName);
@@ -189,6 +190,8 @@ public:
 
     FilePath expandedPath(const FilePath &path) const;
 
+    QString defaultSuffix() const;
+
     QHBoxLayout *m_hLayout = nullptr;
     FancyLineEdit m_lineEdit;
 
@@ -222,6 +225,39 @@ FilePath PathChooserPrivate::expandedPath(const FilePath &input) const
         input, m_macroExpander, m_baseDirectory.value(), m_environment, m_acceptingKind);
 }
 
+static bool lacksSuffix(const FilePath &filePath)
+{
+    return !filePath.fileName().isEmpty() && filePath.suffix().isEmpty();
+}
+
+// The "*.ext" patterns of one file dialog filter like "Foo (*.a *.b)", as
+// ".a", ".b", or of a bare "*.a *.b". Empty for "All Files (*)", "All Files (*.*)" or a literal name
+// like "Doxyfile".
+static QStringList suffixesFromFilter(const QString &filter)
+{
+    static const QRegularExpression regExp("^.*\\((.*)\\)$");
+    const QString trimmed = filter.trimmed();
+    const QRegularExpressionMatch match = regExp.match(trimmed);
+    QStringList suffixes;
+    const QStringList patterns = (match.hasMatch() ? match.captured(1) : trimmed)
+                                     .split(' ', Qt::SkipEmptyParts);
+    for (const QString &pattern : patterns) {
+        if (pattern.startsWith("*.") && pattern.size() > 2
+            && !pattern.mid(2).contains(QRegularExpression("[*?\\[]"))) {
+            suffixes.append(pattern.mid(1));
+        }
+    }
+    return suffixes;
+}
+
+QString PathChooserPrivate::defaultSuffix() const
+{
+    if (m_acceptingKind != PathChooserKind::SaveFile || m_dialogFilter.contains(";;"))
+        return {};
+    const QStringList suffixes = suffixesFromFilter(m_dialogFilter);
+    return suffixes.size() == 1 ? suffixes.first() : QString();
+}
+
 PathChooser::PathChooser(QWidget *parent) :
     QWidget(parent),
     d(new PathChooserPrivate)
@@ -239,7 +275,17 @@ PathChooser::PathChooser(QWidget *parent) :
     connect(&d->m_lineEdit, &FancyLineEdit::validReturnPressed, this, &PathChooser::returnPressed);
     connect(&d->m_lineEdit, &QLineEdit::textChanged, this, &PathChooser::rawPathChanged);
     connect(&d->m_lineEdit, &FancyLineEdit::validChanged, this, &PathChooser::validChanged);
-    connect(&d->m_lineEdit, &QLineEdit::editingFinished, this, &PathChooser::editingFinished);
+    connect(&d->m_lineEdit, &QLineEdit::editingFinished, this, [this] {
+        const QString suffix = d->defaultSuffix();
+        const QString text = d->m_lineEdit.text().trimmed();
+        const bool endsInName = !text.isEmpty() && !text.endsWith('/') && !text.endsWith('\\')
+                                && !text.endsWith('.');
+        if (!suffix.isEmpty() && endsInName
+            && lacksSuffix(d->expandedPath(FilePath::fromUserInput(text)))) {
+            setFilePath(FilePath::fromUserInput(text + suffix));
+        }
+        emit editingFinished();
+    });
     connect(&d->m_lineEdit, &QLineEdit::textChanged, this, &PathChooser::textChanged);
 
     d->m_lineEdit.setMinimumWidth(120);
@@ -497,14 +543,19 @@ void PathChooser::slotBrowse(bool remote)
                                              remote);
         newPath = appBundleExpandedPath(newPath);
         break;
-    case PathChooserKind::SaveFile:
+    case PathChooserKind::SaveFile: {
+        QString selectedFilter;
         newPath = FileUtils::getSaveFilePath(makeDialogTitle(Tr::tr("Choose File")),
                                              predefined,
                                              d->m_dialogFilter,
-                                             nullptr,
+                                             &selectedFilter,
                                              {},
                                              remote);
+        const QStringList suffixes = suffixesFromFilter(selectedFilter);
+        if (!suffixes.isEmpty() && lacksSuffix(newPath))
+            newPath = newPath.stringAppended(suffixes.first());
         break;
+    }
     case PathChooserKind::Any: {
         newPath = FileUtils::getOpenFilePath(makeDialogTitle(Tr::tr("Choose File")),
                                              predefined,
@@ -677,9 +728,14 @@ static FancyLineEdit::AsyncValidationResult validatePath(FilePath filePath, Path
 FancyLineEdit::AsyncValidationFunction PathChooser::defaultValidationFunction() const
 {
     return [this](const QString &text) {
-        return validateExpandedPath(text,
-                                    d->expandedPath(FilePath::fromUserInput(text)),
-                                    d->m_acceptingKind);
+        const FilePath expanded = d->expandedPath(FilePath::fromUserInput(text));
+        const QString suffix = d->defaultSuffix();
+        if (!suffix.isEmpty() && lacksSuffix(expanded)) {
+            return QtFuture::makeReadyValueFuture(Result<QString>(ResultError(
+                Tr::tr("The file name \"%1\" lacks the extension \"%2\".")
+                    .arg(expanded.fileName(), suffix))));
+        }
+        return validateExpandedPath(text, expanded, d->m_acceptingKind);
     };
 }
 
@@ -764,6 +820,15 @@ QString PathChooser::promptDialogTitle() const
     return d->m_dialogTitleOverride;
 }
 
+/*!
+    Sets the name \a filter of the file dialog that the \uicontrol Browse
+    button opens, in the format QFileDialog uses.
+
+    For a chooser of the kind PathChooserKind::SaveFile, a filter that names a
+    single extension, such as \c{"UI Files (*.ui)"}, also sets the default
+    extension: a file name without any extension does not validate, and the
+    extension is appended when editing finishes.
+*/
 void PathChooser::setPromptDialogFilter(const QString &filter)
 {
     d->m_dialogFilter = filter;
