@@ -225,7 +225,7 @@ public:
     QmlProjectRunConfigurationFactory()
         : FixedRunConfigurationFactory(Tr::tr("QML Runtime"), false)
     {
-        registerRunConfiguration<QmlProjectRunConfiguration>(Constants::QML_RUNCONFIG_ID);
+        registerRunConfiguration<QmlProjectRunConfiguration>(ProjectExplorer::Constants::QML_RUNCONFIG_ID);
         addSupportedProjectType(Constants::QML_PROJECT_ID);
     }
 };

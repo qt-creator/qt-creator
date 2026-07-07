@@ -14,8 +14,6 @@
 #include <projectexplorer/qmldebugcommandlinearguments.h>
 #include <projectexplorer/runcontrol.h>
 
-#include <qmlprojectmanager/qmlprojectconstants.h>
-
 #include <QtTaskTree/QBarrier>
 
 #include <utils/aspects.h>
@@ -117,7 +115,7 @@ public:
         });
         addSupportedRunMode(ProjectExplorer::Constants::NORMAL_RUN_MODE);
         addSupportedRunConfig(Constants::QdbRunConfigurationId);
-        addSupportedRunConfig(QmlProjectManager::Constants::QML_RUNCONFIG_ID);
+        addSupportedRunConfig(ProjectExplorer::Constants::QML_RUNCONFIG_ID);
         addSupportedDeviceType(ProjectExplorer::Constants::BOOT2QT_DEVICE_TYPE);
     }
 };
@@ -152,7 +150,7 @@ public:
         });
         addSupportedRunMode(ProjectExplorer::Constants::DEBUG_RUN_MODE);
         addSupportedRunConfig(Constants::QdbRunConfigurationId);
-        addSupportedRunConfig(QmlProjectManager::Constants::QML_RUNCONFIG_ID);
+        addSupportedRunConfig(ProjectExplorer::Constants::QML_RUNCONFIG_ID);
         addSupportedDeviceType(ProjectExplorer::Constants::BOOT2QT_DEVICE_TYPE);
     }
 };
@@ -176,7 +174,7 @@ public:
         addSupportedRunMode(ProjectExplorer::Constants::QML_PROFILER_RUN_MODE);
         addSupportedRunMode(ProjectExplorer::Constants::QML_PREVIEW_RUN_MODE);
         addSupportedRunConfig(Constants::QdbRunConfigurationId);
-        addSupportedRunConfig(QmlProjectManager::Constants::QML_RUNCONFIG_ID);
+        addSupportedRunConfig(ProjectExplorer::Constants::QML_RUNCONFIG_ID);
         addSupportedDeviceType(ProjectExplorer::Constants::BOOT2QT_DEVICE_TYPE);
     }
 };

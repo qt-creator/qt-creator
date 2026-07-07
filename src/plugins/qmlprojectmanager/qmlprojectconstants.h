@@ -21,7 +21,6 @@ inline constexpr char QML_RESOURCE_PATH[] = "qmldesigner/propertyEditorQmlSource
 inline constexpr char LANDING_PAGE_PATH[] = "qmldesigner/landingpage";
 
 inline constexpr char QML_PROJECT_ID[] = "QmlProjectManager.QmlProject";
-inline constexpr char QML_RUNCONFIG_ID[] = "QmlProjectManager.QmlRunConfiguration.Qml";
 inline constexpr char QML_VIEWER_KEY[] = "QmlProjectManager.QmlRunConfiguration.QDeclarativeViewer";
 inline constexpr char QML_VIEWER_ARGUMENTS_KEY[] = "QmlProjectManager.QmlRunConfiguration.QDeclarativeViewerArguments";
 inline constexpr char QML_VIEWER_TARGET_DISPLAY_NAME[] = "QML Viewer";

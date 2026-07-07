@@ -13,8 +13,6 @@
 #include <projectexplorer/projectexplorerconstants.h>
 #include <projectexplorer/qmldebugcommandlinearguments.h>
 
-#include <qmlprojectmanager/qmlprojectconstants.h>
-
 #include <QtTaskTree/QBarrier>
 
 #include <utils/qtcprocess.h>
@@ -32,7 +30,7 @@ static const QList<Id> supportedRunConfigs()
     return {
         Constants::RunConfigId,
         Constants::CustomRunConfigId,
-        QmlProjectManager::Constants::QML_RUNCONFIG_ID
+        ProjectExplorer::Constants::QML_RUNCONFIG_ID
     };
 }
 

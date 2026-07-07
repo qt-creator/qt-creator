@@ -232,6 +232,7 @@ inline constexpr char QMAKE_RUNCONFIG_ID[] = "Qt4ProjectManager.Qt4RunConfigurat
 inline constexpr char QBS_RUNCONFIG_ID[]   = "Qbs.RunConfiguration:";
 inline constexpr char CMAKE_RUNCONFIG_ID[] = "CMakeProjectManager.CMakeRunConfiguration.";
 inline constexpr char GN_RUNCONFIG_ID[] = "GNProjectManager.GNRunConfiguration.";
+inline constexpr char QML_RUNCONFIG_ID[] = "QmlProjectManager.QmlRunConfiguration.Qml";
 inline constexpr char CUSTOM_EXECUTABLE_RUNCONFIG_ID[] = "ProjectExplorer.CustomExecutableRunConfiguration";
 inline constexpr char WORKSPACE_RUNCONFIG_ID[] = "WorkspaceProject.RunConfiguration:";
 

@@ -333,7 +333,8 @@ void setupDesktopRunWorker()
         Constants::CMAKE_RUNCONFIG_ID,
         Constants::QBS_RUNCONFIG_ID,
         Constants::QMAKE_RUNCONFIG_ID,
-        Constants::GN_RUNCONFIG_ID
+        Constants::GN_RUNCONFIG_ID,
+        Constants::QML_RUNCONFIG_ID
     });
 }
 
