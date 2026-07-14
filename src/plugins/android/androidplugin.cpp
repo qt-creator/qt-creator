@@ -129,8 +129,17 @@ class AndroidPlugin final : public ExtensionSystem::IPlugin
         setupAndroidJavaClassPath();
         setupAndroidToolsMenu();
 
-        connect(KitManager::instance(), &KitManager::kitsLoaded, this, &AndroidPlugin::kitsRestored,
-                Qt::SingleShotConnection);
+        // kitsRestored() registers the Android toolchains and auto-kits once the kits are loaded.
+        // When the plugin is soft-loaded that has already happened, so run it once the queued
+        // restore of the persisted Qt versions and toolchains is done. The startup JDK
+        // detection has also run without androidStudioJdks as a provider.
+        if (KitManager::isLoaded()) {
+            JdkManager::restoreJdks();
+            QMetaObject::invokeMethod(this, &AndroidPlugin::kitsRestored, Qt::QueuedConnection);
+        } else {
+            connect(KitManager::instance(), &KitManager::kitsLoaded, this,
+                    &AndroidPlugin::kitsRestored, Qt::SingleShotConnection);
+        }
 
         registerAndroidMcpTools();
 #ifdef ANDROID_EMULATOR_VIEW

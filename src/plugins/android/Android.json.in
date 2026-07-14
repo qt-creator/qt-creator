@@ -4,6 +4,7 @@
     "Name" : "Android",
     "Version" : "${IDE_VERSION}",
     "CompatVersion" : "${IDE_VERSION_COMPAT}",
+    "SoftLoadable" : true,
     "VendorId" : "kdenecessitas",
     "Vendor" : "KDE Necessitas",
     "Copyright" : "${IDE_COPYRIGHT}",

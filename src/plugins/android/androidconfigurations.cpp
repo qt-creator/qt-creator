@@ -1291,11 +1291,10 @@ AndroidConfigurations::AndroidConfigurations()
 {
     AndroidConfig::config().load();
 
-    connect(DeviceManager::instance(), &DeviceManager::devicesLoaded,
-            this, &AndroidConfigurations::updateAndroidDevice);
+    m_instance = this;
 
     // JDK detection may still be running here, the kits do not wait for it.
-    connect(KitManager::instance(), &KitManager::kitsLoaded, this, [this] {
+    const auto setupJdk = [this] {
         AndroidConfig::registerConfiguredJdk();
         // AndroidPlugin::kitsRestored() updates the kits right after this.
         AndroidConfig::updateOpenJdkLocation();
@@ -1304,9 +1303,23 @@ AndroidConfigurations::AndroidConfigurations()
             if (AndroidConfig::updateOpenJdkLocation())
                 updateAutomaticKitList();
         });
-    }, Qt::SingleShotConnection);
+    };
+    // When the plugin is soft-loaded the kits are already loaded, so do it right away.
+    if (KitManager::isLoaded())
+        setupJdk();
+    else
+        connect(KitManager::instance(), &KitManager::kitsLoaded, this, setupJdk,
+                Qt::SingleShotConnection);
 
-    m_instance = this;
+    // The Android device is set up once the devices are loaded. When the plugin is soft-loaded
+    // that has already happened, so do it once the plugin has finished initializing: the Android
+    // device manager does not exist yet.
+    if (DeviceManager::isLoaded()) {
+        QMetaObject::invokeMethod(this, [] { updateAndroidDevice(); }, Qt::QueuedConnection);
+    } else {
+        connect(DeviceManager::instance(), &DeviceManager::devicesLoaded,
+                this, &AndroidConfigurations::updateAndroidDevice);
+    }
 }
 
 void AndroidConfigurations::applyConfig()
