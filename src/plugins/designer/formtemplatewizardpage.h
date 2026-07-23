@@ -8,7 +8,7 @@
 #include <utils/wizard.h>
 
 QT_BEGIN_NAMESPACE
-class QDesignerNewFormWidgetInterface;
+class QListWidget;
 QT_END_NAMESPACE
 
 namespace Designer::Internal {
@@ -23,10 +23,10 @@ public:
     Utils::Result<> validateData(Utils::Id typeId, const QVariant &data) override;
 };
 
-// A wizard page embedding Qt Widgets Designer's QDesignerNewFormWidgetInterface
-// widget.
-
-// Sets FormContents property.
+// A wizard page offering a curated set of Qt Widgets Designer form templates
+// shipped with Qt Creator (share/qtcreator/templates/wizards/files/form/forms),
+// followed by the user's own templates from Qt Widgets Designer's template paths.
+// Sets the FormContents property to the selected template's .ui contents.
 
 class FormTemplateWizardPage : public Utils::WizardPage
 {
@@ -46,11 +46,8 @@ signals:
     void templateActivated();
 
 private:
-    void slotCurrentTemplateChanged(bool);
-
     QString m_templateContents;
-    QDesignerNewFormWidgetInterface *m_newFormWidget = nullptr;
-    bool m_templateSelected = false;
+    QListWidget *m_templateList = nullptr;
 };
 
 } // namespace Designer::Internal

@@ -2,25 +2,22 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "designertr.h"
-#include "formeditor.h"
 #include "formtemplatewizardpage.h"
+#include "settingsmanager.h"
 
-#include <projectexplorer/jsonwizard/jsonwizardpagefactory.h>
+#include <coreplugin/icore.h>
 
+#include <projectexplorer/jsonwizard/jsonwizard.h>
+
+#include <utils/filepath.h>
+#include <utils/fileutils.h>
 #include <utils/qtcassert.h>
 #include <utils/wizard.h>
 
-#include <QDesignerNewFormWidgetInterface>
-#include <QDebug>
-#include <QXmlStreamReader>
-#include <QXmlStreamAttributes>
-#include <QByteArray>
-#include <QBuffer>
-
-#include <QVBoxLayout>
+#include <QCoreApplication>
+#include <QListWidget>
 #include <QMessageBox>
-
-#include <QDomDocument>
+#include <QVBoxLayout>
 
 using namespace Utils;
 
@@ -56,45 +53,89 @@ Result<> FormPageFactory::validateData(Id typeId, const QVariant &data)
 
 // ----------------- FormTemplateWizardPage
 
-FormTemplateWizardPage::FormTemplateWizardPage(QWidget * parent) :
+static FilePath formTemplatesPath()
+{
+    return Core::ICore::resourcePath("templates/wizards/files/form/forms");
+}
+
+// The template paths set in Qt Widgets Designer's settings page, with the
+// defaults Qt Designer uses when none are set.
+static FilePaths userFormTemplatePaths()
+{
+    const QStringList defaultPaths = {
+        FileUtils::homePath().pathAppended(".designer/templates").toFSPathString(),
+        QCoreApplication::applicationDirPath() + "/templates"};
+    return FilePaths::fromStrings(
+        SettingsManager().value("FormTemplatePaths", defaultPaths).toStringList());
+}
+
+FormTemplateWizardPage::FormTemplateWizardPage(QWidget *parent) :
     Utils::WizardPage(parent),
-    m_newFormWidget(QDesignerNewFormWidgetInterface::createNewFormWidget(designerEditor())),
-    m_templateSelected(m_newFormWidget->hasCurrentTemplate())
+    m_templateList(new QListWidget(this))
 {
     setTitle(Tr::tr("Choose a Form Template"));
-    QVBoxLayout *layout = new QVBoxLayout;
 
-    connect(m_newFormWidget, &QDesignerNewFormWidgetInterface::currentTemplateChanged,
-            this, &FormTemplateWizardPage::slotCurrentTemplateChanged);
-    connect(m_newFormWidget, &QDesignerNewFormWidgetInterface::templateActivated,
-            this, &FormTemplateWizardPage::templateActivated);
-    layout->addWidget(m_newFormWidget);
+    auto layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(m_templateList);
 
-    setLayout(layout);
+    // The curated templates and their display order. Keep the file names in
+    // Qt Creator's lower-case template convention and the labels here.
+    const struct { const char *fileName; QString label; } templates[] = {
+        {"widget.ui", Tr::tr("Widget")},
+        {"dialog_without_buttons.ui", Tr::tr("Dialog without Buttons")},
+        {"dialog_with_buttons_bottom.ui", Tr::tr("Dialog with Buttons Bottom")},
+        {"dialog_with_buttons_right.ui", Tr::tr("Dialog with Buttons Right")},
+        {"main_window.ui", Tr::tr("Main Window")},
+    };
+    const FilePath dir = formTemplatesPath();
+    for (const auto &tmpl : templates) {
+        const FilePath file = dir.pathAppended(QLatin1String(tmpl.fileName));
+        if (!file.exists())
+            continue;
+        auto item = new QListWidgetItem(tmpl.label, m_templateList);
+        item->setData(Qt::UserRole, file.toFSPathString());
+    }
+    for (const FilePath &userDir : userFormTemplatePaths()) {
+        const FilePaths files = userDir.dirEntries(FileFilter({"*.ui"}, DirFilterFlag::Files),
+                                                   DirSortFlag::Name);
+        for (const FilePath &file : files) {
+            auto item = new QListWidgetItem(file.completeBaseName().replace('_', ' '),
+                                            m_templateList);
+            item->setData(Qt::UserRole, file.toFSPathString());
+            item->setToolTip(file.toUserOutput());
+        }
+    }
+    if (m_templateList->count() > 0)
+        m_templateList->setCurrentRow(0);
+
+    connect(m_templateList, &QListWidget::currentRowChanged,
+            this, [this] { emit completeChanged(); });
+    connect(m_templateList, &QListWidget::itemDoubleClicked,
+            this, [this] { emit templateActivated(); });
+
     setProperty(Utils::SHORT_TITLE_PROPERTY, Tr::tr("Form Template"));
 }
 
 bool FormTemplateWizardPage::isComplete() const
 {
-    return m_templateSelected;
-}
-
-void FormTemplateWizardPage::slotCurrentTemplateChanged(bool templateSelected)
-{
-    if (m_templateSelected == templateSelected)
-        return;
-    m_templateSelected = templateSelected;
-    emit completeChanged();
+    return m_templateList->currentItem() != nullptr;
 }
 
 bool FormTemplateWizardPage::validatePage()
 {
-    QString errorMessage;
-    m_templateContents = m_newFormWidget->currentTemplate(&errorMessage);
-    if (m_templateContents.isEmpty()) {
-        QMessageBox::critical(this, Tr::tr("%1 - Error").arg(title()), errorMessage);
+    QListWidgetItem *item = m_templateList->currentItem();
+    QTC_ASSERT(item, return false);
+
+    const FilePath tmpl = FilePath::fromString(item->data(Qt::UserRole).toString());
+    const Result<QByteArray> contents = tmpl.fileContents();
+    if (!contents) {
+        QMessageBox::critical(this, Tr::tr("%1 - Error").arg(title()),
+                              Tr::tr("Cannot read \"%1\": %2")
+                                  .arg(tmpl.toUserOutput(), contents.error()));
         return false;
     }
+    m_templateContents = QString::fromUtf8(*contents);
     wizard()->setProperty("FormContents", m_templateContents);
     return true;
 }
