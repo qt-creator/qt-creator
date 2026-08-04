@@ -106,9 +106,9 @@
         \li output
         \li Specifies how to handle the tool's standard output stream.
             Possible values are: \c "showinpane", \c "replaceselection",
-            \c "ignore", or \c "sendtoai" to send it to an AI that the user
-            picks when the tool finishes (defaults to \c "showinpane").
-            Optional.
+            \c "showineditor" to open it in a new editor, \c "ignore", or
+            \c "sendtoai" to send it to an AI that the user picks when the
+            tool finishes (defaults to \c "showinpane"). Optional.
     \row
         \li error
         \li Specifies how to handle the tool's standard error stream.

@@ -21,6 +21,7 @@ public:
     enum OutputHandling {
         Ignore,
         ShowInPane,
+        ShowInEditor,
         ReplaceSelection,
         SendToAi
     };

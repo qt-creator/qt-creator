@@ -3,6 +3,7 @@
 
 #include "externaltool.h"
 
+#include "coreconstants.h"
 #include "coreplugintr.h"
 #include "documentmanager.h"
 #include "editormanager/editormanager.h"
@@ -50,6 +51,7 @@ const char kOutput[] = "output";
 const char kError[] = "error";
 const char kOutputShowInPane[] = "showinpane";
 const char kOutputReplaceSelection[] = "replaceselection";
+const char kOutputShowInEditor[] = "showineditor";
 const char kOutputIgnore[] = "ignore";
 const char kOutputSendToAi[] = "sendtoai";
 const char kModifiesDocument[] = "modifiesdocument";
@@ -390,13 +392,15 @@ static bool parseOutputAttribute(const QString &attribute, QXmlStreamReader *rea
         *value = ExternalTool::ShowInPane;
     } else if (output == QLatin1String(kOutputReplaceSelection)) {
         *value = ExternalTool::ReplaceSelection;
+    } else if (output == QLatin1String(kOutputShowInEditor)) {
+        *value = ExternalTool::ShowInEditor;
     } else if (output == QLatin1String(kOutputIgnore)) {
         *value = ExternalTool::Ignore;
     } else if (output == QLatin1String(kOutputSendToAi)) {
         *value = ExternalTool::SendToAi;
     } else {
         reader->raiseError("Allowed values for output attribute are "
-                           "'showinpane','replaceselection','ignore','sendtoai'");
+                           "'showinpane','replaceselection','showineditor','ignore','sendtoai'");
         return false;
     }
     return true;
@@ -550,6 +554,8 @@ static QString stringForOutputHandling(ExternalTool::OutputHandling handling)
         return QLatin1String(kOutputReplaceSelection);
     case ExternalTool::SendToAi:
         return QLatin1String(kOutputSendToAi);
+    case ExternalTool::ShowInEditor:
+        return QLatin1String(kOutputShowInEditor);
     }
     return QString();
 }
@@ -646,8 +652,8 @@ struct ExecuteData
     FilePath m_resolvedWorkingDirectory;
     Environment m_resolvedEnvironment;
     QString m_processOutput;
-    QString m_aiOutput;
-    QString m_aiErrorOutput;
+    QString m_stdoutOutput;
+    QString m_stderrOutput;
     QString m_command;
     QString m_exitMessage;
     FilePath m_expectedFilePath;
@@ -710,8 +716,9 @@ void ExecuteData::readStandardOutput(const QString &output)
         MessageManager::writeSilently(stripNewline(output));
     else if (m_tool.outputHandling() == ExternalTool::ReplaceSelection)
         m_processOutput.append(output);
-    else if (m_tool.outputHandling() == ExternalTool::SendToAi)
-        m_aiOutput.append(output);
+    else if (m_tool.outputHandling() == ExternalTool::ShowInEditor
+             || m_tool.outputHandling() == ExternalTool::SendToAi)
+        m_stdoutOutput.append(output);
 }
 
 void ExecuteData::readStandardError(const QString &error)
@@ -722,8 +729,9 @@ void ExecuteData::readStandardError(const QString &error)
         MessageManager::writeSilently(stripNewline(error));
     else if (m_tool.errorHandling() == ExternalTool::ReplaceSelection)
         m_processOutput.append(error);
-    else if (m_tool.errorHandling() == ExternalTool::SendToAi)
-        m_aiErrorOutput.append(error);
+    else if (m_tool.errorHandling() == ExternalTool::ShowInEditor
+             || m_tool.errorHandling() == ExternalTool::SendToAi)
+        m_stderrOutput.append(error);
 }
 
 static bool sendsToAi(const ExternalTool &tool)
@@ -748,9 +756,9 @@ static AiRequest aiRequest(const ExecuteData &data)
     request.context.append(
         AiContextItem::fromText("Command", data.m_command + '\n' + data.m_exitMessage));
     if (data.m_tool.outputHandling() == ExternalTool::SendToAi)
-        request.context.append(AiContextItem::fromText("Standard output", data.m_aiOutput));
+        request.context.append(AiContextItem::fromText("Standard output", data.m_stdoutOutput));
     if (data.m_tool.errorHandling() == ExternalTool::SendToAi)
-        request.context.append(AiContextItem::fromText("Standard error", data.m_aiErrorOutput));
+        request.context.append(AiContextItem::fromText("Standard error", data.m_stderrOutput));
     return request;
 }
 
@@ -802,10 +810,30 @@ void ExternalTool::execute() const
     };
     const auto onProcessDone = [storage](const Process &process) {
         ExecuteData *data = storage.activeStorage();
+        const ExternalTool::OutputHandling outHandling = data->m_tool.outputHandling();
+        const ExternalTool::OutputHandling errHandling = data->m_tool.errorHandling();
         if (process.result() == ProcessResult::FinishedWithSuccess
-            && (data->m_tool.outputHandling() == ExternalTool::ReplaceSelection
-                || data->m_tool.errorHandling() == ExternalTool::ReplaceSelection)) {
+            && (outHandling == ExternalTool::ReplaceSelection
+                || errHandling == ExternalTool::ReplaceSelection)) {
             ExternalToolManager::emitReplaceSelectionRequested(data->m_processOutput);
+        }
+        const bool stdoutToEditor = outHandling == ExternalTool::ShowInEditor
+                                    && !data->m_stdoutOutput.isEmpty();
+        const bool stderrToEditor = errHandling == ExternalTool::ShowInEditor
+                                    && !data->m_stderrOutput.isEmpty();
+        if (stdoutToEditor) {
+            QString title = data->m_tool.displayName();
+            if (stderrToEditor)
+                title = Tr::tr("%1 (stdout)").arg(title);
+            EditorManager::openEditorWithContents(Constants::K_DEFAULT_TEXT_EDITOR_ID,
+                                                  &title, data->m_stdoutOutput.toUtf8());
+        }
+        if (stderrToEditor) {
+            QString title = data->m_tool.displayName();
+            if (stdoutToEditor)
+                title = Tr::tr("%1 (stderr)").arg(title);
+            EditorManager::openEditorWithContents(Constants::K_DEFAULT_TEXT_EDITOR_ID,
+                                                  &title, data->m_stderrOutput.toUtf8());
         }
         const QString message = (process.result() == ProcessResult::FinishedWithSuccess)
                                     ? Tr::tr("\"%1\" finished").arg(data->m_resolvedExecutable.toUserOutput())

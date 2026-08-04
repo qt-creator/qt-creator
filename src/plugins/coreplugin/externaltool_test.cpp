@@ -7,6 +7,7 @@
 #include "actionmanager/actioncontainer.h"
 #include "actionmanager/command.h"
 #include "coreconstants.h"
+#include "editormanager/documentmodel.h"
 #include "editormanager/editormanager.h"
 #include "editormanager/ieditor.h"
 #include "externaltool.h"
@@ -56,6 +57,8 @@ private slots:
     void testFallbackExecutables();
     void testActionStateFollowsTheCommand();
     void testReplaceSelectionNeedsAWritableEditor();
+    void testShowInEditor_data();
+    void testShowInEditor();
     void testSendToAiRoundTrip();
     void testSendToAiSubmitsOutput();
     void testSendToAiAfterFailure();
@@ -271,6 +274,91 @@ void ExternalToolTest::testReplaceSelectionNeedsAWritableEditor()
     edit->setReadOnly(false);
     QVERIFY(QMetaObject::invokeMethod(menu->menu(), "aboutToShow"));
     QVERIFY(action->isEnabled());
+}
+
+const char showInEditorToolName[] = "Test Show In Editor Tool";
+
+static QList<IDocument *> showInEditorDocuments()
+{
+    QList<IDocument *> documents;
+    for (DocumentModel::Entry *entry : DocumentModel::entries()) {
+        if (entry->document->displayName().startsWith(showInEditorToolName))
+            documents.append(entry->document);
+    }
+    return documents;
+}
+
+void ExternalToolTest::testShowInEditor_data()
+{
+    QTest::addColumn<int>("errorHandling");
+    QTest::addColumn<QStringList>("titles");
+    QTest::addColumn<QStringList>("contents");
+    QTest::addColumn<QStringList>("replacements");
+
+    const QString name = showInEditorToolName;
+    QTest::newRow("both streams") << int(ExternalTool::ShowInEditor)
+                                  << QStringList{name + " (stdout)", name + " (stderr)"}
+                                  << QStringList{"to-stdout\n", "to-stderr\n"} << QStringList();
+    QTest::newRow("stdout only") << int(ExternalTool::Ignore) << QStringList{name}
+                                 << QStringList{"to-stdout\n"} << QStringList();
+    QTest::newRow("stderr replaces selection")
+        << int(ExternalTool::ReplaceSelection) << QStringList{name}
+        << QStringList{"to-stdout\n"} << QStringList{"to-stderr\n"};
+}
+
+void ExternalToolTest::testShowInEditor()
+{
+    if (HostOsInfo::isWindowsHost())
+        QSKIP("The tool is a POSIX shell command.");
+
+    QFETCH(int, errorHandling);
+    QFETCH(QStringList, titles);
+    QFETCH(QStringList, contents);
+    QFETCH(QStringList, replacements);
+
+    const QScopeGuard closeEditors([] {
+        EditorManager::closeDocuments(showInEditorDocuments(), false);
+    });
+    QVERIFY(showInEditorDocuments().isEmpty());
+
+    // Replacing the selection needs a writable editor to replace it in.
+    QString targetTitle = "target.txt";
+    IEditor *target = nullptr;
+    if (!replacements.isEmpty()) {
+        target = EditorManager::openEditorWithContents(
+            Constants::K_DEFAULT_TEXT_EDITOR_ID, &targetTitle, "text");
+        QVERIFY(target);
+    }
+    const QScopeGuard closeTarget([target] {
+        if (target)
+            EditorManager::closeEditors({target}, false);
+    });
+
+    ExternalTool tool;
+    tool.setId("Test.ShowInEditorTool");
+    tool.setDisplayName(showInEditorToolName);
+    tool.setExecutables({FilePath::fromString("/bin/sh")});
+    tool.setArguments("-c \"echo to-stdout; echo to-stderr >&2\"");
+    tool.setOutputHandling(ExternalTool::ShowInEditor);
+    tool.setErrorHandling(ExternalTool::OutputHandling(errorHandling));
+    QSignalSpy replaced(ExternalToolManager::instance(),
+                        &ExternalToolManager::replaceSelectionRequested);
+    tool.execute();
+
+    // The selection is replaced before the editors open, and all editors of a run
+    // open together, so once the first editor is there, everything is.
+    QTRY_VERIFY(!showInEditorDocuments().isEmpty());
+    QMap<QString, QString> expected;
+    for (int i = 0; i < titles.size(); ++i)
+        expected.insert(titles.at(i), contents.at(i));
+    QMap<QString, QString> actual;
+    for (IDocument *document : showInEditorDocuments())
+        actual.insert(document->displayName(), QString::fromUtf8(document->contents()));
+    QCOMPARE(actual, expected);
+    QStringList actualReplacements;
+    for (const QList<QVariant> &arguments : std::as_const(replaced))
+        actualReplacements.append(arguments.first().toString());
+    QCOMPARE(actualReplacements, replacements);
 }
 
 // Sending the output to an AI and the prompt for it survive saving and loading.

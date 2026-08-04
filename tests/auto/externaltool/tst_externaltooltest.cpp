@@ -85,6 +85,7 @@ private Q_SLOTS:
     void testRead2();
     void testRead3();
     void testReadLocale();
+    void testReadShowInEditor();
 };
 
 void ExternaltoolTest::testRead1()
@@ -192,6 +193,27 @@ void ExternaltoolTest::testReadLocale()
     QCOMPARE(tool->description(), QString::fromLatin1("Grüezi"));
     QCOMPARE(tool->displayName(), QString::fromLatin1("Grüezi"));
     QCOMPARE(tool->displayCategory(), QString::fromLatin1("Grüezi"));
+    delete tool;
+}
+
+void ExternaltoolTest::testReadShowInEditor()
+{
+    static const char xml[] =
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+        "<externaltool id=\"cat\">"
+        "    <description>Show output in an editor</description>"
+        "    <displayname>Cat</displayname>"
+        "    <category>Text</category>"
+        "    <executable output=\"showineditor\" error=\"showineditor\">"
+        "        <path>cat</path>"
+        "    </executable>"
+        "</externaltool>";
+    const Result<ExternalTool *> res = ExternalTool::createFromXml(QByteArray(xml));
+    QVERIFY(res.has_value());
+    ExternalTool *tool = *res;
+    QVERIFY(tool != nullptr);
+    QCOMPARE(tool->outputHandling(), ExternalTool::ShowInEditor);
+    QCOMPARE(tool->errorHandling(), ExternalTool::ShowInEditor);
     delete tool;
 }
 

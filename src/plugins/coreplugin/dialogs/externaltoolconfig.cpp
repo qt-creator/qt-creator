@@ -469,6 +469,7 @@ static QString outputBehaviorToolTip(const QString &question)
     const QStringList items = {
         Tr::tr("Ignore: Do nothing with it."),
         Tr::tr("Show in General Messages: Show it in the General Messages view."),
+        Tr::tr("Show in Editor: Open it in a new editor."),
         Tr::tr("Replace Selection: Replace the current selection in the current document "
                "with it."),
         Tr::tr("Send to AI: Send it to an AI of your choice, together with the AI prompt, "
@@ -532,6 +533,7 @@ ExternalToolConfig::ExternalToolConfig()
     m_outputBehavior = new QComboBox(m_infoWidget);
     m_outputBehavior->addItem(Tr::tr("Ignore"));
     m_outputBehavior->addItem(Tr::tr("Show in General Messages"));
+    m_outputBehavior->addItem(Tr::tr("Show in Editor"));
     m_outputBehavior->addItem(Tr::tr("Replace Selection"));
     m_outputBehavior->addItem(Tr::tr("Send to AI"));
 
@@ -542,6 +544,7 @@ ExternalToolConfig::ExternalToolConfig()
     m_errorOutputBehavior = new QComboBox(m_infoWidget);
     m_errorOutputBehavior->addItem(Tr::tr("Ignore"));
     m_errorOutputBehavior->addItem(Tr::tr("Show in General Messages"));
+    m_errorOutputBehavior->addItem(Tr::tr("Show in Editor"));
     m_errorOutputBehavior->addItem(Tr::tr("Replace Selection"));
     m_errorOutputBehavior->addItem(Tr::tr("Send to AI"));
 
