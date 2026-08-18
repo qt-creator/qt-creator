@@ -50,6 +50,7 @@ public:
     void checkForProblematicPlugins();
     void loadPlugins();
     void loadPluginsAtRuntime(const QSet<PluginSpec *> &plugins);
+    Utils::Result<> unloadPluginsAtRuntime(const QSet<PluginSpec *> &plugins);
     void addPlugins(const QList<PluginSpec *> &specs);
 
     void shutdown();
@@ -137,11 +138,13 @@ public:
     bool m_isInitializationDone = false;
     bool enableCrashCheck = true;
     bool m_isShuttingDown = false;
+    bool m_isStoppingAtRuntime = false;
 
 private:
     PluginManager *q;
 
     void startDelayedInitialize();
+    void deleteStoppedPlugins();
 
     bool loadQueue(PluginSpec *spec,
                    QList<ExtensionSystem::PluginSpec *> &queue,

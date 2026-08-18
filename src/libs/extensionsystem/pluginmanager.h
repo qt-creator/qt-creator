@@ -67,6 +67,7 @@ public:
     static QList<PluginSpec *> loadQueue();
     static void loadPlugins();
     static void loadPluginsAtRuntime(const QSet<PluginSpec *> &plugins);
+    static Utils::Result<> unloadPluginsAtRuntime(const QSet<PluginSpec *> &plugins);
     static Utils::FilePaths pluginPaths();
     static void setPluginPaths(const Utils::FilePaths &paths);
     static QString pluginIID();

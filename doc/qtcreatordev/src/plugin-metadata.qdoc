@@ -81,6 +81,8 @@
                 Soft loadable plugins can be loaded during runtime without a restart.
                 This is possible for plugins that only hook into functionality that supports
                 updating during runtime.
+                They can also be unloaded again during runtime, so they must not leave
+                anything behind after IPlugin::aboutToShutdown() and their destructor.
         \row
             \li Required
             \li Boolean

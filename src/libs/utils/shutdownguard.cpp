@@ -66,6 +66,9 @@ void triggerShutdownGuard()
     The object is destroyed after all plugins' aboutToShutdown methods
     have finished, just before the plugins are deleted.
 
+    A plugin that is unloaded at runtime is deleted without the guard, so a
+    soft-loadable plugin must not parent objects to it.
+
     Only use this from the application's main thread.
 
     To tie a single object's lifetime to the guard, prefer the GuardedObject

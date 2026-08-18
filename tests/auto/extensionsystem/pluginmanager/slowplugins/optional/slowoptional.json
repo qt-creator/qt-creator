@@ -1,0 +1,12 @@
+{
+    "Id" : "slowoptional",
+    "Name" : "slowoptional",
+    "VendorId" : "theqtcompany",
+    "Version" : "1.0.0",
+    "CompatVersion" : "1.0.0",
+    "DisabledByDefault" : true,
+    "SoftLoadable" : true,
+    "Dependencies" : [
+        { "Id" : "slowplugin", "Version" : "1.0.0", "Type" : "optional" }
+    ]
+}

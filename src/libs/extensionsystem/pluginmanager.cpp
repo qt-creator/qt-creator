@@ -42,6 +42,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScopedValueRollback>
 #include <QSysInfo>
 #include <QTextStream>
 #include <QTimer>
@@ -355,6 +356,25 @@ void PluginManager::loadPlugins()
 void PluginManager::loadPluginsAtRuntime(const QSet<PluginSpec *> &plugins)
 {
     d->loadPluginsAtRuntime(plugins);
+}
+
+/*!
+    Takes the running soft-loadable \a plugins back out: stops them and
+    deletes them. Refuses all of them, and touches none, if one is not
+    soft-loadable, is not running, or is still used by a plugin that runs
+    or is stopping. The error in the returned result names those plugins.
+    Does not wait for plugins that shut down asynchronously. These
+    are deleted once they report that they finished, and pluginsChanged()
+    is emitted again then. One way for the session: the plugin cannot be
+    started again without a restart, as its state cannot go back and the
+    mapped library keeps the state of the first run. Unlike shutting down,
+    it does not wait for the futures of Utils::futureSynchronizer(): a
+    soft-loadable plugin has to cancel and wait for its own background
+    tasks in aboutToShutdown().
+*/
+Result<> PluginManager::unloadPluginsAtRuntime(const QSet<PluginSpec *> &plugins)
+{
+    return d->unloadPluginsAtRuntime(plugins);
 }
 
 void PluginManager::addPlugins(const PluginSpecs &specs)
@@ -1323,6 +1343,15 @@ void PluginManagerPrivate::loadPlugins()
     delayedInitializeTimer.start();
 }
 
+// Unlike PluginSpec::requiresAny() this includes optional dependencies.
+static bool usesAny(const PluginSpec *spec, const QSet<PluginSpec *> &plugins)
+{
+    const QHash<PluginDependency, PluginSpec *> deps = spec->dependencySpecs();
+    return Utils::anyOf(deps.asKeyValueRange(), [&plugins](const auto &dep) {
+        return dep.first.type != PluginDependency::Test && plugins.contains(dep.second);
+    });
+}
+
 void PluginManagerPrivate::loadPluginsAtRuntime(const QSet<PluginSpec *> &plugins)
 {
     const bool allSoftloadable = allOf(plugins, &PluginSpec::isEffectivelySoftloadable);
@@ -1336,7 +1365,29 @@ void PluginManagerPrivate::loadPluginsAtRuntime(const QSet<PluginSpec *> &plugin
     }
 
     // load the plugins and their dependencies (if possible) ordered by dependency
-    const QList<PluginSpec *> queue = filtered(loadQueue(), [&plugins](PluginSpec *spec) {
+    QSet<PluginSpec *> unloaded;
+    QSet<PluginSpec *> gone;
+    const QList<PluginSpec *> queue = filtered(
+        loadQueue(), [&plugins, &unloaded, &gone](PluginSpec *spec) {
+        // An unloaded plugin cannot come back, and nothing can run on top of it,
+        // not even through an optional dependency. One that did not finish
+        // stopping still has its instance. A plugin that failed to load is
+        // Deleted too, but with an error.
+        const bool isUnloaded = spec->state() == PluginSpec::State::Stopped
+                                || (spec->state() == PluginSpec::State::Deleted
+                                    && !spec->hasError());
+        if (isUnloaded || spec->requiresAny(gone) || usesAny(spec, unloaded)) {
+            if (isUnloaded)
+                unloaded.insert(spec);
+            gone.insert(spec);
+            if (plugins.contains(spec)) {
+                qWarning().noquote()
+                    << "PluginManagerPrivate::loadPluginsAtRuntime(): cannot load"
+                    << spec->displayName() << "after it or a plugin it needs was unloaded.";
+            }
+            return false;
+        }
+
         // Is the current plugin already running, or not soft loadable?
         if (spec->state() == PluginSpec::State::Running || !spec->isEffectivelySoftloadable())
             return false;
@@ -1369,6 +1420,79 @@ void PluginManagerPrivate::loadPluginsAtRuntime(const QSet<PluginSpec *> &plugin
             // Plugin initialization failed, so cleanup after it
             spec->kill();
         }
+    });
+    emit q->pluginsChanged();
+}
+
+Result<> PluginManagerPrivate::unloadPluginsAtRuntime(const QSet<PluginSpec *> &plugins)
+{
+    const QList<PluginSpec *> notSoftLoadable = Utils::filtered(
+        plugins.values(), std::not_fn(&PluginSpec::isSoftLoadable));
+    if (!notSoftLoadable.isEmpty()) {
+        return ResultError(
+            Tr::tr("Not soft-loadable: %1.")
+                .arg(Utils::transform<QStringList>(notSoftLoadable, &PluginSpec::displayName)
+                         .join(", ")));
+    }
+
+    // Something still running that needs one of these would be left with a
+    // dependency that is gone, and a library it still holds pointers into.
+    // That includes optional dependencies, and what has not finished stopping.
+    QStringList blocking;
+    for (PluginSpec *spec : loadQueue()) {
+        const PluginSpec::State state = spec->state();
+        if ((state != PluginSpec::State::Running && state != PluginSpec::State::Stopped)
+            || plugins.contains(spec)) {
+            continue;
+        }
+        if (usesAny(spec, plugins))
+            blocking.append(spec->displayName());
+    }
+    if (!blocking.isEmpty()) {
+        return ResultError(Tr::tr("Still needed by: %1.").arg(blocking.join(", ")));
+    }
+
+    const QList<PluginSpec *> notRunning = Utils::filtered(plugins.values(), [](PluginSpec *spec) {
+        return spec->state() != PluginSpec::State::Running;
+    });
+    if (!notRunning.isEmpty()) {
+        return ResultError(
+            Tr::tr("Not running: %1.")
+                .arg(Utils::transform<QStringList>(notRunning, &PluginSpec::displayName)
+                         .join(", ")));
+    }
+
+    const QList<PluginSpec *> queue = Utils::filtered(loadQueue(), [&plugins](PluginSpec *spec) {
+        return plugins.contains(spec);
+    });
+    {
+        // aboutToShutdown() may run the event loop, and an earlier plugin may
+        // report there that it finished.
+        const QScopedValueRollback stopping(m_isStoppingAtRuntime, true);
+        // Same order as stopAll(): aboutToShutdown() follows initialization order.
+        for (PluginSpec *spec : queue)
+            loadPlugin(spec, PluginSpec::Stopped);
+    }
+    deleteStoppedPlugins();
+    return {};
+}
+
+void PluginManagerPrivate::deleteStoppedPlugins()
+{
+    // deleteAll() or the running unload takes it from here.
+    if (m_isShuttingDown || m_isStoppingAtRuntime)
+        return;
+    // Do not delete what has not finished stopping, nor what it still needs.
+    QSet<PluginSpec *> kept = asynchronousPlugins;
+    Utils::reverseForeach(loadQueue(), [this, &kept](PluginSpec *spec) {
+        if (spec->state() != PluginSpec::State::Stopped || kept.contains(spec))
+            return;
+        const auto keepsAlive = [spec](PluginSpec *other) { return usesAny(other, {spec}); };
+        if (Utils::anyOf(kept, keepsAlive)) {
+            kept.insert(spec);
+            return;
+        }
+        loadPlugin(spec, PluginSpec::Deleted);
     });
     emit q->pluginsChanged();
 }
@@ -1807,7 +1931,14 @@ void PluginManagerPrivate::loadPlugin(PluginSpec *spec, PluginSpec::State destSt
             asynchronousPlugins << spec;
             connect(spec->plugin(), &IPlugin::asynchronousShutdownFinished, this, [this, spec] {
                 asynchronousPlugins.remove(spec);
-                if (asynchronousPlugins.isEmpty())
+                if (!m_isShuttingDown) {
+                    // Unloaded at runtime. Not from within the signal of the
+                    // instance that gets deleted.
+                    QMetaObject::invokeMethod(
+                        this, &PluginManagerPrivate::deleteStoppedPlugins, Qt::QueuedConnection);
+                    return;
+                }
+                if (shutdownEventLoop && asynchronousPlugins.isEmpty())
                     shutdownEventLoop->exit();
             });
         }

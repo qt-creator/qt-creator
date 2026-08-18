@@ -1,0 +1,12 @@
+{
+    "Id" : "softplugin3",
+    "Name" : "softplugin3",
+    "VendorId" : "theqtcompany",
+    "Version" : "1.0.0",
+    "CompatVersion" : "1.0.0",
+    "DisabledByDefault" : true,
+    "SoftLoadable" : true,
+    "Dependencies" : [
+        { "Id" : "softplugin2", "Version" : "1.0.0" }
+    ]
+}

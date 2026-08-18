@@ -104,6 +104,16 @@
     has finished, until all plugins requesting asynchronous shutdown have sent
     the asynchronousShutdownFinished() signal.
 
+    A soft-loadable plugin that is unloaded at runtime with
+    PluginManager::unloadPluginsAtRuntime() also gets this call, while
+    PluginManager::isShuttingDown() returns \c false. Then nothing waits for
+    the futures of Utils::futureSynchronizer(), and objects parented to
+    Utils::shutdownGuard() or held in a Utils::GuardedObject are not
+    destroyed. The plugin has to cancel and wait for its own background
+    tasks, and delete what it created, here or in its destructor. If it returns
+    IPlugin::AsynchronousShutdown, the event loop just keeps running, and
+    the plugin is deleted when it sends asynchronousShutdownFinished().
+
     The default implementation of this function does nothing and returns
     IPlugin::SynchronousShutdown.
 
