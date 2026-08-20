@@ -426,6 +426,9 @@ void PerspectivesViewPrivate::destroyPerspective(Perspective *perspective)
 {
     qCDebug(perspectivesLog) << "ABOUT TO DESTROY PERSPECTIVE" << perspective->id();
 
+    // Removing dock widgets during a separator drag crashes.
+    m_mainWindow.abortSeparatorDrag();
+
     const bool wasCurrent = perspective == m_currentPerspective;
     if (wasCurrent) {
         qCDebug(perspectivesLog) << "RAMPING IT DOWN FIRST AS IT WAS CURRENT" << perspective->id();
@@ -1038,6 +1041,7 @@ void Perspective::rampDownAsCurrent()
 {
     PerspectivesView *view = d->m_view;
     QTC_ASSERT(this == view->d->m_currentPerspective, return);
+    view->d->m_mainWindow.abortSeparatorDrag();
     d->saveLayout();
     d->depopulatePerspective();
     view->d->setCurrentPerspective(nullptr);
@@ -1052,6 +1056,7 @@ void Perspective::rampUpAsCurrent()
 
     PerspectivesView *view = d->m_view;
     QTC_ASSERT(view->d->m_currentPerspective == nullptr, return);
+    view->d->m_mainWindow.abortSeparatorDrag();
     view->d->setCurrentPerspective(this);
     QTC_ASSERT(view->d->m_currentPerspective == this, return);
 

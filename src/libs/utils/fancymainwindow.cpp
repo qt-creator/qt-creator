@@ -798,6 +798,14 @@ void FancyMainWindow::showCentralWidget(bool on)
     d->m_showCentralWidget.setChecked(on);
 }
 
+void FancyMainWindow::abortSeparatorDrag()
+{
+    // QMainWindow has no API to cancel a separator drag, a synthetic release ends it.
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(), QPointF(),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(this, &release);
+}
+
 void FancyMainWindow::setDockAreaVisible(Qt::DockWidgetArea area, bool visible)
 {
     const auto orientationForArea = [](Qt::DockWidgetArea area) {
