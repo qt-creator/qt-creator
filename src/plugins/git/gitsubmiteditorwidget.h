@@ -41,6 +41,7 @@ public:
 
     GitSubmitEditorPanelData panelData() const;
     QString amendHash() const;
+    void setAmendContentsActive(bool active);
     void setHasUnmerged(bool e);
     void initialize(const Utils::FilePath &repository, const CommitData &data);
     void refreshLog(const Utils::FilePath &repository);
@@ -55,6 +56,7 @@ signals:
     void showRequested(const QString &commit);
     void logRequested(const QStringList &range);
     void fileActionRequested(const Utils::FilePath &filePath, Core::IVersionControl::FileAction action);
+    void amendContentsRequested();
 
 private:
     void authorInformationChanged();

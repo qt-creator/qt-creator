@@ -27,6 +27,15 @@ enum PushAction {
     PushToGerrit
 };
 
+struct AmendIndex
+{
+    Utils::FilePath path;
+    Utils::FilePath realPath;
+    QByteArray originalEntries;
+    QString base;
+    QString headRef;
+};
+
 class GitSubmitEditorPanelData
 {
 public:
@@ -72,6 +81,9 @@ public:
     // from a git status output
     bool parseFilesFromStatus(const QString &output);
 
+    // Parse a NUL-separated git diff --name-status output for the current commit.
+    bool parseFilesFromCommit(const QString &output);
+
     // Convenience to retrieve the file names from
     // the specification list. Optionally filter for a certain state
     QStringList filterFiles(const FileStates &state) const;
@@ -88,6 +100,7 @@ public:
     QString commitTemplate;
 
     QList<StateFilePair> files;
+    QList<StateFilePair> committedFiles;
 
 private:
     bool checkLine(const QString &stateInfo, const QString &file);

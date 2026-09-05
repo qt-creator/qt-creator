@@ -129,6 +129,34 @@ bool CommitData::parseFilesFromStatus(const QString &output)
     return true;
 }
 
+bool CommitData::parseFilesFromCommit(const QString &output)
+{
+    if (output.isEmpty()) {
+        committedFiles.clear();
+        return true;
+    }
+    QStringList entries = output.split(QChar('\0'));
+    if (!entries.takeLast().isEmpty() || entries.size() % 2)
+        return false;
+
+    QList<StateFilePair> files;
+    for (qsizetype i = 0; i < entries.size(); i += 2) {
+        const QString &status = entries.at(i);
+        const QString &path = entries.at(i + 1);
+        if (status.size() != 1 || path.isEmpty())
+            return false;
+        const FileStates state = stateFor(status.front());
+        if (state != AddedFile && state != ModifiedFile && state != DeletedFile
+            && state != TypeChangedFile) {
+            return false;
+        }
+        files.push_back({state | StagedFile, path});
+    }
+    Utils::sort(files);
+    committedFiles = std::move(files);
+    return true;
+}
+
 QStringList CommitData::filterFiles(const FileStates &state) const
 {
     QStringList result;

@@ -67,13 +67,17 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QFileInfo>
 #include <QHash>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QScopeGuard>
 #include <QSignalBlocker>
+#include <QTemporaryDir>
 #include <QTime>
 #include <QTimer>
 #include <QToolBar>
@@ -197,9 +201,20 @@ class GitBaseDiffEditorController : public VcsBaseDiffEditorController
 {
     Q_OBJECT
 
-protected:
-    explicit GitBaseDiffEditorController(IDocument *document);
+public:
+    void setAmendIndex(const FilePath &index, GitClient::DiffMode mode)
+    {
+        m_amendIndex = index;
+        m_amendDiffIsStaged = mode == GitClient::Staged;
+    }
 
+signals:
+    void amendIndexChanged();
+
+protected:
+    bool isAmendDiff() const { return !m_amendIndex.isEmpty(); }
+    bool amendIndexUnavailable() const { return isAmendDiff() && !m_amendIndex.exists(); }
+    explicit GitBaseDiffEditorController(IDocument *document);
     DiffEditor::DescriptionEditorProvider descriptionEditorProvider() const final;
     QStringList addConfigurationArguments(const QStringList &args) const;
 
@@ -257,7 +272,26 @@ private:
                                                         const DiffEditor::ChunkSelection &selection) {
             options |= DiffEditorController::AddPrefix;
             const QString patch = makePatch(fileIndex, chunkIndex, selection, options);
-            stage(this, patch, options & Revert);
+            if (m_amendIndex.isEmpty()) {
+                stage(this, patch, options & Revert);
+                return;
+            }
+            if (!m_amendIndex.exists() || patch.isEmpty() || isReloading())
+                return;
+            const TemporaryPatchFile patchFile(patch);
+            if (patchFile.filePath().isEmpty())
+                return;
+            QStringList args = {"apply", "--cached", "--whitespace=nowarn"};
+            if (options & Revert)
+                args << "--reverse";
+            const auto result = gitClient().runWithIndex(
+                workingDirectory(), m_amendIndex, args << patchFile.filePath().nativePath());
+            if (result.result() == ProcessResult::FinishedWithSuccess) {
+                requestReload();
+                emit amendIndexChanged();
+            } else {
+                VcsOutputWindow::appendError(workingDirectory(), result.cleanedStdErr());
+            }
         };
 
         QAction *stageChunkAction = menu->addAction(Tr::tr("Stage Chunk"));
@@ -279,17 +313,26 @@ private:
             stageChunk(DiffEditorController::Revert, selection);
         });
 
+        if (!m_amendIndex.isEmpty()) {
+            stageChunkAction->setVisible(!m_amendDiffIsStaged);
+            stageLinesAction->setVisible(!m_amendDiffIsStaged);
+            unstageChunkAction->setVisible(m_amendDiffIsStaged);
+            unstageLinesAction->setVisible(m_amendDiffIsStaged);
+        }
         if (selection.isNull()) {
             stageLinesAction->setVisible(false);
             unstageLinesAction->setVisible(false);
         }
-        if (!chunkExists(fileIndex, chunkIndex)) {
+        if (amendIndexUnavailable() || !chunkExists(fileIndex, chunkIndex)) {
             stageChunkAction->setEnabled(false);
             stageLinesAction->setEnabled(false);
             unstageChunkAction->setEnabled(false);
             unstageLinesAction->setEnabled(false);
         }
     }
+
+    FilePath m_amendIndex;
+    bool m_amendDiffIsStaged = false;
 };
 
 class GitDiffEditorController : public GitBaseDiffEditorController
@@ -321,7 +364,7 @@ private:
         // we compare the current state of working tree to the HEAD of current branch
         // instead of showing unsupported combined diff format.
         auto fixRightCommit = [this](const QString &commit) {
-            if (!commit.isEmpty())
+            if (!commit.isEmpty() || isAmendDiff())
                 return commit;
             if (gitClient().checkCommandInProgress(workingDirectory()) == GitClient::NoCommand)
                 return QString();
@@ -357,9 +400,14 @@ GitDiffEditorController::GitDiffEditorController(IDocument *document,
     const Storage<QString> diffInputStorage;
 
     const auto onDiffSetup = [this, leftCommit, rightCommit, extraArgs](Process &process) {
+        if (amendIndexUnavailable()) {
+            VcsOutputWindow::appendError(workingDirectory(), Tr::tr("The amend editor was closed."));
+            return SetupResult::StopWithError;
+        }
         process.setEncoding(VcsBaseEditor::getEncoding(workingDirectory(), {}));
         setupCommand(process, {addConfigurationArguments(diffArgs(leftCommit, rightCommit, extraArgs))});
         VcsOutputWindow::appendCommand(process);
+        return SetupResult::Continue;
     };
     const auto onDiffDone = [diffInputStorage](const Process &process) {
         if (process.result() == ProcessResult::FinishedWithSuccess)
@@ -1505,6 +1553,110 @@ void GitClient::diffFiles(const FilePath &workingDirectory,
                   [stagedFileNames, unstagedFileNames](IDocument *doc) {
                       return new FileListDiffController(doc, stagedFileNames, unstagedFileNames);
                   });
+}
+
+// Use the first parent for merges and the repository's empty tree for root commits.
+static Result<QString> amendBase(const FilePath &repository, const QString &commit)
+{
+    const CommandResult result = gitClient().vcsSynchronousExec(
+        repository, {"cat-file", "commit", commit}, RunFlag::NoOutput);
+    if (result.result() != ProcessResult::FinishedWithSuccess)
+        return ResultError(result.cleanedStdErr());
+    // Read the stored parent, even when a shallow boundary hides it from rev-list.
+    const QByteArray header = result.rawStdOut();
+    const qsizetype start = header.indexOf('\n') + 1;
+    const QByteArrayView firstParent = QByteArrayView(header).sliced(start);
+    const qsizetype end = firstParent.indexOf('\n');
+    if (firstParent.startsWith("parent ") && end > 7)
+        return QString::fromLatin1(firstParent.sliced(7, end - 7));
+
+    return gitClient().emptyTreeId(repository);
+}
+
+Result<QString> GitClient::emptyTreeId(const FilePath &repository) const
+{
+    const CommandResult format = vcsSynchronousExec(
+        repository, {"rev-parse", "--show-object-format"}, RunFlag::NoOutput);
+    if (format.result() != ProcessResult::FinishedWithSuccess)
+        return ResultError(format.cleanedStdErr());
+    if (format.cleanedStdOut().trimmed() == "sha256")
+        return QString("6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321");
+    return QString("4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+}
+
+CommandResult GitClient::runWithIndex(const FilePath &repository, const FilePath &index,
+                                      const QStringList &arguments) const
+{
+    auto environment = processEnvironment(repository);
+    environment.set("GIT_INDEX_FILE", index.nativePath());
+    return vcsRunBlocking({
+        .runData = {{vcsBinary(repository), arguments}, repository, environment},
+        .flags = RunFlag::NoOutput
+    }, std::chrono::seconds(vcsTimeoutS()));
+}
+
+Result<AmendIndex> GitClient::createAmendIndex(const FilePath &repository, const QString &commit,
+                                               const FilePath &index) const
+{
+    const Result<QString> base = amendBase(repository, commit);
+    if (!base)
+        return ResultError(base.error());
+    const auto run = [&](const QStringList &args) {
+        return vcsSynchronousExec(repository, args, RunFlag::NoOutput);
+    };
+    if (run({"cat-file", "-e", *base + "^{tree}"}).result() != ProcessResult::FinishedWithSuccess)
+        return ResultError(Tr::tr("The parent tree is unavailable. Fetch more history to edit it."));
+    if (run({"rev-parse", "--verify", HEAD}).cleanedStdOut().trimmed() != commit)
+        return ResultError(Tr::tr("HEAD moved. Reopen the amend editor and try again."));
+
+    const auto real = run({"rev-parse", "--git-path", "index"});
+    if (real.result() != ProcessResult::FinishedWithSuccess)
+        return ResultError(real.cleanedStdErr());
+    QString name = real.cleanedStdOut();
+    if (name.endsWith('\n'))
+        name.chop(1);
+    const FilePath realPath = repository.resolvePath(name);
+    const auto contents = realPath.fileContents();
+    if (!contents)
+        return ResultError(contents.error());
+    if (const auto written = index.writeFileContents(*contents); !written)
+        return ResultError(written.error());
+    const CommandResult entries = runWithIndex(repository, index, {"ls-files", "--stage", "-v", "-z"});
+    if (entries.result() != ProcessResult::FinishedWithSuccess)
+        return ResultError(entries.cleanedStdErr());
+    const QString headRef = run({"symbolic-ref", "-q", HEAD}).cleanedStdOut().trimmed();
+    return AmendIndex{index, realPath, entries.rawStdOut(), *base, headRef};
+}
+
+void GitClient::diffAmendFiles(const FilePath &repository, const AmendIndex &index,
+                              const QStringList &files, DiffMode mode, QObject *context,
+                              const std::function<void()> &onIndexChanged) const
+{
+    if (files.isEmpty())
+        return;
+
+    QStringList args = {"--no-renames"};
+    if (mode == Staged)
+        args << "--cached" << "--ita-invisible-in-index";
+    args << "--";
+    for (const QString &file : files)
+        args << (":(literal)" + file);
+
+    const QString id = gitDocumentId(".AmendDiff.", index.path) + QString::number(mode);
+    auto *document = DiffEditorController::findOrCreateDocument(id, Tr::tr("Git Amend Diff"));
+    QTC_ASSERT(document, return);
+    auto *controller = new GitDiffEditorController(
+        document, mode == Staged ? index.base : QString(), {}, args);
+    controller->setAmendIndex(index.path, mode);
+    connect(controller, &GitBaseDiffEditorController::amendIndexChanged, context, onIndexChanged);
+    auto environment = processEnvironment(repository);
+    environment.set("GIT_INDEX_FILE", index.path.nativePath());
+    controller->setProcessEnvironment(environment);
+    controller->setWorkingDirectory(repository);
+    controller->setVcsBinary(vcsBinary(repository));
+    VcsBase::setSource(document, repository);
+    EditorManager::activateEditorForDocument(document);
+    controller->requestReload();
 }
 
 static QStringList diffModeArguments(GitClient::DiffMode diffMode, QStringList args = {})
@@ -4380,8 +4532,9 @@ Result<CommitData> GitClient::enrichCommitData(const FilePath &repoDirectory,
                                                const CommitData &commitDataIn)
 {
     // Get commit data as "hash<lf>author<lf>email<lf>message".
-    const QStringList arguments = {"log", "--max-count=1", "--no-show-signature",
-                                   "--pretty=format:%h\n%aN\n%aE\n%B", commit};
+    const QString format = commitDataIn.commitType == AmendCommit
+        ? "--pretty=format:%H\n%aN\n%aE\n%B" : "--pretty=format:%h\n%aN\n%aE\n%B";
+    const QStringList arguments = {"log", "--max-count=1", "--no-show-signature", format, commit};
     const CommandResult result = vcsSynchronousExec(repoDirectory, arguments, RunFlag::NoOutput);
 
     if (result.result() != ProcessResult::FinishedWithSuccess) {
@@ -4420,6 +4573,25 @@ Author GitClient::getAuthor(const Utils::FilePath &workingDirectory)
 {
     const QString authorInfo = readGitVar(workingDirectory, "GIT_AUTHOR_IDENT");
     return parseAuthor(authorInfo);
+}
+
+void GitClient::populateCommittedFiles(CommitData &commitData)
+{
+    const FilePath &repoDirectory = commitData.panelInfo.repository;
+    if (repoDirectory.isLocal()) {
+        const Result<QString> base = amendBase(repoDirectory, commitData.amendHash);
+        if (base) {
+            const CommandResult result = vcsSynchronousExec(
+                repoDirectory,
+                {"diff", "--name-status", "--no-renames", "-z", *base, commitData.amendHash, "--"},
+                RunFlag::NoOutput);
+            const QString paths = QString::fromUtf8(result.rawStdOut());
+            if (result.result() == ProcessResult::FinishedWithSuccess
+                && paths.toUtf8() == result.rawStdOut()) {
+                commitData.parseFilesFromCommit(paths);
+            }
+        }
+    }
 }
 
 Result<CommitData> GitClient::getCommitData(CommitType commitType, const FilePath &workingDirectory)
@@ -4514,6 +4686,7 @@ Result<CommitData> GitClient::getCommitData(CommitType commitType, const FilePat
             commitData = *res;
         else
             return ResultError(res.error());
+
         break;
     }
     case SimpleCommit: {
@@ -4552,7 +4725,8 @@ Result<CommitData> GitClient::getCommitData(CommitType commitType, const FilePat
         break;
     }
 
-    commitData.enablePush = !synchronousRemotesList(repoDirectory).isEmpty();
+    QString remotesError;
+    commitData.enablePush = !synchronousRemotesList(repoDirectory, &remotesError).isEmpty();
     if (commitData.enablePush) {
         CommandInProgress commandInProgress = checkCommandInProgress(repoDirectory);
         if (commandInProgress == Rebase || commandInProgress == RebaseMerge)
@@ -4577,7 +4751,7 @@ bool GitClient::addAndCommit(const FilePath &repositoryDirectory,
                              CommitType commitType,
                              const QString &amendHash,
                              const FilePath &messageFile,
-                             SubmitFileModel *model)
+                             SubmitFileModel *model, const AmendIndex *amendIndex)
 {
     QStringList filesToAdd;
     QStringList filesToRemove;
@@ -4660,14 +4834,81 @@ bool GitClient::addAndCommit(const FilePath &repositoryDirectory,
         }
     }
 
-    if (!filesToReset.isEmpty() && !synchronousReset(repositoryDirectory, filesToReset))
+    const auto reportError = [&](const QString &error) {
+        VcsOutputWindow::appendError(repositoryDirectory, error);
         return false;
+    };
 
-    if (!filesToRemove.isEmpty() && !synchronousDelete(repositoryDirectory, true, filesToRemove))
-        return false;
+    // Git operates on a candidate index while the real index is locked.
+    // Install the candidate only after Git successfully amends the commit.
+    FilePath indexPath;
+    FilePath candidateIndex;
+    std::optional<QTemporaryDir> candidateDirectory = std::nullopt;
+    QFile indexLock;
+    const auto releaseIndexLock = qScopeGuard([&] {
+        if (indexLock.isOpen())
+            indexLock.remove();
+    });
+    const auto runIndexCommand = [&](const QStringList &arguments) {
+        return runWithIndex(repositoryDirectory, candidateIndex, arguments);
+    };
+    const auto updateIndex = [&](const QStringList &arguments) {
+        const CommandResult result = runIndexCommand(arguments);
+        return result.result() == ProcessResult::FinishedWithSuccess
+            || reportError(result.cleanedStdErr());
+    };
 
-    if (!filesToAdd.isEmpty() && !synchronousAdd(repositoryDirectory, filesToAdd))
-        return false;
+    if (!amendIndex) {
+        if (!filesToReset.isEmpty() && !synchronousReset(repositoryDirectory, filesToReset))
+            return false;
+        if (!filesToRemove.isEmpty() && !synchronousDelete(repositoryDirectory, true, filesToRemove))
+            return false;
+        if (!filesToAdd.isEmpty() && !synchronousAdd(repositoryDirectory, filesToAdd))
+            return false;
+    } else {
+        const CommandResult index = vcsSynchronousExec(
+            repositoryDirectory, {"rev-parse", "--git-path", "index"}, RunFlag::NoOutput);
+        if (!repositoryDirectory.isLocal() || index.result() != ProcessResult::FinishedWithSuccess)
+            return reportError(Tr::tr("Cannot locate the Git index."));
+        QString indexName = index.cleanedStdOut();
+        if (indexName.endsWith('\n'))
+            indexName.chop(1);
+        indexPath = repositoryDirectory.resolvePath(indexName);
+        indexLock.setFileName(indexPath.toFSPathString() + ".lock");
+        if (!indexLock.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+            return reportError(Tr::tr("Cannot lock the Git index: %1").arg(indexLock.errorString()));
+
+        const auto entries = runWithIndex(repositoryDirectory, indexPath,
+                                          {"ls-files", "--stage", "-v", "-z"});
+        const auto ref = vcsSynchronousExec(repositoryDirectory, {"symbolic-ref", "-q", HEAD},
+                                            RunFlag::NoOutput);
+        if (entries.result() != ProcessResult::FinishedWithSuccess || !indexPath.exists()
+            || indexPath != amendIndex->realPath || entries.rawStdOut() != amendIndex->originalEntries
+            || ref.cleanedStdOut().trimmed() != amendIndex->headRef) {
+            return reportError(Tr::tr("HEAD or the Git index changed. Reopen the amend editor."));
+        }
+
+        candidateDirectory.emplace(indexPath.parentDir().toFSPathString() + "/qtc-amend-XXXXXX");
+        if (!candidateDirectory->isValid())
+            return reportError(candidateDirectory->errorString());
+        candidateIndex = FilePath::fromString(candidateDirectory->filePath("index"));
+        if (!QFile::copy(amendIndex->path.toFSPathString(), candidateIndex.toFSPathString()))
+            return reportError(Tr::tr("Cannot copy the Git index."));
+
+        if (!filesToReset.isEmpty()
+            && !updateIndex(QStringList{"--literal-pathspecs", "reset", "-q", amendIndex->base, "--"}
+                            + filesToReset)) {
+            return false;
+        }
+        if (!filesToRemove.isEmpty()
+            && !updateIndex(QStringList{"update-index", "--force-remove", "--"} + filesToRemove)) {
+            return false;
+        }
+        if (!filesToAdd.isEmpty()
+            && !updateIndex(QStringList{"--literal-pathspecs", "add", "--"} + filesToAdd)) {
+            return false;
+        }
+    }
 
     // Do the final commit
     QStringList arguments = {"commit"};
@@ -4679,8 +4920,11 @@ bool GitClient::addAndCommit(const FilePath &repositoryDirectory,
         arguments << amendHash << "-m" << "" << "--no-verify";
     } else {
         arguments << "-F" << messageFile.path();
-        if (commitType == AmendCommit)
+        if (commitType == AmendCommit) {
             arguments << "--amend";
+            if (!candidateIndex.isEmpty())
+                arguments << "--allow-empty";
+        }
         const QString &authorString =  data.authorString();
         if (!authorString.isEmpty())
              arguments << "--author" << authorString;
@@ -4690,13 +4934,38 @@ bool GitClient::addAndCommit(const FilePath &repositoryDirectory,
             arguments << "--signoff";
     }
 
-    const CommandResult result = vcsSynchronousExec(repositoryDirectory, arguments);
+    QSaveFile savedIndex;
+    if (amendIndex) {
+        savedIndex.setFileName(indexPath.toFSPathString());
+        if (!savedIndex.open(QIODevice::WriteOnly))
+            return reportError(savedIndex.errorString());
+        const CommandResult head = vcsSynchronousExec(
+            repositoryDirectory, {"rev-parse", "--verify", HEAD}, RunFlag::NoOutput);
+        if (head.result() != ProcessResult::FinishedWithSuccess
+            || head.cleanedStdOut().trimmed() != amendHash) {
+            return reportError(Tr::tr("HEAD moved. Reopen the amend editor and try again."));
+        }
+    }
+    const CommandResult result = candidateIndex.isEmpty()
+        ? vcsSynchronousExec(repositoryDirectory, arguments)
+        : runIndexCommand(arguments);
     if (result.result() == ProcessResult::FinishedWithSuccess) {
-        VcsOutputWindow::appendMessage(repositoryDirectory, msgCommitted(amendHash, commitCount));
+        if (!candidateIndex.isEmpty()) {
+            const auto contents = candidateIndex.fileContents();
+            if (!contents || savedIndex.write(*contents) != contents->size() || !savedIndex.commit()) {
+                VcsOutputWindow::appendError(repositoryDirectory, Tr::tr(
+                    "The commit was amended, but the Git index could not be updated."));
+            }
+            indexLock.remove();
+        }
+        VcsOutputWindow::appendMessage(repositoryDirectory,
+                                       msgCommitted(amendHash.left(12), commitCount));
         updateCurrentBranch();
         VcsManager::emitRepositoryChanged(repositoryDirectory);
         return true;
     }
+    if (!candidateIndex.isEmpty())
+        VcsOutputWindow::appendError(repositoryDirectory, result.cleanedStdErr());
     VcsOutputWindow::appendError(repositoryDirectory,
                                  Tr::tr("Cannot commit %n file(s).", nullptr, commitCount) + "\n");
     return false;

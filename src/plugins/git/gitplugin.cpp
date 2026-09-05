@@ -101,6 +101,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QLocale>
+#include <QContextMenuEvent>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -1633,7 +1634,9 @@ void GitPluginPrivate::startCommit(CommitType commitType)
         VcsOutputWindow::appendError(state.topLevel(), res.error());
         return;
     }
-    const CommitData data = *res;
+    CommitData data = *res;
+    if (commitType == AmendCommit)
+        gitClient().populateCommittedFiles(data);
 
     // Store repository for diff and the original list of
     // files to be able to unstage files the user unchecks
@@ -1670,7 +1673,7 @@ IEditor *GitPluginPrivate::openSubmitEditor(const FilePath &fileName, const Comm
     QString title;
     switch (cd.commitType) {
     case AmendCommit:
-        title = Tr::tr("Amend %1").arg(cd.amendHash);
+        title = Tr::tr("Amend %1").arg(cd.amendHash.left(12));
         break;
     case FixupCommit:
         title = Tr::tr("Git Fixup Commit");
@@ -1708,7 +1711,7 @@ bool GitPluginPrivate::activateCommit()
             return false;
 
         if (!gitClient().addAndCommit(m_submitRepository, editor->panelData(), commitType,
-                                       amendHash, m_commitMessageFileName, model)) {
+                                       amendHash, m_commitMessageFileName, model, editor->amendIndex())) {
             editor->updateFileModel();
             return false;
         }
@@ -2580,6 +2583,10 @@ private slots:
     void testColorfulStatus();
     void testChangesStatusParsing_data();
     void testChangesStatusParsing();
+    void testCommitParsing();
+    void testAmendCommittedFileToggle();
+    void testAmendExcludeCommittedFile_data();
+    void testAmendExcludeCommittedFile();
     void testDiffFileResolving_data();
     void testDiffFileResolving();
     void testLogResolving();
@@ -2941,6 +2948,244 @@ void GitTest::testChangesStatusParsing()
     QVERIFY(status.modifiedFiles.contains(collapsedKey));
     QCOMPARE(int(status.modifiedFiles.value(collapsedKey)), collapsedState);
     QCOMPARE(status.fileStatus, entries);
+}
+
+void GitTest::testCommitParsing()
+{
+    CommitData data(AmendCommit);
+    const QString output = QString::fromLatin1("A\0first.txt\0M\0second.txt\0", 25);
+    QVERIFY(data.parseFilesFromCommit(output));
+    QCOMPARE(data.committedFiles.size(), 2);
+    QCOMPARE(data.committedFiles.at(0).second, QString("first.txt"));
+    QCOMPARE(data.committedFiles.at(0).first,
+             FileStates(AddedFile | StagedFile));
+    QCOMPARE(data.committedFiles.at(1).second, QString("second.txt"));
+    QCOMPARE(data.committedFiles.at(1).first,
+             FileStates(ModifiedFile | StagedFile));
+}
+
+void GitTest::testAmendCommittedFileToggle()
+{
+    QTemporaryDir temporaryDir;
+    QVERIFY(temporaryDir.isValid());
+
+    const FilePath repo = FilePath::fromString(temporaryDir.path());
+    const auto run = [repo](const QStringList &arguments) {
+        return gitClient().vcsSynchronousExec(repo, arguments, RunFlag::NoOutput);
+    };
+    const auto ok = [&](const QStringList &arguments) {
+        return run(arguments).result() == ProcessResult::FinishedWithSuccess;
+    };
+    QVERIFY(ok({"init", "-b", "main", "."}));
+    QVERIFY(ok({"config", "user.name", "Amend Test"}));
+    QVERIFY(ok({"config", "user.email", "amend@example.invalid"}));
+    QVERIFY(ok({"config", "commit.gpgsign", "false"}));
+    const FilePath file = repo / "file.txt";
+    const QByteArray context = QByteArray("context\n").repeated(15);
+    const QByteArray base = "old first\n" + context + "old last\n";
+    const QByteArray head = "new first\n" + context + "new last\n";
+    QVERIFY(file.writeFileContents(base));
+    QVERIFY(ok({"add", "file.txt"}));
+    QVERIFY(ok({"commit", "-m", "Base"}));
+    QVERIFY(file.writeFileContents(head));
+    QVERIFY(ok({"commit", "-am", "Content to amend"}));
+
+    auto data = gitClient().getCommitData(AmendCommit, repo);
+    QVERIFY_RESULT(data);
+    gitClient().populateCommittedFiles(*data);
+    GitSubmitEditor editor;
+    editor.setCommitData(*data);
+    editor.updateFileModel();
+
+    auto *includeButton = editor.widget()->findChild<QAbstractButton *>(
+        "includeAlreadyCommittedFilesCheckBox");
+    QVERIFY(includeButton);
+    QCOMPARE(editor.fileModel()->rowCount(), 0);
+    includeButton->click();
+    QVERIFY(!includeButton->isEnabled());
+    QVERIFY(!editor.amendIndex());
+    QTRY_VERIFY(editor.amendIndex());
+    QCOMPARE(editor.fileModel()->rowCount(), 1);
+    QVERIFY(editor.fileModel()->checked(0));
+
+    const auto realIndex = editor.amendIndex()->realPath.fileContents();
+    QVERIFY_RESULT(realIndex);
+    editor.diffSelectedRows({0});
+    auto *diffEditor = EditorManager::currentEditor();
+    QVERIFY(diffEditor);
+    QVERIFY(diffEditor != &editor);
+    const auto closeDiff = qScopeGuard([&] {
+        EditorManager::closeDocuments({diffEditor->document()}, false);
+    });
+    TextEditorWidget *pane = nullptr;
+    const auto findHunk = [&] {
+        for (auto *edit : diffEditor->widget()->findChildren<TextEditorWidget *>()) {
+            if (edit->isVisible() && !edit->document()->find("new first").isNull())
+                return edit;
+        }
+        return static_cast<TextEditorWidget *>(nullptr);
+    };
+    QTRY_VERIFY((pane = findHunk()));
+    const QTextCursor cursor = pane->document()->find("new first");
+    pane->setTextCursor(cursor);
+    const QPoint position = pane->cursorRect().center();
+    QSignalSpy repositoryChanged(versionControl(), &IVersionControl::repositoryChanged);
+    bool triggered = false;
+    QTimer::singleShot(0, pane, [&] {
+        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        if (!menu)
+            return;
+        for (QAction *action : menu->actions()) {
+            if (action->text() == "Unstage Chunk" && action->isEnabled() && action->isVisible()) {
+                action->trigger();
+                triggered = true;
+                break;
+            }
+        }
+        menu->close();
+    });
+    QContextMenuEvent event(QContextMenuEvent::Mouse, position,
+                            pane->viewport()->mapToGlobal(position));
+    QCoreApplication::sendEvent(pane->viewport(), &event);
+    QVERIFY(triggered);
+    const auto candidate = gitClient().runWithIndex(
+        repo, editor.amendIndex()->path, {"show", ":file.txt"});
+    QCOMPARE(candidate.rawStdOut(), QByteArray("old first\n") + context + "new last\n");
+    QCOMPARE(editor.amendIndex()->realPath.fileContents().value_or(QByteArray()), *realIndex);
+    QTRY_COMPARE(editor.fileModel()->rowCount(), 2);
+    QVERIFY(repositoryChanged.isEmpty());
+
+    const FilePath untracked = repo / "notes.txt";
+    QVERIFY(untracked.writeFileContents("Untracked notes\n"));
+    const int untrackedRow = editor.fileModel()->rowCount();
+    // Supply the row the submit editor would show for a file in an open project.
+    editor.fileModel()->addFile(untracked.fileName(), {}, Unchecked, int(UntrackedFile));
+    editor.diffSelectedRows({untrackedRow});
+    auto *sourceEditor = EditorManager::currentEditor();
+    QVERIFY(sourceEditor && sourceEditor->document()->filePath() == untracked);
+    const auto closeSource = qScopeGuard([&] {
+        EditorManager::closeEditors({sourceEditor}, false);
+    });
+
+    const FilePath message = repo / "amend-message";
+    QVERIFY(message.writeFileContents("Keep the last change\n"));
+    QVERIFY(gitClient().addAndCommit(repo, {}, AmendCommit, data->amendHash, message,
+                                    editor.fileModel(), editor.amendIndex()));
+    QCOMPARE(run({"show", "HEAD:file.txt"}).rawStdOut(),
+             QByteArray("old first\n") + context + "new last\n");
+    QCOMPARE(file.fileContents().value_or(QByteArray()), head);
+    const auto trackedNotes = run({"ls-files", "--", untracked.fileName()});
+    QCOMPARE(trackedNotes.result(), ProcessResult::FinishedWithSuccess);
+    QVERIFY(trackedNotes.rawStdOut().isEmpty());
+}
+
+void GitTest::testAmendExcludeCommittedFile_data()
+{
+    QTest::addColumn<QString>("scenario");
+    QTest::newRow("root") << QString("root");
+    QTest::newRow("merge") << QString("merge");
+    QTest::newRow("external index change") << QString("staged");
+    QTest::newRow("index metadata rewrite") << QString("metadata");
+    QTest::newRow("commit rejected") << QString("rejected");
+}
+
+void GitTest::testAmendExcludeCommittedFile()
+{
+    QFETCH(QString, scenario);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const FilePath repo = FilePath::fromString(directory.path());
+    const auto git = [repo](const QStringList &arguments) {
+        return gitClient().vcsSynchronousExec(repo, arguments, RunFlag::NoOutput);
+    };
+    const auto succeeds = [&](const QStringList &arguments) {
+        return git(arguments).result() == ProcessResult::FinishedWithSuccess;
+    };
+
+    QVERIFY(succeeds({"init", "-b", "main", "."}));
+    QVERIFY(succeeds({"config", "user.name", "test"}));
+    QVERIFY(succeeds({"config", "user.email", "test@example.invalid"}));
+    QVERIFY(succeeds({"config", "commit.gpgsign", "false"}));
+
+    const QString file = "[f].txt";
+    const QString other = "f.txt";
+    if (scenario != "root") {
+        QVERIFY((repo / file).writeFileContents("parent\n"));
+        QVERIFY(succeeds({"add", "."}));
+        QVERIFY(succeeds({"commit", "-m", "parent"}));
+    }
+    if (scenario == "merge")
+        QVERIFY(succeeds({"checkout", "-b", "side"}));
+
+    QVERIFY((repo / file).writeFileContents("committed\n"));
+    QVERIFY((repo / other).writeFileContents("another committed file\n"));
+    QVERIFY(succeeds({"add", "."}));
+    QVERIFY(succeeds({"commit", "-m", "commit to amend"}));
+    if (scenario == "merge") {
+        QVERIFY(succeeds({"checkout", "main"}));
+        QVERIFY(succeeds({"merge", "--no-ff", "-m", "merge to amend", "side"}));
+    }
+
+    if (scenario == "rejected") {
+        QVERIFY(succeeds({"config", "commit.gpgsign", "true"}));
+        QVERIFY(succeeds({"config", "gpg.format", "openpgp"}));
+        QVERIFY(succeeds({"config", "gpg.program", "qtc-nonexistent-gpg-for-test"}));
+    }
+
+    Result<CommitData> data = gitClient().getCommitData(AmendCommit, repo);
+    QVERIFY_RESULT(data);
+    gitClient().populateCommittedFiles(*data);
+    QVERIFY(Utils::anyOf(data->committedFiles, [&](const CommitData::StateFilePair &entry) {
+        return entry.second == file;
+    }));
+    SubmitFileModel model;
+    for (const auto &[state, path] : data->committedFiles)
+        model.addFile(path, {}, path == file ? Unchecked : Checked, state.toInt());
+
+    QVERIFY((repo / other).writeFileContents("another staged change\n"));
+    QVERIFY(succeeds({"add", "--", other}));
+    const auto index = gitClient().createAmendIndex(
+        repo, data->amendHash, FilePath::fromString(directory.filePath("amend-index")));
+    QVERIFY_RESULT(index);
+    if (scenario == "staged") {
+        QVERIFY((repo / file).writeFileContents("staged only\n"));
+        QVERIFY(succeeds({"--literal-pathspecs", "add", "--", file}));
+    }
+    if (scenario == "metadata") {
+        const auto indexFile = repo / ".git/index";
+        const auto beforeRewrite = indexFile.fileContents();
+        QVERIFY_RESULT(beforeRewrite);
+        const QByteArray entries = git({"ls-files", "--stage", "-z"}).rawStdOut();
+        QVERIFY(succeeds({"update-index", "--index-version", "4"}));
+        const auto afterRewrite = indexFile.fileContents();
+        QVERIFY_RESULT(afterRewrite);
+        QVERIFY(*beforeRewrite != *afterRewrite);
+        QCOMPARE(git({"ls-files", "--stage", "-z"}).rawStdOut(), entries);
+    }
+    QVERIFY((repo / file).writeFileContents("working tree\n"));
+    const FilePath message = repo / "message.txt";
+    QVERIFY(message.writeFileContents("Amended commit\n"));
+    const QString before = git({"rev-parse", "HEAD"}).cleanedStdOut();
+    const QByteArray indexBefore = git({"ls-files", "--stage", "-z"}).rawStdOut();
+    const bool success = gitClient().addAndCommit(repo, {}, AmendCommit, data->amendHash,
+                                                  message, &model, &*index);
+    QCOMPARE((repo / file).fileContents().value_or(QByteArray()), QByteArray("working tree\n"));
+    QVERIFY(!(repo / ".git/index.lock").exists());
+    if (scenario == "staged" || scenario == "rejected") {
+        QVERIFY(!success);
+        QCOMPARE(git({"rev-parse", "HEAD"}).cleanedStdOut(), before);
+        QCOMPARE(git({"ls-files", "--stage", "-z"}).rawStdOut(), indexBefore);
+        return;
+    }
+
+    QVERIFY(success);
+    QVERIFY(git({"rev-parse", "HEAD"}).cleanedStdOut() != before);
+    if (scenario == "root")
+        QVERIFY(!succeeds({"cat-file", "-e", "HEAD:" + file}));
+    else
+        QCOMPARE(git({"show", "HEAD:" + file}).rawStdOut(), QByteArray("parent\n"));
+    QCOMPARE(git({"show", "HEAD:" + other}).rawStdOut(), QByteArray("another staged change\n"));
+    QVERIFY(git({"diff", "--cached", "--name-only"}).rawStdOut().isEmpty());
 }
 
 void GitTest::testDiffFileResolving_data()

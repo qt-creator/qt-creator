@@ -15,6 +15,7 @@
 #include <texteditor/texteditorconstants.h>
 
 #include <vcsbase/vcsbaseclient.h>
+#include <vcsbase/vcscommand.h>
 #include <vcsbase/vcsfilestatus.h>
 
 #include <QtTaskTree/QSequentialTaskTreeRunner>
@@ -39,6 +40,7 @@ namespace Git::Internal {
 
 class CommitData;
 class GitBaseDiffEditorController;
+struct AmendIndex;
 class GitSubmitEditorPanelData;
 class Stash;
 
@@ -221,6 +223,16 @@ public:
     void diffFiles(const Utils::FilePath &workingDirectory,
                    const QStringList &unstagedFileNames,
                    const QStringList &stagedFileNames) const;
+    Utils::Result<QString> emptyTreeId(const Utils::FilePath &repository) const;
+    Utils::Result<AmendIndex> createAmendIndex(const Utils::FilePath &repository,
+                                              const QString &commit,
+                                              const Utils::FilePath &index) const;
+    VcsBase::CommandResult runWithIndex(const Utils::FilePath &repository,
+                                      const Utils::FilePath &index,
+                                      const QStringList &arguments) const;
+    void diffAmendFiles(const Utils::FilePath &repository, const AmendIndex &index,
+                       const QStringList &files, DiffMode mode, QObject *context,
+                       const std::function<void()> &onIndexChanged) const;
     void diffPath(const Utils::FilePath &workingDirectory, const QString &relativePath,
                   DiffMode diffMode = Unstaged, QString title = {}) const;
     void diffProject(const Utils::FilePath &workingDirectory,
@@ -390,6 +402,7 @@ public:
     Utils::Result<CommitData> enrichCommitData(const Utils::FilePath &repoDirectory,
                                                const QString &commit,
                                                const CommitData &commitDataIn);
+    void populateCommittedFiles(CommitData &data);
     Utils::Result<CommitData> getCommitData(CommitType commitType,
                                             const Utils::FilePath &workingDirectory);
 
@@ -398,7 +411,7 @@ public:
                       CommitType commitType,
                       const QString &amendHash,
                       const Utils::FilePath &messageFile,
-                      VcsBase::SubmitFileModel *model);
+                      VcsBase::SubmitFileModel *model, const AmendIndex *amendIndex = nullptr);
 
     void formatPatch(const Utils::FilePath &workingDirectory, const QStringList &patchRange);
 

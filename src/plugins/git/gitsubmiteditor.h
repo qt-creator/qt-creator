@@ -15,6 +15,13 @@
 
 #include <QStringList>
 
+#include <memory>
+#include <optional>
+
+QT_BEGIN_NAMESPACE
+class QTemporaryDir;
+QT_END_NAMESPACE
+
 namespace VcsBase { class SubmitFileModel; }
 
 namespace Git::Internal {
@@ -34,6 +41,7 @@ public:
     GitSubmitEditorPanelData panelData() const;
     CommitType commitType() const { return m_commitType; }
     QString amendHash() const;
+    const AmendIndex *amendIndex() const;
     void updateFileModel() override;
 
 protected:
@@ -41,6 +49,7 @@ protected:
     void forceUpdateFileModel();
 
 private:
+    void enableAmendContents();
     void slotDiffSelected(const QList<int> &rows);
     QtTaskTree::ExecutableItem commitDiffTask(const CommitDiffStorage &diff);
     void showCommit(const QString &commit);
@@ -52,6 +61,9 @@ private:
     inline const GitSubmitEditorWidget *submitEditorWidget() const;
 
     VcsBase::SubmitFileModel *m_model = nullptr;
+    CommitData m_commitData;
+    std::shared_ptr<QTemporaryDir> m_amendDirectory;
+    std::optional<AmendIndex> m_amendIndex = std::nullopt;
     Utils::TextEncoding m_commitEncoding;
     CommitType m_commitType = SimpleCommit;
     QString m_amenHash;

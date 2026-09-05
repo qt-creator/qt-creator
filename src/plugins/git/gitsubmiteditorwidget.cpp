@@ -47,6 +47,12 @@ public:
         repositoryLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         branchLabel = new QLabel(Tr::tr("branch")); // FIXME: Isn't this overwritten soon?
         showHeadLabel = new QLabel("<a href=\"head\">" + Tr::tr("Show HEAD") + "</a>");
+        includeAlreadyCommittedFilesCheckBox = new QCheckBox(
+            Tr::tr("Include already committed files"));
+        includeAlreadyCommittedFilesCheckBox->setObjectName(
+            "includeAlreadyCommittedFilesCheckBox");
+        includeAlreadyCommittedFilesCheckBox->setToolTip(Tr::tr(
+            "Show the full proposed commit. Stage or unstage files and hunks before amending."));
 
         authorLineEdit = new QLineEdit;
         authorLineEdit->setObjectName("authorLineEdit");
@@ -83,7 +89,8 @@ public:
                 Form {
                     Tr::tr("Repository:"), repositoryLabel, br,
                     Tr::tr("Branch:"), branchLabel, br,
-                    empty, showHeadLabel
+                    empty, showHeadLabel, br,
+                    empty, includeAlreadyCommittedFilesCheckBox
                 }
             },
             editGroup,
@@ -101,6 +108,7 @@ public:
     QLabel *invalidEmailLabel = nullptr;
     QCheckBox *bypassHooksCheckBox = nullptr;
     QCheckBox *signOffCheckBox = nullptr;
+    QCheckBox *includeAlreadyCommittedFilesCheckBox = nullptr;
 };
 
 // ------------------
@@ -142,6 +150,8 @@ GitSubmitEditorWidget::GitSubmitEditorWidget() :
             this, [this] { emit showRequested("HEAD"); });
     connect(m_gitSubmitPanel->branchLabel, &QLabel::linkActivated,
             this, [this] { emit logRequested(m_range); });
+    connect(m_gitSubmitPanel->includeAlreadyCommittedFilesCheckBox, &QCheckBox::clicked,
+            this, &GitSubmitEditorWidget::amendContentsRequested);
 }
 
 void GitSubmitEditorWidget::setPanelInfo(const GitSubmitEditorPanelInfo &info)
@@ -165,6 +175,12 @@ QString GitSubmitEditorWidget::amendHash() const
     return m_logChangeWidget ? m_logChangeWidget->commit() : QString();
 }
 
+void GitSubmitEditorWidget::setAmendContentsActive(bool active)
+{
+    m_gitSubmitPanel->includeAlreadyCommittedFilesCheckBox->setChecked(active);
+    m_gitSubmitPanel->includeAlreadyCommittedFilesCheckBox->setEnabled(!active);
+}
+
 void GitSubmitEditorWidget::setHasUnmerged(bool e)
 {
     m_hasUnmerged = e;
@@ -177,6 +193,8 @@ void GitSubmitEditorWidget::initialize(const FilePath &repository, const CommitD
     m_isInitialized = true;
     if (data.commitType != AmendCommit)
         m_gitSubmitPanel->showHeadLabel->hide();
+    m_gitSubmitPanel->includeAlreadyCommittedFilesCheckBox->setVisible(
+        data.commitType == AmendCommit && !data.committedFiles.isEmpty());
     if (data.commitType == FixupCommit) {
         auto logChangeGroupBox = new QGroupBox(Tr::tr("Select Change"));
         auto logChangeLayout = new QVBoxLayout;
@@ -327,6 +345,13 @@ void GitSubmitEditorWidget::addFileContextMenuActions(QMenu *menu, const QModelI
     menu->addSeparator();
     EditorManager::addContextMenuActions(menu, fullFilePath, EditorManager::HideVersionControl);
     menu->addSeparator();
+    if (m_gitSubmitPanel->includeAlreadyCommittedFilesCheckBox->isChecked()) {
+        if (state & StagedFile)
+            addAction(Tr::tr("Unstage \"%1\""), IVersionControl::FileUnstage);
+        else if (!(state & UnmergedFile))
+            addAction(Tr::tr("Stage \"%1\""), IVersionControl::FileStage);
+        return;
+    }
     addAction(Tr::tr("Diff \"%1\""), IVersionControl::FileDiff);
     addAction(Tr::tr("Log \"%1\""), IVersionControl::FileLog);
     addAction(Tr::tr("Blame \"%1\""), IVersionControl::FileAnnotate);

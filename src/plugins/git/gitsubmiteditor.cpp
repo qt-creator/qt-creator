@@ -23,8 +23,11 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDebug>
+#include <QTemporaryDir>
 #include <QStringList>
 #include <QTimer>
+
+#include <algorithm>
 
 using namespace Core;
 using namespace QtTaskTree;
@@ -70,9 +73,46 @@ private:
     }
 };
 
-static Result<CommitData> fetchCommitData(CommitType commitType, const FilePath &workingDirectory)
+static Result<CommitData> fetchCommitData(CommitType commitType, const FilePath &repository,
+                                         const CommitData &initial,
+                                         const std::optional<AmendIndex> &index)
 {
-    return gitClient().getCommitData(commitType, workingDirectory);
+    if (!index)
+        return gitClient().getCommitData(commitType, repository);
+
+    const auto status = gitClient().runWithIndex(
+        repository, index->path, {"--no-optional-locks", "status", "--porcelain", "-b", "-uall"});
+    if (status.result() != ProcessResult::FinishedWithSuccess)
+        return ResultError(status.cleanedStdErr());
+
+    CommitData data = initial;
+    data.files.clear();
+    if (!data.parseFilesFromStatus(status.cleanedStdOut()))
+        return ResultError(Tr::tr("Cannot read the amend index status."));
+    data.files.removeIf([](const CommitData::StateFilePair &file) {
+        return bool(file.first & StagedFile);
+    });
+
+    const auto staged = gitClient().runWithIndex(
+        repository, index->path, {"diff", "--cached", "--name-status", "--no-renames",
+                                   "--ita-invisible-in-index", "-z", index->base, "--"});
+    const QString paths = QString::fromUtf8(staged.rawStdOut());
+    if (staged.result() != ProcessResult::FinishedWithSuccess
+        || paths.toUtf8() != staged.rawStdOut() || !data.parseFilesFromCommit(paths)) {
+        return ResultError(Tr::tr("Cannot read the staged amend changes."));
+    }
+    data.files += data.committedFiles;
+    std::stable_sort(data.files.begin(), data.files.end());
+    return data;
+}
+
+static void filterAmendUntrackedFiles(CommitData &data)
+{
+    QStringList untracked = data.filterFiles(UntrackedFile);
+    VcsBaseSubmitEditor::filterUntrackedFilesOfProject(data.panelInfo.repository, &untracked);
+    data.files.removeIf([&](const CommitData::StateFilePair &file) {
+        return file.first == UntrackedFile && !untracked.contains(file.second);
+    });
 }
 
 /* The problem with git is that no diff can be obtained to for a random
@@ -88,26 +128,79 @@ GitSubmitEditor::GitSubmitEditor() :
     connect(submitEditorWidget(), &GitSubmitEditorWidget::logRequested, this, &GitSubmitEditor::showLog);
     connect(submitEditorWidget(), &GitSubmitEditorWidget::fileActionRequested,
             this, &GitSubmitEditor::performFileAction);
+    connect(submitEditorWidget(), &GitSubmitEditorWidget::amendContentsRequested,
+            this, &GitSubmitEditor::enableAmendContents);
     connect(versionControl(), &IVersionControl::repositoryChanged,
             this, &GitSubmitEditor::forceUpdateFileModel);
     setCommitDiffTask([this](const CommitDiffStorage &diff) { return commitDiffTask(diff); });
 }
 
+void GitSubmitEditor::enableAmendContents()
+{
+    struct AmendContents
+    {
+        std::shared_ptr<QTemporaryDir> directory;
+        AmendIndex index;
+        CommitData data;
+    };
+    using ResultType = Result<AmendContents>;
+
+    m_taskTreeRunner.reset();
+    GitSubmitEditorWidget *w = submitEditorWidget();
+    w->setAmendContentsActive(true);
+    w->setUpdateInProgress(true);
+    w->setEnabled(false);
+
+    const auto onSetup = [this](Async<ResultType> &task) {
+        task.setConcurrentCallData([](const CommitData &initial) -> ResultType {
+            auto directory = std::make_shared<QTemporaryDir>();
+            if (!directory->isValid())
+                return ResultError(directory->errorString());
+
+            const FilePath repository = initial.panelInfo.repository;
+            const auto index = gitClient().createAmendIndex(
+                repository, initial.amendHash, FilePath::fromString(directory->filePath("index")));
+            if (!index)
+                return ResultError(index.error());
+            auto data = fetchCommitData(initial.commitType, repository, initial, *index);
+            if (!data)
+                return ResultError(data.error());
+            return AmendContents{std::move(directory), *index, std::move(*data)};
+        }, m_commitData);
+    };
+    const auto onDone = [this](const Async<ResultType> &task) {
+        auto result = task.result();
+        GitSubmitEditorWidget *w = submitEditorWidget();
+        if (result) {
+            filterAmendUntrackedFiles(result->data);
+            m_amendDirectory = std::move(result->directory);
+            m_amendIndex = std::move(result->index);
+            setCommitData(result->data);
+        } else {
+            VcsOutputWindow::appendError(m_workingDirectory, result.error());
+            w->setAmendContentsActive(false);
+        }
+        w->setEnabled(true);
+        w->setUpdateInProgress(false);
+    };
+    m_taskTreeRunner.start({AsyncTask<ResultType>(onSetup, onDone, CallDoneFlag::OnSuccess)});
+}
+
+const AmendIndex *GitSubmitEditor::amendIndex() const
+{
+    return m_amendIndex ? &*m_amendIndex : nullptr;
+}
+
 // What the commit will be based on. Before the first commit, or when amending
 // it, that is nothing, so the diff is against the empty tree.
-static QString commitDiffBase(const FilePath &repository, bool amend)
+static Result<QString> commitDiffBase(const FilePath &repository, bool amend)
 {
     const QString base = amend ? QString("HEAD^") : QString("HEAD");
     const CommandResult verified = gitClient().vcsSynchronousExec(
         repository, {"rev-parse", "--verify", "--quiet", base + "^{commit}"}, RunFlag::NoOutput);
     if (verified.result() == ProcessResult::FinishedWithSuccess)
         return base;
-    const CommandResult format = gitClient().vcsSynchronousExec(
-        repository, {"rev-parse", "--show-object-format"}, RunFlag::NoOutput);
-    // The ids of the empty tree with SHA-256 and SHA-1.
-    return format.cleanedStdOut().trimmed() == "sha256"
-               ? QString("6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321")
-               : QString("4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+    return gitClient().emptyTreeId(repository);
 }
 
 // The changes of the checked files: tracked ones as a diff against what the
@@ -139,11 +232,15 @@ ExecutableItem GitSubmitEditor::commitDiffTask(const CommitDiffStorage &diff)
         if (trackedFiles.isEmpty())
             return SetupResult::StopWithSuccess;
 
-        const QString base = commitDiffBase(m_workingDirectory, m_commitType == AmendCommit);
+        const auto base = commitDiffBase(m_workingDirectory, m_commitType == AmendCommit);
+        if (!base) {
+            *diff = ResultError(base.error());
+            return SetupResult::StopWithError;
+        }
         process.setEnvironment(gitClient().processEnvironment(m_workingDirectory));
         process.setWorkingDirectory(m_workingDirectory);
         process.setCommand({gitClient().vcsBinary(m_workingDirectory),
-                            QStringList{"diff", "--no-color", "--no-ext-diff", base, "--"}
+                            QStringList{"diff", "--no-color", "--no-ext-diff", *base, "--"}
                                 + trackedFiles});
         return SetupResult::Continue;
     };
@@ -172,6 +269,7 @@ void GitSubmitEditor::setCommitData(const CommitData &d)
 {
     using FileState = Core::VcsFileState;
 
+    m_commitData = d;
     m_commitEncoding = d.commitEncoding;
     m_workingDirectory = d.panelInfo.repository;
     m_commitType = d.commitType;
@@ -202,9 +300,11 @@ void GitSubmitEditor::setCommitData(const CommitData &d)
         return FileState::Unknown;
     } );
 
-    if (!d.files.isEmpty()) {
-        for (QList<CommitData::StateFilePair>::const_iterator it = d.files.constBegin();
-             it != d.files.constEnd(); ++it) {
+    const auto &files = d.files;
+
+    if (!files.isEmpty()) {
+        for (QList<CommitData::StateFilePair>::const_iterator it = files.constBegin();
+             it != files.constEnd(); ++it) {
             const FileStates state = it->first;
             const QString file = it->second;
             CheckMode checkMode;
@@ -250,6 +350,14 @@ void GitSubmitEditor::slotDiffSelected(const QList<int> &rows)
             unstagedFiles.push_back(fileName);
         }
     }
+    if (m_amendIndex) {
+        const auto refresh = [this] { forceUpdateFileModel(); };
+        gitClient().diffAmendFiles(m_workingDirectory, *m_amendIndex, stagedFiles,
+                                   GitClient::Staged, this, refresh);
+        gitClient().diffAmendFiles(m_workingDirectory, *m_amendIndex, unstagedFiles,
+                                   GitClient::Unstaged, this, refresh);
+        return;
+    }
     if (unmergedFiles.empty() && stagedFiles.empty() && unstagedFiles.size() == 1) {
         // a single unstaged file's changes are shown inline in its editor
         gitClient().inlineDiffFile(m_workingDirectory, unstagedFiles.constFirst());
@@ -279,6 +387,19 @@ void GitSubmitEditor::showLog(const QStringList &range)
 
 void GitSubmitEditor::performFileAction(const Utils::FilePath &filePath, IVersionControl::FileAction action)
 {
+    if (m_amendIndex && (action == IVersionControl::FileStage
+                         || action == IVersionControl::FileUnstage)) {
+        const QStringList command = action == IVersionControl::FileStage
+            ? QStringList{"--literal-pathspecs", "add", "-A"}
+            : QStringList{"--literal-pathspecs", "reset", "-q", m_amendIndex->base};
+        const auto result = gitClient().runWithIndex(
+            m_workingDirectory, m_amendIndex->path, command + QStringList{"--", filePath.path()});
+        if (result.result() == ProcessResult::FinishedWithSuccess)
+            forceUpdateFileModel();
+        else
+            VcsOutputWindow::appendError(m_workingDirectory, result.cleanedStdErr());
+        return;
+    }
     const bool refresh = Git::Internal::performFileAction(m_workingDirectory, filePath, action);
     if (refresh)
         QTimer::singleShot(100, this, &GitSubmitEditor::forceUpdateFileModel);
@@ -300,13 +421,15 @@ void GitSubmitEditor::updateFileModel()
     using ResultType = Result<CommitData>;
     // TODO: Check if fetch works OK from separate thread, refactor otherwise
     const auto onSetup = [this](Async<ResultType> &task) {
-        task.setConcurrentCallData(&fetchCommitData,m_commitType,
-                                   m_workingDirectory);
+        task.setConcurrentCallData(&fetchCommitData, m_commitType, m_workingDirectory,
+                                   m_commitData, m_amendIndex);
     };
     const auto onDone = [this](const Async<ResultType> &task) {
-        const ResultType result = task.result();
+        ResultType result = task.result();
         GitSubmitEditorWidget *w = submitEditorWidget();
         if (result) {
+            if (m_amendIndex)
+                filterAmendUntrackedFiles(*result);
             setCommitData(*result);
             w->refreshLog(m_workingDirectory);
             w->setEnabled(true);
