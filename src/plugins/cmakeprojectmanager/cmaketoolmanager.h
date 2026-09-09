@@ -9,19 +9,15 @@
 
 #include <cmakelang/cmakedoc.h>
 
-#include <projectexplorer/devicesupport/idevice.h>
-#include <projectexplorer/kitaspect.h>
-
 #include <utils/filepath.h>
 #include <utils/id.h>
 
 #include <QObject>
 
-#include <memory>
 #include <optional>
-#include <vector>
 
 namespace ProjectExplorer {
+class IDevice;
 class Project;
 }
 
@@ -38,15 +34,6 @@ public:
 
     static CMakeToolManager *instance();
 
-    static QList<CMakeTool *> cmakeTools();
-
-    static bool registerCMakeTool(std::unique_ptr<CMakeTool> &&tool);
-    static void deregisterCMakeTool(const Utils::Id &id);
-    static std::vector<std::unique_ptr<CMakeTool>> autoDetectCMakeTools(
-        const Utils::FilePaths &searchPaths,
-        const Utils::FilePath &rootPath,
-        const ProjectExplorer::DetectionSource &source);
-
     static CMakeKeywords defaultProjectOrDefaultCMakeKeyWords();
 
     // Reads them before they are asked for, so that whoever asks does not
@@ -60,14 +47,10 @@ public:
     static std::optional<CMakeKeywords> keywordsIfRead();
 
     static CMakeTool *defaultCMakeTool();
-    static void setDefaultCMakeTool(const Utils::Id &id);
-    static CMakeTool *findByCommand(const Utils::FilePath &command);
-    static CMakeTool *findById(const Utils::Id &id);
     static CMakeTool *cmakeToolForPath(const Utils::FilePath &executable);
     static Utils::FilePath executableForId(const Utils::Id id);
 
-    static void notifyAboutUpdate(CMakeTool *);
-    static void restoreCMakeTools();
+    static void migrateLegacyTools();
 
     static void updateDocumentation();
 
@@ -83,23 +66,27 @@ public:
 
     static Utils::FilePath mappedFilePath(ProjectExplorer::Project *project, const Utils::FilePath &path);
 
-    void removeDetectedCMake(
-        const QString &detectionSource, const ProjectExplorer::LogCallback &logCallback);
-
 signals:
-    void cmakeAdded(const Utils::Id &id);
-    void cmakeRemoved(const Utils::Id &id);
-    void cmakeUpdated(const Utils::Id &id);
-    void cmakeToolsLoaded();
-    void defaultCMakeChanged();
     void keywordsRead();
-
-private:
-    static void saveCMakeTools();
-    static void ensureDefaultCMakeToolIsValid();
 };
 
-namespace Internal { void setupCMakeToolManager(QObject *guard); }
+namespace Internal {
+void setupCMakeToolManager(QObject *guard);
+// Returns the id of the default one, and the first local one in \a firstLocal.
+// Auto-detected local tools that are gone are skipped, all of \a fromInstaller count as such.
+Utils::Id readLegacyCMakeTools(const Utils::FilePath &settingsFile,
+                               Utils::FilePath *firstLocal = nullptr,
+                               bool fromInstaller = false);
+// Makes the default of the user file, else of the installer file, the CMake of the device.
+// Without a default, the first local tool does so if the device has no CMake yet.
+// Returns whether it did: not for a default that is not local, nor once migrated.
+// A \a retrying attempt leaves a CMake the device has got since.
+bool migrateLegacyDefault(const Utils::FilePath &installerFile,
+                          const Utils::FilePath &userFile,
+                          ProjectExplorer::IDevice &device,
+                          bool alreadyMigrated,
+                          bool retrying = false);
+} // namespace Internal
 
 } // namespace CMakeProjectManager
 

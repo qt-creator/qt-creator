@@ -1650,6 +1650,13 @@ FilePath IDevice::deviceToolPath(Id toolId) const
     return toolAspect->toolPath();
 }
 
+void IDevice::setDeviceToolPath(Id toolId, const FilePath &path)
+{
+    DeviceToolAspect *toolAspect = d->deviceToolAspects.value(toolId);
+    QTC_ASSERT(toolAspect, return);
+    toolAspect->setToolPath(path);
+}
+
 FilePath IDevice::deviceToolPath(Id toolId, const FilePath &deviceHint)
 {
     IDevice::ConstPtr dev = DeviceManager::deviceForPath(deviceHint);

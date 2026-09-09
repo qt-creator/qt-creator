@@ -39,6 +39,7 @@
 #include <utils/layoutbuilder.h>
 #include <utils/macroexpander.h>
 #include <utils/pathchooser.h>
+#include <utils/persistentsettings.h>
 #include <utils/qtcassert.h>
 #include <utils/variablechooser.h>
 
@@ -70,24 +71,6 @@ static FilePath deviceCMake(const IDevice::ConstPtr &device)
     return device ? device->deviceToolPath(Constants::CMAKE_TOOL_ID) : FilePath();
 }
 
-// The device's own detection searches the PATH, too.
-static bool isFoundOnPath(const CMakeTool &tool)
-{
-    const DetectionSource source = tool.detectionSource();
-    return source.isAutoDetected() && !source.isSdkProvided();
-}
-
-static FilePath cmakeForNewKit(const IDevice::ConstPtr &device)
-{
-    if (!device)
-        return {};
-    // A default registered by hand or by the installer is a choice, the device's is not.
-    const CMakeTool *def = CMakeToolManager::defaultCMakeTool();
-    if (def && !isFoundOnPath(*def) && def->filePath().isSameDevice(device->rootPath()))
-        return def->filePath();
-    return deviceCMake(device);
-}
-
 static bool isIos(const Kit *k)
 {
     const Id deviceType = RunDeviceTypeKitAspect::deviceTypeId(k);
@@ -104,7 +87,6 @@ public:
 
     // KitAspect interface
     Tasks validate(const Kit *k) const final;
-    void setup(Kit *k) final;
     void upgrade(Kit *k) final;
     void fix(Kit *k) final;
     ItemList toUserOutput(const Kit *k) const final;
@@ -113,9 +95,6 @@ public:
     void addToMacroExpander(Kit *k, Utils::MacroExpander *expander) const final;
 
     QSet<Utils::Id> availableFeatures(const Kit *k) const final;
-
-    std::optional<QtTaskTree::ExecutableItem> removeAutoDetected(
-        const QString &detectionSource, const LogCallback &logCallback) const override;
 
     Utils::Result<QtTaskTree::ExecutableItem> createAspectFromJson(
         const DetectionSource &detectionSource,
@@ -278,7 +257,7 @@ FilePath CMakeKitAspect::cmakeExecutable(const Kit *k)
 
 FilePath CMakeKitAspect::cmakeExecutableForNewKit(const IDevice::ConstPtr &buildDevice)
 {
-    return cmakeForNewKit(buildDevice);
+    return deviceCMake(buildDevice);
 }
 
 CMakeKeywords CMakeKitAspect::cmakeKeywords(const Kit *k)
@@ -311,17 +290,6 @@ Tasks CMakeKitAspectFactory::validate(const Kit *k) const
     return result;
 }
 
-void CMakeKitAspectFactory::setup(Kit *k)
-{
-    QTC_ASSERT(k, return);
-
-    if (k->hasValue(Constants::TOOL_ID))
-        return;
-    const IDevice::ConstPtr device = BuildDeviceKitAspect::device(k);
-    if (const FilePath cmake = cmakeForNewKit(device); cmake != deviceCMake(device))
-        CMakeKitAspect::setCMakeExecutable(k, cmake);
-}
-
 void CMakeKitAspectFactory::upgrade(Kit *k)
 {
     QTC_ASSERT(k, return);
@@ -330,20 +298,15 @@ void CMakeKitAspectFactory::upgrade(Kit *k)
     if (!value.isValid() || FilePath::fromSettings(value).isAbsolutePath())
         return; // Already a path.
 
-    if (const CMakeTool *tool = CMakeToolManager::findById(Id::fromSetting(value))) {
-        const IDevice::ConstPtr device = BuildDeviceKitAspect::device(k);
-        const FilePath path = tool->filePath();
-        // Kits got the default when they were set up, which says nothing about a choice.
-        const bool isPathDefault = tool == CMakeToolManager::defaultCMakeTool()
-                                   && isFoundOnPath(*tool);
-        if (device && (!path.isSameDevice(device->rootPath()) || isPathDefault
-                       || path == device->deviceToolPath(Constants::CMAKE_TOOL_ID))) {
-            k->removeKey(Constants::TOOL_ID); // Follow the build device.
-        } else {
-            k->setValue(Constants::TOOL_ID, path.toSettings());
-        }
-    } else {
+    const FilePath path = CMakeToolManager::executableForId(Id::fromSetting(value));
+    const IDevice::ConstPtr device = BuildDeviceKitAspect::device(k);
+    if (path.isEmpty()) {
         k->removeKey(Constants::TOOL_ID); // An id whose tool is gone.
+    } else if (device && (!path.isSameDevice(device->rootPath())
+                          || path == device->deviceToolPath(Constants::CMAKE_TOOL_ID))) {
+        k->removeKey(Constants::TOOL_ID); // Follow the build device.
+    } else {
+        k->setValue(Constants::TOOL_ID, path.toSettings());
     }
 }
 
@@ -399,16 +362,6 @@ QSet<Id> CMakeKitAspectFactory::availableFeatures(const Kit *k) const
         features.insert("MCU");
 
     return features;
-}
-
-std::optional<QtTaskTree::ExecutableItem> CMakeKitAspectFactory::removeAutoDetected(
-    const QString &detectionSource, const LogCallback &logCallback) const
-{
-    using namespace QtTaskTree;
-
-    return QSyncTask([detectionSource, logCallback]() {
-        CMakeToolManager::instance()->removeDetectedCMake(detectionSource, logCallback);
-    });
 }
 
 Utils::Result<QtTaskTree::ExecutableItem> CMakeKitAspectFactory::createAspectFromJson(
@@ -1564,6 +1517,37 @@ class CMakeKitAspectTest final : public QObject
         return device;
     }
 
+    // As listed in the cmaketools.xml of Qt Creator 20 and before.
+    static bool writeLegacyTools(const FilePath &file,
+                                 const Id id,
+                                 const FilePath &executable,
+                                 bool withDefault = true,
+                                 bool autoDetected = false)
+    {
+        Store tool;
+        tool.insert("Id", id.toSetting());
+        if (autoDetected)
+            tool.insert("AutoDetected", true);
+        tool.insert("Binary", executable.toSettings());
+        Store data;
+        data.insert("CMakeTools.0", variantFromStore(tool));
+        data.insert("CMakeTools.Count", 1);
+        if (withDefault)
+            data.insert("CMakeTools.Default", id.toSetting());
+        const Result<> saved = PersistentSettingsWriter(file, "QtCreatorCMakeTools").save(data);
+        QTC_ASSERT(saved, return false);
+        return true;
+    }
+
+    static bool addLegacyTool(const Id id, const FilePath &executable)
+    {
+        QTemporaryDir dir;
+        QTC_ASSERT(dir.isValid(), return false);
+        const FilePath file = FilePath::fromString(dir.path()).pathAppended("cmaketools.xml");
+        return writeLegacyTools(file, id, executable) && readLegacyCMakeTools(file) == id
+               && CMakeToolManager::executableForId(id) == executable;
+    }
+
 private slots:
     void testUpgrade_data()
     {
@@ -1602,15 +1586,12 @@ private slots:
         QTest::addColumn<bool>("withDevice");
         QTest::addColumn<bool>("onDevice"); // Whether the registered tool is on the device.
         QTest::addColumn<QString>("deviceTool");
-        QTest::addColumn<bool>("pathDefault"); // Whether it is the default, found on the PATH.
         QTest::addColumn<bool>("kept");
 
-        QTest::newRow("no device") << false << false << "" << false << true;
-        QTest::newRow("other tool on device") << true << true << "/usr/bin/cmake" << false << true;
-        QTest::newRow("device tool") << true << true << "/opt/cmake/bin/cmake" << false << false;
-        QTest::newRow("host tool, remote device")
-            << true << false << "/usr/bin/cmake" << false << false;
-        QTest::newRow("default from PATH") << true << true << "/usr/bin/cmake" << true << false;
+        QTest::newRow("no device") << false << false << "" << true;
+        QTest::newRow("other tool on device") << true << true << "/usr/bin/cmake" << true;
+        QTest::newRow("device tool") << true << true << "/opt/cmake/bin/cmake" << false;
+        QTest::newRow("host tool, remote device") << true << false << "/usr/bin/cmake" << false;
     }
 
     void testUpgradeRegisteredId()
@@ -1618,7 +1599,6 @@ private slots:
         QFETCH(bool, withDevice);
         QFETCH(bool, onDevice);
         QFETCH(QString, deviceTool);
-        QFETCH(bool, pathDefault);
         QFETCH(bool, kept);
 
         IDevice::Ptr device;
@@ -1635,20 +1615,8 @@ private slots:
         const QString path = "/opt/cmake/bin/cmake";
         const FilePath executable = onDevice ? device->rootPath().withNewPath(path)
                                              : FilePath::fromString(path);
-        const CMakeTool *oldDefault = CMakeToolManager::defaultCMakeTool();
-        const Id oldDefaultId = oldDefault ? oldDefault->id() : Id();
-        auto tool = std::make_unique<CMakeTool>(pathDefault ? DetectionSource::FromSystem
-                                                            : DetectionSource::Manual,
-                                                CMakeTool::createId());
-        tool->setFilePath(executable);
-        const Id id = tool->id();
-        QVERIFY(CMakeToolManager::registerCMakeTool(std::move(tool)));
-        if (pathDefault)
-            CMakeToolManager::setDefaultCMakeTool(id);
-        const auto cleanup = qScopeGuard([id, oldDefaultId] {
-            CMakeToolManager::deregisterCMakeTool(id);
-            CMakeToolManager::setDefaultCMakeTool(oldDefaultId);
-        });
+        const Id id = CMakeTool::createId();
+        QVERIFY(addLegacyTool(id, executable));
 
         Kit k;
         if (device)
@@ -1657,6 +1625,205 @@ private slots:
         cmakeKitAspectFactory().upgrade(&k);
         QCOMPARE(FilePath::fromSettings(k.value(Constants::TOOL_ID)),
                  kept ? executable : FilePath());
+    }
+
+    void testUpgradeVanishedTool_data()
+    {
+        QTest::addColumn<bool>("autoDetected");
+        QTest::addColumn<bool>("kept");
+
+        QTest::newRow("auto-detected follows the device") << true << false;
+        QTest::newRow("manual stays") << false << true;
+    }
+
+    void testUpgradeVanishedTool()
+    {
+        QFETCH(bool, autoDetected);
+        QFETCH(bool, kept);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath executable = root / "gone/bin/cmake";
+        const Id id = CMakeTool::createId();
+        const FilePath file = root / "user.xml";
+        QVERIFY(writeLegacyTools(file, id, executable, true, autoDetected));
+        QCOMPARE(readLegacyCMakeTools(file), id);
+
+        Kit k;
+        k.setValue(Constants::TOOL_ID, id.toSetting());
+        cmakeKitAspectFactory().upgrade(&k);
+        QCOMPARE(FilePath::fromSettings(k.value(Constants::TOOL_ID)),
+                 kept ? executable : FilePath());
+    }
+
+    void testMigrateLegacyRetry()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath userFile = root / "user.xml";
+        const FilePath tool = root / "user/bin/cmake";
+        QVERIFY(writeLegacyTools(userFile, CMakeTool::createId(), tool));
+
+        const FilePath own = FilePath::fromString("/usr/bin/cmake");
+        const IDevice::Ptr device = addTestDevice({});
+        QVERIFY(device);
+        const Id deviceId = device->id();
+        const auto removeDevice = qScopeGuard([deviceId] {
+            DeviceManager::removeDevice(deviceId);
+        });
+
+        // The first attempt finds the default gone, and the device gets a CMake later.
+        QVERIFY(!Internal::migrateLegacyDefault({}, userFile, *device, false, false));
+        device->setDeviceToolPath(Constants::CMAKE_TOOL_ID,
+                                  device->rootPath().withNewPath(own.path()));
+        QVERIFY(makeExecutable(tool).isFile());
+        QVERIFY(!Internal::migrateLegacyDefault({}, userFile, *device, false, true));
+        QCOMPARE(device->deviceToolPath(Constants::CMAKE_TOOL_ID),
+                 device->rootPath().withNewPath(own.path()));
+    }
+
+    static FilePath makeExecutable(const FilePath &executable)
+    {
+        QTC_ASSERT(executable.parentDir().createDir(), return {});
+        QTC_ASSERT(executable.writeFileContents("").has_value(), return {});
+        QTC_ASSERT(executable.setPermissions(
+                       QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner),
+                   return {});
+        return executable;
+    }
+
+    void testMigrateLegacyDefault_data()
+    {
+        // A tool is named "installer" or "user" and is created as an executable in a temporary
+        // directory, or is "missing" and not created. "own" is what the device had already.
+        QTest::addColumn<QString>("installerDefault");
+        QTest::addColumn<QString>("userDefault");
+        QTest::addColumn<bool>("alreadyMigrated");
+        QTest::addColumn<bool>("withDefault"); // Whether the files have a CMakeTools.Default.
+        QTest::addColumn<bool>("deviceHasTool");
+        QTest::addColumn<bool>("applied");
+        QTest::addColumn<QString>("expected");
+
+        const QString none;
+        QTest::newRow("installer only")
+            << "installer" << none << false << true << false << true << "installer";
+        QTest::newRow("user wins")
+            << "installer" << "user" << false << true << false << true << "user";
+        QTest::newRow("no default") << none << none << false << true << false << false << none;
+        QTest::newRow("not local")
+            << none << "ssh://host/usr/bin/cmake" << false << true << false << false << none;
+        QTest::newRow("already migrated")
+            << "installer" << "user" << true << true << false << false << none;
+        // As sdktool writes the installer file.
+        QTest::newRow("installer without default")
+            << "installer" << none << false << false << false << true << "installer";
+        QTest::newRow("installer without default, device has one")
+            << "installer" << none << false << false << true << false << "own";
+        QTest::newRow("explicit default replaces the one of the device")
+            << "installer" << none << false << true << true << true << "installer";
+        QTest::newRow("default is gone, device keeps its own")
+            << "missing" << none << false << true << true << false << "own";
+        QTest::newRow("default is gone, device has none")
+            << "missing" << none << false << true << false << false << none;
+    }
+
+    void testMigrateLegacyDefault()
+    {
+        QFETCH(QString, installerDefault);
+        QFETCH(QString, userDefault);
+        QFETCH(bool, alreadyMigrated);
+        QFETCH(bool, withDefault);
+        QFETCH(bool, deviceHasTool);
+        QFETCH(bool, applied);
+        QFETCH(QString, expected);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const auto toolPath = [&root](const QString &name) {
+            return name.contains('/') ? FilePath::fromUserInput(name) : root / name / "bin/cmake";
+        };
+        const auto write = [&](const FilePath &file, const QString &name) {
+            const FilePath tool = toolPath(name);
+            if (name != "missing" && tool.isLocal())
+                QVERIFY(makeExecutable(tool).isFile());
+            QVERIFY(writeLegacyTools(file, CMakeTool::createId(), tool, withDefault));
+        };
+        const FilePath installerFile = root / "installer.xml";
+        const FilePath userFile = root / "user.xml";
+        if (!installerDefault.isEmpty())
+            write(installerFile, installerDefault);
+        if (!userDefault.isEmpty())
+            write(userFile, userDefault);
+
+        const FilePath own = FilePath::fromString("/usr/bin/cmake");
+        const IDevice::Ptr device = addTestDevice(deviceHasTool ? own.path() : QString());
+        QVERIFY(device);
+        const Id deviceId = device->id();
+        const auto removeDevice = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
+
+        QCOMPARE(Internal::migrateLegacyDefault(installerFile, userFile, *device, alreadyMigrated),
+                 applied);
+        const FilePath expectedPath = expected == "own" ? own : toolPath(expected);
+        QCOMPARE(device->deviceToolPath(Constants::CMAKE_TOOL_ID),
+                 expected.isEmpty() ? FilePath()
+                                    : device->rootPath().withNewPath(expectedPath.path()));
+    }
+
+    void testMigrateLegacyBundle()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath bundle = root / "CMake.app";
+        const FilePath binary = bundle / "Contents/bin/cmake";
+        QVERIFY(makeExecutable(binary).isFile());
+        const FilePath userFile = root / "user.xml";
+        const Id id = CMakeTool::createId();
+        QVERIFY(writeLegacyTools(userFile, id, bundle));
+
+        const IDevice::Ptr device = addTestDevice({});
+        QVERIFY(device);
+        const Id deviceId = device->id();
+        const auto removeDevice = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
+
+        QVERIFY(Internal::migrateLegacyDefault({}, userFile, *device, false));
+        QCOMPARE(CMakeToolManager::executableForId(id), binary);
+        QCOMPARE(device->deviceToolPath(Constants::CMAKE_TOOL_ID),
+                 device->rootPath().withNewPath(binary.path()));
+
+        // A kit that used the bundle follows the device.
+        Kit k;
+        BuildDeviceKitAspect::setDeviceId(&k, deviceId);
+        k.setValue(Constants::TOOL_ID, id.toSetting());
+        cmakeKitAspectFactory().upgrade(&k);
+        QVERIFY(!k.hasValue(Constants::TOOL_ID));
+    }
+
+    void testInstallerWinsForSameId()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath installerFile = root / "installer.xml";
+        const FilePath userFile = root / "user.xml";
+        const Id id = CMakeTool::createId();
+        const FilePath installerTool = makeExecutable(root / "installer/bin/cmake");
+        QVERIFY(installerTool.isFile());
+        QVERIFY(writeLegacyTools(installerFile, id, installerTool));
+        QVERIFY(writeLegacyTools(userFile, id, makeExecutable(root / "user/bin/cmake")));
+
+        const IDevice::Ptr device = addTestDevice({});
+        QVERIFY(device);
+        const Id deviceId = device->id();
+        const auto removeDevice = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
+
+        Internal::migrateLegacyDefault(installerFile, userFile, *device, false);
+        QCOMPARE(CMakeToolManager::executableForId(id), installerTool);
+        QCOMPARE(device->deviceToolPath(Constants::CMAKE_TOOL_ID),
+                 device->rootPath().withNewPath(installerTool.path()));
     }
 
     void testUpgradePathLikeId()
@@ -1670,12 +1837,7 @@ private slots:
 
         // Tools registered before the kit stored paths could have the path as their id.
         const FilePath executable = FilePath::fromString("/opt/cmake/bin/cmake");
-        auto tool = std::make_unique<CMakeTool>(DetectionSource::Manual,
-                                                Id::fromString(executable.toUserOutput()));
-        tool->setFilePath(executable);
-        const Id id = tool->id();
-        QVERIFY(CMakeToolManager::registerCMakeTool(std::move(tool)));
-        const auto cleanup = qScopeGuard([id] { CMakeToolManager::deregisterCMakeTool(id); });
+        QVERIFY(addLegacyTool(Id::fromString(executable.toUserOutput()), executable));
 
         Kit k;
         BuildDeviceKitAspect::setDeviceId(&k, deviceId);
@@ -1715,17 +1877,6 @@ private slots:
         const CMakeTool *pinned = CMakeToolManager::cmakeToolForPath(script);
         QVERIFY(pinned);
         QCOMPARE(pinned->cmakeExecutable(), script.canonicalPath());
-        QVERIFY(QFile::remove(link.path()));
-        QVERIFY(QFile::link(script.path(), link.path()));
-
-        // A tool registered later wins over the ad-hoc one.
-        auto tool = std::make_unique<CMakeTool>(DetectionSource::Manual, CMakeTool::createId());
-        tool->setFilePath(script);
-        CMakeTool *registered = tool.get();
-        const Id id = tool->id();
-        QVERIFY(CMakeToolManager::registerCMakeTool(std::move(tool)));
-        const auto cleanup = qScopeGuard([id] { CMakeToolManager::deregisterCMakeTool(id); });
-        QCOMPARE(CMakeToolManager::cmakeToolForPath(link), registered);
     }
 
     void testToolForPathLifetime()
@@ -1746,12 +1897,9 @@ private slots:
 
         // Kept when the lookup cache is cleared, a caller may still hold the
         // pointer.
-        auto unrelated = std::make_unique<CMakeTool>(DetectionSource::Manual,
-                                                     CMakeTool::createId());
-        unrelated->setFilePath(FilePath::fromString("/opt/unrelated/bin/cmake"));
-        const Id unrelatedId = unrelated->id();
-        QVERIFY(CMakeToolManager::registerCMakeTool(std::move(unrelated)));
-        CMakeToolManager::deregisterCMakeTool(unrelatedId);
+        const IDevice::Ptr unrelated = addTestDevice("");
+        QVERIFY(unrelated);
+        DeviceManager::removeDevice(unrelated->id());
         tool = CMakeToolManager::cmakeToolForPath(link);
         QVERIFY(tool);
         QCOMPARE(tool->id(), id);
@@ -1761,57 +1909,27 @@ private slots:
     {
         QTest::addColumn<QString>("value");
         QTest::addColumn<QString>("deviceTool");
-        QTest::addColumn<QString>("defaultTool"); // "local:" prefix for one on the desktop.
         QTest::addColumn<QString>("expected"); // On the build device, empty for none.
 
-        QTest::newRow("empty, no device tool") << "" << "" << "" << "";
-        QTest::newRow("empty, device tool") << "" << "/opt/cmake/bin/cmake" << ""
+        QTest::newRow("empty, no device tool") << "" << "" << "";
+        QTest::newRow("empty, device tool") << "" << "/opt/cmake/bin/cmake"
                                             << "/opt/cmake/bin/cmake";
-        QTest::newRow("empty, default tool") << "" << "" << "/usr/local/bin/cmake" << "";
-        QTest::newRow("empty, device tool over default")
-            << "" << "/opt/cmake/bin/cmake" << "/usr/local/bin/cmake" << "/opt/cmake/bin/cmake";
-        QTest::newRow("empty, default on other device")
-            << "" << "" << "local:/usr/local/bin/cmake" << "";
-        QTest::newRow("local value") << "/usr/bin/cmake" << "/opt/cmake/bin/cmake" << ""
+        QTest::newRow("local value") << "/usr/bin/cmake" << "/opt/cmake/bin/cmake"
                                      << "/opt/cmake/bin/cmake";
         QTest::newRow("other device") << "docker://4711/usr/bin/cmake" << "/opt/cmake/bin/cmake"
-                                      << "" << "/opt/cmake/bin/cmake";
+                                      << "/opt/cmake/bin/cmake";
     }
 
     void testEffectiveExecutable()
     {
         QFETCH(QString, value);
         QFETCH(QString, deviceTool);
-        QFETCH(QString, defaultTool);
         QFETCH(QString, expected);
 
         const IDevice::Ptr device = addTestDevice(deviceTool);
         QVERIFY(device);
         const Id deviceId = device->id();
         const auto cleanup = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
-
-        const CMakeTool *oldDefault = CMakeToolManager::defaultCMakeTool();
-        const Id oldDefaultId = oldDefault ? oldDefault->id() : Id();
-        Id defaultId;
-        if (!defaultTool.isEmpty()) {
-            const FilePath path = defaultTool.startsWith("local:")
-                                      ? FilePath::fromString(defaultTool.mid(6))
-                                      : device->rootPath().withNewPath(defaultTool);
-            auto tool = std::make_unique<CMakeTool>(DetectionSource::Manual,
-                                                    CMakeTool::createId());
-            tool->setFilePath(path);
-            const CMakeTool *registered = tool.get();
-            defaultId = tool->id();
-            QVERIFY(CMakeToolManager::registerCMakeTool(std::move(tool)));
-            CMakeToolManager::setDefaultCMakeTool(defaultId);
-            QCOMPARE(CMakeToolManager::defaultCMakeTool(), registered);
-        }
-        const auto restoreDefault = qScopeGuard([defaultId, oldDefaultId] {
-            if (!defaultId.isValid())
-                return;
-            CMakeToolManager::deregisterCMakeTool(defaultId);
-            CMakeToolManager::setDefaultCMakeTool(oldDefaultId);
-        });
 
         Kit k;
         BuildDeviceKitAspect::setDeviceId(&k, deviceId);
@@ -1846,63 +1964,6 @@ private slots:
         QCOMPARE(effectiveCMakeExecutable(&k), device->rootPath().withNewPath("/usr/bin/cmake"));
     }
 
-    void testSetup_data()
-    {
-        QTest::addColumn<QString>("deviceTool");
-        QTest::addColumn<QString>("defaultTool"); // "local:" prefix for one on the desktop.
-        QTest::addColumn<bool>("pathDefault"); // Whether the default was found on the PATH.
-        QTest::addColumn<QString>("expected"); // On the build device, empty for no value.
-
-        QTest::newRow("registered default over device tool")
-            << "/opt/cmake/bin/cmake" << "/usr/local/bin/cmake" << false << "/usr/local/bin/cmake";
-        QTest::newRow("device tool over default from PATH")
-            << "/opt/cmake/bin/cmake" << "/usr/local/bin/cmake" << true << "";
-        QTest::newRow("registered default is device tool")
-            << "/opt/cmake/bin/cmake" << "/opt/cmake/bin/cmake" << false << "";
-        QTest::newRow("device tool over default on other device")
-            << "/opt/cmake/bin/cmake" << "local:/usr/local/bin/cmake" << false << "";
-        QTest::newRow("registered default") << "" << "/usr/local/bin/cmake" << false
-                                            << "/usr/local/bin/cmake";
-        QTest::newRow("default from PATH") << "" << "/usr/local/bin/cmake" << true << "";
-        QTest::newRow("default on other device") << "" << "local:/usr/local/bin/cmake" << false
-                                                 << "";
-    }
-
-    void testSetup()
-    {
-        QFETCH(QString, deviceTool);
-        QFETCH(QString, defaultTool);
-        QFETCH(bool, pathDefault);
-        QFETCH(QString, expected);
-
-        const IDevice::Ptr device = addTestDevice(deviceTool);
-        QVERIFY(device);
-        const Id deviceId = device->id();
-        const auto cleanup = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
-
-        const CMakeTool *oldDefault = CMakeToolManager::defaultCMakeTool();
-        const Id oldDefaultId = oldDefault ? oldDefault->id() : Id();
-        const FilePath path = defaultTool.startsWith("local:")
-                                  ? FilePath::fromString(defaultTool.mid(6))
-                                  : device->rootPath().withNewPath(defaultTool);
-        auto tool = std::make_unique<CMakeTool>(pathDefault ? DetectionSource::FromSystem
-                                                            : DetectionSource::Manual,
-                                                CMakeTool::createId());
-        tool->setFilePath(path);
-        const Id defaultId = tool->id();
-        QVERIFY(CMakeToolManager::registerCMakeTool(std::move(tool)));
-        CMakeToolManager::setDefaultCMakeTool(defaultId);
-        const auto restoreDefault = qScopeGuard([defaultId, oldDefaultId] {
-            CMakeToolManager::deregisterCMakeTool(defaultId);
-            CMakeToolManager::setDefaultCMakeTool(oldDefaultId);
-        });
-
-        Kit k;
-        BuildDeviceKitAspect::setDeviceId(&k, deviceId);
-        cmakeKitAspectFactory().setup(&k);
-        QCOMPARE(FilePath::fromSettings(k.value(Constants::TOOL_ID)),
-                 expected.isEmpty() ? FilePath() : device->rootPath().withNewPath(expected));
-    }
 };
 
 QObject *Internal::createCMakeKitAspectTest()

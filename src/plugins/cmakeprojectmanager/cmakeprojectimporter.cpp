@@ -2151,9 +2151,7 @@ void CMakeProjectImporter::applyDirectoryDataToKit(const DirectoryData &data, Pr
 
     QtSupport::QtKitAspect::setQtVersion(k, data.qt.qt);
 
-    FilePath cmake = data.cmakeBinary;
-    if (const CMakeTool *tool = CMakeToolManager::findByCommand(cmake))
-        cmake = tool->filePath(); // Keep the symlink the user registered.
+    const FilePath cmake = data.cmakeBinary;
     CMakeKitAspect::setCMakeExecutable(k, cmake);
 
     CMakeConfigurationKitAspect::setConfiguration(
@@ -3470,14 +3468,9 @@ void CMakeProjectImporterTest::testImportedCMakePath()
     aspect->setToolPath(script);
     QCOMPARE(importedValue(link), FilePath());
 
-    // A registered tool keeps the path it was registered with.
+    // Another one is kept.
     aspect->setToolPath(other);
-    auto tool = std::make_unique<CMakeTool>(DetectionSource::Manual, CMakeTool::createId());
-    tool->setFilePath(link);
-    const Id id = tool->id();
-    QVERIFY(CMakeToolManager::registerCMakeTool(std::move(tool)));
-    const auto deregister = qScopeGuard([id] { CMakeToolManager::deregisterCMakeTool(id); });
-    QCOMPARE(importedValue(script), link);
+    QCOMPARE(importedValue(link), link);
 }
 
 QObject *createCMakeProjectImporterTest()

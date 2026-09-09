@@ -43,7 +43,6 @@ inline constexpr char M_CONTEXT[] = "CMakeEditor.ContextMenu";
 
 namespace Settings {
 inline constexpr char GENERAL_ID[] = "CMakeSpecificSettings";
-inline constexpr char TOOLS_ID[] = "K.CMake.Tools";
 inline constexpr char FORMATTER_ID[] = "K.CMake.Formatter";
 inline constexpr char CODE_STYLE_ID[] = "K.CMake.Formatter.CodeStyle";
 inline constexpr char CATEGORY[] = "K.CMake";

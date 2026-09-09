@@ -4,7 +4,6 @@
 #include "cmaketool.h"
 
 #include "cmakeprojectmanagertr.h"
-#include "cmaketoolmanager.h"
 
 #include <cmakelang/cmakedoc.h>
 
@@ -155,8 +154,6 @@ void CMakeTool::setFilePath(const FilePath &executable)
     m_executable = executable;
     if (m_qchFilePath.isEmpty())
         m_qchFilePath = searchQchFile(m_executable);
-
-    CMakeToolManager::notifyAboutUpdate(this);
 }
 
 FilePath CMakeTool::filePath() const
@@ -426,7 +423,6 @@ QString CMakeTool::displayName() const
 void CMakeTool::setDisplayName(const QString &displayName)
 {
     m_displayName = displayName;
-    CMakeToolManager::notifyAboutUpdate(this);
 }
 
 FilePath CMakeTool::searchQchFile(const FilePath &executable)

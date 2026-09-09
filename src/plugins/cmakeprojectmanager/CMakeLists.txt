@@ -36,11 +36,9 @@ add_qtc_plugin(CMakeProjectManager
     cmakequickfixes.cpp cmakequickfixes.h
     cmakesemantichighlighter.cpp cmakesemantichighlighter.h
     mcptools.cpp mcptools.h
-    cmakesettingspage.cpp cmakesettingspage.h
     cmakespecificsettings.cpp cmakespecificsettings.h
     cmaketool.cpp cmaketool.h
     cmaketoolmanager.cpp cmaketoolmanager.h
-    cmaketoolsettingsaccessor.cpp cmaketoolsettingsaccessor.h
     cmakeusages.cpp cmakeusages.h
     cmakeutils.cpp cmakeutils.h
     conditionalsources.cpp conditionalsources.h

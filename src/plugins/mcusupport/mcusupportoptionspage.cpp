@@ -11,8 +11,6 @@
 #include "mcutarget.h"
 #include "settingshandler.h"
 
-#include <cmakeprojectmanager/cmaketoolmanager.h>
-
 #include <coreplugin/icore.h>
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/kitmanager.h>
@@ -179,10 +177,6 @@ McuSupportOptionsWidget::McuSupportOptionsWidget(McuSupportOptions &options,
             &McuSupportOptionsWidget::updateStatus);
     connect(ProjectExplorer::DeviceManager::instance(),
             &ProjectExplorer::DeviceManager::deviceUpdated,
-            this,
-            &McuSupportOptionsWidget::updateStatus);
-    connect(CMakeProjectManager::CMakeToolManager::instance(),
-            &CMakeProjectManager::CMakeToolManager::defaultCMakeChanged,
             this,
             &McuSupportOptionsWidget::updateStatus);
 

@@ -5,10 +5,8 @@
 
 #include "cmakekitaspect.h"
 #include "cmakeprojectmanagertr.h"
+#include "cmakeprojectconstants.h"
 #include "cmakespecificsettings.h"
-#include "cmaketoolsettingsaccessor.h"
-
-#include <extensionsystem/pluginmanager.h>
 
 #include <coreplugin/helpmanager.h>
 #include <coreplugin/icore.h>
@@ -16,7 +14,6 @@
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
-#include <projectexplorer/kitaspect.h>
 #include <projectexplorer/projectmanager.h>
 #include <projectexplorer/projecttree.h>
 #include <projectexplorer/target.h>
@@ -27,8 +24,9 @@
 #include <rstlang/rstdocument.h>
 #include <rstlang/rstmarkdown.h>
 
+#include <utils/algorithm.h>
 #include <utils/environment.h>
-#include <utils/pointeralgorithm.h>
+#include <utils/persistentsettings.h>
 #include <utils/qtcassert.h>
 
 #include <nanotrace/nanotrace.h>
@@ -38,7 +36,6 @@
 #include <QDateTime>
 #include <QMutex>
 #include <QStandardPaths>
-#include <QThread>
 
 #include <unordered_map>
 
@@ -94,11 +91,9 @@ static Q_LOGGING_CATEGORY(cmakeToolManagerLog, "qtc.cmake.toolmanager", QtWarnin
 class CMakeToolManagerPrivate
 {
 public:
-    Id m_defaultCMake;
-    std::vector<std::unique_ptr<CMakeTool>> m_cmakeTools;
     std::unordered_map<FilePath, std::unique_ptr<CMakeTool>> m_toolsForPath;
     std::unordered_map<FilePath, CMakeTool *> m_lookupCache;
-    Internal::CMakeToolSettingsAccessor m_accessor;
+    QHash<Id, FilePath> m_legacyExecutables;
     FilePath m_junctionsDir;
     int m_junctionsHashLength = 32;
 
@@ -108,112 +103,24 @@ public:
 static CMakeToolManagerPrivate *d = nullptr;
 static CMakeToolManager *m_instance = nullptr;
 
-CMakeToolManager::CMakeToolManager()
-{
-    qRegisterMetaType<QString *>();
-
-    d = new CMakeToolManagerPrivate;
-    connect(ICore::instance(), &ICore::saveSettingsRequested,
-            this, &CMakeToolManager::saveCMakeTools);
-    const auto deviceChanged = [] { d->m_lookupCache.clear(); };
-    connect(DeviceManager::instance(), &DeviceManager::deviceUpdated, this, deviceChanged);
-    connect(DeviceManager::instance(), &DeviceManager::deviceRemoved, this, deviceChanged);
-
-    setObjectName("CMakeToolManager");
-    ExtensionSystem::PluginManager::addObject(this);
-}
-
-CMakeToolManager::~CMakeToolManager()
-{
-    ExtensionSystem::PluginManager::removeObject(this);
-    delete d;
-}
-
 CMakeToolManager *CMakeToolManager::instance()
 {
     return m_instance;
 }
 
-QList<CMakeTool *> CMakeToolManager::cmakeTools()
+CMakeToolManager::CMakeToolManager()
 {
-    return Utils::toRawPointer<QList>(d->m_cmakeTools);
+    qRegisterMetaType<QString *>();
+
+    d = new CMakeToolManagerPrivate;
+    const auto deviceChanged = [] { d->m_lookupCache.clear(); };
+    connect(DeviceManager::instance(), &DeviceManager::deviceUpdated, this, deviceChanged);
+    connect(DeviceManager::instance(), &DeviceManager::deviceRemoved, this, deviceChanged);
 }
 
-bool CMakeToolManager::registerCMakeTool(std::unique_ptr<CMakeTool> &&tool)
+CMakeToolManager::~CMakeToolManager()
 {
-    if (!tool || Utils::contains(d->m_cmakeTools, tool.get()))
-        return true;
-
-    const Utils::Id toolId = tool->id();
-    QTC_ASSERT(toolId.isValid(),return false);
-
-    //make sure the same id was not used before
-    QTC_ASSERT(!Utils::contains(d->m_cmakeTools, [toolId](const std::unique_ptr<CMakeTool> &known) {
-        return toolId == known->id();
-    }), return false);
-
-    d->m_cmakeTools.emplace_back(std::move(tool));
-    d->m_lookupCache.clear();
-
-    emit m_instance->cmakeAdded(toolId);
-
-    ensureDefaultCMakeToolIsValid();
-
-    updateDocumentation();
-
-    return true;
-}
-
-void CMakeToolManager::deregisterCMakeTool(const Id &id)
-{
-    auto toRemove = Utils::take(d->m_cmakeTools, Utils::equal(&CMakeTool::id, id));
-    if (toRemove.has_value()) {
-        d->m_lookupCache.clear();
-        ensureDefaultCMakeToolIsValid();
-
-        updateDocumentation();
-
-        emit m_instance->cmakeRemoved(id);
-    }
-}
-
-std::vector<std::unique_ptr<CMakeTool>> CMakeToolManager::autoDetectCMakeTools(
-    const FilePaths &searchPaths,
-    const FilePath &rootPath,
-    const DetectionSource &source)
-{
-    QStringList extraDirs;
-
-    if (rootPath.osType() == OsTypeWindows) {
-        for (const auto &envVar : QStringList{"ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"}) {
-            if (qtcEnvironmentVariableIsSet(envVar)) {
-                const QString progFiles = qtcEnvironmentVariable(envVar);
-                extraDirs.append(progFiles + "/CMake");
-                extraDirs.append(progFiles + "/CMake/bin");
-            }
-        }
-    } else if (rootPath.osType() == OsTypeMac) {
-        extraDirs.append("/Applications/CMake.app/Contents/bin");
-        extraDirs.append("/usr/local/bin");    // homebrew intel
-        extraDirs.append("/opt/homebrew/bin"); // homebrew arm
-        extraDirs.append("/opt/local/bin");    // macports
-    }
-
-    const FilePaths suspects = rootPath.withNewMappedPath(FilePath("cmake"))
-                                   .searchAllInDirectories(
-                                       searchPaths + FilePaths::resolvePaths(rootPath, extraDirs))
-                                   .uniqueExecutables();
-
-    std::vector<std::unique_ptr<CMakeTool>> found;
-    for (const FilePath &command : std::as_const(suspects)) {
-        auto item = std::make_unique<CMakeTool>(source, CMakeTool::createId());
-        item->setFilePath(command);
-        item->setDisplayName(Tr::tr("System CMake at %1").arg(command.toUserOutput()));
-
-        found.emplace_back(std::move(item));
-    }
-
-    return found;
+    delete d;
 }
 
 CMakeKeywords CMakeToolManager::defaultProjectOrDefaultCMakeKeyWords()
@@ -261,30 +168,10 @@ std::optional<CMakeKeywords> CMakeToolManager::keywordsIfRead()
 
 CMakeTool *CMakeToolManager::defaultCMakeTool()
 {
-    return findById(d->m_defaultCMake);
-}
-
-void CMakeToolManager::setDefaultCMakeTool(const Id &id)
-{
-    if (d->m_defaultCMake != id && findById(id)) {
-        d->m_defaultCMake = id;
-        emit m_instance->defaultCMakeChanged();
-        return;
-    }
-
-    ensureDefaultCMakeToolIsValid();
-}
-
-CMakeTool *CMakeToolManager::findByCommand(const FilePath &command)
-{
-    return Utils::findOrDefault(
-        d->m_cmakeTools,
-        Utils::equal(&CMakeTool::cmakeExecutable, CMakeTool::cmakeExecutable(command)));
-}
-
-CMakeTool *CMakeToolManager::findById(const Id &id)
-{
-    return Utils::findOrDefault(d->m_cmakeTools, Utils::equal(&CMakeTool::id, id));
+    const IDevice::ConstPtr device = DeviceManager::defaultDesktopDevice();
+    if (!device)
+        return nullptr;
+    return cmakeToolForPath(device->deviceToolPath(Constants::CMAKE_TOOL_ID));
 }
 
 CMakeTool *CMakeToolManager::cmakeToolForPath(const FilePath &executable)
@@ -296,19 +183,17 @@ CMakeTool *CMakeToolManager::cmakeToolForPath(const FilePath &executable)
         return it->second;
 
     const FilePath canonical = CMakeTool::cmakeExecutable(executable);
-    CMakeTool *tool = findByCommand(canonical);
-    if (!tool) {
-        if (const auto it = d->m_toolsForPath.find(executable); it != d->m_toolsForPath.end()) {
-            tool = it->second.get();
-        } else if (canonical.isExecutableFile()) {
-            auto newTool = std::make_unique<CMakeTool>(DetectionSource::FromSystem,
-                                                       CMakeTool::createId());
-            newTool->setFilePath(executable);
-            newTool->setDisplayName(executable.toUserOutput());
-            tool = d->m_toolsForPath.emplace(executable, std::move(newTool)).first->second.get();
-            if (!tool->qchFilePath().isEmpty())
-                updateDocumentation();
-        }
+    CMakeTool *tool = nullptr;
+    if (const auto it = d->m_toolsForPath.find(executable); it != d->m_toolsForPath.end()) {
+        tool = it->second.get();
+    } else if (canonical.isExecutableFile()) {
+        auto newTool = std::make_unique<CMakeTool>(DetectionSource::FromSystem,
+                                                   CMakeTool::createId());
+        newTool->setFilePath(executable);
+        newTool->setDisplayName(executable.toUserOutput());
+        tool = d->m_toolsForPath.emplace(executable, std::move(newTool)).first->second.get();
+        if (!tool->qchFilePath().isEmpty())
+            updateDocumentation();
     }
     // A failed lookup on a remote device is cached too, as it costs round-trips.
     if (tool || !executable.isLocal())
@@ -318,32 +203,102 @@ CMakeTool *CMakeToolManager::cmakeToolForPath(const FilePath &executable)
 
 FilePath CMakeToolManager::executableForId(const Id id)
 {
-    if (CMakeTool *tool = findById(id))
-        return tool->cmakeExecutable();
-    return {};
+    return d->m_legacyExecutables.value(id);
 }
 
-void CMakeToolManager::restoreCMakeTools()
+// Up to Qt Creator 20 a global list of CMake tools was kept in cmaketools.xml, and kits
+// referred to its entries by id. Kits are upgraded to hold the executable itself, and the
+// tool the user had picked as the default one becomes the one of the desktop device.
+Id Internal::readLegacyCMakeTools(const FilePath &settingsFile,
+                                  FilePath *firstLocal,
+                                  bool fromInstaller)
 {
-    NANOTRACE_SCOPE("CMakeProjectManager", "CMakeToolManager::restoreCMakeTools");
-    Internal::CMakeToolSettingsAccessor::CMakeTools tools = d->m_accessor.restoreCMakeTools();
-    d->m_cmakeTools = std::move(tools.cmakeTools);
-    setDefaultCMakeTool(tools.defaultToolId);
+    PersistentSettingsReader reader;
+    if (!reader.load(settingsFile))
+        return {};
+    const Store data = reader.restoreValues();
+    const Id defaultId = Id::fromSetting(data.value("CMakeTools.Default"));
+    const int count = data.value("CMakeTools.Count", 0).toInt();
+    for (int i = 0; i < count; ++i) {
+        const Store toolData = storeFromVariant(data.value(numberedKey("CMakeTools.", i)));
+        const Id id = Id::fromSetting(toolData.value("Id"));
+        // Not canonical: that would reach out to devices that are not connected yet.
+        FilePath executable = FilePath::fromSettings(toolData.value("Binary"));
+        // The device holds the executable, not a bundle, so that kits can follow it.
+        if (executable.isLocal() && executable.isDir() && executable.fileName().endsWith(".app"))
+            executable = executable / "Contents/bin/cmake";
+        if (!id.isValid() || executable.isEmpty())
+            continue;
+        const bool autoDetected = fromInstaller || toolData.value("AutoDetected", false).toBool();
+        if (autoDetected && executable.isLocal() && !executable.isExecutableFile())
+            continue; // Gone: kits that used it follow their build device.
+        d->m_legacyExecutables.insert(id, executable);
+        if (firstLocal && firstLocal->isEmpty() && executable.isLocal())
+            *firstLocal = executable;
+    }
+    return defaultId;
+}
 
-    updateDocumentation();
+bool Internal::migrateLegacyDefault(const FilePath &installerFile,
+                                    const FilePath &userFile,
+                                    IDevice &device,
+                                    bool alreadyMigrated,
+                                    bool retrying)
+{
+    FilePath userFirst;
+    FilePath installerFirst;
+    const Id user = readLegacyCMakeTools(userFile, &userFirst);
+    // Last, so that the SDK wins for an id both files list, as before Qt Creator 21.
+    const Id installer = readLegacyCMakeTools(installerFile, &installerFirst, true);
+    if (alreadyMigrated)
+        return false;
 
-    emit m_instance->cmakeToolsLoaded();
+    // The installer file written by sdktool has no default, the first local tool stood in.
+    FilePath executable = CMakeToolManager::executableForId(user.isValid() ? user : installer);
+    if (executable.isEmpty()) {
+        if (!device.deviceToolPath(Constants::CMAKE_TOOL_ID).isEmpty())
+            return false;
+        executable = installerFirst.isEmpty() ? userFirst : installerFirst;
+    }
+    // Gone since it was saved: keep what the device has, and try again at a later start.
+    if (executable.isEmpty() || !executable.isLocal() || !executable.isExecutableFile())
+        return false;
+    if (retrying && !device.deviceToolPath(Constants::CMAKE_TOOL_ID).isEmpty())
+        return false; // The device has been set up since, that choice wins.
+    device.setDeviceToolPath(Constants::CMAKE_TOOL_ID, executable);
+    return true;
+}
+
+void CMakeToolManager::migrateLegacyTools()
+{
+    NANOTRACE_SCOPE("CMakeProjectManager", "CMakeToolManager::migrateLegacyTools");
+
+    const Key migratedKey = "CMakeProjectManager/DeviceToolsMigrated";
+    const Key triedKey = "CMakeProjectManager/DeviceToolsMigrationTried";
+    const QString fileName = "cmaketools.xml";
+
+    const IDevice::ConstPtr defaultDevice = DeviceManager::defaultDesktopDevice();
+    QTC_ASSERT(defaultDevice, return);
+    const IDevice::Ptr device = DeviceManager::find(defaultDevice->id());
+    QTC_ASSERT(device, return);
+
+    QtcSettings *settings = ICore::settings();
+    const bool migrated = settings->value(migratedKey, false).toBool();
+    if (Internal::migrateLegacyDefault(ICore::installerResourcePath(fileName),
+                                       ICore::userResourcePath(fileName),
+                                       *device,
+                                       migrated,
+                                       settings->value(triedKey, false).toBool())) {
+        settings->setValue(migratedKey, true);
+    } else if (!migrated) {
+        settings->setValue(triedKey, true);
+    }
 }
 
 void CMakeToolManager::updateDocumentation()
 {
-    const QList<CMakeTool *> tools = cmakeTools();
     FilePaths docs;
-    for (const auto tool : tools) {
-        if (!tool->qchFilePath().isEmpty())
-            docs.append(tool->qchFilePath());
-    }
-    for (const auto &[path, tool] : d->m_toolsForPath) {
+    for (const auto &[executable, tool] : d->m_toolsForPath) {
         if (!tool->qchFilePath().isEmpty())
             docs.append(tool->qchFilePath());
     }
@@ -567,60 +522,6 @@ FilePath CMakeToolManager::mappedFilePath(Project *project, const FilePath &path
         createJunction(path, fullHashPath);
 
     return fullHashPath.exists() ? fullHashPath : path;
-}
-
-void CMakeToolManager::removeDetectedCMake(
-    const QString &detectionSource, const LogCallback &logCallback)
-{
-    while (true) {
-        auto toRemove = Utils::take(d->m_cmakeTools, [detectionSource](const auto &tool) {
-            return tool->detectionSource().id == detectionSource;
-        });
-        if (!toRemove.has_value())
-            break;
-        d->m_lookupCache.clear();
-        logCallback(Tr::tr("Removing CMake tool \"%1\".").arg((*toRemove)->displayName()));
-        emit m_instance->cmakeRemoved((*toRemove)->id());
-    }
-
-    ensureDefaultCMakeToolIsValid();
-    updateDocumentation();
-}
-
-void CMakeToolManager::notifyAboutUpdate(CMakeTool *tool)
-{
-    // Device tool checkers run CMakeTools on worker threads, and those are never registered.
-    if (!QThread::isMainThread())
-        return;
-    if (!tool || !Utils::contains(d->m_cmakeTools, tool))
-        return;
-    d->m_lookupCache.clear();
-    emit m_instance->cmakeUpdated(tool->id());
-}
-
-void CMakeToolManager::saveCMakeTools()
-{
-    d->m_accessor.saveCMakeTools(cmakeTools(), d->m_defaultCMake);
-}
-
-void CMakeToolManager::ensureDefaultCMakeToolIsValid()
-{
-    const Utils::Id oldId = d->m_defaultCMake;
-    if (d->m_cmakeTools.size() == 0) {
-        d->m_defaultCMake = Utils::Id();
-    } else {
-        if (findById(d->m_defaultCMake))
-            return;
-        auto cmakeTool = Utils::findOrDefault(cmakeTools(), [](CMakeTool *tool) {
-            return tool->cmakeExecutable().isLocal();
-        });
-        if (cmakeTool)
-            d->m_defaultCMake = cmakeTool->id();
-    }
-
-    // signaling:
-    if (oldId != d->m_defaultCMake)
-        emit m_instance->defaultCMakeChanged();
 }
 
 void Internal::setupCMakeToolManager(QObject *guard)
