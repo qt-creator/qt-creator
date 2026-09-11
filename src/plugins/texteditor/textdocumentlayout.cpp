@@ -1,16 +1,19 @@
 // Copyright (C) 2016 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
+#include "displaysettings.h"
 #include "fontsettings.h"
 #include "textdocument.h"
 #include "textdocumentlayout.h"
 
+#include <utils/plaintextedit/texteditorlayout.h>
 #include <utils/qtcassert.h>
 #include <utils/temporarydirectory.h>
 
 #include <KSyntaxHighlighting/State>
 
 #include <QDebug>
+#include <QFontMetricsF>
 
 #include <memory>
 
@@ -353,6 +356,58 @@ void TextBlockUserData::clearSuggestion(const QTextBlock &block)
         return data->m_suggestion.reset();
 }
 
+void TextBlockUserData::setInlayHints(const QTextBlock &block, const InlayHints &hints)
+{
+    if (hints.isEmpty()) {
+        if (auto data = textUserData(block))
+            data->m_inlayHints.clear();
+        return;
+    }
+    userData(block)->m_inlayHints = hints;
+}
+
+InlayHints TextBlockUserData::inlayHints(const QTextBlock &block)
+{
+    const TextBlockUserData *userData = textUserData(block);
+    if (!userData || userData->m_inlayHints.isEmpty())
+        return {};
+    // The line of a hint is the one of its block, which lines going in or out above change.
+    InlayHints hints = userData->m_inlayHints;
+    const int line = block.blockNumber() + 1;
+    for (InlayHint &hint : hints)
+        hint.position.line = line;
+    return hints;
+}
+
+bool TextBlockUserData::updateInlayHintFormats(
+    const QTextBlock &block, const QFontMetricsF &fontMetrics)
+{
+    QTextLayout *layout = block.layout();
+    if (!layout)
+        return false;
+    const QList<QTextLayout::FormatRange> oldFormats = layout->formats();
+    QList<QTextLayout::FormatRange> formats = oldFormats;
+    formats.removeIf(&isInlayHintFormat);
+    const QMap<int, InlayHints> byColumn = displaySettings().displayInlayHints()
+                                               ? inlayHintsByColumn(inlayHints(block), block.text())
+                                               : QMap<int, InlayHints>();
+    for (auto it = byColumn.cbegin(), end = byColumn.cend(); it != end; ++it) {
+        QTextLayout::FormatRange range;
+        range.start = it.key() - 1;
+        range.length = 1;
+        range.format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        range.format.setFontLetterSpacing(inlayHintWidth(it.value(), fontMetrics));
+        range.format.setProperty(Utils::INLAY_HINT_FORMAT_PROPERTY_ID, true);
+        formats.append(range);
+    }
+    if (formats == oldFormats)
+        return false;
+    layout->setFormats(formats);
+    const_cast<QTextDocument *>(block.document())
+        ->markContentsDirty(block.position(), block.length() - 1);
+    return true;
+}
+
 void TextBlockUserData::addMark(TextMark *mark)
 {
     int i = 0;
@@ -579,6 +634,8 @@ void TextBlockUserData::updateSuggestionFormats(const QTextBlock &block,
         const QTextCharFormat replacementFormat = fontSettings.toTextCharFormat(
             TextStyles{C_TEXT, {C_DISABLED_CODE}});
         QList<QTextLayout::FormatRange> formats = block.layout()->formats();
+        // the suggestion is shown instead of the hints
+        formats.removeIf(&isInlayHintFormat);
         QTextCursor cursor(suggestionDoc);
         cursor.select(QTextCursor::Document);
         cursor.setCharFormat(fontSettings.toTextCharFormat(C_TEXT));

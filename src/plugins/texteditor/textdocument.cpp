@@ -3,6 +3,7 @@
 
 #include "textdocument.h"
 
+#include "displaysettings.h"
 #include "editorconfig.h"
 #include "extraencodingsettings.h"
 #include "fontsettings.h"
@@ -33,12 +34,14 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QFontMetricsF>
 #include <QFutureInterface>
 #include <QScrollBar>
 #include <QStringList>
 
 #include <optional>
 #include <tuple>
+#include <utility>
 
 using namespace Core;
 using namespace Utils;
@@ -72,6 +75,8 @@ public:
     void resetRevisions();
     void updateRevisions();
     void applyEditorConfig();
+    void moveInlayHints(int position, int charsRemoved, int charsAdded);
+    void updateInlayHintFormats();
 
 public:
     FilePath m_defaultPath;
@@ -110,6 +115,8 @@ public:
 
     SyntaxHighlighter *m_highlighter = nullptr;
     bool m_externalFoldingIndent = false;
+    int m_blockCount = 1;
+    bool m_hasInlayHints = false;
 };
 
 MultiTextCursor TextDocumentPrivate::indentOrUnindent(const MultiTextCursor &cursors,
@@ -210,6 +217,101 @@ MultiTextCursor TextDocumentPrivate::indentOrUnindent(const MultiTextCursor &cur
     return result;
 }
 
+// Qt scales an absolute letter spacing from the default DPI to the DPI of the
+// layout's paint device, so the room for inlay hints is measured without one.
+static QFontMetricsF inlayHintFontMetrics(const FontSettingsData &fontSettings)
+{
+    return QFontMetricsF(inlayHintFormat(fontSettings).font());
+}
+
+// Whether a hint at the position where text is inserted moves behind the text: a
+// parameter hint precedes its argument, other hints follow what they describe.
+static bool movesWithInsertion(const InlayHint &hint, QChar first)
+{
+    if (hint.kind == InlayHint::Kind::Parameter)
+        return first.isSpace();
+    return first.isLetterOrNumber() || first == '_';
+}
+
+// The hints of edited lines move along with the text they are attached to, so that
+// they keep their place until the provider sends new ones. Hints in removed text are
+// dropped, and so are those of lines that were joined, which cannot be told apart.
+void TextDocumentPrivate::moveInlayHints(int position, int charsRemoved, int charsAdded)
+{
+    const int previousBlockCount = std::exchange(m_blockCount, m_document.blockCount());
+    if (!m_hasInlayHints)
+        return;
+    const QTextBlock first = m_document.findBlock(position);
+    const QTextBlock last = m_document.findBlock(position + charsAdded);
+    if (!first.isValid() || !last.isValid())
+        return;
+
+    InlayHints hints;
+    for (QTextBlock block = first; block.isValid(); block = block.next()) {
+        hints << TextBlockUserData::inlayHints(block);
+        if (block == last)
+            break;
+    }
+    if (hints.isEmpty())
+        return;
+
+    const int offset = position - first.position();
+    // A line break inserted at a hint starts with a paragraph separator, which is a space.
+    const QChar firstInserted = charsAdded > 0 ? m_document.characterAt(position) : QChar();
+    InlayHints firstHints;
+    InlayHints lastHints;
+    if (first == last && m_blockCount == previousBlockCount) {
+        for (InlayHint hint : std::as_const(hints)) {
+            int &column = hint.position.column;
+            if (column == offset) {
+                if (charsRemoved == 0 && charsAdded > 0 && movesWithInsertion(hint, firstInserted))
+                    column += charsAdded;
+            } else if (column > offset) {
+                if (column < offset + charsRemoved)
+                    continue;
+                column += charsAdded - charsRemoved;
+            }
+            firstHints << hint;
+        }
+    } else if (last.blockNumber() - first.blockNumber() == m_blockCount - previousBlockCount) {
+        // No line break was removed, so the change replaced text of the first line only,
+        // like an auto-indented line break that also removes the spaces behind it.
+        const int lastOffset = position + charsAdded - last.position();
+        for (InlayHint hint : std::as_const(hints)) {
+            const int column = hint.position.column;
+            if (column < offset
+                || (column == offset
+                    && (charsRemoved > 0 || !movesWithInsertion(hint, firstInserted)))) {
+                firstHints << hint;
+            } else if (column >= offset + charsRemoved) {
+                hint.position = {last.blockNumber() + 1,
+                                 column - offset - charsRemoved + lastOffset};
+                lastHints << hint;
+            }
+        }
+    }
+
+    const QFontMetricsF fontMetrics = inlayHintFontMetrics(m_fontSettings);
+    for (QTextBlock block = first; block.isValid(); block = block.next()) {
+        const InlayHints &blockHints = block == first ? firstHints
+                                       : block == last ? lastHints
+                                                       : InlayHints();
+        TextBlockUserData::setInlayHints(block, blockHints);
+        TextBlockUserData::updateInlayHintFormats(block, fontMetrics);
+        if (block == last)
+            break;
+    }
+}
+
+void TextDocumentPrivate::updateInlayHintFormats()
+{
+    const QFontMetricsF fontMetrics = inlayHintFontMetrics(m_fontSettings);
+    for (QTextBlock block = m_document.firstBlock(); block.isValid(); block = block.next()) {
+        if (!TextBlockUserData::inlayHints(block).isEmpty())
+            TextBlockUserData::updateInlayHintFormats(block, fontMetrics);
+    }
+}
+
 void TextDocumentPrivate::resetRevisions()
 {
     auto documentLayout = qobject_cast<TextDocumentLayout*>(m_document.documentLayout());
@@ -265,6 +367,13 @@ TextDocument::TextDocument(Id id)
             this, &TextDocument::contentsChangedWithPosition);
     connect(&globalFontSettings(), &FontSettings::changed, this, [this] {
         setFontSettings(globalFontSettings().data());
+    });
+    connect(&d->m_document, &QTextDocument::contentsChange, this,
+            [this](int position, int charsRemoved, int charsAdded) {
+                d->moveInlayHints(position, charsRemoved, charsAdded);
+            });
+    connect(&displaySettings().displayInlayHints, &BaseAspect::changed, this, [this] {
+        d->updateInlayHintFormats();
     });
 
     // set new document layout
@@ -470,6 +579,27 @@ bool TextDocument::isFoldingIndentExternallyProvided() const
     return d->m_externalFoldingIndent;
 }
 
+void TextDocument::setInlayHints(const InlayHints &hints)
+{
+    if (hints.isEmpty() && !d->m_hasInlayHints)
+        return;
+    d->m_hasInlayHints = !hints.isEmpty();
+
+    const QFontMetricsF fontMetrics = inlayHintFontMetrics(d->m_fontSettings);
+    QHash<int, InlayHints> hintsByLine;
+    for (const InlayHint &hint : hints)
+        hintsByLine[hint.position.line].append(hint);
+    for (QTextBlock block = d->m_document.firstBlock(); block.isValid(); block = block.next()) {
+        const InlayHints blockHints = hintsByLine.value(block.blockNumber() + 1);
+        if (blockHints == TextBlockUserData::inlayHints(block))
+            continue;
+        TextBlockUserData::setInlayHints(block, blockHints);
+        // Hints with other labels can take up the same room.
+        if (!TextBlockUserData::updateInlayHintFormats(block, fontMetrics))
+            d->m_document.markContentsDirty(block.position(), block.length() - 1);
+    }
+}
+
 #ifdef WITH_TESTS
 void TextDocument::setSilentReload()
 {
@@ -541,9 +671,12 @@ ICodeStylePreferences *TextDocument::codeStyle() const
 void TextDocument::applyFontSettings()
 {
     d->m_fontSettingsNeedsApply = false;
+    const QFontMetricsF fontMetrics = inlayHintFontMetrics(d->m_fontSettings);
     QTextBlock block = document()->firstBlock();
     while (block.isValid()) {
         TextBlockUserData::updateSuggestionFormats(block, fontSettings());
+        if (!TextBlockUserData::inlayHints(block).isEmpty())
+            TextBlockUserData::updateInlayHintFormats(block, fontMetrics);
         block = block.next();
     }
     updateLayout();

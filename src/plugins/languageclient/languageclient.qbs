@@ -32,6 +32,8 @@ QtcPlugin {
         "dynamiccapabilities.h",
         "foldingrangesupport.cpp",
         "foldingrangesupport.h",
+        "inlayhintsupport.cpp",
+        "inlayhintsupport.h",
         "languageclient_global.h",
         "languageclienttr.h",
         "languageclientformatter.cpp",

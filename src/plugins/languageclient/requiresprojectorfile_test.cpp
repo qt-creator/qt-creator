@@ -8,6 +8,7 @@
 #include "languageclientmanager.h"
 #include "languageclientsettings.h"
 
+#include <coreplugin/editormanager/documentmodel.h>
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/editormanager/ieditor.h>
 
@@ -20,16 +21,21 @@
 #include <projectexplorer/projectnodes.h>
 #include <projectexplorer/target.h>
 
+#include <texteditor/displaysettings.h>
 #include <texteditor/textdocument.h>
+#include <texteditor/textdocumentlayout.h>
 
 #include <utils/temporarydirectory.h>
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QTest>
 
 #include <atomic>
+#include <memory>
 
 using namespace Core;
 using namespace LanguageServerProtocol;
@@ -43,11 +49,16 @@ const char testProjectType[] = "RequiresProjectOrFileTest.Project";
 const char testFilePattern[] = "*.lcmtest";
 
 // Answers initialize and shutdown requests like a language server, and finishes on exit.
+// Optionally registers an inlay hint provider once initialized, and unregisters it on the
+// test/unregisterInlayHints notification. Asks for fresh inlay hints on the
+// test/refreshInlayHints notification and answers test/ping requests.
 class FakeServerInterface final : public BaseClientInterface
 {
 public:
     // Used from the interface thread
     static inline std::atomic_bool answerShutdown = true;
+    static inline std::atomic_bool registerInlayHints = false;
+    static inline std::atomic_int hintGeneration = 0;
 
     FilePath serverDeviceTemplate() const final { return {}; }
 
@@ -65,14 +76,51 @@ protected:
                 respond(message.value("id"), QJsonValue::Null);
         } else if (method == "exit") {
             emit finished();
+        } else if (method == "initialized") {
+            if (registerInlayHints) {
+                request("client/registerCapability",
+                        QJsonObject{{"registrations", QJsonArray{inlayHintRegistration()}}});
+            }
+        } else if (method == "test/unregisterInlayHints") {
+            request("client/unregisterCapability",
+                    QJsonObject{{"unregisterations", QJsonArray{inlayHintRegistration()}}});
+        } else if (method == "test/refreshInlayHints") {
+            request("workspace/inlayHint/refresh", {});
+        } else if (method == "test/ping") {
+            respond(message.value("id"), QJsonValue::Null);
+        } else if (method == "textDocument/inlayHint") {
+            const QJsonObject hint{
+                {"position", QJsonObject{{"line", 0}, {"character", 3}}},
+                {"label", hintLabel()},
+                {"tooltip", QJsonObject{{"kind", "markdown"}, {"value", "**hint**"}}}};
+            respond(message.value("id"), QJsonArray{hint});
         }
     }
 
 private:
+    static QString hintLabel()
+    {
+        const int generation = hintGeneration;
+        return generation ? QString("hint%1").arg(generation) : QString("hint");
+    }
+
+    static QJsonObject inlayHintRegistration()
+    {
+        return {{"id", "inlayHints"}, {"method", "textDocument/inlayHint"}};
+    }
+
     void respond(const QJsonValue &id, const QJsonValue &result)
     {
         emit messageReceived(QJsonObject{{"jsonrpc", "2.0"}, {"id", id}, {"result", result}});
     }
+
+    void request(const QString &method, const QJsonObject &params)
+    {
+        emit messageReceived(QJsonObject{
+            {"jsonrpc", "2.0"}, {"id", ++m_lastRequestId}, {"method", method}, {"params", params}});
+    }
+
+    int m_lastRequestId = 0;
 };
 
 class TestSettings final : public BaseSettings
@@ -163,6 +211,9 @@ private slots:
     void testRestartingProjectLessClientIsReused();
     void testFileMovesToExistingProjectClientWhenAddedToProject();
     void testFileReturnsToProjectLessClientWhenProjectCloses();
+    void testInlayHintsFollowDynamicRegistration();
+    void testPassiveClientKeepsInlayHints();
+    void testRefreshReachesHiddenDocuments();
 
 private:
     TextDocument *openDocument(const FilePath &filePath);
@@ -175,6 +226,7 @@ private:
     TestSettings *m_settings = nullptr;
     QList<IDocument *> m_documents;
     QList<QPointer<Project>> m_projects;
+    bool m_wasDisplayingInlayHints = false;
 };
 
 void RequiresProjectOrFileTest::init()
@@ -183,6 +235,8 @@ void RequiresProjectOrFileTest::init()
     m_buildConfigurationFactory = std::make_unique<TestBuildConfigurationFactory>();
     m_kit = std::make_unique<Kit>();
     FakeServerInterface::answerShutdown = true;
+    m_wasDisplayingInlayHints = displaySettings().displayInlayHints();
+    displaySettings().displayInlayHints.setValue(true);
 
     // Bypass the settings page, which would write the setting to the user's settings.
     m_settings = new TestSettings;
@@ -192,6 +246,9 @@ void RequiresProjectOrFileTest::init()
 void RequiresProjectOrFileTest::cleanup()
 {
     FakeServerInterface::answerShutdown = true;
+    FakeServerInterface::registerInlayHints = false;
+    FakeServerInterface::hintGeneration = 0;
+    displaySettings().displayInlayHints.setValue(m_wasDisplayingInlayHints);
     EditorManager::closeDocuments(m_documents, false);
     m_documents.clear();
     for (const QPointer<Project> &project : std::as_const(m_projects)) {
@@ -379,6 +436,91 @@ void RequiresProjectOrFileTest::testFileReturnsToProjectLessClientWhenProjectClo
     QTRY_COMPARE(LanguageClientManager::clientForDocument(document), projectLessClient.data());
     QTRY_VERIFY(!projectClient);
     QCOMPARE(testClients(), QList<Client *>{projectLessClient.data()});
+}
+
+void RequiresProjectOrFileTest::testInlayHintsFollowDynamicRegistration()
+{
+    FakeServerInterface::registerInlayHints = true;
+    TextDocument *document = openDocument(m_tempDir->path().pathAppended("loose/file.lcmtest"));
+    QVERIFY(document);
+    QPointer<Client> client = LanguageClientManager::clientForDocument(document);
+    QVERIFY(client);
+    QVERIFY(!client->capabilities().inlayHintProvider());
+
+    const QTextBlock block = document->document()->firstBlock();
+    QTRY_COMPARE(TextBlockUserData::inlayHints(block).size(), 1);
+    const TextEditor::InlayHint hint = TextBlockUserData::inlayHints(block).first();
+    QCOMPARE(hint.position.column, 3);
+    QCOMPARE(hint.label, QString("hint"));
+    QCOMPARE(hint.tooltip, QString("**hint**"));
+    QCOMPARE(hint.tooltipFormat, Qt::MarkdownText);
+
+    client->sendRawMessage(
+        QJsonObject{{"jsonrpc", "2.0"}, {"method", "test/unregisterInlayHints"}});
+    QTRY_VERIFY(TextBlockUserData::inlayHints(block).isEmpty());
+}
+
+void RequiresProjectOrFileTest::testPassiveClientKeepsInlayHints()
+{
+    FakeServerInterface::registerInlayHints = true;
+    TextDocument *document = openDocument(m_tempDir->path().pathAppended("loose/file.lcmtest"));
+    QVERIFY(document);
+    const QTextBlock block = document->document()->firstBlock();
+    QTRY_COMPARE(TextBlockUserData::inlayHints(block).size(), 1);
+
+    // Like the Copilot client: follows every document without becoming its client.
+    FakeServerInterface::registerInlayHints = false;
+    QPointer<Client> passiveClient = new Client(new FakeServerInterface);
+    const auto shutdown = qScopeGuard([passiveClient] {
+        if (passiveClient)
+            LanguageClientManager::shutdownClient(passiveClient);
+    });
+    passiveClient->setActivatable(false);
+    LanguageFilter filter;
+    filter.filePattern = {testFilePattern};
+    passiveClient->setSupportedLanguage(filter);
+    passiveClient->start();
+    QTRY_COMPARE(passiveClient->state(), Client::Initialized);
+    passiveClient->openDocument(document);
+    QVERIFY(passiveClient->documentOpen(document));
+    QVERIFY(LanguageClientManager::clientForDocument(document) != passiveClient);
+
+    passiveClient->sendRawMessage(
+        QJsonObject{{"jsonrpc", "2.0"}, {"method", "test/refreshInlayHints"}});
+    // The server asks for the refresh before it answers the ping.
+    const auto answered = std::make_shared<bool>(false);
+    passiveClient->sendRawRequest({}, "test/ping", [answered](const QJsonObject &) {
+        *answered = true;
+    });
+    QTRY_VERIFY(*answered);
+    QCOMPARE(TextBlockUserData::inlayHints(block).size(), 1);
+}
+
+void RequiresProjectOrFileTest::testRefreshReachesHiddenDocuments()
+{
+    FakeServerInterface::registerInlayHints = true;
+    TextDocument *hidden = openDocument(m_tempDir->path().pathAppended("loose/hidden.lcmtest"));
+    QVERIFY(hidden);
+    TextDocument *shown = openDocument(m_tempDir->path().pathAppended("loose/shown.lcmtest"));
+    QVERIFY(shown);
+    Client *client = LanguageClientManager::clientForDocument(shown);
+    QVERIFY(client);
+    QCOMPARE(LanguageClientManager::clientForDocument(hidden), client);
+    const auto label = [](TextDocument *document) {
+        const InlayHints hints = TextBlockUserData::inlayHints(document->document()->firstBlock());
+        return hints.isEmpty() ? QString() : hints.first().label;
+    };
+    QTRY_COMPARE(label(hidden), QString("hint"));
+    QTRY_COMPARE(label(shown), QString("hint"));
+
+    FakeServerInterface::hintGeneration = 1;
+    client->sendRawMessage(QJsonObject{{"jsonrpc", "2.0"}, {"method", "test/refreshInlayHints"}});
+    QTRY_COMPARE(label(shown), QString("hint1"));
+
+    const QList<IEditor *> editors = DocumentModel::editorsForDocument(hidden);
+    QVERIFY(!editors.isEmpty());
+    EditorManager::activateEditor(editors.first());
+    QTRY_COMPARE(label(hidden), QString("hint1"));
 }
 
 QObject *createRequiresProjectOrFileTest()

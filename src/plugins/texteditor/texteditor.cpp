@@ -22,6 +22,7 @@
 #include "highlighterhelper.h"
 #include "highlightersettings.h"
 #include "icodestylepreferences.h"
+#include "inlayhint.h"
 #include "inlinediffdecorator.h"
 #include "linenumberfilter.h"
 #include "marginsettings.h"
@@ -874,6 +875,13 @@ public:
                            const PaintEventBlockData &blockData,
                            QPainter &painter,
                            qreal top) const;
+    void paintInlayHints(const PaintEventData &data, QPainter &painter,
+                         const PaintEventBlockData &blockData,
+                         const QPointF &mainLayoutOffset) const;
+    std::optional<InlayHintChipRect> inlayHintAt(const QPoint &pos) const;
+    QFontMetricsF inlayHintFontMetrics() const;
+    qreal inlayHintWidthAfterCursorAt(
+        const QTextBlock &block, const QTextLayout &layout, int positionInBlock) const;
     void paintWidgetBackground(const PaintEventData &data, QPainter &painter) const;
     void paintOverlays(const PaintEventData &data, QPainter &painter) const;
     void paintCursor(const PaintEventData &data, QPainter &painter) const;
@@ -1914,6 +1922,11 @@ void TextEditorWidgetPrivate::setDocument(const QSharedPointer<TextDocument> &do
                                      this,
                                      &TextEditorWidgetPrivate::scheduleUpdateHighlightScrollBar);
 
+    q->editorLayout()->setCursorOffset([this](const QTextBlock &block, int positionInBlock) {
+        const QTextLayout *layout = q->editorLayout()->blockLayout(block);
+        return layout ? inlayHintWidthAfterCursorAt(block, *layout, positionInBlock) : 0.0;
+    });
+
     m_documentConnections << connect(q->editorLayout(),
                                      &QAbstractTextDocumentLayout::documentSizeChanged,
                                      this,
@@ -2270,6 +2283,8 @@ QTextDocument *TextEditorWidgetPrivate::createPrintDocument(bool selectionOnly) 
          srcBlock = srcBlock.next(), dstBlock = dstBlock.next()) {
         QList<QTextLayout::FormatRange> formatList
             = q->editorLayout()->blockLayout(srcBlock)->formats();
+        // only the editor paints the hints into the room reserved for them
+        formatList.removeIf(&isInlayHintFormat);
         if (backgroundIsDark) {
             // adjust syntax highlighting colors for better contrast
             for (int i = formatList.count() - 1; i >= 0; --i) {
@@ -6414,6 +6429,18 @@ bool TextEditorWidget::viewportEvent(QEvent *event)
             return true;
         }
 
+        if (const std::optional<InlayHintChipRect> chip = d->inlayHintAt(pos)) {
+            if (!chip->hint.tooltip.isEmpty()) {
+                ToolTip::show(he->globalPos(),
+                              chip->hint.tooltip,
+                              chip->hint.tooltipFormat,
+                              viewport(),
+                              {},
+                              chip->rect.toAlignedRect());
+                return true;
+            }
+        }
+
         QTextCursor tc = cursorForPosition(pos);
         QTextBlock block = tc.block();
         const QTextLine line = editorLayout()->blockLayout(block)->lineForTextPosition(
@@ -7858,6 +7885,101 @@ void TextEditorWidgetPrivate::paintOverlays(const PaintEventData &data, QPainter
     }
 }
 
+QFontMetricsF TextEditorWidgetPrivate::inlayHintFontMetrics() const
+{
+    // The layout scales the absolute letter spacing that reserves the room from the
+    // default DPI to the viewport's DPI, so the chips are measured in viewport pixels.
+    return QFontMetricsF(
+        inlayHintFormat(q->textDocument()->fontSettings()).font(), q->viewport());
+}
+
+qreal TextEditorWidgetPrivate::inlayHintWidthAfterCursorAt(
+    const QTextBlock &block, const QTextLayout &layout, int positionInBlock) const
+{
+    if (!displaySettings().displayInlayHints() || TextBlockUserData::suggestion(block))
+        return 0;
+    // At a wrap the room is reserved at the end of the previous line.
+    if (positionInBlock <= 0
+        || layout.lineForTextPosition(positionInBlock).lineNumber()
+               != layout.lineForTextPosition(positionInBlock - 1).lineNumber()) {
+        return 0;
+    }
+    const InlayHints hints = TextBlockUserData::inlayHints(block);
+    if (hints.isEmpty())
+        return 0;
+    const InlayHints hintsAtPosition
+        = inlayHintsByColumn(hints, block.text()).value(positionInBlock);
+    if (hintsAtPosition.isEmpty())
+        return 0;
+    return inlayHintWidthAfterCursor(hintsAtPosition, inlayHintFontMetrics());
+}
+
+void TextEditorWidgetPrivate::paintInlayHints(const PaintEventData &data,
+                                              QPainter &painter,
+                                              const PaintEventBlockData &blockData,
+                                              const QPointF &mainLayoutOffset) const
+{
+    if (!displaySettings().displayInlayHints() || TextBlockUserData::suggestion(data.block))
+        return;
+    const InlayHints hints = TextBlockUserData::inlayHints(data.block);
+    if (hints.isEmpty())
+        return;
+
+    const QList<InlayHintChipRect> chips
+        = inlayHintChipRects(hints, data.block.text(), *blockData.layout, inlayHintFontMetrics());
+    if (chips.isEmpty())
+        return;
+
+    const QTextCharFormat format = inlayHintFormat(data.fontSettings);
+    const QColor foreground = format.foreground().style() == Qt::NoBrush
+                                  ? data.context.palette.text().color()
+                                  : format.foreground().color();
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setFont(format.font());
+    const QBrush background = format.background();
+    const QColor backgroundColor = background.style() == Qt::NoBrush
+                                       ? data.context.palette.base().color()
+                                       : background.color();
+    const QPen border(StyleHelper::mergedColors(backgroundColor, foreground));
+    for (const InlayHintChipRect &chip : chips) {
+        const QRectF rect = chip.rect.translated(mainLayoutOffset);
+        if (!rect.intersects(data.eventRect))
+            continue;
+        painter.setPen(border);
+        painter.setBrush(background);
+        painter.drawRoundedRect(
+            rect, StyleHelper::SpacingTokens::RadiusS, StyleHelper::SpacingTokens::RadiusS);
+        painter.setPen(foreground);
+        painter.drawText(rect, Qt::AlignCenter, chip.hint.label);
+    }
+    painter.restore();
+}
+
+std::optional<InlayHintChipRect> TextEditorWidgetPrivate::inlayHintAt(const QPoint &pos) const
+{
+    if (!displaySettings().displayInlayHints())
+        return {};
+    const QTextBlock block = q->cursorForPosition(pos).block();
+    if (!block.isValid() || TextBlockUserData::suggestion(block))
+        return {};
+    const InlayHints hints = TextBlockUserData::inlayHints(block);
+    if (hints.isEmpty())
+        return {};
+    const QPointF mainLayoutOffset
+        = q->blockBoundingGeometry(block).translated(q->contentOffset()).topLeft()
+          + QPointF(0, q->editorLayout()->mainLayoutOffset(block));
+    const QTextLayout *layout = q->editorLayout()->blockLayout(block);
+    const QList<InlayHintChipRect> chips
+        = inlayHintChipRects(hints, block.text(), *layout, inlayHintFontMetrics());
+    for (const InlayHintChipRect &chip : chips) {
+        const QRectF rect = chip.rect.translated(mainLayoutOffset);
+        if (rect.contains(pos))
+            return InlayHintChipRect{rect, chip.hint};
+    }
+    return {};
+}
+
 void TextEditorWidgetPrivate::paintCursor(const PaintEventData &data, QPainter &painter) const
 {
     for (const CursorData &cursor : data.cursors) {
@@ -7997,17 +8119,21 @@ void TextEditorWidgetPrivate::addCursorsPosition(PaintEventData &data,
                                                  const PaintEventBlockData &blockData,
                                                  const QList<QTextCursor> &paintedCursors) const
 {
+    const auto addCursor = [&](int positionInBlock) {
+        CursorData cursorData = generateCursorData(positionInBlock, data, blockData, painter);
+        // a cursor at the position of an inlay hint belongs in front of the hints that
+        // move behind typed text
+        cursorData.offset.rx()
+            -= inlayHintWidthAfterCursorAt(data.block, *blockData.layout, positionInBlock);
+        data.cursors.append(cursorData);
+    };
     if (!m_dndCursor.isNull()) {
-        if (blockContainsCursor(blockData, m_dndCursor)) {
-            data.cursors.append(
-                generateCursorData(m_dndCursor.positionInBlock(), data, blockData, painter));
-        }
+        if (blockContainsCursor(blockData, m_dndCursor))
+            addCursor(m_dndCursor.positionInBlock());
     } else {
         for (const QTextCursor &cursor : paintedCursors) {
-            if (blockContainsCursor(blockData, cursor)) {
-                data.cursors.append(
-                    generateCursorData(cursor.positionInBlock(), data, blockData, painter));
-            }
+            if (blockContainsCursor(blockData, cursor))
+                addCursor(cursor.positionInBlock());
         }
     }
 }
@@ -8156,6 +8282,7 @@ void TextEditorWidget::paintEvent(QPaintEvent *e)
             QPointF paintOffset = data.mainLayoutOffset;
             paintOffset.ry() -= mainLayoutOffset;
             paintBlock(&painter, data.block, paintOffset, blockData.selections, data.eventRect);
+            d->paintInlayHints(data, painter, blockData, data.mainLayoutOffset);
 
             if (!d->m_displaySettings.m_showBreak.isEmpty() && blockData.layout->lineCount() > 1) {
                 // Draw the wrapped-line marker (vim's 'showbreak') into the room
@@ -12373,6 +12500,9 @@ QMimeData *TextEditorWidget::createMimeDataFromSelection(bool withHtml) const
                         const QTextLayout *layout = editorLayout()->blockLayout(current);
                         const QList<QTextLayout::FormatRange> ranges = layout->formats();
                         for (const QTextLayout::FormatRange &range : ranges) {
+                            // only the editor paints the hints into the room reserved for them
+                            if (isInlayHintFormat(range))
+                                continue;
                             const int startPosition = current.position() + range.start
                                                       - selectionStart - removedCount;
                             const int endPosition = startPosition + range.length;

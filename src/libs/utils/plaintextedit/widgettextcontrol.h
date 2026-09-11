@@ -130,6 +130,7 @@ public:
     virtual int hitTest(const QPointF &point, Qt::HitTestAccuracy accuracy) const;
     virtual QRectF blockBoundingRect(const QTextBlock &block) const;
     virtual qreal mainLayoutOffset(const QTextBlock &block) const;
+    virtual qreal cursorOffset(const QTextBlock &block, int positionInBlock) const;
     QAbstractTextDocumentLayout::PaintContext getPaintContext(QWidget *widget) const;
 
 public Q_SLOTS:

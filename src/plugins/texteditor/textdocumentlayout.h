@@ -5,6 +5,7 @@
 
 #include "texteditor_global.h"
 
+#include "inlayhint.h"
 #include "textdocument.h"
 #include "textmark.h"
 #include "textsuggestion.h"
@@ -101,6 +102,11 @@ public:
     static TextSuggestion *suggestion(const QTextBlock &block);
     static void insertSuggestion(const QTextBlock &block, std::unique_ptr<TextSuggestion> &&suggestion);
     static void clearSuggestion(const QTextBlock &block);
+    static void setInlayHints(const QTextBlock &block, const InlayHints &hints);
+    static InlayHints inlayHints(const QTextBlock &block);
+    // Reserves the room for the block's inlay hints in its layout formats. Returns
+    // whether the formats changed.
+    static bool updateInlayHintFormats(const QTextBlock &block, const QFontMetricsF &fontMetrics);
     static void setAttributeState(const QTextBlock &block, quint8 attrState);
     static quint8 attributeState(const QTextBlock &block);
     // Whether the formats the block carries include the marks of a spell check.
@@ -167,6 +173,7 @@ private:
     QByteArray m_expectedRawStringSuffix; // A bit C++-specific, but let's be pragmatic.
     std::unique_ptr<QTextDocument> m_replacement;
     std::unique_ptr<TextSuggestion> m_suggestion;
+    InlayHints m_inlayHints;
     QList<QPointer<QWidget>> m_embeddedWidgets;
     quint8 m_attrState = 0;
 };

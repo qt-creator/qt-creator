@@ -107,6 +107,7 @@ void ClangCodeModelPlugin::initialize()
     addTestCreator(createClangdTestFollowSymbol);
     addTestCreator(createClangdTestHighlighting);
     addTestCreator(createClangdTestIndirectChanges);
+    addTestCreator(createClangdTestInlayHints);
     addTestCreator(createClangdTestLocalReferences);
     addTestCreator(createClangdTestMcpTools);
     addTestCreator(createClangdTestTooltips);

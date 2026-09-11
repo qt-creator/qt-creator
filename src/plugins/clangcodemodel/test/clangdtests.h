@@ -14,6 +14,7 @@ QObject *createClangdTestFindReferences();
 QObject *createClangdTestFollowSymbol();
 QObject *createClangdTestHighlighting();
 QObject *createClangdTestIndirectChanges();
+QObject *createClangdTestInlayHints();
 QObject *createClangdTestLocalReferences();
 QObject *createClangdTestMcpTools();
 QObject *createClangdTestTooltips();

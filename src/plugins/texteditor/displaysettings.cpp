@@ -213,6 +213,13 @@ DisplaySettings::DisplaySettings()
     mergeConflictPreviewMode.addOption(Tr::tr("Show only the result"));
     mergeConflictPreviewMode.setDefaultValue(MergeConflictPreviewMode::HighlightOnly);
 
+    displayInlayHints.setSettingsKey("DisplayInlayHints");
+    displayInlayHints.setDefaultValue(false);
+    displayInlayHints.setLabelText(Tr::tr("Display inlay hints"));
+    displayInlayHints.setToolTip(
+        Tr::tr("Shows type and parameter name hints provided by a language server inline "
+               "in the code."));
+
     readSettings();
 
     breakindentMin.setEnabler(&breakindent);
@@ -311,6 +318,7 @@ public:
                             s.displayTabSettings,
                             s.displayMinimap,
                             s.markDiffChangeSigns,
+                            s.displayInlayHints,
                         }
                     }
                 },

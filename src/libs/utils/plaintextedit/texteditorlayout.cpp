@@ -6,11 +6,69 @@
 #include "../algorithm.h"
 #include "../qtcassert.h"
 
+#include <QGlyphRun>
 #include <QPainter>
+#include <QRawFont>
 
 namespace Utils {
 
 const char MAIN_LAYOUT_CATEGORY[] = "TextEditorLayout.MainLayout";
+
+/*!
+    Returns the width of the room for inlay hints that widens the character at
+    \a position in \a line of \a layout, or 0 if it reserves none.
+
+    The width is measured in \a layout itself, which scales the letter spacing
+    reserving the room to the DPI of its paint device.
+*/
+qreal inlayHintRoom(const QTextLayout &layout, const QTextLine &line, int position)
+{
+    const bool reservesRoom
+        = Utils::anyOf(layout.formats(), [position](const QTextLayout::FormatRange &range) {
+              return range.start == position
+                     && range.format.boolProperty(INLAY_HINT_FORMAT_PROPERTY_ID);
+          });
+    if (!reservesRoom)
+        return 0;
+    qreal glyphAdvance = 0;
+    for (const QGlyphRun &run : layout.glyphRuns(position, 1)) {
+        const QList<QPointF> advances = run.rawFont().advancesForGlyphIndexes(run.glyphIndexes());
+        for (const QPointF &advance : advances)
+            glyphAdvance += advance.x();
+    }
+    return qMax(0.0, line.cursorToX(position + 1) - line.cursorToX(position) - glyphAdvance);
+}
+
+/*!
+    Returns the cursor position in \a line of \a layout for the x coordinate
+    \a x, like QTextLine::xToCursor() does for \a cursorPosition.
+
+    The room for inlay hints widens the character in front of them. Where
+    QTextLine::xToCursor() takes that room for part of the character, this
+    function only takes the visible glyph, so that \a x on the room or behind
+    the glyph yields the position after it.
+*/
+int xToCursor(
+    const QTextLayout &layout,
+    const QTextLine &line,
+    qreal x,
+    QTextLine::CursorPosition cursorPosition)
+{
+    int position = line.xToCursor(x, cursorPosition);
+    if (position >= line.textStart() + line.textLength())
+        return position;
+    const qreal room = inlayHintRoom(layout, line, position);
+    if (room <= 0)
+        return position;
+    const qreal glyphStart = line.cursorToX(position);
+    const qreal glyphEnd = line.cursorToX(position + 1) - room;
+    const qreal threshold = cursorPosition == QTextLine::CursorBetweenCharacters
+                                ? (glyphStart + glyphEnd) / 2
+                                : glyphEnd;
+    if (x > threshold)
+        ++position;
+    return position;
+}
 
 struct LayoutData
 {
@@ -95,6 +153,7 @@ public:
     std::vector<OffsetData> m_offsetCache;
     bool updatingFormats = false;
     int m_editorHiddenCount = 0; // number of blocks hidden in this layout only
+    TextEditorLayout::CursorOffset m_cursorOffset;
 };
 
 TextEditorLayout::TextEditorLayout(PlainTextDocumentLayout *docLayout)
@@ -284,6 +343,25 @@ int TextEditorLayout::mainLayoutOffset(const QTextBlock &block) const
         ++it;
     }
     return offset;
+}
+
+/*!
+    Sets the function that tells how far left of its position in the layout the
+    editor draws a cursor at a position in a block, like in front of the inlay
+    hints that follow the text before it.
+*/
+void TextEditorLayout::setCursorOffset(const CursorOffset &cursorOffset)
+{
+    d->m_cursorOffset = cursorOffset;
+}
+
+/*!
+    Returns how far left of its position in the layout a cursor at
+    \a positionInBlock in \a block is drawn.
+*/
+qreal TextEditorLayout::cursorOffset(const QTextBlock &block, int positionInBlock) const
+{
+    return d->m_cursorOffset ? d->m_cursorOffset(block, positionInBlock) : 0;
 }
 
 void TextEditorLayout::prependLayoutItem(
@@ -701,6 +779,16 @@ QTextBlock TextEditorLayout::findBlockByLineNumber(int lineNumber) const
     return document()->lastBlock();
 }
 
+// Whether x is the one QTextCursor gives a cursor at its position, which it keeps as
+// a qreal and hands out as an int.
+static bool isDocumentX(int x, const QTextCursor &cursor)
+{
+    const QTextLayout *layout = cursor.block().layout();
+    const int positionInBlock = cursor.positionInBlock();
+    const QTextLine line = layout ? layout->lineForTextPosition(positionInBlock) : QTextLine();
+    return line.isValid() && qAbs(x - line.cursorToX(positionInBlock)) < 1;
+}
+
 bool TextEditorLayout::moveCursorImpl(
     QTextCursor &cursor, QTextCursor::MoveOperation operation, QTextCursor::MoveMode mode) const
 {
@@ -752,12 +840,16 @@ bool TextEditorLayout::moveCursorImpl(
             lineNumber = down ? 0 : layout->lineCount() - 1;
         }
 
+        // QTextCursor takes the x of its position from the document's layout, behind
+        // the room for the inlay hints in front of it, where the editor may not draw it.
         int x = cursor.verticalMovementX();
-        if (x < 0)
-            x = line.cursorToX(cursor.positionInBlock());
+        const int positionInBlock = cursor.positionInBlock();
+        const qreal offset = cursorOffset(cursor.block(), positionInBlock);
+        if (x < 0 || (offset > 0 && isDocumentX(x, cursor)))
+            x = qRound(line.cursorToX(positionInBlock) - offset);
         line = layout->lineAt(lineNumber);
         QTC_ASSERT(line.isValid(), return false);
-        cursor.setPosition(line.xToCursor(x) + block.position(), mode);
+        cursor.setPosition(xToCursor(*layout, line, x) + block.position(), mode);
         cursor.setVerticalMovementX(x);
         return true;
     }

@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <functional>
+
 namespace Utils {
 
 inline constexpr int FULL_LINE_HIGHLIGHT_FORMAT_PROPERTY_ID = QTextFormat::UserProperty + 43;
@@ -17,6 +19,17 @@ inline constexpr int INLINE_DIFF_SIGN_PROPERTY_ID = QTextFormat::UserProperty + 
 // QColor that is the property's value, like code disabled by the preprocessor.
 inline constexpr int SUPPRESS_COLORS_FORMAT_PROPERTY_ID = QTextFormat::UserProperty + 47;
 inline constexpr int MERGE_CONFLICT_WORD_PROPERTY_ID = QTextFormat::UserProperty + 48;
+// Marks the letter spacing format ranges that reserve the room for inlay hints
+// in a block's layout.
+inline constexpr int INLAY_HINT_FORMAT_PROPERTY_ID = QTextFormat::UserProperty + 49;
+
+QTCREATOR_UTILS_EXPORT qreal inlayHintRoom(
+    const QTextLayout &layout, const QTextLine &line, int position);
+QTCREATOR_UTILS_EXPORT int xToCursor(
+    const QTextLayout &layout,
+    const QTextLine &line,
+    qreal x,
+    QTextLine::CursorPosition cursorPosition = QTextLine::CursorBetweenCharacters);
 
 using FormatRanges = QList<QTextLayout::FormatRange>;
 
@@ -123,6 +136,10 @@ public:
     int relativeLineSpacing() const override;
 
     int mainLayoutOffset(const QTextBlock &block) const;
+
+    using CursorOffset = std::function<qreal(const QTextBlock &block, int positionInBlock)>;
+    void setCursorOffset(const CursorOffset &cursorOffset);
+    qreal cursorOffset(const QTextBlock &block, int positionInBlock) const;
 
     void prependLayoutItem(const QTextBlock &block, std::unique_ptr<LayoutItem> &&layoutItem);
     void appendLayoutItem(const QTextBlock &block, std::unique_ptr<LayoutItem> &&layoutItem);

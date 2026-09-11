@@ -11,6 +11,7 @@ add_qtc_plugin(LanguageClient
     documentsymbolcache.cpp documentsymbolcache.h
     dynamiccapabilities.cpp dynamiccapabilities.h
     foldingrangesupport.cpp foldingrangesupport.h
+    inlayhintsupport.cpp inlayhintsupport.h
     languageclientcompletionassist.cpp languageclientcompletionassist.h
     languageclientfunctionhint.cpp languageclientfunctionhint.h
     languageclientformatter.cpp languageclientformatter.h

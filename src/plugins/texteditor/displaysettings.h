@@ -117,6 +117,7 @@ public:
     Utils::IntegerAspect scopeEndMinimumLines{this};
     Utils::BoolAspect displayMinimap{this};
     Utils::TypedSelectionAspect<MergeConflictPreviewMode> mergeConflictPreviewMode{this};
+    Utils::BoolAspect displayInlayHints{this};
 
     void apply() override;
 

@@ -37,6 +37,10 @@ public:
     {
         return textEdit->editorLayout()->mainLayoutOffset(block);
     }
+    qreal cursorOffset(const QTextBlock &block, int positionInBlock) const override
+    {
+        return textEdit->editorLayout()->cursorOffset(block, positionInBlock);
+    }
 
     inline QRectF cursorRect(const QTextCursor &cursor) const {
         QRectF r = WidgetTextControl::cursorRect(cursor);
@@ -933,7 +937,7 @@ int PlainTextEditControl::hitTest(const QPointF &point, Qt::HitTestAccuracy ) co
         } else if (lr.bottom() <= pos.y()) {
             off = qMax(off, line.textStart() + line.textLength());
         } else {
-            off = line.xToCursor(pos.x(), overwriteMode() ?
+            off = xToCursor(*layout, line, pos.x(), overwriteMode() ?
                                               QTextLine::CursorOnCharacter : QTextLine::CursorBetweenCharacters);
             break;
         }

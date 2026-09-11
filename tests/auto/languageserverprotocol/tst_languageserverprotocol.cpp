@@ -54,6 +54,7 @@ private slots:
     void selectionRange();
     void malformedFieldRejected();
     void requiredFieldAlternativeShapesAccepted();
+    void inlayHintRoundTrip();
     void enumValues();
     void constFieldMismatch();
     void discriminatedUnion();
@@ -798,6 +799,47 @@ void tst_LanguageServerProtocol::selectionRange()
     QCOMPARE(selection.selectionStart(), cursor.selectionStart());
     QCOMPARE(selection.selectionEnd(), cursor.selectionEnd());
     QCOMPARE(selection.selectedText(), cursor.selectedText());
+}
+
+void tst_LanguageServerProtocol::inlayHintRoundTrip()
+{
+    const InlayHint stringHint = InlayHint()
+                                     .position(Position().line(3).character(7))
+                                     .label(InlayHintLabel(QString(": int")))
+                                     .kind(InlayHintKind::Type)
+                                     .paddingLeft(true);
+    const QJsonObject json = toJson(stringHint);
+    QCOMPARE(json.value("label").toString(), QString(": int"));
+    QCOMPARE(json.value("kind").toInt(), InlayHintKind::Type);
+    QCOMPARE(json.value("paddingLeft").toBool(), true);
+    QVERIFY(!json.contains("paddingRight"));
+    const Utils::Result<InlayHint> parsedString = fromJson<InlayHint>(json);
+    QVERIFY_RESULT(parsedString);
+    QCOMPARE(*parsedString, stringHint);
+
+    InlayHintLabelPart part;
+    part.value("x:").tooltip(InlayHintLabelPartTooltip(QString("parameter x")));
+    const InlayHint partsHint = InlayHint()
+                                    .position(Position().line(0).character(2))
+                                    .label(InlayHintLabel(QList<InlayHintLabelPart>{part}))
+                                    .kind(InlayHintKind::Parameter);
+    const QJsonObject partsJson = toJson(partsHint);
+    QVERIFY(partsJson.value("label").isArray());
+    const Utils::Result<InlayHint> parsedParts = fromJson<InlayHint>(partsJson);
+    QVERIFY_RESULT(parsedParts);
+    QCOMPARE(*parsedParts, partsHint);
+
+    const Utils::Result<InlayHintRequestResult> nullResult
+        = fromJson<InlayHintRequestResult>(QJsonValue(QJsonValue::Null));
+    QVERIFY_RESULT(nullResult);
+    QVERIFY(std::holds_alternative<std::monostate>(*nullResult));
+
+    const Utils::Result<InlayHintRequestResult> listResult
+        = fromJson<InlayHintRequestResult>(QJsonArray{json, partsJson});
+    QVERIFY_RESULT(listResult);
+    const auto hints = std::get_if<QList<InlayHint>>(&*listResult);
+    QVERIFY(hints);
+    QCOMPARE(*hints, (QList<InlayHint>{stringHint, partsHint}));
 }
 
 QTEST_GUILESS_MAIN(tst_LanguageServerProtocol)

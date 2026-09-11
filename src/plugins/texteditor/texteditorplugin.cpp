@@ -125,6 +125,7 @@ void TextEditorPlugin::initialize()
     addTestCreator(createFollowSymbolTest);
     addTestCreator(createScopeEndAnnotationsTest);
     addTestCreator(createReadOnlyFilesTest);
+    addTestCreator(createInlayHintTest);
     addTestCreator(createSnippetParserTest);
     addTestCreator(createCodeStyleAspectTest);
     addTestCreator(createColorSchemeTest);

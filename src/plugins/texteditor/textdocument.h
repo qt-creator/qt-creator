@@ -6,6 +6,7 @@
 #include "texteditor_global.h"
 #include "formatter.h"
 #include "indenter.h"
+#include "inlayhint.h"
 
 #include <coreplugin/textdocument.h>
 
@@ -150,6 +151,9 @@ public:
 
     void setFoldingIndentExternallyProvided(bool ext);
     bool isFoldingIndentExternallyProvided() const;
+
+    // Replaces all inlay hints of the document.
+    void setInlayHints(const InlayHints &hints);
 
 #ifdef WITH_TESTS
     void setSilentReload();

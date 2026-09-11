@@ -10,17 +10,20 @@
 #include "behaviorsettings.h"
 #include "displaysettings.h"
 #include "highlighter.h"
+#include "inlayhint.h"
 #include "jsoneditor.h"
 #include "marginsettings.h"
 #include "snippets/snippet.h"
 #include "snippets/snippetparser.h"
 #include "storagesettings.h"
+#include "syntaxhighlighter.h"
 #include "tabsettings.h"
 #include "textdocument.h"
 #include "textdocumentlayout.h"
 #include "texteditor.h"
 #include "texteditorconstants.h"
 #include "textmark.h"
+#include "textsuggestion.h"
 #include "typingsettings.h"
 
 #include <coreplugin/actionmanager/actionmanager.h>
@@ -41,6 +44,7 @@
 #include <coreplugin/idocument.h>
 
 #include <utils/aggregate.h>
+#include <utils/algorithm.h>
 #include <utils/filepath.h>
 #include <utils/guitest.h>
 #include <utils/hostosinfo.h>
@@ -54,12 +58,15 @@
 #include <utils/tooltip/tooltip.h>
 #include <utils/widgets.h>
 
+#include <QAbstractTextDocumentLayout>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
 #include <QDialog>
 #include <QDropEvent>
 #include <QFile>
+#include <QFontMetricsF>
+#include <QGuiApplication>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLabel>
@@ -76,6 +83,7 @@
 #include <QTest>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 #include <QTimer>
 #include <QToolButton>
 
@@ -5172,6 +5180,582 @@ void ReadOnlyFilesTest::testMakeWritableViaReadOnlyDialog()
 QObject *createReadOnlyFilesTest()
 {
     return new ReadOnlyFilesTest;
+}
+
+class InlayHintTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void init()
+    {
+        m_wasDisplayed = displaySettings().displayInlayHints();
+        displaySettings().displayInlayHints.setValue(true);
+    }
+
+    void cleanup() { displaySettings().displayInlayHints.setValue(m_wasDisplayed); }
+
+    void testReservesSpaceForHints()
+    {
+        const QString firstLine = "auto value = compute(argument);";
+        const QString contents = firstLine + "\nsecond line\n";
+        QString title = "inlayhints.txt";
+        Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+            Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, contents.toUtf8());
+        QVERIFY(editor);
+        const QScopeGuard cleanup([&] { Core::EditorManager::closeEditors({editor}, false); });
+        auto baseEditor = qobject_cast<BaseTextEditor *>(editor);
+        QVERIFY(baseEditor);
+        TextEditorWidget *editorWidget = baseEditor->editorWidget();
+        QVERIFY(editorWidget);
+        TextDocument *document = editorWidget->textDocument();
+        QTextBlock block = document->document()->firstBlock();
+        Utils::TextEditorLayout *layout = editorWidget->editorLayout();
+        QVERIFY(layout);
+        layout->ensureBlockLayout(block);
+        const qreal plainWidth = layout->blockLayout(block)->lineAt(0).naturalTextWidth();
+
+        InlayHint typeHint;
+        typeHint.position = {1, int(firstLine.indexOf(" = "))};
+        typeHint.label = ": int";
+        typeHint.kind = InlayHint::Kind::Type;
+        InlayHint parameterHint;
+        parameterHint.position = {1, int(firstLine.indexOf("argument"))};
+        parameterHint.label = "x:";
+        parameterHint.kind = InlayHint::Kind::Parameter;
+        parameterHint.paddingRight = true;
+        InlayHint atLineStart; // nothing precedes it that could make room
+        atLineStart.position = {1, 0};
+        atLineStart.label = "unused";
+        InlayHint onSecondLine;
+        onSecondLine.position = {2, int(QString("second").size())};
+        onSecondLine.label = "s";
+
+        document->setInlayHints({typeHint, parameterHint, atLineStart, onSecondLine});
+        QCOMPARE(TextBlockUserData::inlayHints(block).size(), 3);
+        QCOMPARE(TextBlockUserData::inlayHints(block.next()).size(), 1);
+
+        const QFontMetricsF fontMetrics(document->document()->defaultFont());
+        const QList<QTextLayout::FormatRange> formats
+            = Utils::filtered(block.layout()->formats(), &isInlayHintFormat);
+        QCOMPARE(formats.size(), 2);
+        qreal reservedWidth = 0;
+        for (const QTextLayout::FormatRange &range : formats) {
+            QCOMPARE(range.length, 1);
+            const InlayHints hintsAtColumn
+                = inlayHintsByColumn(TextBlockUserData::inlayHints(block), block.text())
+                      .value(range.start + 1);
+            QVERIFY(!hintsAtColumn.isEmpty());
+            QCOMPARE(range.format.fontLetterSpacingType(), QFont::AbsoluteSpacing);
+            QCOMPARE(range.format.fontLetterSpacing(), inlayHintWidth(hintsAtColumn, fontMetrics));
+            reservedWidth += range.format.fontLetterSpacing();
+        }
+        QVERIFY(reservedWidth > 0);
+
+        layout->ensureBlockLayout(block);
+        const qreal hintedWidth = layout->blockLayout(block)->lineAt(0).naturalTextWidth();
+        QVERIFY2(qAbs(hintedWidth - plainWidth - reservedWidth) < 1.0,
+                 qPrintable(QString("plain %1, hinted %2, reserved %3")
+                                .arg(plainWidth).arg(hintedWidth).arg(reservedWidth)));
+
+        // editing a line moves its hints along with the text
+        QTextCursor cursor(document->document());
+        cursor.setPosition(block.position() + firstLine.indexOf("compute"));
+        cursor.insertText("re");
+        QCOMPARE(TextBlockUserData::inlayHints(block).size(), 3);
+        QCOMPARE(Utils::filtered(block.layout()->formats(), &isInlayHintFormat).size(), 2);
+        QCOMPARE(TextBlockUserData::inlayHints(block.next()).size(), 1);
+
+        document->setInlayHints({});
+        QVERIFY(TextBlockUserData::inlayHints(block.next()).isEmpty());
+        QVERIFY(!Utils::anyOf(block.next().layout()->formats(), &isInlayHintFormat));
+    }
+
+    void testCursorRectIsWhereCursorIsDrawn()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        const QTextBlock block = document->document()->firstBlock();
+        Utils::TextEditorLayout *layout = m_editorWidget->editorLayout();
+        const auto cursorRect = [&](int column) {
+            layout->ensureBlockLayout(block);
+            QTextCursor cursor(document->document());
+            cursor.setPosition(block.position() + column);
+            return m_editorWidget->cursorRect(cursor);
+        };
+        const int typeColumn = typeHint().position.column;
+        const int parameterColumn = parameterHint().position.column;
+        const QRect plainAtType = cursorRect(typeColumn);
+        const QRect plainAtParameter = cursorRect(parameterColumn);
+
+        document->setInlayHints({typeHint(), parameterHint()});
+        layout->ensureBlockLayout(block);
+        const QTextLine line = layout->blockLayout(block)->lineAt(0);
+        const qreal typeRoom
+            = Utils::inlayHintRoom(*layout->blockLayout(block), line, typeColumn - 1);
+        const qreal parameterRoom
+            = Utils::inlayHintRoom(*layout->blockLayout(block), line, parameterColumn - 1);
+        QVERIFY(typeRoom > 2);
+        QVERIFY(parameterRoom > 2);
+
+        // The cursor is drawn in front of a type hint, but behind a parameter hint.
+        const QRect hintedAtType = cursorRect(typeColumn);
+        QVERIFY2(qAbs(hintedAtType.left() - plainAtType.left()) <= 1,
+                 qPrintable(QString("hinted %1, plain %2")
+                                .arg(hintedAtType.left()).arg(plainAtType.left())));
+        const QRect hintedAtParameter = cursorRect(parameterColumn);
+        const qreal expected = plainAtParameter.left() + typeRoom + parameterRoom;
+        QVERIFY2(qAbs(hintedAtParameter.left() - expected) <= 1.5,
+                 qPrintable(QString("hinted %1, expected %2")
+                                .arg(hintedAtParameter.left()).arg(expected)));
+    }
+
+    void testCursorGoesInFrontOfMovingHints()
+    {
+        InlayHint typeHint;
+        typeHint.label = ": int";
+        typeHint.kind = InlayHint::Kind::Type;
+        InlayHint parameterHint;
+        parameterHint.label = "x:";
+        parameterHint.kind = InlayHint::Kind::Parameter;
+        parameterHint.paddingRight = true;
+        const QFontMetricsF fontMetrics{QFont()};
+
+        QCOMPARE(inlayHintWidthAfterCursor({typeHint}, fontMetrics),
+                 inlayHintWidth({typeHint}, fontMetrics));
+        QCOMPARE(inlayHintWidthAfterCursor({parameterHint}, fontMetrics), 0.0);
+        QCOMPARE(inlayHintWidthAfterCursor({parameterHint, typeHint}, fontMetrics),
+                 inlayHintWidth({parameterHint, typeHint}, fontMetrics)
+                     - inlayHintWidth({parameterHint}, fontMetrics));
+    }
+
+    void testHintsMoveWithEdits()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        // A highlighter moves the formats of an edited line as well.
+        document->resetSyntaxHighlighter([] { return new SyntaxHighlighter; });
+        QTextDocument *textDocument = document->document();
+        const int typeColumn = typeHint().position.column;
+        const int parameterColumn = parameterHint().position.column;
+
+        const auto edit = [textDocument](int line, int column, int removed, const QString &text) {
+            QTextCursor cursor(textDocument->findBlockByNumber(line - 1));
+            cursor.setPosition(cursor.position() + column);
+            cursor.setPosition(cursor.position() + removed, QTextCursor::KeepAnchor);
+            cursor.insertText(text);
+        };
+        // The columns of the hints of a line, and where the room for them is reserved.
+        const auto columns = [textDocument](int line) {
+            const QTextBlock block = textDocument->findBlockByNumber(line - 1);
+            QList<int> hintColumns = Utils::transform(
+                TextBlockUserData::inlayHints(block),
+                [](const InlayHint &hint) { return hint.position.column; });
+            QList<int> roomColumns = Utils::transform(
+                Utils::filtered(block.layout()->formats(), &isInlayHintFormat),
+                [](const QTextLayout::FormatRange &range) { return range.start + 1; });
+            Utils::sort(hintColumns);
+            Utils::sort(roomColumns);
+            if (hintColumns != roomColumns)
+                qWarning() << "hints at" << hintColumns << "room at" << roomColumns;
+            return hintColumns == roomColumns ? hintColumns : QList<int>{-1};
+        };
+        const auto reset = [&] {
+            textDocument->setPlainText(m_firstLine + '\n');
+            document->setInlayHints({typeHint(), parameterHint()});
+            return columns(1) == QList<int>({typeColumn, parameterColumn});
+        };
+
+        // in front of both
+        QVERIFY(reset());
+        edit(1, 0, 0, "x");
+        QCOMPARE(columns(1), QList<int>({typeColumn + 1, parameterColumn + 1}));
+
+        // between them
+        QVERIFY(reset());
+        edit(1, typeColumn + 1, 0, "xy");
+        QCOMPARE(columns(1), QList<int>({typeColumn, parameterColumn + 2}));
+
+        // behind both
+        QVERIFY(reset());
+        edit(1, m_firstLine.size(), 0, " // x");
+        QCOMPARE(columns(1), QList<int>({typeColumn, parameterColumn}));
+
+        // A type hint follows the name it describes, but not a space.
+        QVERIFY(reset());
+        edit(1, typeColumn, 0, "2");
+        QCOMPARE(columns(1), QList<int>({typeColumn + 1, parameterColumn + 1}));
+        QVERIFY(reset());
+        edit(1, typeColumn, 0, " ");
+        QCOMPARE(columns(1), QList<int>({typeColumn, parameterColumn + 1}));
+
+        // A parameter hint precedes its argument, also when a space goes in front of it.
+        QVERIFY(reset());
+        edit(1, parameterColumn, 0, "x");
+        QCOMPARE(columns(1), QList<int>({typeColumn, parameterColumn}));
+        QVERIFY(reset());
+        edit(1, parameterColumn, 0, " ");
+        QCOMPARE(columns(1), QList<int>({typeColumn, parameterColumn + 1}));
+
+        // removing the text around a hint drops it
+        QVERIFY(reset());
+        edit(1, parameterColumn - 1, 2, "");
+        QCOMPARE(columns(1), QList<int>({typeColumn}));
+
+        // removing the text in front of a hint moves it
+        QVERIFY(reset());
+        edit(1, parameterColumn - 2, 2, "");
+        QCOMPARE(columns(1), QList<int>({typeColumn, parameterColumn - 2}));
+
+        // Splitting a line takes the hints behind the split to the new line.
+        QVERIFY(reset());
+        edit(1, typeColumn + 1, 0, "\n  ");
+        QCOMPARE(columns(1), QList<int>({typeColumn}));
+        QCOMPARE(columns(2), QList<int>({parameterColumn - typeColumn - 1 + 2}));
+        QCOMPARE(TextBlockUserData::inlayHints(textDocument->findBlockByNumber(1))
+                     .first().position.line, 2);
+
+        // A line break at a hint leaves a type hint behind and takes a parameter hint along.
+        QVERIFY(reset());
+        edit(1, typeColumn, 0, "\n  ");
+        QCOMPARE(columns(1), QList<int>({typeColumn}));
+        QCOMPARE(columns(2), QList<int>({parameterColumn - typeColumn + 2}));
+        QVERIFY(reset());
+        edit(1, parameterColumn, 0, "\n  ");
+        QCOMPARE(columns(1), QList<int>({typeColumn}));
+        QCOMPARE(columns(2), QList<int>({2}));
+
+        // An auto-indented line break replaces the spaces behind it in the same change.
+        QVERIFY(reset());
+        edit(1, typeColumn, 1, "\n  ");
+        QCOMPARE(columns(1), QList<int>({typeColumn}));
+        QCOMPARE(columns(2), QList<int>({parameterColumn - typeColumn - 1 + 2}));
+
+        // Joined lines drop their hints.
+        QVERIFY(reset());
+        textDocument->setPlainText(m_firstLine + '\n' + m_firstLine + '\n');
+        document->setInlayHints({typeHint(), parameterHint(), typeHint(2)});
+        QCOMPARE(columns(2), QList<int>({typeColumn}));
+        edit(1, m_firstLine.size(), 1, "");
+        QCOMPARE(columns(1), QList<int>());
+    }
+
+    void testClickBehindGlyphInFrontOfHints()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        const QTextBlock block = document->document()->firstBlock();
+        Utils::TextEditorLayout *layout = m_editorWidget->editorLayout();
+        const int column = typeHint().position.column;
+        layout->ensureBlockLayout(block);
+        const qreal glyphEnd = layout->blockLayout(block)->lineAt(0).cursorToX(column);
+
+        document->setInlayHints({typeHint()});
+        layout->ensureBlockLayout(block);
+        const QTextLine line = layout->blockLayout(block)->lineAt(0);
+        const qreal glyphStart = line.cursorToX(column - 1);
+        const qreal room = line.cursorToX(column) - glyphEnd;
+        QVERIFY(room > 2);
+        QVERIFY(glyphEnd > glyphStart + 2);
+        QVERIFY(qAbs(Utils::inlayHintRoom(*layout->blockLayout(block), line, column - 1) - room)
+                < 0.5);
+        QCOMPARE(Utils::inlayHintRoom(*layout->blockLayout(block), line, column - 2), 0.0);
+
+        QTextCursor glyphCursor(document->document());
+        glyphCursor.setPosition(block.position() + column - 1);
+        const QRect glyphRect = m_editorWidget->cursorRect(glyphCursor);
+        const auto positionAt = [&](qreal layoutX) {
+            const QPoint pos(qRound(glyphRect.left() + layoutX - glyphStart),
+                             glyphRect.center().y());
+            return m_editorWidget->cursorForPosition(pos).positionInBlock();
+        };
+
+        QCOMPARE(positionAt(glyphStart + 1), column - 1);
+        QCOMPARE(positionAt(glyphEnd - 1), column);
+        QCOMPARE(positionAt(glyphEnd + room / 4), column);
+
+        // Moving down into the line keeps the position behind the glyph.
+        document->document()->setPlainText(m_firstLine + '\n' + m_firstLine + '\n');
+        document->setInlayHints({typeHint(2)});
+        QTextCursor cursor(document->document());
+        cursor.setPosition(column);
+        cursor.setVerticalMovementX(qRound(glyphEnd - 1));
+        QVERIFY(layout->moveCursor(cursor, QTextCursor::Down));
+        QCOMPARE(cursor.blockNumber(), 1);
+        QCOMPARE(cursor.positionInBlock(), column);
+
+        // Moving out of the line starts where the cursor is drawn, in front of the hint.
+        document->setInlayHints({typeHint(1)});
+        cursor.setPosition(column);
+        QVERIFY(layout->moveCursor(cursor, QTextCursor::Down));
+        QCOMPARE(cursor.blockNumber(), 1);
+        QCOMPARE(cursor.positionInBlock(), column);
+        cursor.setPosition(column);
+        cursor.setVerticalMovementX(-1);
+        QVERIFY(layout->moveCursor(cursor, QTextCursor::Down));
+        QCOMPARE(cursor.blockNumber(), 1);
+        QCOMPARE(cursor.positionInBlock(), column);
+    }
+
+    void testHighlighterChangeKeepsRoomForHints()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        document->resetSyntaxHighlighter([] { return new SyntaxHighlighter; });
+        const QTextBlock block = document->document()->firstBlock();
+        document->setInlayHints({typeHint()});
+        QVERIFY(Utils::anyOf(block.layout()->formats(), &isInlayHintFormat));
+
+        // like reloading the highlighter definitions
+        document->resetSyntaxHighlighter([] { return new SyntaxHighlighter; });
+        QVERIFY(Utils::anyOf(block.layout()->formats(), &isInlayHintFormat));
+    }
+
+    void testLinesAboveLeaveHintsAlone()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        QTextDocument *textDocument = document->document();
+        textDocument->setPlainText(m_firstLine + '\n' + m_firstLine + '\n');
+        document->setInlayHints({typeHint(1), typeHint(2)});
+        QTextCursor(textDocument).insertText("// new line\n");
+
+        QSignalSpy updateSpy(textDocument->documentLayout(),
+                             &QAbstractTextDocumentLayout::updateBlock);
+        document->setInlayHints({typeHint(2), typeHint(3)});
+        QCOMPARE(updateSpy.count(), 0);
+        QCOMPARE(TextBlockUserData::inlayHints(textDocument->findBlockByNumber(2)).first()
+                     .position.line, 3);
+    }
+
+    void testDisablingHintsReleasesTheirRoom()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        Utils::BoolAspect &displayInlayHints = displaySettings().displayInlayHints;
+        TextDocument *document = m_editorWidget->textDocument();
+        const QTextBlock block = document->document()->firstBlock();
+        document->setInlayHints({typeHint()});
+        QVERIFY(Utils::anyOf(block.layout()->formats(), &isInlayHintFormat));
+
+        displayInlayHints.setValue(false);
+        QVERIFY(!Utils::anyOf(block.layout()->formats(), &isInlayHintFormat));
+        QCOMPARE(TextBlockUserData::inlayHints(block).size(), 1);
+
+        displayInlayHints.setValue(true);
+        QVERIFY(Utils::anyOf(block.layout()->formats(), &isInlayHintFormat));
+    }
+
+    void testNewLabelRepaintsLine()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        const QTextBlock block = document->document()->firstBlock();
+        document->setInlayHints({typeHint()});
+        const QList<QTextLayout::FormatRange> formats = block.layout()->formats();
+
+        InlayHint renamed = typeHint();
+        renamed.label = ": u32";
+        QSignalSpy updateSpy(document->document()->documentLayout(),
+                             &QAbstractTextDocumentLayout::updateBlock);
+        document->setInlayHints({renamed});
+        if (block.layout()->formats() != formats)
+            QSKIP("The labels take up different room in the editor font.");
+        QCOMPARE(TextBlockUserData::inlayHints(block).first().label, renamed.label);
+        QVERIFY(Utils::anyOf(updateSpy, [&block](const QList<QVariant> &arguments) {
+            return arguments.first().value<QTextBlock>() == block;
+        }));
+    }
+
+    void testClearingNoHintsChangesNothing()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        auto documentLayout = qobject_cast<Utils::PlainTextDocumentLayout *>(
+            document->document()->documentLayout());
+        QVERIFY(documentLayout);
+        QSignalSpy changeSpy(documentLayout, &Utils::PlainTextDocumentLayout::documentContentsChanged);
+        document->setInlayHints({});
+        QCOMPARE(changeSpy.count(), 0);
+
+        document->setInlayHints({typeHint()});
+        document->setInlayHints({});
+        QVERIFY(changeSpy.count() > 0);
+        const int changesUntilCleared = changeSpy.count();
+        document->setInlayHints({});
+        QCOMPARE(changeSpy.count(), changesUntilCleared);
+    }
+
+    void testSuggestionLeavesNoRoomForHints()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        const QTextBlock block = document->document()->firstBlock();
+        document->setInlayHints({typeHint()});
+        QVERIFY(Utils::anyOf(block.layout()->formats(), &isInlayHintFormat));
+
+        const int lineEnd = int(m_firstLine.size());
+        TextSuggestion::Data data;
+        data.range = {{1, lineEnd}, {1, lineEnd}};
+        data.position = {1, lineEnd};
+        data.text = m_firstLine + " // suggested";
+        m_editorWidget->insertSuggestion(
+            std::make_unique<TextSuggestion>(data, document->document()));
+        TextSuggestion *suggestion = TextBlockUserData::suggestion(block);
+        QVERIFY(suggestion);
+        QVERIFY(!Utils::anyOf(
+            suggestion->replacementDocument()->firstBlock().layout()->formats(),
+            &isInlayHintFormat));
+    }
+
+    void testCopyKeepsFormatsUnderHints()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        const QTextBlock block = document->document()->firstBlock();
+        // like the syntax highlighting of the line
+        QTextLayout::FormatRange highlight;
+        highlight.start = 0;
+        highlight.length = m_firstLine.size();
+        highlight.format.setForeground(QColor(Qt::red));
+        block.layout()->setFormats({highlight});
+        document->setInlayHints({typeHint()});
+        // The copy takes the formats from the layout of the editor.
+        Utils::TextEditorLayout *layout = m_editorWidget->editorLayout();
+        layout->ensureBlockLayout(block);
+        QVERIFY(Utils::anyOf(layout->blockLayout(block)->formats(), &isInlayHintFormat));
+
+        QClipboard *clipboard = QGuiApplication::clipboard();
+        const QString previousText = clipboard->text();
+        const QScopeGuard restore([&] { clipboard->setText(previousText); });
+        m_editorWidget->selectAll();
+        m_editorWidget->copyWithHtml();
+        const QMimeData *mimeData = clipboard->mimeData();
+        QVERIFY(mimeData && mimeData->hasHtml());
+
+        QTextDocument copied;
+        copied.setHtml(mimeData->html());
+        QTextCursor cursor(&copied);
+        // the format of the character the room for the hint is reserved on
+        cursor.setPosition(typeHint().position.column);
+        QCOMPARE(cursor.charFormat().foreground().color(), QColor(Qt::red));
+        QCOMPARE(cursor.charFormat().fontLetterSpacing(), 0);
+    }
+
+    void testChipAtWrapEndsPreviousLine()
+    {
+        const QString text = "compute(value, argument);";
+        InlayHint hint;
+        hint.position = {1, int(text.indexOf("argument"))};
+        hint.label = "x:";
+        hint.kind = InlayHint::Kind::Parameter;
+        const int column = hint.position.column;
+        const QFont font;
+        const QFontMetricsF fontMetrics(font);
+        const qreal width = inlayHintWidth({hint}, fontMetrics);
+        QTextLayout::FormatRange room;
+        room.start = column - 1;
+        room.length = 1;
+        room.format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+        room.format.setFontLetterSpacing(width);
+        const auto layOut = [&](QTextLayout &layout, qreal lineWidth) {
+            layout.setFormats({room});
+            QTextOption option;
+            option.setWrapMode(QTextOption::WordWrap);
+            layout.setTextOption(option);
+            layout.beginLayout();
+            qreal y = 0;
+            for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+                line.setLineWidth(lineWidth);
+                line.setPosition({0, y});
+                y += line.height();
+            }
+            layout.endLayout();
+        };
+
+        QTextLayout unwrapped(text, font);
+        layOut(unwrapped, 1e6);
+        QTextLayout wrapped(text, font);
+        layOut(wrapped, unwrapped.lineAt(0).cursorToX(column) + 1);
+        QCOMPARE(wrapped.lineCount(), 2);
+        QCOMPARE(wrapped.lineForTextPosition(column).lineNumber(), 1);
+
+        const QList<InlayHintChipRect> chips
+            = inlayHintChipRects({hint}, text, wrapped, fontMetrics);
+        QCOMPARE(chips.size(), 1);
+        const QTextLine firstLine = wrapped.lineAt(0);
+        QCOMPARE(chips.first().rect.top(), firstLine.y());
+        QCOMPARE(chips.first().rect.left(), firstLine.cursorToX(column) - width);
+    }
+
+    void testPrintLeavesNoRoomForHints()
+    {
+        QVERIFY(openEditor());
+        const QScopeGuard cleanup([this] { closeEditor(); });
+        TextDocument *document = m_editorWidget->textDocument();
+        document->setInlayHints({typeHint()});
+        QVERIFY(Utils::anyOf(
+            document->document()->firstBlock().layout()->formats(), &isInlayHintFormat));
+
+        const std::unique_ptr<QTextDocument> printed = m_editorWidget->documentToPrint(false);
+        QCOMPARE(printed->firstBlock().text(), m_firstLine);
+        QVERIFY(!Utils::anyOf(printed->firstBlock().layout()->formats(), &isInlayHintFormat));
+    }
+
+private:
+    bool openEditor()
+    {
+        QString title = "inlayhints.txt";
+        m_editor = Core::EditorManager::openEditorWithContents(
+            Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, (m_firstLine + '\n').toUtf8());
+        m_editorWidget = TextEditorWidget::fromEditor(m_editor);
+        return m_editorWidget;
+    }
+
+    void closeEditor()
+    {
+        if (m_editor)
+            Core::EditorManager::closeEditors({m_editor}, false);
+        m_editor = nullptr;
+        m_editorWidget = nullptr;
+    }
+
+    InlayHint typeHint(int line = 1) const
+    {
+        InlayHint hint;
+        hint.position = {line, int(m_firstLine.indexOf(" = "))};
+        hint.label = ": int";
+        hint.kind = InlayHint::Kind::Type;
+        return hint;
+    }
+
+    InlayHint parameterHint() const
+    {
+        InlayHint hint;
+        hint.position = {1, int(m_firstLine.indexOf("argument"))};
+        hint.label = "x:";
+        hint.kind = InlayHint::Kind::Parameter;
+        return hint;
+    }
+
+    const QString m_firstLine = "auto value = compute(argument);";
+    bool m_wasDisplayed = false;
+    Core::IEditor *m_editor = nullptr;
+    TextEditorWidget *m_editorWidget = nullptr;
+};
+
+QObject *createInlayHintTest()
+{
+    return new InlayHintTest;
 }
 
 } // TextEditor::Internal

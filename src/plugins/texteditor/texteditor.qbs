@@ -97,6 +97,8 @@ Project {
             "icodestylepreferencesfactory.cpp",
             "icodestylepreferencesfactory.h",
             "indenter.h",
+            "inlayhint.cpp",
+            "inlayhint.h",
             "inlinediffdecorator.cpp",
             "inlinediffdecorator.h",
             "ioutlinewidget.h",

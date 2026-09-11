@@ -73,6 +73,7 @@ add_qtc_plugin(TextEditor
     icodestylepreferences.cpp icodestylepreferences.h
     icodestylepreferencesfactory.cpp icodestylepreferencesfactory.h
     indenter.h
+    inlayhint.cpp inlayhint.h
     inlinediffdecorator.cpp inlinediffdecorator.h
     ioutlinewidget.h
     jsoneditor.cpp jsoneditor.h

@@ -29,10 +29,13 @@
 #include <qtsupport/qtkitaspect.h>
 
 #include <texteditor/blockrange.h>
+#include <texteditor/displaysettings.h>
+#include <texteditor/inlayhint.h>
 #include <texteditor/codeassist/assistproposaliteminterface.h>
 #include <texteditor/codeassist/genericproposal.h>
 #include <texteditor/codeassist/ifunctionhintproposalmodel.h>
 #include <texteditor/semantichighlighter.h>
+#include <texteditor/textdocumentlayout.h>
 #include <texteditor/textmark.h>
 
 #include <utils/algorithm.h>
@@ -48,8 +51,10 @@
 #include <QJsonObject>
 #include <QPair>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QScopedPointer>
 #include <QTest>
+#include <QTextBlock>
 #include <QTimer>
 
 #include <memory>
@@ -535,6 +540,62 @@ void ClangdTestFollowSymbol::testFollowSymbolInHandler()
     loop.exec();
     QVERIFY(timer.isActive());
     timer.stop();
+}
+
+class ClangdTestInlayHints final : public ClangdTest
+{
+    Q_OBJECT
+
+public:
+    ClangdTestInlayHints()
+    {
+        setProjectFileName("inlay-hints.pro");
+        setSourceFileNames({"main.cpp"});
+        setMinimumVersion(15);
+    }
+
+private slots:
+    void testInlayHints();
+};
+
+void ClangdTestInlayHints::testInlayHints()
+{
+    BoolAspect &displayInlayHints = displaySettings().displayInlayHints;
+    const bool wasDisplayed = displayInlayHints();
+    const QScopeGuard restore([&] { displayInlayHints.setValue(wasDisplayed); });
+    displayInlayHints.setValue(true);
+
+    TextDocument * const doc = document("main.cpp");
+    QVERIFY(doc);
+    QVERIFY(client()->capabilities().inlayHintProvider());
+
+    const QTextBlock declarationBlock = doc->document()->findBlockByNumber(4);
+    const QTextBlock callBlock = doc->document()->findBlockByNumber(5);
+    QCOMPARE(callBlock.text(), QString("    compute(value, true);"));
+    QTRY_VERIFY_WITH_TIMEOUT(!TextBlockUserData::inlayHints(callBlock).isEmpty(), timeOutInMs());
+
+    const InlayHints typeHints = TextBlockUserData::inlayHints(declarationBlock);
+    QCOMPARE(typeHints.size(), 1);
+    QCOMPARE(typeHints.first().kind, InlayHint::Kind::Type);
+    QCOMPARE(typeHints.first().position.column, int(QString("    auto value").size()));
+    QVERIFY2(typeHints.first().label.contains("int"), qPrintable(typeHints.first().label));
+
+    const InlayHints parameterHints = TextBlockUserData::inlayHints(callBlock);
+    QCOMPARE(parameterHints.size(), 2);
+    QCOMPARE(parameterHints.at(0).kind, InlayHint::Kind::Parameter);
+    QCOMPARE(parameterHints.at(0).position.column, int(QString("    compute(").size()));
+    QVERIFY2(parameterHints.at(0).label.contains("number"),
+             qPrintable(parameterHints.at(0).label));
+    QVERIFY2(parameterHints.at(1).label.contains("verbose"),
+             qPrintable(parameterHints.at(1).label));
+
+    // the layout reserves the room the hints are painted into
+    const bool reservesRoom = Utils::anyOf(
+        callBlock.layout()->formats(), [](const QTextLayout::FormatRange &range) {
+            return isInlayHintFormat(range)
+                   && range.format.fontLetterSpacing() > 0;
+        });
+    QVERIFY(reservesRoom);
 }
 
 class ClangdTestLocalReferences final : public ClangdTest
@@ -2934,6 +2995,11 @@ QObject *createClangdTestHighlighting()
 QObject *createClangdTestIndirectChanges()
 {
     return new ClangdTestIndirectChanges;
+}
+
+QObject *createClangdTestInlayHints()
+{
+    return new ClangdTestInlayHints;
 }
 
 QObject *createClangdTestLocalReferences()

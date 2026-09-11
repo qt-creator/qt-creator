@@ -7,6 +7,7 @@
 #include "diagnosticmanager.h"
 #include "documentsymbolcache.h"
 #include "foldingrangesupport.h"
+#include "inlayhintsupport.h"
 #include "languageclientcompletionassist.h"
 #include "languageclientformatter.h"
 #include "languageclientfunctionhint.h"
@@ -215,11 +216,14 @@ public:
         bool updateCompletion = false;
         bool updateFunctionHint = false;
         bool updateSemanticToken = false;
+        bool updateInlayHints = false;
         for (const R &reg : regs) {
             if (reg.method() == CompletionRequest::method)
                 updateCompletion = true;
             if (reg.method() == SignatureHelpRequest::method)
                 updateFunctionHint = true;
+            if (reg.method() == InlayHintRequest::method)
+                updateInlayHints = true;
             if (reg.method() == "textDocument/semanticTokens") {
                 updateSemanticToken = true;
                 if constexpr (std::is_same_v<R, Registration>) {
@@ -231,7 +235,7 @@ public:
                 }
             }
         }
-        if (updateCompletion || updateFunctionHint || updateSemanticToken) {
+        if (updateCompletion || updateFunctionHint || updateSemanticToken || updateInlayHints) {
             for (auto it = m_openedDocument.cbegin(); it != m_openedDocument.cend(); ++it) {
                 if (updateCompletion)
                     updateCompletionProvider(it->first);
@@ -239,6 +243,8 @@ public:
                     updateFunctionHintProvider(it->first);
                 if (updateSemanticToken)
                     m_tokenSupport.updateSemanticTokens(it->first);
+                if (updateInlayHints)
+                    m_inlayHintSupport.requestInlayHints(it->first);
             }
         }
         emit q->capabilitiesChanged(m_dynamicCapabilities);
@@ -340,6 +346,7 @@ public:
     ProgressManager m_progressManager{q};
     SemanticTokenSupport m_tokenSupport{q};
     Internal::FoldingRangeSupport m_foldingSupport{q};
+    Internal::InlayHintSupport m_inlayHintSupport{q};
     QString m_serverName;
     QString m_serverVersion;
     Client::LogTarget m_logTarget = Client::LogTarget::Ui;
@@ -411,6 +418,8 @@ static ClientCapabilities generateClientCapabilities()
         SemanticTokensWorkspaceClientCapabilities().refreshSupport(true));
     workspaceCapabilities.foldingRange(
         FoldingRangeWorkspaceClientCapabilities().refreshSupport(true));
+    workspaceCapabilities.inlayHint(
+        InlayHintWorkspaceClientCapabilities().refreshSupport(true));
 
     TextDocumentClientCapabilities documentCapabilities;
     documentCapabilities.synchronization(TextDocumentSyncClientCapabilities()
@@ -502,6 +511,7 @@ static ClientCapabilities generateClientCapabilities()
 
     documentCapabilities.callHierarchy(CallHierarchyClientCapabilities().dynamicRegistration(true));
     documentCapabilities.typeHierarchy(TypeHierarchyClientCapabilities().dynamicRegistration(true));
+    documentCapabilities.inlayHint(InlayHintClientCapabilities().dynamicRegistration(true));
 
     ClientCapabilities capabilities;
     capabilities.workspace(workspaceCapabilities);
@@ -1024,6 +1034,7 @@ void Client::activateDocument(TextEditor::TextDocument *document)
         d->m_diagnosticManager->showDiagnostics(filePath, d->m_documentVersions.value(filePath));
     d->m_tokenSupport.updateSemanticTokens(document);
     d->m_foldingSupport.requestFoldingRanges(document);
+    d->m_inlayHintSupport.requestInlayHints(document);
     // only replace the assist provider if the language server support it
     d->updateCompletionProvider(document);
     d->updateFunctionHintProvider(document);
@@ -1073,6 +1084,7 @@ void Client::deactivateDocument(TextEditor::TextDocument *document)
     document->setFormatter(nullptr);
     d->m_tokenSupport.deactivateDocument(document);
     d->m_foldingSupport.deactivate(document);
+    d->m_inlayHintSupport.deactivate(document);
     for (Core::IEditor *editor : Core::DocumentModel::editorsForDocument(document))
         deactivateEditor(editor);
 }
@@ -2015,6 +2027,7 @@ void ClientPrivate::sendPostponedDocumentUpdates(Schedule semanticTokensSchedule
         case Schedule::Now:
             m_tokenSupport.updateSemanticTokens(update.document);
             m_foldingSupport.requestFoldingRanges(update.document);
+            m_inlayHintSupport.requestInlayHints(update.document);
             break;
         case Schedule::Delayed:
             QTimer::singleShot(m_documentUpdateTimer.interval(), this,
@@ -2022,6 +2035,7 @@ void ClientPrivate::sendPostponedDocumentUpdates(Schedule semanticTokensSchedule
                 if (doc && m_documentsToUpdate.find(doc) == m_documentsToUpdate.end()) {
                     m_tokenSupport.updateSemanticTokens(doc);
                     m_foldingSupport.requestFoldingRanges(doc);
+                    m_inlayHintSupport.requestInlayHints(doc);
                 }
             });
             break;
@@ -2158,6 +2172,9 @@ void ClientPrivate::handleMethod(
         sendResponse(createDefaultResponse());
     } else if (method == FoldingRangeRefreshRequest::method) {
         m_foldingSupport.refresh();
+        sendResponse(createDefaultResponse());
+    } else if (method == InlayHintRefreshRequest::method) {
+        m_inlayHintSupport.refresh();
         sendResponse(createDefaultResponse());
     } else if (method == ProgressNotification::method) {
         respondTo.template operator()<ProgressNotification>(

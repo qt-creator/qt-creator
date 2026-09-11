@@ -24,5 +24,6 @@ QObject *createFollowSymbolTest();
 QObject *createScopeEndAnnotationsTest();
 QObject *createDoubleClickSelectsInParenthesesTest();
 QObject *createReadOnlyFilesTest();
+QObject *createInlayHintTest();
 
 } // TextEditor::Internal

@@ -4,6 +4,7 @@
 #include "syntaxhighlighter.h"
 #include "textdocumentlayout.h"
 #include "fontsettings.h"
+#include "inlayhint.h"
 
 #include <utils/algorithm.h>
 #include <utils/qtcassert.h>
@@ -16,6 +17,7 @@
 #include <QThread>
 
 #include <cmath>
+#include <functional>
 
 static Q_LOGGING_CATEGORY(Log, "qtc.editor.syntaxhighlighter", QtWarningMsg)
 
@@ -210,8 +212,12 @@ void SyntaxHighlighterPrivate::updateFormats(int from, int charsRemoved, int cha
     QList<QTextLayout::FormatRange> ranges = layout->formats();
 
     const int charsDelta = charsAdded - charsRemoved;
-    for (QTextLayout::FormatRange &range : ranges)
+    for (QTextLayout::FormatRange &range : ranges) {
+        // The document moves the room for its inlay hints along with the hints.
+        if (isInlayHintFormat(range))
+            continue;
         formatsChanged |= adjustRange(range, from - block.position(), charsDelta);
+    }
 
     if (formatsChanged) {
         layout->setFormats(ranges);
@@ -412,8 +418,12 @@ void SyntaxHighlighter::setDocument(QTextDocument *doc)
 
         QTextCursor cursor(d->doc);
         cursor.beginEditBlock();
-        for (QTextBlock blk = d->doc->begin(); blk.isValid(); blk = blk.next())
-            blk.layout()->clearFormats();
+        for (QTextBlock blk = d->doc->begin(); blk.isValid(); blk = blk.next()) {
+            // The room for the inlay hints belongs to the document.
+            QList<QTextLayout::FormatRange> formats = blk.layout()->formats();
+            if (formats.removeIf(std::not_fn(&isInlayHintFormat)) > 0)
+                blk.layout()->setFormats(formats);
+        }
         cursor.endEditBlock();
     }
     QTextDocument *oldDoc = d->doc;

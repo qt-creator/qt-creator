@@ -5,6 +5,7 @@
 
 #include "../utilstr.h"
 #include "plaintextedit.h"
+#include "texteditorlayout.h"
 
 #include <QAccessible>
 #include <QApplication>
@@ -118,7 +119,8 @@ public:
     void _q_setCursorAfterUndoRedo(int undoPosition, int charsAdded, int charsRemoved);
 
     QRectF cursorRectPlusUnicodeDirectionMarkers(const QTextCursor &cursor) const;
-    QRectF rectForPosition(int position) const;
+    enum class CursorRect { Drawn, CoveringInlayHintRoom };
+    QRectF rectForPosition(int position, CursorRect kind = CursorRect::Drawn) const;
     QRectF selectionRect(const QTextCursor &cursor) const;
     inline QRectF selectionRect() const
     { return selectionRect(this->cursor); }
@@ -1514,7 +1516,7 @@ void WidgetTextControlPrivate::_q_updateBlock(const QTextBlock &block)
     emit q->updateRequest(br);
 }
 
-QRectF WidgetTextControlPrivate::rectForPosition(int position) const
+QRectF WidgetTextControlPrivate::rectForPosition(int position, CursorRect kind) const
 {
     const QTextBlock block = doc->findBlock(position);
     if (!block.isValid())
@@ -1554,6 +1556,17 @@ QRectF WidgetTextControlPrivate::rectForPosition(int position) const
         }
         r = QRectF(layoutPos.x() + x, layoutPos.y() + line.y() + mainLayoutOffset,
                    cursorWidth + w, line.height());
+        // The editor may draw a cursor anywhere in the room reserved for the inlay
+        // hints in front of it.
+        if (kind == CursorRect::CoveringInlayHintRoom) {
+            if (relativePos > 0
+                && layout->lineForTextPosition(relativePos - 1).lineNumber()
+                       == line.lineNumber()) {
+                r.setLeft(r.left() - inlayHintRoom(*layout, line, relativePos - 1));
+            }
+        } else {
+            r.translate(-q->cursorOffset(block, relativePos), 0);
+        }
     } else {
         r = QRectF(layoutPos.x(), layoutPos.y() + mainLayoutOffset, cursorWidth, 10); // #### correct height
     }
@@ -2529,7 +2542,8 @@ QRectF WidgetTextControlPrivate::cursorRectPlusUnicodeDirectionMarkers(const QTe
     if (cursor.isNull())
         return QRectF();
 
-    return rectForPosition(cursor.position()).adjusted(-4, 0, 4, 0);
+    return rectForPosition(cursor.position(), CursorRect::CoveringInlayHintRoom)
+        .adjusted(-4, 0, 4, 0);
 }
 
 QString WidgetTextControl::anchorAt(const QPointF &pos) const
@@ -3466,6 +3480,11 @@ QRectF WidgetTextControl::blockBoundingRect(const QTextBlock &block) const
 }
 
 qreal WidgetTextControl::mainLayoutOffset(const QTextBlock &) const
+{
+    return 0;
+}
+
+qreal WidgetTextControl::cursorOffset(const QTextBlock &, int) const
 {
     return 0;
 }
