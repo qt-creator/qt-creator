@@ -414,6 +414,16 @@ void ProfilerRecorder::seedLaunchTarget(const CommandLine &command,
     d->seededEnvironment = environment;
 }
 
+void ProfilerRecorder::setLaunchTarget(const CommandLine &command)
+{
+    // Every backend, for the same reason seedLaunchTarget() seeds all of them:
+    // the target has to survive the user switching backend.
+    for (const std::unique_ptr<Sampler> &backend : d->backends) {
+        if (SamplerSettings *settings = backend->settings())
+            settings->setLaunchTarget(command);
+    }
+}
+
 bool ProfilerRecorder::isRecording() const
 {
     return d->recording;

@@ -452,6 +452,19 @@ public:
     // what is missing/misconfigured (e.g. no executable, or attach with no process).
     virtual Utils::Result<std::shared_ptr<RecordingSession>> createSession() const = 0;
 
+    // Sets the target to launch, overriding whatever the settings hold: this is
+    // for a target that was named rather than offered -- the standalone tool's
+    // --launch, say -- which was chosen for this run and is not a default that a
+    // persisted value may outvote (see ProfilerRecorder::seedLaunchTarget).
+    // Selects launching as the start mode too, because a backend left in its
+    // attach or connect mode would not use the command at all.
+    // The override is for this run only: writeSettings() goes on writing what it
+    // replaced, so the target and start mode the user set up are still there
+    // next time. A field changed after the override is theirs again.
+    virtual void setLaunchTarget(const Utils::CommandLine &command);
+
+    void writeSettings() const override;
+
     // Builds a RecordingSession for a target something else launches -- Qt
     // Creator's run machinery, say (see profilersamplerruncontrol.cpp). It
     // carries the backend's own options and no target of its own, so it cannot
@@ -501,7 +514,29 @@ protected:
     // has none.
     virtual void updateOptionsEnabled();
 
+    // Sets `aspect` to `value` for this run only (see setLaunchTarget()).
+    template<typename Aspect, typename Value>
+    void setForThisRun(Aspect &aspect, const Value &value)
+    {
+        const QVariant persisted = valueBeforeThisRun(aspect);
+        aspect.setValue(value);
+        rememberThisRun(aspect, persisted);
+    }
+
 private:
+    QVariant valueBeforeThisRun(const Utils::BaseAspect &aspect) const;
+    void rememberThisRun(Utils::BaseAspect &aspect, const QVariant &persisted);
+
+    // An aspect set for this run only: what it held before, which is what gets
+    // written, and what it was set to, which tells whether it was changed since.
+    struct RunValue
+    {
+        Utils::BaseAspect *aspect = nullptr;
+        QVariant persisted;
+        QVariant set;
+    };
+    std::vector<RunValue> m_runValues;
+
     bool m_targetChosenElsewhere = false;
     bool m_optionsChosenElsewhere = false;
 };

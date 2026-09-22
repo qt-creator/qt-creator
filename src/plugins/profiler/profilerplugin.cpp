@@ -60,6 +60,7 @@
 #include "tests/quick3dframemodel_test.h"
 #include "tests/quick3dmodel_test.h"
 #include "tests/qttracesampler_test.h"
+#include "tests/samplerlaunchtarget_test.h"
 #include "tests/samplerviewmanager_test.h"
 #include "tests/scenegraphtimelinemodel_test.h"
 
@@ -132,6 +133,7 @@ class ProfilerPlugin final : public ExtensionSystem::IPlugin
         addTest<Quick3DFrameModelTest>();
         addTest<Quick3DModelTest>();
         addTest<QtTraceSamplerTest>();
+        addTestCreator(createSamplerLaunchTargetTest);
         addTest<SamplerViewManagerTest>();
         addTest<SceneGraphTimelineModelTest>();
 

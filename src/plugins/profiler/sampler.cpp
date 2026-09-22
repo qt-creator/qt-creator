@@ -8,6 +8,7 @@
 
 #include <utils/hostosinfo.h>
 #include <utils/pathchooser.h>
+#include <utils/qtcsettings.h>
 
 using namespace QtTaskTree;
 using namespace Utils;
@@ -96,6 +97,59 @@ std::shared_ptr<RecordingSession> SamplerSettings::createRunControlSession() con
     auto session = std::make_shared<RecordingSession>();
     fillOptions(*session);
     return session;
+}
+
+void SamplerSettings::setLaunchTarget(const CommandLine &command)
+{
+    setForThisRun(executable, command.executable());
+    setForThisRun(arguments, command.arguments());
+    // The working directory is deliberately left as it is: a command line names
+    // no working directory, so there is nothing here that would be more right
+    // than what the settings hold.
+    // The fields now hold exactly what was put there, which is what the seeded
+    // shadows record -- so a value the user goes on to type over this one still
+    // reads as theirs (see ProfilerRecorder::seedLaunchTarget).
+    setForThisRun(seededExecutable, command.executable());
+    setForThisRun(seededArguments, command.arguments());
+}
+
+// Set twice, an aspect still goes back to what it held before the first time.
+QVariant SamplerSettings::valueBeforeThisRun(const BaseAspect &aspect) const
+{
+    for (const RunValue &run : m_runValues) {
+        if (run.aspect == &aspect)
+            return run.persisted;
+    }
+    return aspect.variantValue();
+}
+
+void SamplerSettings::rememberThisRun(BaseAspect &aspect, const QVariant &persisted)
+{
+    for (RunValue &run : m_runValues) {
+        if (run.aspect == &aspect) {
+            run.set = aspect.variantValue();
+            return;
+        }
+    }
+    m_runValues.push_back({&aspect, persisted, aspect.variantValue()});
+}
+
+void SamplerSettings::writeSettings() const
+{
+    AspectContainer::writeSettings();
+    if (m_runValues.empty())
+        return;
+    // What was set for this run only is written as it was before, unless it has
+    // been changed since, which makes the new value the user's.
+    const SettingsGroupNester nester(settingsGroups());
+    for (const RunValue &run : m_runValues) {
+        if (run.aspect->variantValue() != run.set)
+            continue;
+        Utils::userSettings().setValueWithDefault(
+            run.aspect->settingsKey(),
+            run.aspect->toSettingsValue(run.persisted),
+            run.aspect->toSettingsValue(run.aspect->defaultVariantValue()));
+    }
 }
 
 void SamplerSettings::setTargetChosenElsewhere(bool chosen)

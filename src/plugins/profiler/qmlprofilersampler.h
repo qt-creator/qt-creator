@@ -28,6 +28,7 @@ public:
     QmlProfilerSamplerSettings();
 
     Utils::Result<std::shared_ptr<RecordingSession>> createSession() const override;
+    void setLaunchTarget(const Utils::CommandLine &command) override;
 
     Utils::BoolAspect connectToServer{this}; // Connect to host/port instead of launching.
     Utils::StringAspect host{this};

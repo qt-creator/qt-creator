@@ -110,6 +110,15 @@ void CallStackSamplerSettings::updateTargetEnabled()
     workingDirectory.setEnabled(launching);
 }
 
+void CallStackSamplerSettings::setLaunchTarget(const CommandLine &command)
+{
+    // A command to launch is not a process to attach to, so the mode goes with
+    // it -- otherwise createSession() would ignore the command and ask for a
+    // process instead.
+    setForThisRun(attach, false);
+    SamplerSettings::setLaunchTarget(command);
+}
+
 Result<std::shared_ptr<RecordingSession>> CallStackSamplerSettings::createSession() const
 {
     auto session = std::make_shared<RecordingSession>();

@@ -359,6 +359,13 @@ void PerfSamplerSettings::updateOptionsEnabled()
     downloadDebugInfo.setEnabled(!optionsChosenElsewhere());
 }
 
+void PerfSamplerSettings::setLaunchTarget(const CommandLine &command)
+{
+    // As for the call-stack sampler: attaching would ignore the command.
+    setForThisRun(attach, false);
+    SamplerSettings::setLaunchTarget(command);
+}
+
 Result<std::shared_ptr<RecordingSession>> PerfSamplerSettings::createSession() const
 {
     if (Result<> mode = checkCallgraphMode(perfSettings); !mode)

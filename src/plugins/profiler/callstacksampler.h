@@ -20,6 +20,7 @@ public:
     CallStackSamplerSettings();
 
     Utils::Result<std::shared_ptr<RecordingSession>> createSession() const override;
+    void setLaunchTarget(const Utils::CommandLine &command) override;
 
     Utils::IntegerAspect intervalUs{this};
     Utils::BoolAspect attach{this}; // Attach to a running process instead of launching.

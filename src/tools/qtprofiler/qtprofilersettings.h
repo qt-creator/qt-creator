@@ -23,10 +23,11 @@ public:
     Utils::BoolAspect usageStatistics{this};
     Utils::BoolAspect usageStatisticsAsked{this};
 
-    // Not persisted. A command line passed via --launch; the window seeds the
-    // active backend's launch settings from these. Backend-specific recording
-    // options (executable, arguments, interval, host/port, ...) live in each
-    // backend's own settings.
+    // Not persisted. A command line passed via --launch; the window sets every
+    // backend's launch settings from these, overriding what they persisted (see
+    // ProfilerRecorder::setLaunchTarget). Backend-specific recording options
+    // (executable, arguments, interval, host/port, ...) live in each backend's
+    // own settings.
     Utils::FilePathAspect recordExecutable{this};
     Utils::StringAspect recordArguments{this};
     Utils::BoolAspect exitOnError{this};

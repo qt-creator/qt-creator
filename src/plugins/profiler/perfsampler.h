@@ -26,6 +26,7 @@ public:
     PerfSamplerSettings();
 
     Utils::Result<std::shared_ptr<RecordingSession>> createSession() const override;
+    void setLaunchTarget(const Utils::CommandLine &command) override;
 
     void readSettings() override;
     void writeSettings() const override;

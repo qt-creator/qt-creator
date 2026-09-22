@@ -115,6 +115,15 @@ void QmlProfilerSamplerSettings::updateTargetEnabled()
     workingDirectory.setEnabled(launching);
 }
 
+void QmlProfilerSamplerSettings::setLaunchTarget(const CommandLine &command)
+{
+    // A command to launch is not a server to connect to, so the mode goes with
+    // it -- otherwise createSession() would connect to the persisted host and
+    // port and never launch anything.
+    setForThisRun(connectToServer, false);
+    SamplerSettings::setLaunchTarget(command);
+}
+
 Result<std::shared_ptr<RecordingSession>> QmlProfilerSamplerSettings::createSession() const
 {
     auto session = std::make_shared<RecordingSession>();

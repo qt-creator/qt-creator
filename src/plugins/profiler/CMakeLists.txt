@@ -58,6 +58,7 @@ if(WITH_TESTS)
     tests/quick3dframemodel_test.cpp tests/quick3dframemodel_test.h
     tests/quick3dmodel_test.cpp tests/quick3dmodel_test.h
     tests/qttracesampler_test.cpp tests/qttracesampler_test.h
+    tests/samplerlaunchtarget_test.cpp tests/samplerlaunchtarget_test.h
     tests/samplerviewmanager_test.cpp tests/samplerviewmanager_test.h
     tests/scenegraphtimelinemodel_test.cpp tests/scenegraphtimelinemodel_test.h
     tests/perfprofilertracefile_test.cpp tests/perfprofilertracefile_test.h

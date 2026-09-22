@@ -74,6 +74,15 @@ public:
                           const Utils::FilePath &workingDirectory,
                           const Utils::Environment &environment = {});
 
+    // Points every backend at a target that was named rather than offered -- the
+    // standalone tool's --launch. Unlike seedLaunchTarget(), this overrides what
+    // the backends have persisted, including a start mode that would not launch
+    // at all: a target given on the command line is the one to record, not a
+    // suggestion a previous session's settings can outvote. Every backend is set,
+    // so switching backend in the UI keeps the target. Nothing of it is saved:
+    // writeSettings() still writes what it replaced.
+    void setLaunchTarget(const Utils::CommandLine &command);
+
     // Whether the target comes from somewhere other than the backends' own
     // settings -- a run configuration, say. The settings that pick a target then
     // go read-only, leaving the rest of a backend's options alone.

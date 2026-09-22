@@ -163,6 +163,10 @@ public:
     QHash<const QObject *, QMetaObject::Connection> loadConnections; // Pending loads.
     QString lastLoadError;
     QSet<Utils::FilePath> pendingRecentFiles; // Join the recent files once they loaded.
+    // Set when --record-for asked for a recording. Nobody is watching a dialog
+    // then, so a failure has to reach stderr to be seen at all -- and it stays
+    // set, because the flag says how this run was started, not where it is now.
+    bool timedRecordingRequested = false;
     QLabel *traceDurationLabel = nullptr;
     ProgressIndicator *progressIndicator;
     ViewGroup qmlGroup;
@@ -198,10 +202,17 @@ WindowPrivate::WindowPrivate(Window *window)
     ProfilerUsage::welcomeShown();
 
     recorder = new ProfilerRecorder(this);
-    // Any --launch command reaches the backends through the same path Qt
-    // Creator's run configuration takes.
-    recorder->seedLaunchTarget({settings().recordExecutable(), settings().recordArguments(),
-                                CommandLine::Raw}, {});
+    // A --launch command line names the target for this run, so it overrides
+    // whatever each backend persisted -- the executable, the arguments, and a
+    // start mode that would attach or connect instead of launching -- for this
+    // run only, as what it replaced is still what gets saved. Without one,
+    // seeding an empty target clears what a previous --launch left behind and
+    // leaves everything the user set themselves alone.
+    if (settings().recordExecutable().isEmpty())
+        recorder->seedLaunchTarget({}, {});
+    else
+        recorder->setLaunchTarget({settings().recordExecutable(), settings().recordArguments(),
+                                   CommandLine::Raw});
     welcomePage->setBackends(recorder->backendNames(), recorder->currentBackend());
     showBackendConfig();
 
@@ -383,10 +394,21 @@ void WindowPrivate::showError(const QString &error, const std::optional<SamplerF
     lastLoadError = error;
     progressIndicator->hide();
 
-    if (settings().exitOnError()) {
+    // A run the command line drove has nobody to read a dialog: exiting on error
+    // was asked for, or a recording was, and either way stderr is the only place
+    // the failure can be seen. Without that, a scripted --record-for looks like
+    // it ran and produced nothing.
+    if (settings().exitOnError() || timedRecordingRequested)
         std::cerr << lastLoadError.toStdString() << std::endl;
-        // Give time for further error notifications.
-        QTimer::singleShot(0, []{ QApplication::exit(1); });
+
+    if (settings().exitOnError()) {
+        // Deferred, to give time for further error notifications -- and with no
+        // message box put up first: an application-modal window starves this
+        // timer on macOS, where the Cocoa dispatcher then runs a modal session
+        // and the quit is never delivered, leaving the tool hung instead of
+        // exiting. The message has gone to stderr, which is what was asked for.
+        QTimer::singleShot(0, [] { QApplication::exit(1); });
+        return;
     }
 
     // Non-modal: the static QMessageBox::critical() spins a nested event loop via exec(),
@@ -967,6 +989,7 @@ bool Window::selectBackend(const QString &name)
 
 void Window::startTimedRecording(std::chrono::milliseconds duration)
 {
+    d->timedRecordingRequested = true;
     d->recorder->startTimed(duration);
 }
 
