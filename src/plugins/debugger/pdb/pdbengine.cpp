@@ -43,7 +43,7 @@ DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp)
     for (auto it = mergedMap.cbegin(), end = mergedMap.cend(); it != end; ++it)
         sourcePathMap.append(qMakePair(it.key(), rp.macroExpander()->expand(it.value())));
 
-    return new GenericDebuggerEngine(
+    auto engine = new GenericDebuggerEngine(
         "PDB (PdbImpl)",
         new PdbImpl({.debuggerRunData = debuggerRunData,
                      .inferiorStartData = scriptRunData,
@@ -59,6 +59,9 @@ DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp)
                      .breakOnMain = rp.breakOnMain(),
                      .watchdogTimeout = std::chrono::seconds(settings().gdbWatchdogTimeout()),
                      .logTimeStamps = settings().logTimeStamps()}));
+    // Not native code, so nothing to hand a Java method over to.
+    engine->setEngineLanguage(NoLanguage);
+    return engine;
 }
 
 } // Debugger::Internal

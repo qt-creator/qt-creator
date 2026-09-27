@@ -31,7 +31,9 @@ DebuggerEngine *createJdwpEngine(const DebuggerRunParameters &rp)
     // of the project do not.
     startData.sourceSearchPaths += rp.additionalSearchDirectories();
     startData.sourceFiles = Utils::filtered(rp.projectSourceFiles(), isJvmSource);
-    return new GenericDebuggerEngine("JDWP", new JdwpImpl(startData));
+    auto engine = new GenericDebuggerEngine("JDWP", new JdwpImpl(startData));
+    engine->setEngineLanguage(JavaLanguage);
+    return engine;
 }
 
 } // namespace Debugger::Internal

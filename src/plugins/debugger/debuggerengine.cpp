@@ -1019,6 +1019,8 @@ public:
     IDevice::ConstPtr m_device;
 
     QList<QPointer<DebuggerEngine>> m_companionEngines;
+    DebuggerLanguage m_engineLanguage = CppLanguage;
+    DebuggerEngine::StepOutHandover m_stepOutHandover;
     bool m_isPrimaryEngine = true;
     QList<std::pair<QAction *, Id>> m_engineActions;
 
@@ -2849,6 +2851,29 @@ void DebuggerEngine::setSecondaryEngine()
     d->m_isPrimaryEngine = false;
 }
 
+void DebuggerEngine::setEngineLanguage(DebuggerLanguage language)
+{
+    d->m_engineLanguage = language;
+}
+
+DebuggerLanguage DebuggerEngine::engineLanguage() const
+{
+    return d->m_engineLanguage;
+}
+
+void DebuggerEngine::setHandoffPossible(bool)
+{
+}
+
+void DebuggerEngine::resumeAfterHandoff(HandoffOutcome)
+{
+}
+
+void DebuggerEngine::setStepOutHandover(const StepOutHandover &handover)
+{
+    d->m_stepOutHandover = handover;
+}
+
 bool DebuggerEngine::usesTerminal() const
 {
     return d->m_runParameters.useTerminal();
@@ -3306,6 +3331,8 @@ void DebuggerEngine::handleExecStepOver()
 void DebuggerEngine::handleExecStepOut()
 {
     resetLocation();
+    if (d->m_stepOutHandover && d->m_stepOutHandover())
+        return;
     executeStepOut();
 }
 

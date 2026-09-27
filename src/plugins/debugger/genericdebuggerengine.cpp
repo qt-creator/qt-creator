@@ -170,6 +170,8 @@ GenericDebuggerEngine::GenericDebuggerEngine(const QString &debuggerTypeName,
             this, &DebuggerEngine::interruptTerminalRequested);
     connect(m_backend.get(), &DebuggerEngineInterface::kickoffTerminalProcessRequested,
             this, &DebuggerEngine::kickoffTerminalProcessRequested);
+    connect(m_backend.get(), &DebuggerEngineInterface::nativeMethodEntered,
+            this, &DebuggerEngine::nativeMethodEntered);
     connect(m_backend.get(), &DebuggerEngineInterface::engineProcessFinished,
             this, &GenericDebuggerEngine::notifyDebuggerProcessFinished);
     connect(m_backend.get(), &DebuggerEngineInterface::breakpointEvent,
@@ -1692,6 +1694,16 @@ void GenericDebuggerEngine::createSnapshot()
 static bool currentFrameIsQml(StackHandler *handler)
 {
     return handler->stackSize() > 0 && handler->currentFrame().language == QmlLanguage;
+}
+
+void GenericDebuggerEngine::setHandoffPossible(bool possible)
+{
+    m_backend->setHandoffPossible(possible);
+}
+
+void GenericDebuggerEngine::resumeAfterHandoff(HandoffOutcome outcome)
+{
+    m_backend->resumeAfterHandoff(outcome);
 }
 
 void GenericDebuggerEngine::continueInferior()

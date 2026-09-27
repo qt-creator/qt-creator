@@ -12,7 +12,15 @@ QtcAutotest {
     Group {
         name: "Inferior sources"
         prefix: "jdwp/org/qtproject/jdwptest/"
-        files: ["Helper.java", "Inferior.java", "other/Helper.java"]
+        files: ["Bare.java", "Helper.java", "Inferior.java", "NativeCall.java",
+                "other/Helper.java"]
     }
-    cpp.defines: base.concat(['JDWP_TEST_SOURCE_DIR="' + path + '/jdwp"'])
+    Group {
+        name: "Inferior native sources"
+        prefix: "jdwp/"
+        files: ["nativecall.cpp"]
+        fileTags: []
+    }
+    cpp.defines: base.concat(['JDWP_TEST_SOURCE_DIR="' + path + '/jdwp"',
+                              'JDWP_TEST_CXX_COMPILER="' + cpp.compilerPath + '"'])
 }

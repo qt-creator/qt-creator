@@ -220,6 +220,7 @@ enum ModifierBits : quint32 {
     StaticModifierBit = 0x0008,
     BridgeModifierBit = 0x0040,
     VarArgsModifierBit = 0x0080,
+    NativeModifierBit = 0x0100,
     AbstractModifierBit = 0x0400,
     SyntheticModifierBit = 0x1000,
     // What JDWP sets for a method the virtual machine made up itself.

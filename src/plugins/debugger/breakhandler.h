@@ -292,7 +292,14 @@ public:
     static void claimBreakpointsForEngine(DebuggerEngine *engine);
     static void setOrRemoveBreakpoint(const ContextData &location, const QString &tracePointMessage = {});
     static void enableOrDisableBreakpoint(const ContextData &location);
-    static void createBreakpointForEngine(const BreakpointParameters &data, DebuggerEngine *engine);
+    static GlobalBreakpoint createBreakpointForEngine(const BreakpointParameters &data,
+                                                      DebuggerEngine *engine);
+    // One the debugger sets for itself rather than for the user: the engine
+    // claims it as any other, but it stands outside the model, which is what
+    // the preset view shows, what the session is saved from, and what another
+    // engine would otherwise claim it from.
+    static GlobalBreakpoint createInternalBreakpointForEngine(const BreakpointParameters &data,
+                                                              DebuggerEngine *engine);
     static void editBreakpoint(const GlobalBreakpoint &gbp, QWidget *parent);
 
     static void executeAddBreakpointDialog();

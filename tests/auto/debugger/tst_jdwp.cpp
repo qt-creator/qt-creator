@@ -136,6 +136,8 @@ public:
             if (event == ThreadEvent::Created)
                 ++m_threadsCreated;
         });
+        connect(m_engine.get(), &DebuggerEngineInterface::nativeMethodEntered, this,
+                [this](const NativeMethodEntry &entry) { m_nativeEntries.append(entry); });
     }
 
     ~DebuggerBackend() override
@@ -204,6 +206,9 @@ public:
     void shutdownEngine() { m_engine->shutdownEngine(); }
     void selectThread(const QString &id) { m_engine->selectThread(id); }
     void activateFrame(int index) { m_engine->activateFrame(index); }
+    void setHandoffPossible(bool possible) { m_engine->setHandoffPossible(possible); }
+    void resumeAfterHandoff(HandoffOutcome outcome) { m_engine->resumeAfterHandoff(outcome); }
+    const QList<NativeMethodEntry> &nativeEntries() const { return m_nativeEntries; }
 
     quint64 insert(const BreakpointParameters &params)
     {
@@ -350,6 +355,7 @@ private:
     QHash<quint64, GdbMi> m_refreshes;
     QList<InferiorResultData> m_results;
     QList<GdbMi> m_modified;
+    QList<NativeMethodEntry> m_nativeEntries;
     QStringList m_log;
     QString m_output;
     FilePath m_stoppedFile;
@@ -685,12 +691,22 @@ private slots:
     void printsATracepointHitThatCameBeforeItsAnswer();
     void readsAnEventThatCameBeforeTheHandleSizes();
     void holdsASuspendedMachineUntilItIsSetUp();
+    void namesTheEntryPointOfNativeCode();
+    void namesTheEntryPointOfNativeCode_data();
+    void handsAStepIntoANativeMethodOver();
+    void carriesTheTypesOfAnOverloadedNativeMethod();
+    void namesTheClassOfAFirstNativeCall();
+    void leavesTheTypesOffANameOnlyJavaShares();
+    void leavesAStepIntoANativeMethodAlone();
+    void runsPastANativeMethodNothingCouldBeArmedFor();
+    void letsAHeldMachineGoWhenTheHandoverIsCalledOff();
 
 private:
     std::unique_ptr<DebuggerBackend> launch(
         const QStringList &arguments = {},
         std::chrono::milliseconds invokeTimeout = JdwpImplStartData().invokeTimeout);
     int lineOf(const FilePath &file, const QString &marker) const;
+    void buildNativeLibrary(const FilePath &javaHome);
     // A virtual machine that waits for a debugger at a port it chose itself.
     void startListeningVm(Process &process, QString &output, quint16 &port) const;
 
@@ -700,6 +716,13 @@ private:
     FilePath m_helperSource;
     FilePath m_otherHelperSource;
     FilePath m_bareSource;
+    FilePath m_nativeSource;
+    // Empty where the library could not be built, and then the reason why.
+    FilePath m_nativeLibrary;
+    QString m_noNativeLibrary;
+    // What JAVA_VERSION in the release file of the JDK starts with, 0 where
+    // it says nothing.
+    int m_jdkVersion = 0;
     std::unique_ptr<QTemporaryDir> m_classesDir;
 };
 
@@ -721,6 +744,7 @@ void tst_jdwp::initTestCase()
     m_helperSource = m_sourceRoot / "org/qtproject/jdwptest/Helper.java";
     m_otherHelperSource = m_sourceRoot / "org/qtproject/jdwptest/other/Helper.java";
     m_bareSource = m_sourceRoot / "org/qtproject/jdwptest/Bare.java";
+    m_nativeSource = m_sourceRoot / "org/qtproject/jdwptest/NativeCall.java";
 
     m_classesDir = std::make_unique<QTemporaryDir>();
     QVERIFY(m_classesDir->isValid());
@@ -734,10 +758,61 @@ void tst_jdwp::initTestCase()
         QVERIFY2(compile.result() == ProcessResult::FinishedWithSuccess,
                  qPrintable(compile.verboseExitMessage() + '\n' + compile.allOutput()));
     };
-    build("-g", {m_inferiorSource, m_helperSource, m_otherHelperSource, m_bareSource});
+    build("-g", {m_inferiorSource, m_helperSource, m_otherHelperSource, m_bareSource,
+                 m_nativeSource});
     // And once more over the one that is to have no variable table, which
     // overwrites what the first pass made of it.
     build("-g:lines,source", {m_bareSource});
+
+    const FilePath jdk = javac.parentDir().parentDir();
+    static const QRegularExpression version(R"(JAVA_VERSION="(?:1\.)?(\d+))");
+    const QRegularExpressionMatch match = version.match(
+        QString::fromUtf8((jdk / "release").fileContents().value_or(QByteArray())));
+    if (match.hasMatch())
+        m_jdkVersion = match.captured(1).toInt();
+
+    buildNativeLibrary(jdk);
+}
+
+// The code behind the native methods, built here rather than by CMake: which
+// JDK the test runs against is only known now, and its headers are the ones
+// the library has to be built with.
+void tst_jdwp::buildNativeLibrary(const FilePath &javaHome)
+{
+    const FilePath compiler = FilePath::fromUserInput(JDWP_TEST_CXX_COMPILER);
+    if (!compiler.isExecutableFile()) {
+        m_noNativeLibrary = "No C++ compiler to build the native code of the inferior with.";
+        return;
+    }
+    if (compiler.baseName().compare("cl", Qt::CaseInsensitive) == 0) {
+        m_noNativeLibrary = "The native code of the inferior is built with GCC-style flags only.";
+        return;
+    }
+    const QString platform = HostOsInfo::isMacHost()    ? "darwin"
+                             : HostOsInfo::isLinuxHost() ? "linux"
+                                                         : "win32";
+    const FilePath includes = javaHome / "include";
+    if (!(includes / "jni.h").exists()) {
+        m_noNativeLibrary = "The JDK the test found brings no jni.h.";
+        return;
+    }
+    const FilePath library = FilePath::fromUserInput(m_classesDir->path())
+                             / ("libjdwptest" + QString(HostOsInfo::isMacHost() ? ".dylib"
+                                                        : HostOsInfo::isWindowsHost() ? ".dll"
+                                                                                      : ".so"));
+    Process compile;
+    compile.setCommand({compiler, {"-shared", "-fPIC",
+                                   "-I" + includes.nativePath(),
+                                   "-I" + (includes / platform).nativePath(),
+                                   (m_sourceRoot / "nativecall.cpp").nativePath(),
+                                   "-o", library.nativePath()}});
+    compile.runBlocking(std::chrono::seconds(120));
+    if (compile.result() != ProcessResult::FinishedWithSuccess) {
+        m_noNativeLibrary = "The native code of the inferior did not build: "
+                            + compile.allOutput();
+        return;
+    }
+    m_nativeLibrary = library;
 }
 
 int tst_jdwp::lineOf(const FilePath &file, const QString &marker) const
@@ -3215,6 +3290,241 @@ void tst_jdwp::holdsASuspendedMachineUntilItIsSetUp()
     const quint64 request = backend.refresh(RefreshKind::Threads);
     WAIT_VERIFY(backend.refreshed(request));
     QCOMPARE(agent.resumes(), 1);
+}
+
+void tst_jdwp::namesTheEntryPointOfNativeCode_data()
+{
+    QTest::addColumn<QString>("className");
+    QTest::addColumn<QString>("methodName");
+    QTest::addColumn<QString>("signature");
+    QTest::addColumn<bool>("overloaded");
+    QTest::addColumn<QString>("symbol");
+
+    QTest::newRow("plain") << "com.example.Main" << "greeting" << "()Ljava/lang/String;" << false
+                           << "Java_com_example_Main_greeting";
+    QTest::newRow("no package") << "Main" << "greeting" << "()V" << false
+                                << "Java_Main_greeting";
+    // An underscore of the name is not the one a separator becomes.
+    QTest::newRow("underscore") << "com.example.My_Class" << "do_it" << "()V" << false
+                                << "Java_com_example_My_1Class_do_1it";
+    // The dollar of a nested class is none of the letters that stand for
+    // themselves, so it is spelled out.
+    QTest::newRow("nested") << "com.example.Outer$Inner" << "run" << "()V" << false
+                            << "Java_com_example_Outer_00024Inner_run";
+    // An overload carries what it takes, and not what it answers.
+    QTest::newRow("overloaded int") << "com.example.Main" << "twice" << "(I)I" << true
+                                    << "Java_com_example_Main_twice__I";
+    QTest::newRow("overloaded string")
+        << "com.example.Main" << "twice" << "(Ljava/lang/String;)Ljava/lang/String;" << true
+        << "Java_com_example_Main_twice__Ljava_lang_String_2";
+    QTest::newRow("overloaded array") << "com.example.Main" << "sum" << "([II)I" << true
+                                      << "Java_com_example_Main_sum___3II";
+}
+
+void tst_jdwp::namesTheEntryPointOfNativeCode()
+{
+    QFETCH(QString, className);
+    QFETCH(QString, methodName);
+    QFETCH(QString, signature);
+    QFETCH(bool, overloaded);
+    QFETCH(QString, symbol);
+
+    QCOMPARE(jniEntryPoint(className, methodName, signature, overloaded), symbol);
+}
+
+static const char s_stepOutOfNativeTooFar[]
+    = "A step out of a native frame ends a frame too far out on this JDK "
+      "(seen with 17, fine with 25).";
+
+void tst_jdwp::handsAStepIntoANativeMethodOver()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_nativeSource, "native-call");
+    const auto backend = launch({"native", m_nativeLibrary.nativePath()});
+    backend->setHandoffPossible(true);
+    backend->addInitialBreakpoint(m_nativeSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+    QCOMPARE(backend->stoppedLine(), callLine);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->nativeEntries().size() == 1 || backend->stops() > 1,
+                             s_timeoutMs);
+    // The step did not end anywhere: the program stands at the native method
+    // and waits for the other debugger.
+    QCOMPARE(backend->stops(), qsizetype(1));
+    const NativeMethodEntry entry = backend->nativeEntries().first();
+    QCOMPARE(entry.className, QString("org.qtproject.jdwptest.NativeCall"));
+    QCOMPARE(entry.methodName, QString("doubled"));
+    QCOMPARE(entry.signature, QString("(I)I"));
+    QVERIFY(!entry.overloaded);
+    QCOMPARE(jniEntryPoint(entry.className, entry.methodName, entry.signature, entry.overloaded),
+             QString("Java_org_qtproject_jdwptest_NativeCall_doubled"));
+
+    if (m_jdkVersion < 25)
+        QSKIP(s_stepOutOfNativeTooFar);
+
+    // A step out of the native frame is armed while the program is held, so
+    // where the native code returns is where the program stands again - on
+    // the line that made the call, which has yet to store what it answered.
+    backend->resumeAfterHandoff(HandoffOutcome::Armed);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 2 || !backend->results().isEmpty(), s_timeoutMs);
+    QCOMPARE(backend->stoppedFile(), m_nativeSource);
+    QCOMPARE(backend->stoppedLine(), callLine);
+}
+
+// The class of the method was loaded while no breakpoint of its own waited
+// for it, and the stepped-into call is the first thing that asks for its name.
+void tst_jdwp::namesTheClassOfAFirstNativeCall()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_otherHelperSource, "native-first");
+    const auto backend = launch({"native-first", m_nativeLibrary.nativePath()});
+    backend->setHandoffPossible(true);
+    backend->addInitialBreakpoint(m_otherHelperSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+    QCOMPARE(backend->stoppedLine(), callLine);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->nativeEntries().size() == 1 || backend->stops() > 1,
+                             s_timeoutMs);
+    QCOMPARE(backend->nativeEntries().size(), qsizetype(1));
+    const NativeMethodEntry entry = backend->nativeEntries().first();
+    QCOMPARE(entry.className, QString("org.qtproject.jdwptest.NativeCall"));
+    QCOMPARE(jniEntryPoint(entry.className, entry.methodName, entry.signature, entry.overloaded),
+             QString("Java_org_qtproject_jdwptest_NativeCall_doubled"));
+}
+
+void tst_jdwp::carriesTheTypesOfAnOverloadedNativeMethod()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_nativeSource, "native-overloaded-call");
+    const auto backend = launch({"native", m_nativeLibrary.nativePath()});
+    backend->setHandoffPossible(true);
+    backend->addInitialBreakpoint(m_nativeSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->nativeEntries().size() == 1 || backend->stops() > 1,
+                             s_timeoutMs);
+    QCOMPARE(backend->nativeEntries().size(), qsizetype(1));
+    const NativeMethodEntry entry = backend->nativeEntries().first();
+    QCOMPARE(entry.methodName, QString("twice"));
+    QVERIFY(entry.overloaded);
+    QCOMPARE(jniEntryPoint(entry.className, entry.methodName, entry.signature, entry.overloaded),
+             QString("Java_org_qtproject_jdwptest_NativeCall_twice__I"));
+    if (m_jdkVersion < 25)
+        QSKIP(s_stepOutOfNativeTooFar);
+    backend->resumeAfterHandoff(HandoffOutcome::Armed);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 2 || !backend->results().isEmpty(), s_timeoutMs);
+    QCOMPARE(backend->stoppedLine(), callLine);
+}
+
+// Without a debugger of the native code beside it there is nothing to hand
+// over to, so nothing is watched for and the step is the machine's own: it
+// answers one into a native method by stepping out of the method that made
+// the call, which lands a frame further out than the call did.
+void tst_jdwp::leavesAStepIntoANativeMethodAlone()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_nativeSource, "native-call");
+    const auto backend = launch({"native", m_nativeLibrary.nativePath()});
+    backend->addInitialBreakpoint(m_nativeSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 2 || !backend->results().isEmpty(), s_timeoutMs);
+    QVERIFY(backend->nativeEntries().isEmpty());
+    QCOMPARE(backend->stoppedFile(), m_inferiorSource);
+    QCOMPARE(backend->stoppedLine(), lineOf(m_inferiorSource, "native-work"));
+}
+
+// Only a name the class declares native more than once takes the long form.
+// A Java method of that name beside it is none of the linker's business, and
+// asking for the long form would name a symbol the library does not export.
+void tst_jdwp::leavesTheTypesOffANameOnlyJavaShares()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_nativeSource, "native-shared-call");
+    const auto backend = launch({"native", m_nativeLibrary.nativePath()});
+    backend->setHandoffPossible(true);
+    backend->addInitialBreakpoint(m_nativeSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->nativeEntries().size() == 1 || backend->stops() > 1,
+                             s_timeoutMs);
+    QCOMPARE(backend->nativeEntries().size(), qsizetype(1));
+    const NativeMethodEntry entry = backend->nativeEntries().first();
+    QCOMPARE(entry.methodName, QString("single"));
+    QVERIFY(!entry.overloaded);
+    QCOMPARE(jniEntryPoint(entry.className, entry.methodName, entry.signature, entry.overloaded),
+             QString("Java_org_qtproject_jdwptest_NativeCall_single"));
+}
+
+void tst_jdwp::runsPastANativeMethodNothingCouldBeArmedFor()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_nativeSource, "native-call");
+    const auto backend = launch({"native", m_nativeLibrary.nativePath()});
+    backend->setHandoffPossible(true);
+    backend->addInitialBreakpoint(m_nativeSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->nativeEntries().size() == 1 || backend->stops() > 1,
+                             s_timeoutMs);
+    if (m_jdkVersion < 25)
+        QSKIP(s_stepOutOfNativeTooFar);
+    // Nothing was armed for the native code, so it runs out untouched - and
+    // the program still comes back on the line that called it rather than a
+    // frame further out, which is where the machine would have left it.
+    backend->resumeAfterHandoff(HandoffOutcome::NotArmed);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 2 || !backend->results().isEmpty(), s_timeoutMs);
+    QCOMPARE(backend->stoppedFile(), m_nativeSource);
+    QCOMPARE(backend->stoppedLine(), callLine);
+    QVERIFY(backend->logged("Nothing could be put into the native code"));
+}
+
+// The machine is held at the entry of the native method until it is answered,
+// and the only thing that would answer is the other debugger. Where that one
+// goes away instead, the machine is let go rather than left standing there
+// for the rest of the session.
+void tst_jdwp::letsAHeldMachineGoWhenTheHandoverIsCalledOff()
+{
+    if (m_nativeLibrary.isEmpty())
+        QSKIP(qPrintable(m_noNativeLibrary));
+    const int callLine = lineOf(m_nativeSource, "native-call");
+    const auto backend = launch({"native", m_nativeLibrary.nativePath()});
+    backend->setHandoffPossible(true);
+    backend->addInitialBreakpoint(m_nativeSource, callLine);
+    backend->start();
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 1 || !backend->results().isEmpty(), s_timeoutMs);
+
+    backend->execute(ExecutionCommand::StepIn);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->nativeEntries().size() == 1 || backend->stops() > 1,
+                             s_timeoutMs);
+    QCOMPARE(backend->stops(), qsizetype(1));
+    if (m_jdkVersion < 25)
+        QSKIP(s_stepOutOfNativeTooFar);
+
+    // Nothing is left to hand over to, and the step that was armed while the
+    // machine was held still brings the program back to the line that called.
+    backend->setHandoffPossible(false);
+    QTRY_VERIFY_WITH_TIMEOUT(backend->stops() == 2 || !backend->results().isEmpty(), s_timeoutMs);
+    QCOMPARE(backend->stoppedFile(), m_nativeSource);
+    QCOMPARE(backend->stoppedLine(), callLine);
 }
 
 QTEST_GUILESS_MAIN(tst_jdwp)

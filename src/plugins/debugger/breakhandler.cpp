@@ -2501,7 +2501,11 @@ void GlobalBreakpointItem::removeBreakpointFromModel()
 {
     delete m_marker;
     m_marker = nullptr;
-    theBreakpointManager->destroyItem(this);
+    // One the debugger set for itself was never put into the model.
+    if (model())
+        theBreakpointManager->destroyItem(this);
+    else
+        delete this;
 }
 
 void GlobalBreakpointItem::updateLineNumber(int lineNumber)
@@ -2701,10 +2705,21 @@ GlobalBreakpoint BreakpointManager::createBreakpoint(const BreakpointParameters 
     return gbp;
 }
 
-void BreakpointManager::createBreakpointForEngine(const BreakpointParameters &params, DebuggerEngine *engine)
+GlobalBreakpoint BreakpointManager::createBreakpointForEngine(const BreakpointParameters &params,
+                                                             DebuggerEngine *engine)
 {
     GlobalBreakpoint gbp = createBreakpointHelper(params);
     engine->breakHandler()->tryClaimBreakpoint(gbp);
+    return gbp;
+}
+
+GlobalBreakpoint BreakpointManager::createInternalBreakpointForEngine(
+    const BreakpointParameters &params, DebuggerEngine *engine)
+{
+    GlobalBreakpoint gbp = new GlobalBreakpointItem;
+    gbp->m_params = params;
+    engine->breakHandler()->tryClaimBreakpoint(gbp);
+    return gbp;
 }
 
 void BreakpointManager::setOrRemoveBreakpoint(const ContextData &location, const QString &tracePointMessage)

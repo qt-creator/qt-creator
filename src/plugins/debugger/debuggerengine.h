@@ -8,6 +8,7 @@
 #include "debuggerprotocol.h"
 #include "breakhandler.h"
 #include "dap/dapstartdata.h"
+#include "debuggerengineinterface.h"
 #include "threadshandler.h"
 
 #include <coreplugin/icontext.h>
@@ -572,6 +573,20 @@ public:
     void addCompanionEngine(DebuggerEngine *engine);
     void setSecondaryEngine();
 
+    // The language this engine debugs, which is what tells the engines of a
+    // combined session apart. Native code unless the engine says otherwise.
+    void setEngineLanguage(DebuggerLanguage language);
+    DebuggerLanguage engineLanguage() const;
+
+    // Handing a step over to the engine of the other language of a combined
+    // session. See languagehandoff.h for what drives these.
+    virtual void setHandoffPossible(bool possible);
+    virtual void resumeAfterHandoff(HandoffOutcome outcome);
+    // A step out of a frame that belongs to the other language is that
+    // engine's to take. The handover answers whether it took it.
+    using StepOutHandover = std::function<bool()>;
+    void setStepOutHandover(const StepOutHandover &handover);
+
     void start();
 
     static bool isUsingGenericDebugger();
@@ -724,6 +739,7 @@ signals:
     void postMessageRequested(const QString &msg, Utils::OutputFormat format, bool appendNewLine) const;
     void interruptTerminalRequested();
     void kickoffTerminalProcessRequested();
+    void nativeMethodEntered(const NativeMethodEntry &entry);
 
 protected:
     void setRunParametersValidationEnabled(bool enabled);

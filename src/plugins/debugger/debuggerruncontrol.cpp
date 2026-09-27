@@ -16,6 +16,7 @@
 #include "genericdebuggerengine.h"
 #include "gdb/gdbengine.h"
 #include "jdwp/jdwpengine.h"
+#include "languagehandoff.h"
 #include "lldb/lldbengine.h"
 #include "pdb/pdbengine.h"
 #include "qml/qmlengine.h"
@@ -105,6 +106,7 @@ signals:
 private:
     void clearEngines()
     {
+        m_handoff.reset();
         // Destroy the perspectives of engines first.
         // This cannot be done in the DebuggerEngine destructor because it can lead
         // to virtual functions (like hasCapability) be called on the engine.
@@ -118,6 +120,7 @@ private:
 
     RunControl *m_runControl = nullptr;
     QList<QPointer<Internal::DebuggerEngine>> m_engines;
+    std::unique_ptr<LanguageHandoff> m_handoff;
     int m_runningEngines = 0;
     // An engine that fails to set up finishes without having started.
     int m_unfinishedEngines = 0;
@@ -695,6 +698,7 @@ Result<> EnginesDriver::setupEngines(RunControl *runControl, const DebuggerRunPa
         }
         engine->setDevice(m_runControl->device());
     }
+    m_handoff = std::make_unique<LanguageHandoff>(m_engines);
 
     return ResultOk;
 }

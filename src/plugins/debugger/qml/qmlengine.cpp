@@ -2553,6 +2553,7 @@ DebuggerEngine *createQmlEngine(const DebuggerRunParameters &rp, bool isCompanio
     auto engine = new GenericDebuggerEngine("QML (QmlImpl)", new QmlImpl(startData));
     // Companions recognize the QML engine by this.
     engine->setObjectName("QmlEngine");
+    engine->setEngineLanguage(QmlLanguage);
     return engine;
 }
 

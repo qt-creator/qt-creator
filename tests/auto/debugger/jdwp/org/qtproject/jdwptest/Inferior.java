@@ -327,6 +327,18 @@ public class Inferior
             writes();
             return;
         }
+        if (args.length > 1 && args[0].equals("native")) {
+            NativeCall.load(args[1]);
+            NativeCall.work(21); // native-work
+            NativeCall.overloaded(21);
+            NativeCall.shared(21);
+            return;
+        }
+        if (args.length > 1 && args[0].equals("native-first")) {
+            System.load(args[1]);
+            org.qtproject.jdwptest.other.Helper.callNative();
+            return;
+        }
         if (args.length > 0 && args[0].equals("bare")) {
             Bare.work(3);
             return;

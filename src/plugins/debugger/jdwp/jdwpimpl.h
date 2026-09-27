@@ -30,6 +30,15 @@ namespace Debugger::Internal {
 // ends the statement with the line rather than with a semicolon.
 DEBUGGER_EXPORT QString packageDirectoryOf(const QString &source);
 
+// The symbol the native code behind a Java method goes by, as the Java Native
+// Interface spells it out: "Java_com_example_Main_greeting" for
+// com.example.Main.greeting(). A name the class declares more than once
+// carries the types of its arguments as well, since the short form would
+// stand for several methods at once. The signature is the one of the method,
+// "(Ljava/lang/String;I)V", and only the part in the parentheses is used.
+DEBUGGER_EXPORT QString jniEntryPoint(const QString &className, const QString &methodName,
+                                      const QString &signature, bool overloaded);
+
 class DEBUGGER_EXPORT JdwpImplStartData
 {
 public:
@@ -333,6 +342,8 @@ private:
 
     void selectThread(const QString &threadId) final;
     void activateFrame(int index) final;
+    void setHandoffPossible(bool possible) final;
+    void resumeAfterHandoff(HandoffOutcome outcome) final;
     void setRegisterValue(const QString &name, const QString &value) final;
     void accessMemory(MemoryOp op, quint64 requestId, quint64 addr, quint64 lengthOrSize,
                       const QByteArray &data) final;
@@ -371,6 +382,11 @@ private:
     // Why a call cannot go out at the stop it was asked for at, or nothing
     // where it can.
     QString whyNoCallAt(const Stop &stop) const;
+    // Everything that is out about where the machine stands belongs to the
+    // stop it was asked at, and this leaves that stop behind. A handover that
+    // was waiting to be made is one of them, and the suspension that one
+    // holds is given back here: nothing else would.
+    void leaveStopBehind();
     void reportRunOk();
     void reportStop(const QList<JdwpEvent> &hits);
     void reportStopAt(const QList<JdwpEvent> &hits);
@@ -390,6 +406,19 @@ private:
     Breakpoint *breakpointOfHit(const JdwpEvent &event);
     void stopAfterInterrupt();
     void step(Jdwp::StepDepth depth, bool byInstruction);
+    // A step into a native method is one the virtual machine cannot take: it
+    // runs the code out of sight and stops where it comes back. The program is
+    // held at the entry instead, for as long as the debugger of the native
+    // code needs to put a breakpoint into it.
+    void watchForNativeMethod();
+    void handleMethodEntry(const JdwpEvent &event);
+    // Stops the thread where the frame it stands in is left behind, in place
+    // of whatever step it had out. A step into a native method is answered by
+    // the machine with a step out of the method that made the call - it stops
+    // where the *caller* of that one goes on, which is a frame too far - so
+    // the step is replaced here by one that ends where the call was made.
+    // A JDK before 25 still ends it a frame too far out.
+    void armStepOut(quint64 thread);
     void runToLine(const ContextData &context);
     void clearTransientRequests();
     void clearRequest(quint8 eventKind, qint32 requestId, const Done &done = {});
@@ -660,6 +689,13 @@ private:
     // By event kind. A hit of one may still be on its way. Kept until the
     // machine hands the number out again.
     QSet<QPair<quint8, qint32>> m_givenUpRequests;
+    // Whether a debugger of the native code runs beside this one, which is
+    // what makes watching for a native method worth its cost.
+    bool m_handoffPossible = false;
+    // The requests that watch for one while a step into it is out, and
+    // whether the program stands at such a method and waits to be let go.
+    QList<qint32> m_methodEntryRequests;
+    bool m_awaitingHandoff = false;
 
     quint64 m_currentThread = 0;
     int m_currentFrame = 0;

@@ -63,6 +63,7 @@ add_qtc_plugin(Debugger
     jdwp/jdwpengine.cpp jdwp/jdwpengine.h
     jdwp/jdwpexpression.cpp jdwp/jdwpexpression.h
     jdwp/jdwpimpl.cpp jdwp/jdwpimpl.h
+    languagehandoff.cpp languagehandoff.h
     lldb/lldbengine.cpp lldb/lldbengine.h
     lldb/lldbimpl.cpp lldb/lldbimpl.h
     loadcoredialog.cpp loadcoredialog.h

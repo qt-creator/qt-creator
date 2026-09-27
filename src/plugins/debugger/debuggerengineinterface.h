@@ -128,6 +128,8 @@ public:
     qint64 handle = -1;
 };
 
+enum class HandoffOutcome { NotArmed, Armed };
+
 enum class BreakpointOp { Insert, Remove, Update, EnableSub };
 
 enum class LibraryEvent { Loaded, Unloaded };
@@ -164,6 +166,26 @@ public:
     int line = 0;
     bool fatal = false;
     bool isCppException = false;
+};
+
+// The native method a step in a managed language is about to enter. The
+// virtual machine cannot stop inside a method it did not compile, so a
+// combined session hands the step over to the debugger of the native code
+// there. The backend holds the program at the entry until it is told whether
+// the handover came about.
+class DEBUGGER_EXPORT NativeMethodEntry
+{
+public:
+    // "com.example.Main", "greetingFromCpp", "(I)Ljava/lang/String;".
+    QString className;
+    QString methodName;
+    QString signature;
+    // Whether the class declares the name more than once, which is when the
+    // entry point of the native code carries the signature as well.
+    bool overloaded = false;
+    // The name of the thread that made the call. The native debugger knows
+    // the thread by it as well, if cut short.
+    QString threadName;
 };
 
 enum class MemoryOp { Fetch, Change };
@@ -427,6 +449,9 @@ signals:
     // selectInspectorItem(). The iname is empty for an object the inspector
     // tree does not show, the file is empty when its source is not known.
     void inspectorObjectSelected(const QString &iname, const Utils::FilePath &file, int line);
+    // The program stands at the entry of a native method and waits for
+    // resumeAfterHandoff().
+    void nativeMethodEntered(const NativeMethodEntry &entry);
 
 protected:
     explicit DebuggerEngineInterface(const DebuggerEngineSetupData &setupData)
@@ -487,6 +512,15 @@ private:
     virtual void watchPoint(quint64 requestId, const QPoint &pnt) = 0;
 
     virtual void createSnapshot(quint64 requestId) = 0;
+
+    // Whether a debugger of the native code runs beside this one, which is
+    // what makes watching for a native method worth its cost at all.
+    virtual void setHandoffPossible(bool possible) { Q_UNUSED(possible) }
+
+    // Lets the program into the native method it was held before. Nothing is
+    // armed when the other debugger found no way to stop in it, and the step
+    // then runs past the method as it would without a companion.
+    virtual void resumeAfterHandoff(HandoffOutcome outcome) { Q_UNUSED(outcome) }
 
     friend class DebuggerEngine;
     friend class GenericDebuggerEngine;

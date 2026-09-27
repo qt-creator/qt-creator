@@ -161,7 +161,8 @@ enum DebuggerLanguage
     NoLanguage       = 0x0,
     CppLanguage      = 0x1,
     QmlLanguage      = 0x2,
-    AnyLanguage      = CppLanguage | QmlLanguage
+    JavaLanguage     = 0x4,
+    AnyLanguage      = CppLanguage | QmlLanguage | JavaLanguage
 };
 
 Q_DECLARE_FLAGS(DebuggerLanguages, DebuggerLanguage)

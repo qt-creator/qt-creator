@@ -69,6 +69,9 @@ private:
     void watchPoint(const QPoint &pnt) final;
     void createSnapshot() final;
 
+    void setHandoffPossible(bool possible) final;
+    void resumeAfterHandoff(HandoffOutcome outcome) final;
+
     void continueInferior() final;
     void interruptInferior() final;
     void executeStepOver(bool byInstruction) final;

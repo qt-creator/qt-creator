@@ -97,6 +97,44 @@ QString packageDirectoryOf(const QString &source)
     return match.hasMatch() ? match.captured(1).replace('.', '/') : QString();
 }
 
+// A name as the Java Native Interface writes it into a symbol: the letters and
+// digits stand for themselves, the separators of a name become underscores,
+// and everything else is spelled out, so that no two names come out the same.
+static QString mangledForJni(const QString &name)
+{
+    QString mangled;
+    for (const QChar c : name) {
+        if (c.isLetterOrNumber() && c.unicode() < 128)
+            mangled += c;
+        else if (c == '/' || c == '.')
+            mangled += '_';
+        else if (c == '_')
+            mangled += "_1";
+        else if (c == ';')
+            mangled += "_2";
+        else if (c == '[')
+            mangled += "_3";
+        else
+            mangled += QString("_0%1").arg(uint(c.unicode()), 4, 16, QChar('0'));
+    }
+    return mangled;
+}
+
+QString jniEntryPoint(const QString &className, const QString &methodName,
+                      const QString &signature, bool overloaded)
+{
+    QString symbol = "Java_" + mangledForJni(className) + '_' + mangledForJni(methodName);
+    if (!overloaded)
+        return symbol;
+    // What the arguments are is what tells one of the overloads from another,
+    // and what the method answers is no part of the name.
+    const qsizetype open = signature.indexOf('(');
+    const qsizetype close = signature.indexOf(')');
+    if (open >= 0 && close > open)
+        symbol += "__" + mangledForJni(signature.mid(open + 1, close - open - 1));
+    return symbol;
+}
+
 // The directory of the package a class signature names, "pkg/sub" for
 // "Lpkg/sub/Name;".
 static QString packagePath(const QString &signature)
@@ -652,7 +690,7 @@ void JdwpImpl::resumeFromStop()
         emit message(Tr::tr("The program went on before \"%1\" was worked out.").arg(command),
                      ConsoleOutput);
     }
-    ++m_stopGeneration;
+    leaveStopBehind();
     ++m_runGeneration;
     m_frames.clear();
     m_framesComplete = false;
@@ -680,6 +718,18 @@ void JdwpImpl::resumeFromStop()
             emit inferiorEvent(InferiorEvent::RunFailed);
         }
     });
+}
+
+// A handover is made on the frames read at the entry of the native method, so
+// a stop that is left behind takes the handover with it: the frames would be
+// another stop's, and what waits for them is dropped. The suspension the entry
+// holds is not dropped with it - whatever holds the machine now holds its own,
+// and this one has to be given back or nothing ever would.
+void JdwpImpl::leaveStopBehind()
+{
+    ++m_stopGeneration;
+    if (std::exchange(m_awaitingHandoff, false))
+        send(Jdwp::VirtualMachineSet, Jdwp::VmResume);
 }
 
 void JdwpImpl::reportRunOk()
@@ -710,8 +760,144 @@ void JdwpImpl::step(Jdwp::StepDepth depth, bool byInstruction)
             if (reply.ok())
                 m_stepRequests.append(reader(reply.data).readInt());
         });
+        if (depth == Jdwp::StepInto && m_handoffPossible)
+            watchForNativeMethod();
     }
     resumeFromStop();
+}
+
+// Which method the step is about to enter is not said by the request, so the
+// machine is asked to say where every one of them is entered. That costs the
+// runtime its compiled code while the request is out, which is why it is out
+// for one step at a time and only where a debugger of the native code is
+// there to hand over to.
+void JdwpImpl::watchForNativeMethod()
+{
+    JdwpWriter request = writer();
+    request.writeByte(Jdwp::MethodEntryEvent).writeByte(Jdwp::SuspendAll)
+        .writeInt(qint32(1 + s_stepExcludes.size()));
+    request.writeByte(Jdwp::ThreadOnlyModifier).writeObjectId(m_currentThread);
+    for (const QString &pattern : s_stepExcludes)
+        request.writeByte(Jdwp::ClassExcludeModifier).writeString(pattern);
+    send(Jdwp::EventRequestSet, Jdwp::EventRequestSetCommand, request.data(),
+         [this](const JdwpReply &reply) {
+        if (reply.ok())
+            m_methodEntryRequests.append(reader(reply.data).readInt());
+    });
+}
+
+void JdwpImpl::handleMethodEntry(const JdwpEvent &event)
+{
+    const quint64 classId = event.location.classId;
+    const auto runOn = [this] { send(Jdwp::VirtualMachineSet, Jdwp::VmResume); };
+    // A class that was loaded after the breakpoints were armed has no name
+    // yet, and the entry point of its native code is made of it.
+    const auto withMethodsAndSignature = [this, classId](const Done &done) {
+        withMethods(classId, [this, classId, done] { withSignature(classId, done); });
+    };
+    // The step this entry belongs to can be over before the answers are in:
+    // another thread's stop took the machine, and its state is not ours to take.
+    if (!m_running) {
+        runOn();
+        return;
+    }
+    const int generation = m_stopGeneration;
+    withMethodsAndSignature([this, event, classId, runOn, generation] {
+        if (!m_running || generation != m_stopGeneration) {
+            runOn();
+            return;
+        }
+        const MethodInfo *entered = method(classId, event.location.methodId);
+        if (!entered || !(entered->modBits & Jdwp::NativeModifierBit)) {
+            // Java code, which the step itself is going to stop in.
+            runOn();
+            return;
+        }
+        // One chance per step: the requests go now, so that a method the
+        // native code calls back into does not stop the program again.
+        for (const qint32 id : std::exchange(m_methodEntryRequests, {}))
+            clearRequest(Jdwp::MethodEntryEvent, id);
+
+        NativeMethodEntry entry;
+        entry.className = typeName(m_classes.value(classId).signature);
+        entry.methodName = entered->name;
+        entry.signature = entered->signature;
+        // Only a name the class declares native more than once takes the long
+        // form: a Java method beside it of that name is none of the linker's
+        // business, and the short form is what the library exports.
+        const QString name = entered->name;
+        entry.overloaded = Utils::count(m_classes.value(classId).methods,
+                                        [&name](const MethodInfo &m) {
+                               return m.name == name && (m.modBits & Jdwp::NativeModifierBit);
+                           }) > 1;
+        armStepOut(event.thread);
+        m_currentThread = event.thread;
+        m_frames.clear();
+        m_framesComplete = false;
+        // Held from here on, and not from where the name comes back: what is
+        // read below can be left behind by a stop of another thread, and the
+        // suspension has to be given back either way.
+        m_awaitingHandoff = true;
+        send(Jdwp::ThreadReferenceSet, Jdwp::ThreadName,
+             writer().writeObjectId(event.thread).data(),
+             [this, entry, generation](const JdwpReply &reply) mutable {
+            // The stop that was left behind has given the suspension back.
+            if (generation != m_stopGeneration)
+                return;
+            if (reply.ok())
+                entry.threadName = reader(reply.data).readString();
+            emit nativeMethodEntered(entry);
+        });
+    });
+}
+
+void JdwpImpl::setHandoffPossible(bool possible)
+{
+    m_handoffPossible = possible;
+    // Nobody is left to answer a handover, so one that is held for it is let
+    // go here rather than held for the rest of the session.
+    if (!possible && std::exchange(m_awaitingHandoff, false))
+        send(Jdwp::VirtualMachineSet, Jdwp::VmResume);
+}
+
+void JdwpImpl::resumeAfterHandoff(HandoffOutcome outcome)
+{
+    if (!std::exchange(m_awaitingHandoff, false))
+        return;
+    if (outcome == HandoffOutcome::NotArmed) {
+        emit message(Tr::tr("Nothing could be put into the native code of the method to stop "
+                            "at, so the step runs past it."), LogMisc);
+    }
+    // The step stays armed either way: where the native method returns to the
+    // code that called it is where the step ends, which is how a step out of
+    // the native code comes back here.
+    send(Jdwp::VirtualMachineSet, Jdwp::VmResume);
+}
+
+void JdwpImpl::armStepOut(quint64 thread)
+{
+    // One step at a time per thread is all a virtual machine takes.
+    for (const qint32 id : std::exchange(m_stepRequests, {}))
+        clearRequest(Jdwp::SingleStepEvent, id);
+    // No class is left out of this one: where the native method returns to is
+    // the code that called it, whatever package that lies in.
+    JdwpWriter request = writer();
+    request.writeByte(Jdwp::SingleStepEvent).writeByte(Jdwp::SuspendAll).writeInt(1);
+    request.writeByte(Jdwp::StepModifier).writeObjectId(thread)
+        .writeInt(Jdwp::StepLine).writeInt(Jdwp::StepOut);
+    send(Jdwp::EventRequestSet, Jdwp::EventRequestSetCommand, request.data(),
+         [this](const JdwpReply &reply) {
+        if (!reply.ok()) {
+            // The program is already running again by the time this is read,
+            // so nothing can be done about it but say so: the step out the
+            // user asked for came out as letting the program run on.
+            emit message(Tr::tr("The virtual machine refused the step out of the native "
+                                "method (%1), so the program runs on instead.")
+                             .arg(JdwpClient::errorString(reply.errorCode)), LogWarning);
+        }
+        if (reply.ok())
+            m_stepRequests.append(reader(reply.data).readInt());
+    });
 }
 
 void JdwpImpl::runToLine(const ContextData &context)
@@ -748,6 +934,8 @@ void JdwpImpl::clearTransientRequests()
 {
     for (const qint32 id : std::exchange(m_stepRequests, {}))
         clearRequest(Jdwp::SingleStepEvent, id);
+    for (const qint32 id : std::exchange(m_methodEntryRequests, {}))
+        clearRequest(Jdwp::MethodEntryEvent, id);
     const QStringList internal = Utils::filtered(m_breakpoints.keys(), [this](const QString &nr) {
         return m_breakpoints.value(nr).internal;
     });
@@ -765,6 +953,7 @@ void JdwpImpl::handleEventSet(const JdwpEventSet &set)
     // one of them to mean it.
     QList<JdwpEvent> stops;
     bool dying = false;
+    std::optional<JdwpEvent> methodEntry;
 
     for (const JdwpEvent &event : set.events) {
         switch (event.kind) {
@@ -790,6 +979,10 @@ void JdwpImpl::handleEventSet(const JdwpEventSet &set)
         case Jdwp::FieldModificationEvent:
             stops.append(event);
             break;
+        case Jdwp::MethodEntryEvent:
+            if (!methodEntry)
+                methodEntry = event;
+            break;
         default:
             break;
         }
@@ -800,6 +993,15 @@ void JdwpImpl::handleEventSet(const JdwpEventSet &set)
     // A launch hears of the end from the process.
     if (dying && isLaunch()) {
         m_client.close();
+        return;
+    }
+
+    // A step that ends where a method is entered produces both, and the step
+    // is the one that answers: it is what the user asked for.
+    if (methodEntry && stops.isEmpty()) {
+        handleClassPrepares(classPrepares, [this, event = *methodEntry] {
+            handleMethodEntry(event);
+        });
         return;
     }
 
@@ -1289,7 +1491,7 @@ void JdwpImpl::decideOnHits(QList<JdwpEvent> hits, QList<JdwpEvent> taken,
 void JdwpImpl::reportStopAt(const QList<JdwpEvent> &hits)
 {
     m_running = false;
-    ++m_stopGeneration;
+    leaveStopBehind();
     const JdwpEvent where = hits.value(0);
     m_currentThread = where.thread;
     m_currentFrame = 0;
@@ -5471,7 +5673,7 @@ void JdwpImpl::selectThread(const QString &threadId)
     if (thread == m_currentThread)
         return;
     // Frames of the thread left behind can still be on their way.
-    ++m_stopGeneration;
+    leaveStopBehind();
     m_currentThread = thread;
     m_currentFrame = 0;
     m_frames.clear();

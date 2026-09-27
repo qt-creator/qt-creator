@@ -42,6 +42,7 @@
 #include "gdb/gdbsettings.h"
 #include "lldb/lldbengine.h"
 #include "genericdebuggerengine.h"
+#include "languagehandoff.h"
 #include "registerhandler.h"
 #include "rrsupport.h"
 #include "shared/hostutils.h"
@@ -364,6 +365,16 @@ private slots:
     void testMissingSourceMessage();
     void testASkippedTopFrameNamesItsMissingSource();
     void testAStackWithoutSourcesIsFetchedInFull();
+    void testHandoffNeedsARunningNativeEngine();
+    void testHandoffHoldsTheMachineUntilTheBreakpointIsIn();
+    void testHandoffGivesUpWithoutAResolvedBreakpoint();
+    void testHandoffStepOutLetsTheNativeCodeRunOut();
+    void testHandoffBelongsToTheThreadThatArrived();
+    void testHandoffWaitsForTheThreadThatStepped();
+    void testHandoffDoesNotTakeAShortNameForACutOne();
+    void testHandoffAcceptsAThreadKnownByAnotherName();
+    void testHandoffLetsGoOfAHeldMachineWhenItEnds();
+    void testHandoffWaitsThroughTheStopsOfTheInsertion();
     void testSkippedMachineryFramesStaySilent();
     void testAnEmptiedStackHasNoCurrentFrame();
     void testAFailedRunRestoresOnlyAPendingReset();
@@ -4872,6 +4883,8 @@ void DebuggerUnitTests::testNormalizedSourcePathPrefix()
 // A deferred report carries a placeholder number, a final one the number or a refusal.
 enum class Report { Final, Deferred };
 
+using HandoffAnswers = QList<HandoffOutcome>;
+
 class RecordingBackend : public DebuggerEngineInterface
 {
 public:
@@ -5013,6 +5026,10 @@ public:
     void setPeripheralRegisterValue(quint64, quint64) override {}
     void watchPoint(quint64, const QPoint &) override {}
     void createSnapshot(quint64) override {}
+    void setHandoffPossible(bool possible) override { handoffPossible << possible; }
+    QList<bool> handoffPossible;
+    void resumeAfterHandoff(HandoffOutcome outcome) override { handoffAnswers << outcome; }
+    HandoffAnswers handoffAnswers;
 };
 
 // The model is the session's own, so the breakpoint has to go again.
@@ -9891,6 +9908,353 @@ void DebuggerUnitTests::testAStackWithoutSourcesIsFetchedInFull()
     engine->stackHandler()->setFramesAndCurrentIndex(stackReply(frames), false);
     QVERIFY(backend->refreshes.contains(RefreshKind::FullStack));
     QVERIFY(backend->lastStackRequest.stackDepthLimit > settings().maximalStackDepth());
+}
+
+// The two engines of a session that debugs Java and C++, and the handoff
+// between them, with nothing behind either but a recording backend.
+class HandoffRig
+{
+public:
+    HandoffRig()
+    {
+        machine->setRunParameters({});
+        machine->setEngineLanguage(JavaLanguage);
+        native->setRunParameters({});
+    }
+
+    void start()
+    {
+        handoff = std::make_unique<LanguageHandoff>(
+            QList<QPointer<DebuggerEngine>>{machine.get(), native.get()});
+    }
+
+    static NativeMethodEntry entry()
+    {
+        NativeMethodEntry result;
+        result.className = "com.example.Main";
+        result.methodName = "greet";
+        result.signature = "(I)V";
+        return result;
+    }
+
+    static StackFrame nativeFrame(const QString &function)
+    {
+        StackFrame frame;
+        frame.function = function;
+        frame.usable = true;
+        return frame;
+    }
+
+    // Reports the breakpoint the handoff asked the native engine for as in.
+    bool reportInserted(quint64 address)
+    {
+        for (const BreakpointChangeRequest &request : std::as_const(nativeBackend->requests)) {
+            if (request.op != BreakpointOp::Insert)
+                continue;
+            GdbMi bkpt;
+            bkpt.m_type = GdbMi::Tuple;
+            bkpt.addConst("number", "1");
+            bkpt.addConst("enabled", "y");
+            bkpt.addConst("addr", QString("0x%1").arg(address, 0, 16));
+            GdbMi list;
+            list.m_type = GdbMi::List;
+            list.addChild(bkpt);
+            emit nativeBackend->breakpointEvent(request.requestId, BreakpointOp::Insert, true,
+                                                list);
+            return true;
+        }
+        return false;
+    }
+
+    RecordingBackend *machineBackend = new RecordingBackend;
+    RecordingBackend *nativeBackend = new RecordingBackend;
+    std::unique_ptr<GenericDebuggerEngine> machine
+        = std::make_unique<GenericDebuggerEngine>("test", machineBackend);
+    std::unique_ptr<GenericDebuggerEngine> native
+        = std::make_unique<GenericDebuggerEngine>("test", nativeBackend);
+    std::unique_ptr<LanguageHandoff> handoff;
+};
+
+// The breakpoint at the entry point is what the machine is held for. With no
+// native debugger that is running, there is nothing to ask for one.
+void DebuggerUnitTests::testHandoffNeedsARunningNativeEngine()
+{
+    HandoffRig rig;
+    rig.start();
+    QCOMPARE(rig.machineBackend->handoffPossible, QList<bool>({true}));
+
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QCOMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::NotArmed}));
+    QVERIFY(rig.nativeBackend->requests.isEmpty());
+}
+
+void DebuggerUnitTests::testHandoffHoldsTheMachineUntilTheBreakpointIsIn()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(!rig.nativeBackend->requests.isEmpty());
+    QVERIFY(rig.machineBackend->handoffAnswers.isEmpty());
+
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    // The program reaches the native code, and a step out goes back to the
+    // machine.
+    StackHandler *stack = rig.native->stackHandler();
+    rig.native->setState(InferiorStopOk, true);
+    stack->setFrames({HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)"),
+                      HandoffRig::nativeFrame("main")});
+    stack->setCurrentIndex(0);
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+
+    // The machine stands again, which ends the step that was handed over.
+    rig.machine->setState(InferiorStopOk, true);
+    rig.native->setState(InferiorStopOk, true);
+    rig.nativeBackend->lastExecuted = {};
+    rig.native->handleExecStepOut();
+    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+}
+
+// A breakpoint in, but at no place the debugger knows, stops nothing.
+void DebuggerUnitTests::testHandoffGivesUpWithoutAResolvedBreakpoint()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(rig.reportInserted(0));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::NotArmed}));
+}
+
+void DebuggerUnitTests::testHandoffStepOutLetsTheNativeCodeRunOut()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    rig.native->setState(InferiorStopOk, true);
+    rig.native->stackHandler()->setFrames(
+        {HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)")});
+    rig.native->stackHandler()->setCurrentIndex(0);
+
+    // The machine has its step out armed, so the native code only has to run.
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+}
+
+// The engine reports the threads of a stop after its stack, so the thread that
+// is current when the stack comes is the one of the stop before.
+void DebuggerUnitTests::testHandoffBelongsToTheThreadThatArrived()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+
+    ThreadsHandler *threads = rig.native->threadsHandler();
+    const auto reportThreads = [threads](const QString &current) {
+        QStringDecoder decoder(QStringDecoder::Utf8);
+        GdbMi data;
+        data.fromString(R"({threads=[{id="1",state="stopped"},{id="2",state="stopped"}],)"
+                        R"(current-thread-id=")" + current + R"("})", decoder);
+        threads->setThreads(data);
+    };
+    reportThreads("2");
+
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    const QString jniFunction = "Java_com_example_Main_greet(JNIEnv*, jobject)";
+    StackHandler *stack = rig.native->stackHandler();
+    rig.native->setState(InferiorStopOk, true);
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    reportThreads("1");
+
+    // The step out of the thread that arrived is the armed one.
+    stack->setCurrentIndex(0);
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+
+    // A later stop in another thread, with its stack before its threads: the
+    // current thread is still the one that arrived, which must not end it.
+    rig.native->setState(InferiorRunOk, true);
+    rig.native->setState(InferiorStopOk, true);
+    stack->setFrames({HandoffRig::nativeFrame("main")});
+    reportThreads("2");
+    reportThreads("1");
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    stack->setCurrentIndex(0);
+    rig.nativeBackend->lastExecuted = {};
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+
+    // The threads before the stack, with the rows of another thread still in
+    // the stack handler: nothing was left undecided, so this must not end it.
+    rig.native->setState(InferiorRunOk, true);
+    rig.native->setState(InferiorStopOk, true);
+    reportThreads("2");
+    stack->setFrames({HandoffRig::nativeFrame("main")});
+    rig.native->setState(InferiorRunOk, true);
+    rig.native->setState(InferiorStopOk, true);
+    reportThreads("1");
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    stack->setCurrentIndex(0);
+    rig.nativeBackend->lastExecuted = {};
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+
+    // The same function in another thread is a step out of its own.
+    rig.nativeBackend->lastExecuted = {};
+    reportThreads("2");
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    stack->setCurrentIndex(0);
+    rig.native->handleExecStepOut();
+    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+}
+
+// Another thread can call the same native method first.
+void DebuggerUnitTests::testHandoffWaitsForTheThreadThatStepped()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+
+    ThreadsHandler *threads = rig.native->threadsHandler();
+    const auto reportThreads = [threads](const QString &current) {
+        QStringDecoder decoder(QStringDecoder::Utf8);
+        GdbMi data;
+        data.fromString(R"({threads=[{id="1",name="stepper-thread-",state="stopped"},)"
+                        R"({id="2",name="other",state="stopped"}],)"
+                        R"(current-thread-id=")" + current + R"("})", decoder);
+        threads->setThreads(data);
+    };
+
+    NativeMethodEntry entry = HandoffRig::entry();
+    entry.threadName = "stepper-thread-long";
+    emit rig.machine->nativeMethodEntered(entry);
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    const QString jniFunction = "Java_com_example_Main_greet(JNIEnv*, jobject)";
+    StackHandler *stack = rig.native->stackHandler();
+    rig.native->setState(InferiorStopOk, true);
+    reportThreads("2");
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    stack->setCurrentIndex(0);
+    rig.native->handleExecStepOut();
+    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+
+    // The thread that stepped gets there later, and the names are cut short.
+    rig.native->setState(InferiorRunOk, true);
+    rig.native->setState(InferiorStopOk, true);
+    reportThreads("1");
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    stack->setCurrentIndex(0);
+    rig.nativeBackend->lastExecuted = {};
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+}
+
+// Only a name of 15 characters can have been cut short.
+void DebuggerUnitTests::testHandoffDoesNotTakeAShortNameForACutOne()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+
+    NativeMethodEntry entry = HandoffRig::entry();
+    entry.threadName = "Thread-12";
+    emit rig.machine->nativeMethodEntered(entry);
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    rig.native->setState(InferiorStopOk, true);
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    GdbMi data;
+    data.fromString(R"({threads=[{id="1",name="Thread-1",state="stopped"},)"
+                    R"({id="2",name="Thread-12",state="stopped"}],)"
+                    R"(current-thread-id="1"})", decoder);
+    rig.native->threadsHandler()->setThreads(data);
+    StackHandler *stack = rig.native->stackHandler();
+    stack->setFrames({HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)")});
+    stack->setCurrentIndex(0);
+    rig.native->handleExecStepOut();
+    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+}
+
+// The main thread is "main" in the virtual machine and the name of the
+// process in the native debugger, and no other thread is called "main".
+void DebuggerUnitTests::testHandoffAcceptsAThreadKnownByAnotherName()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+
+    NativeMethodEntry entry = HandoffRig::entry();
+    entry.threadName = "main";
+    emit rig.machine->nativeMethodEntered(entry);
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    rig.native->setState(InferiorStopOk, true);
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    GdbMi data;
+    data.fromString(R"({threads=[{id="1",name="java",state="stopped"},)"
+                    R"({id="2",name="worker",state="stopped"}],)"
+                    R"(current-thread-id="1"})", decoder);
+    rig.native->threadsHandler()->setThreads(data);
+    StackHandler *stack = rig.native->stackHandler();
+    stack->setFrames({HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)")});
+    stack->setCurrentIndex(0);
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+}
+
+void DebuggerUnitTests::testHandoffLetsGoOfAHeldMachineWhenItEnds()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(rig.machineBackend->handoffAnswers.isEmpty());
+
+    rig.handoff.reset();
+    QCOMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::NotArmed}));
+    QCOMPARE(rig.machineBackend->handoffPossible, QList<bool>({true, false}));
+}
+
+// Inserting the breakpoint can stop the native program for a moment, and the
+// states of that detour are no reason to give the machine up.
+void DebuggerUnitTests::testHandoffWaitsThroughTheStopsOfTheInsertion()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(!rig.nativeBackend->requests.isEmpty());
+
+    rig.native->setState(InferiorStopRequested, true);
+    rig.native->setState(InferiorStopOk, true);
+    rig.native->setState(InferiorRunRequested, true);
+    rig.native->setState(InferiorRunOk, true);
+    QVERIFY(rig.machineBackend->handoffAnswers.isEmpty());
+
+    rig.native->setState(EngineShutdownRequested, true);
+    QCOMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::NotArmed}));
 }
 
 void DebuggerUnitTests::testSkippedMachineryFramesStaySilent()

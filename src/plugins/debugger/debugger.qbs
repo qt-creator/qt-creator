@@ -58,6 +58,7 @@ QtcPlugin {
             "enginemanager.cpp", "enginemanager.h",
             "genericdebuggerengine.cpp", "genericdebuggerengine.h",
             "imageviewer.cpp", "imageviewer.h",
+            "languagehandoff.cpp", "languagehandoff.h",
             "loadcoredialog.cpp", "loadcoredialog.h",
             "localsandexpressionswindow.cpp", "localsandexpressionswindow.h",
             "logwindow.cpp", "logwindow.h",
