@@ -1548,6 +1548,21 @@ bool Check::visit(Expression *ast)
     return true;
 }
 
+// The lexer drops "await" in JavaScript files, see Lexer::isSkippedAsyncOrAwait().
+static bool isPrecededByAwait(QStringView source, int offset)
+{
+    while (offset > 0 && source.at(offset - 1).isSpace())
+        --offset;
+    const QLatin1String await("await");
+    if (offset < await.size() || source.mid(offset - await.size(), await.size()) != await)
+        return false;
+    offset -= await.size();
+    if (offset == 0)
+        return true;
+    const QChar ch = source.at(offset - 1);
+    return !ch.isLetterOrNumber() && ch != u'_' && ch != u'$' && ch != u'.';
+}
+
 bool Check::visit(ExpressionStatement *ast)
 {
     if (ast->expression) {
@@ -1580,6 +1595,8 @@ bool Check::visit(ExpressionStatement *ast)
         }
         if (!ok)
             ok = _inStatementBinding;
+        if (!ok && _doc->hasSkippedTokens())
+            ok = isPrecededByAwait(_doc->source(), int(ast->firstSourceLocation().begin()));
 
         if (!ok) {
             addMessage(WarnConfusingExpressionStatement,

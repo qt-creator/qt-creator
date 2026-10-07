@@ -501,6 +501,217 @@ index 248f1f92f3..4f8eefa4c6 100644
  using namespace QmlJS;
  
  static inline int regExpFlagFromChar(const QChar &ch)
+@@ -100,10 +99,8 @@ void Lexer::setCode(const QString &code,
+     _tokenColumn = 0;
+     _tokenLength = 0;
+ 
+-    if (codeContinuation == Lexer::CodeContinuation::Reset) {
++    if (codeContinuation == Lexer::CodeContinuation::Reset)
+         _state = State{};
+-        _hasSkippedTokens = false;
+-    }
+ }
+ 
+ void Lexer::scanChar()
+@@ -945,11 +942,6 @@ again:
+             if (!identifierWithEscapeChars)
+                 kind = classify(_tokenStartPtr, _tokenLength, parseModeFlags());
+ 
+-            if (kind == T_IDENTIFIER && !identifierWithEscapeChars && isSkippedAsyncOrAwait()) {
+-                _hasSkippedTokens = true;
+-                goto again;
+-            }
+-
+             if (kind == T_FUNCTION) {
+                 continue_skipping:
+                 while (_codePtr < _endPtr && _state.currentChar.isSpace())
+@@ -1527,186 +1519,6 @@ unsigned Lexer::isLineTerminatorSequence() const
+     }
+ }
+ 
+-static bool isWordAt(const QChar *p, const QChar *end, QLatin1String word)
+-{
+-    const qsizetype n = word.size();
+-    if (end - p < n || QStringView(p, n) != word)
+-        return false;
+-    return p + n == end || !isIdentifierPart(p[n].unicode());
+-}
+-
+-static bool isHorizontalSpace(QChar ch)
+-{
+-    return ch.isSpace() && ch != u'\n' && ch != u'\r' && ch != u'\x2028' && ch != u'\x2029';
+-}
+-
+-static const QChar *skipHorizontalSpace(const QChar *p, const QChar *end)
+-{
+-    while (p < end && isHorizontalSpace(*p))
+-        ++p;
+-    return p;
+-}
+-
+-// Returns the position after the bracket matching the one at p, or nullptr if there is none.
+-// Brackets in string and template literals and in comments are ignored.
+-static const QChar *skipBalanced(const QChar *p, const QChar *end, QChar open, QChar close)
+-{
+-    int depth = 0;
+-    while (p < end) {
+-        const QChar ch = *p++;
+-        if (ch == open) {
+-            ++depth;
+-        } else if (ch == close) {
+-            if (--depth == 0)
+-                return p;
+-        } else if (ch == u'\'' || ch == u'"' || ch == u'`') {
+-            while (p < end && *p != ch) {
+-                if (*p == u'\\' && p + 1 < end)
+-                    ++p;
+-                ++p;
+-            }
+-            if (p < end)
+-                ++p;
+-        } else if (ch == u'/' && p < end && *p == u'/') {
+-            while (p < end && *p != u'\n')
+-                ++p;
+-        } else if (ch == u'/' && p < end && *p == u'*') {
+-            ++p;
+-            while (p < end && !(*p == u'*' && p + 1 < end && p[1] == u'/'))
+-                ++p;
+-            if (p < end)
+-                p += 2;
+-        }
+-    }
+-    return nullptr;
+-}
+-
+-/*
+-    The grammar does not support async functions. In JavaScript (non-QML) mode,
+-    the contextual keywords "async" and "await" are dropped by the lexer where
+-    they are used as such, so that the remaining code still parses as a regular
+-    function or expression. This is a heuristic: an "await" whose operand starts
+-    with an operator such as "-", "+" or "/", or is on the next line, is kept as
+-    an identifier, as is an "await" that starts a line and is followed by "(",
+-    "[" or "`".
+-*/
+-bool Lexer::isSkippedAsyncOrAwait() const
+-{
+-    if (_qmlMode)
+-        return false;
+-
+-    switch (_state.tokenKind) {
+-    case T_DOT:
+-    case T_QUESTION_DOT:
+-    case T_FUNCTION:
+-    case T_FUNCTION_STAR:
+-    case T_CLASS:
+-    case T_VAR:
+-    case T_LET:
+-    case T_CONST:
+-    case T_IMPORT:
+-        return false;
+-    default:
+-        break;
+-    }
+-
+-    const QStringView word(_tokenStartPtr, _tokenLength);
+-    const bool isAsync = word == QLatin1String("async");
+-    if (!isAsync && word != QLatin1String("await"))
+-        return false;
+-
+-    // Outside of modules, "await" is an operator only in async functions. Before any "async",
+-    // it is an identifier, as in code written before ES2017.
+-    if (!isAsync && !_awaitIsKeyword && !_hasSkippedTokens)
+-        return false;
+-
+-    const QChar *p = skipHorizontalSpace(_codePtr - 1, _endPtr);
+-    if (p >= _endPtr)
+-        return false;
+-
+-    const QChar ch = *p;
+-
+-    // Without the "await", an operand starting with "(", "[" or "`" would continue the
+-    // statement on the previous line instead of starting a new one.
+-    if (!isAsync && _state.terminator && (ch == u'(' || ch == u'[' || ch == u'`'))
+-        return false;
+-
+-    if (isIdentifierStart(ch.unicode())) {
+-        return !isWordAt(p, _endPtr, QLatin1String("in"))
+-               && !isWordAt(p, _endPtr, QLatin1String("instanceof"))
+-               && !isWordAt(p, _endPtr, QLatin1String("of"))
+-               && !isWordAt(p, _endPtr, QLatin1String("as"))
+-               && !isWordAt(p, _endPtr, QLatin1String("from"));
+-    }
+-
+-    if (ch == u'(') {
+-        if (!isAsync && _state.tokenKind == T_FOR)
+-            return true;
+-
+-        // Distinguish "async (a, b) => ..." from a call of a function named "async",
+-        // and "await (x)" from a method named "await".
+-        p = skipBalanced(p, _endPtr, u'(', u')');
+-        if (!p)
+-            return false;
+-        if (isAsync) {
+-            p = skipHorizontalSpace(p, _endPtr);
+-            return _endPtr - p >= 2 && p[0] == u'=' && p[1] == u'>';
+-        }
+-        while (p < _endPtr && p->isSpace())
+-            ++p;
+-        return p == _endPtr || *p != u'{';
+-    }
+-
+-    if (!isAsync) {
+-        const bool isNot = ch == u'!' && (p + 1 == _endPtr || p[1] != u'=');
+-        return ch == u'[' || ch == u'\'' || ch == u'"' || ch == u'`' || isNot || ch == u'~'
+-               || ch.isDigit();
+-    }
+-
+-    if (ch != u'*' && ch != u'[' && ch != u'\'' && ch != u'"')
+-        return false;
+-
+-    // Distinguish the async methods "async *name(...) {", "async [expr](...) {" and
+-    // "async 'name'(...) {" from "async * x" or "async[x]".
+-    switch (_state.tokenKind) {
+-    case T_LBRACE:
+-    case T_RBRACE:
+-    case T_SEMICOLON:
+-    case T_COMMA:
+-    case T_STATIC:
+-        break;
+-    default:
+-        return false;
+-    }
+-    if (ch == u'*')
+-        p = skipHorizontalSpace(p + 1, _endPtr);
+-    if (p >= _endPtr)
+-        return false;
+-    if (*p == u'[') {
+-        p = skipBalanced(p, _endPtr, u'[', u']');
+-    } else if (*p == u'\'' || *p == u'"') {
+-        const QChar quote = *p;
+-        while (++p < _endPtr && *p != quote) {}
+-        if (p < _endPtr)
+-            ++p;
+-    } else if (isIdentifierStart(p->unicode())) {
+-        while (++p < _endPtr && isIdentifierPart(p->unicode())) {}
+-    } else {
+-        return false;
+-    }
+-    if (!p)
+-        return false;
+-    p = skipHorizontalSpace(p, _endPtr);
+-    if (p >= _endPtr || *p != u'(')
+-        return false;
+-    p = skipBalanced(p, _endPtr, u'(', u')');
+-    if (!p)
+-        return false;
+-    while (p < _endPtr && p->isSpace())
+-        ++p;
+-    return p < _endPtr && *p == u'{';
+-}
+-
+ bool Lexer::isIdentLetter(QChar ch)
+ {
+     // ASCII-biased, since all reserved words are ASCII, aand hence the
 diff --git a/src/libs/qmljs/parser/qmljslexer_p.h b/src/libs/qmljs/parser/qmljslexer_p.h
 index c34636f2ba..73a853a6d1 100644
 --- a/src/libs/qmljs/parser/qmljslexer_p.h
@@ -519,6 +730,33 @@ index c34636f2ba..73a853a6d1 100644
  class Directives;
  
  class QML_PARSER_EXPORT Lexer: public QmlJSGrammar
+@@ -147,9 +147,6 @@ public:
+     Error errorCode() const;
+     QString errorMessage() const;
+ 
+-    bool hasSkippedTokens() const { return _hasSkippedTokens; }
+-    void setAwaitIsKeyword(bool awaitIsKeyword) { _awaitIsKeyword = awaitIsKeyword; }
+-
+     bool prevTerminator() const;
+     bool followsClosingBrace() const;
+     bool canInsertAutomaticSemicolon(int token) const;
+@@ -271,7 +268,6 @@ private:
+     static bool isHexDigit(QChar c);
+     static bool isOctalDigit(ushort c);
+ 
+-    bool isSkippedAsyncOrAwait() const;
+     void syncProhibitAutomaticSemicolon();
+     uint decodeUnicodeEscapeCharacter(bool *ok);
+     QChar decodeHexEscapeCharacter(bool *ok);
+@@ -288,8 +284,6 @@ private:
+     bool _staticIsKeyword = false;
+ 
+     bool _skipLinefeed = false;
+-    bool _hasSkippedTokens = false;
+-    bool _awaitIsKeyword = false;
+ 
+     int _currentLineNumber = 0;
+     int _currentColumnNumber = 0;
 diff --git a/src/libs/qmljs/parser/qmljsmemorypool_p.h b/src/libs/qmljs/parser/qmljsmemorypool_p.h
 index b13e795be5..8d0321af27 100644
 --- a/src/libs/qmljs/parser/qmljsmemorypool_p.h

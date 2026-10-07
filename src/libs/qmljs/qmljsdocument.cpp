@@ -275,6 +275,7 @@ bool Document::parse_helper(int startToken)
 
     QString source = _source;
     lexer.setCode(source, /*line = */ 1, /*qmlMode = */_language.isQmlLikeLanguage());
+    lexer.setAwaitIsKeyword(startToken == QmlJSGrammar::T_FEED_JS_MODULE);
 
     CollectDirectives directives = CollectDirectives(path());
     _engine->setDirectives(&directives);
@@ -301,6 +302,7 @@ bool Document::parse_helper(int startToken)
     }
 
     _ast = parser.rootNode();
+    _hasSkippedTokens = lexer.hasSkippedTokens();
     _diagnosticMessages = parser.diagnosticMessages();
 
     _bind = new Bind(this, &_diagnosticMessages, directives.isLibrary, directives.imports);

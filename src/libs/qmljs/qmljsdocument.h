@@ -66,6 +66,9 @@ public:
     bool isParsedCorrectly() const
     { return _parsedCorrectly; }
 
+    bool hasSkippedTokens() const
+    { return _hasSkippedTokens; }
+
     Bind *bind() const;
 
     int editorRevision() const;
@@ -95,6 +98,7 @@ private:
     int _editorRevision;
     Dialect _language;
     bool _parsedCorrectly;
+    bool _hasSkippedTokens = false;
 
     // for documentFromSource
     friend class Snapshot;

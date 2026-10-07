@@ -300,7 +300,8 @@ static FormatResult reformatByBuiltInFormatter(QPointer<QmlJSEditorDocument> doc
         documentPtr = latestDocument;
     }
 
-    if (!documentPtr->isParsedCorrectly())
+    // The AST lacks the tokens skipped by the lexer, so reformatting would drop them.
+    if (!documentPtr->isParsedCorrectly() || documentPtr->hasSkippedTokens())
         return FormatResult::Failed;
 
     QmlJSTools::QmlJSCodeStylePreferences *codeStyle

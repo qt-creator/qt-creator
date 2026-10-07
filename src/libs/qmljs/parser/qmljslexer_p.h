@@ -147,6 +147,9 @@ public:
     Error errorCode() const;
     QString errorMessage() const;
 
+    bool hasSkippedTokens() const { return _hasSkippedTokens; }
+    void setAwaitIsKeyword(bool awaitIsKeyword) { _awaitIsKeyword = awaitIsKeyword; }
+
     bool prevTerminator() const;
     bool followsClosingBrace() const;
     bool canInsertAutomaticSemicolon(int token) const;
@@ -268,6 +271,7 @@ private:
     static bool isHexDigit(QChar c);
     static bool isOctalDigit(ushort c);
 
+    bool isSkippedAsyncOrAwait() const;
     void syncProhibitAutomaticSemicolon();
     uint decodeUnicodeEscapeCharacter(bool *ok);
     QChar decodeHexEscapeCharacter(bool *ok);
@@ -284,6 +288,8 @@ private:
     bool _staticIsKeyword = false;
 
     bool _skipLinefeed = false;
+    bool _hasSkippedTokens = false;
+    bool _awaitIsKeyword = false;
 
     int _currentLineNumber = 0;
     int _currentColumnNumber = 0;
