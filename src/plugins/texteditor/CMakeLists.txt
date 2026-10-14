@@ -90,6 +90,7 @@ add_qtc_plugin(TextEditor
     snippets/reuse.h
     snippets/snippet.cpp snippets/snippet.h
     snippets/snippetassistcollector.cpp snippets/snippetassistcollector.h
+    snippets/snippetchoiceassist.cpp snippets/snippetchoiceassist.h
     snippets/snippeteditor.cpp snippets/snippeteditor.h
     snippets/snippetoverlay.cpp snippets/snippetoverlay.h
     snippets/snippetparser.cpp snippets/snippetparser.h

@@ -303,6 +303,8 @@ public:
                            const QString &snippet,
                            const SnippetParser &parse);
 
+    Utils::CommentDefinition commentDefinition() const;
+
     Utils::MultiTextCursor multiTextCursor() const;
     void setMultiTextCursor(const Utils::MultiTextCursor &cursor);
     void setPaintOnlyMainCursor(bool onlyMain);

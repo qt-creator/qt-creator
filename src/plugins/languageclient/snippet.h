@@ -7,9 +7,21 @@
 
 #include <texteditor/snippets/snippetparser.h>
 
+#include <functional>
+#include <optional>
+
+namespace TextEditor { class TextEditorWidget; }
+
 namespace LanguageClient {
 
-LANGUAGECLIENT_EXPORT TextEditor::SnippetParseResult parseSnippet(const QString &snippet);
+using SnippetVariableResolver = std::function<std::optional<QString>(const QString &name)>;
+
+LANGUAGECLIENT_EXPORT TextEditor::SnippetParseResult parseSnippet(
+    const QString &snippet, const SnippetVariableResolver &resolveVariable = {});
+LANGUAGECLIENT_EXPORT SnippetVariableResolver snippetVariableResolver(
+    TextEditor::TextEditorWidget *editorWidget);
+LANGUAGECLIENT_EXPORT TextEditor::SnippetParser snippetParser(
+    TextEditor::TextEditorWidget *editorWidget);
 
 #ifdef WITH_TESTS
 QObject *createSnippetParsingTest();

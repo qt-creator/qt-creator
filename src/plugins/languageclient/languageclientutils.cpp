@@ -158,8 +158,9 @@ void applyTextEdit(TextEditorWidget *editorWidget, const TextEdit &edit, bool ne
     const int start = positionInDocument(edit.range().start(), doc);
     const int end = positionInDocument(edit.range().end(), doc);
     if (newTextIsSnippet) {
+        const SnippetParser parse = snippetParser(editorWidget);
         editorWidget->replace(start, end - start, {});
-        editorWidget->insertCodeSnippet(start, edit.newText(), &parseSnippet);
+        editorWidget->insertCodeSnippet(start, edit.newText(), parse);
     } else {
         editorWidget->replace(start, end - start, edit.newText());
     }

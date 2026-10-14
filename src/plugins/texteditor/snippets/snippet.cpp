@@ -177,9 +177,12 @@ QString Snippet::generateTip() const
 
 SnippetParseResult Snippet::parse(const QString &snippet)
 {
-    static UppercaseMangler ucMangler;
-    static LowercaseMangler lcMangler;
-    static TitlecaseMangler tcMangler;
+    static const std::shared_ptr<const NameMangler> ucMangler
+        = std::make_shared<UppercaseMangler>();
+    static const std::shared_ptr<const NameMangler> lcMangler
+        = std::make_shared<LowercaseMangler>();
+    static const std::shared_ptr<const NameMangler> tcMangler
+        = std::make_shared<TitlecaseMangler>();
 
     ParsedSnippet result;
 
@@ -189,7 +192,7 @@ SnippetParseResult Snippet::parse(const QString &snippet)
 
     const QString preprocessedSnippet = *res;
     const int count = preprocessedSnippet.size();
-    NameMangler *mangler = nullptr;
+    std::shared_ptr<const NameMangler> mangler;
 
     QMap<QString, int> variableIndexes;
     bool inVar = false;
@@ -209,7 +212,9 @@ SnippetParseResult Snippet::parse(const QString &snippet)
                 }
                 currentPart.variableIndex = index;
                 currentPart.mangler = mangler;
-                mangler = nullptr;
+                if (mangler)
+                    currentPart.unmangledText = variable;
+                mangler.reset();
                 result.variables[index] << result.parts.size() - 1;
             } else if (currentPart.text.isEmpty()) {
                 inVar = !inVar;
@@ -230,11 +235,11 @@ SnippetParseResult Snippet::parse(const QString &snippet)
         if (current == ':' && inVar) {
             QChar next = (i + 1) < count ? preprocessedSnippet.at(i + 1) : QChar();
             if (next == 'l') {
-                mangler = &lcMangler;
+                mangler = lcMangler;
             } else if (next == 'u') {
-                mangler = &ucMangler;
+                mangler = ucMangler;
             } else if (next == 'c') {
-                mangler = &tcMangler;
+                mangler = tcMangler;
             } else {
                 return SnippetParseResult{
                     SnippetParseError{Tr::tr("Expected mangler ID \"l\" (lowercase), \"u\" (uppercase), "

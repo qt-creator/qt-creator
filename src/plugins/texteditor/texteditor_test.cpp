@@ -3472,6 +3472,7 @@ private slots:
     void testVariableMirroring();
     void testVariableMirrorDeletion();
     void testVariableMirroringOnPaste();
+    void testManglerWithoutUnmangledOccurrence();
 };
 
 void SnippetTest::testVariableMirroring()
@@ -3568,6 +3569,37 @@ void SnippetTest::testVariableMirroringOnPaste()
     const QString text = editorWidget->textDocument()->plainText();
     QCOMPARE(text.count("Pasted"), 2);
     QVERIFY(!text.contains("name")); // the "name" placeholder was filled everywhere
+
+    Core::EditorManager::closeEditors({editor}, false);
+}
+
+void SnippetTest::testManglerWithoutUnmangledOccurrence()
+{
+    BaseTextEditor *editor = openTextEditor(QString(), "snippet.cpp");
+    QVERIFY(editor);
+    TextEditorWidget *editorWidget = editor->editorWidget();
+
+    editorWidget->insertCodeSnippet(0, "get$name:c$()", &Snippet::parse);
+    QCOMPARE(editorWidget->textDocument()->plainText(), QString("getname()"));
+    QTest::keyClick(editorWidget, Qt::Key_Escape);
+    QCOMPARE(editorWidget->textDocument()->plainText(), QString("getName()"));
+
+    editorWidget->selectAll();
+    QTest::keyClick(editorWidget, Qt::Key_Delete);
+    editorWidget->insertCodeSnippet(0, "$guard:u$ $guard:u$", &Snippet::parse);
+    QTest::keyClick(editorWidget, Qt::Key_Escape);
+    QCOMPARE(editorWidget->textDocument()->plainText(), QString("GUARD GUARD"));
+
+    // An undone edit does not come back on accepting.
+    editorWidget->selectAll();
+    QTest::keyClick(editorWidget, Qt::Key_Delete);
+    editorWidget->insertCodeSnippet(0, "get$name:c$()", &Snippet::parse);
+    QTest::keyClicks(editorWidget, "x");
+    QCOMPARE(editorWidget->textDocument()->plainText(), QString("getx()"));
+    editorWidget->undo();
+    QCOMPARE(editorWidget->textDocument()->plainText(), QString("getname()"));
+    QTest::keyClick(editorWidget, Qt::Key_Escape);
+    QCOMPARE(editorWidget->textDocument()->plainText(), QString("getName()"));
 
     Core::EditorManager::closeEditors({editor}, false);
 }

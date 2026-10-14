@@ -300,8 +300,9 @@ void LanguageClientCompletionItem::apply(TextEditorWidget *editorWidget,
         int matchLength = match.hasMatch() ? match.capturedLength(0) : 0;
         length = qMax(length, matchLength);
         if (isSnippet()) {
+            const SnippetParser parse = snippetParser(editorWidget);
             editorWidget->replace(pos - length, length, {});
-            editorWidget->insertCodeSnippet(pos - length, textToInsert, &parseSnippet);
+            editorWidget->insertCodeSnippet(pos - length, textToInsert, parse);
         } else {
             editorWidget->replace(pos - length, length, textToInsert);
         }

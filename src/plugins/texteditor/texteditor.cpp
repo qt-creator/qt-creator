@@ -28,6 +28,7 @@
 #include "marginsettings.h"
 #include "mergeconflict.h"
 #include "refactoroverlay.h"
+#include "snippets/snippetchoiceassist.h"
 #include "snippets/snippetoverlay.h"
 #include "spellcheckmenu.h"
 #include "storagesettings.h"
@@ -1118,6 +1119,11 @@ public:
     mutable TextEditorOverlay m_selectionHighlightOverlay;
     bool snippetCheckCursor(const QTextCursor &cursor);
     void snippetTabOrBacktab(bool forward);
+    void showSnippetChoices(const QTextCursor &cursor);
+    void finishSnippet();
+    void applySnippetChoice(const QString &choice);
+    SnippetChoiceAssistProvider m_snippetChoiceAssistProvider{
+        [this](const QString &choice) { applySnippetChoice(choice); }};
     QSet<int> m_foldedBlockCache;
 
     struct AnnotationRect
@@ -4652,6 +4658,8 @@ public:
     explicit PositionedPart(const ParsedSnippet::Part &part) : ParsedSnippet::Part(part) {}
     int start = 0;
     int end = 0;
+    int id = -1;
+    int parentId = -1;
 };
 
 class CursorPart : public ParsedSnippet::Part
@@ -4665,6 +4673,7 @@ public:
         cursor.setPosition(part.end, QTextCursor::KeepAnchor);
     }
     QTextCursor cursor;
+    int parentIndex = -1;
 };
 
 void TextEditorWidget::insertCodeSnippet(int basePosition,
@@ -4689,22 +4698,43 @@ void TextEditorWidget::insertCodeSnippet(int basePosition,
     d->m_snippetOverlay.accept();
 
     QList<PositionedPart> positionedParts;
-    for (const ParsedSnippet::Part &part : std::as_const(data.parts)) {
-        if (part.variableIndex >= 0) {
-            PositionedPart posPart(part);
-            posPart.start = cursor.position();
-            cursor.insertText(part.text);
-            posPart.end = cursor.position();
-            positionedParts << posPart;
-        } else {
-            cursor.insertText(part.text);
-        }
-    }
+    int nextId = 0;
+    const std::function<void(const QList<ParsedSnippet::Part> &, int)> insertParts =
+        [&](const QList<ParsedSnippet::Part> &parts, int parentId) {
+            for (const ParsedSnippet::Part &part : parts) {
+                const int start = cursor.position();
+                const int id = part.variableIndex >= 0 ? nextId++ : parentId;
+                if (part.nested.isEmpty())
+                    cursor.insertText(part.text);
+                else
+                    insertParts(part.nested, id);
+                if (part.variableIndex >= 0) {
+                    PositionedPart posPart(part);
+                    posPart.start = start;
+                    posPart.end = cursor.position();
+                    posPart.id = id;
+                    posPart.parentId = parentId;
+                    positionedParts << posPart;
+                }
+            }
+        };
+    insertParts(data.parts, -1);
+    // Parents are added after their nested parts, restore the document order.
+    std::stable_sort(positionedParts.begin(), positionedParts.end(),
+                     [](const PositionedPart &a, const PositionedPart &b) {
+                         return a.start < b.start || (a.start == b.start && a.end > b.end);
+                     });
 
-    const QList<CursorPart> cursorParts = Utils::transform(positionedParts,
-                                                     [doc = document()](const PositionedPart &part) {
-                                                         return CursorPart(part, doc);
-                                                     });
+    QHash<int, int> indexForId;
+    for (int i = 0; i < positionedParts.size(); ++i)
+        indexForId.insert(positionedParts.at(i).id, i);
+    const QList<CursorPart> cursorParts
+        = Utils::transform(positionedParts,
+                           [doc = document(), &indexForId](const PositionedPart &part) {
+                               CursorPart cursorPart(part, doc);
+                               cursorPart.parentIndex = indexForId.value(part.parentId, -1);
+                               return cursorPart;
+                           });
 
     cursor.setPosition(startCursorPosition, QTextCursor::KeepAnchor);
     d->m_document->autoIndent(cursor);
@@ -4723,18 +4753,28 @@ void TextEditorWidget::insertCodeSnippet(int basePosition,
             d->m_snippetOverlay.addSnippetSelection(part.cursor,
                                                      color,
                                                      part.mangler,
-                                                     part.variableIndex);
+                                                     part.variableIndex,
+                                                     part.choices,
+                                                     part.parentIndex,
+                                                     part.unmangledText);
         }
     }
 
     cursor = d->m_snippetOverlay.firstSelectionCursor();
     if (!cursor.isNull()) {
         setTextCursor(cursor);
-        if (d->m_snippetOverlay.isFinalSelection(cursor))
-            d->m_snippetOverlay.accept();
-        else
+        if (d->m_snippetOverlay.isFinalSelection(cursor)) {
+            d->finishSnippet();
+        } else {
             d->m_snippetOverlay.setVisible(true);
+            d->showSnippetChoices(cursor);
+        }
     }
+}
+
+CommentDefinition TextEditorWidget::commentDefinition() const
+{
+    return d->m_commentDefinition;
 }
 
 void TextEditorWidgetPrivate::universalHelper()
@@ -6345,7 +6385,47 @@ void TextEditorWidgetPrivate::snippetTabOrBacktab(bool forward)
                                  : m_snippetOverlay.previousSelectionCursor(q->textCursor());
     q->setTextCursor(cursor);
     if (m_snippetOverlay.isFinalSelection(cursor))
-        m_snippetOverlay.accept();
+        finishSnippet();
+    else
+        showSnippetChoices(cursor);
+}
+
+void TextEditorWidgetPrivate::finishSnippet()
+{
+    const QList<QTextCursor> finalCursors = m_snippetOverlay.finalSelectionCursors();
+    m_snippetOverlay.accept();
+    if (finalCursors.size() > 1)
+        q->setMultiTextCursor(MultiTextCursor(finalCursors));
+}
+
+void TextEditorWidgetPrivate::showSnippetChoices(const QTextCursor &cursor)
+{
+    if (m_snippetOverlay.choicesForCursor(cursor).size() < 2)
+        return;
+    // Snippets applied by a completion item would get their popup closed together with
+    // the completion, so show it after the completion has been processed.
+    QMetaObject::invokeMethod(q, [this] {
+        const QTextCursor cursor = q->textCursor();
+        if (!m_snippetOverlay.isVisible() || !m_snippetOverlay.hasCursorInSelection(cursor))
+            return;
+        const QStringList choices = m_snippetOverlay.choicesForCursor(cursor);
+        if (choices.size() < 2)
+            return;
+        m_snippetChoiceAssistProvider.setChoices(choices);
+        q->invokeAssist(Completion, &m_snippetChoiceAssistProvider);
+    }, Qt::QueuedConnection);
+}
+
+void TextEditorWidgetPrivate::applySnippetChoice(const QString &choice)
+{
+    if (!m_snippetOverlay.isVisible())
+        return;
+    QTextCursor cursor = m_snippetOverlay.selectionCursor(q->textCursor());
+    if (cursor.isNull())
+        return;
+    cursor.insertText(choice);
+    q->setTextCursor(cursor);
+    m_snippetOverlay.updateEquivalentSelections(cursor);
 }
 
 // Calculate global position for a tooltip considering the left extra area.

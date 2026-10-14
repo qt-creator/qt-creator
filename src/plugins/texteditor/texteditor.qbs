@@ -214,6 +214,8 @@ Project {
                 "snippet.h",
                 "snippetassistcollector.cpp",
                 "snippetassistcollector.h",
+                "snippetchoiceassist.cpp",
+                "snippetchoiceassist.h",
                 "snippeteditor.cpp",
                 "snippeteditor.h",
                 "snippetoverlay.cpp",

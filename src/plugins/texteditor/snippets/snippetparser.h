@@ -7,6 +7,9 @@
 
 #include <utils/id.h>
 
+#include <QStringList>
+
+#include <memory>
 #include <variant>
 
 namespace TextEditor {
@@ -29,8 +32,11 @@ public:
 
         QString text;
         int variableIndex = -1; // if variable index is >= 0 the text is interpreted as a variable
-        NameMangler *mangler = nullptr;
+        std::shared_ptr<const NameMangler> mangler;
+        QString unmangledText; // the text a mangled part was created from
         bool finalPart = false;
+        QStringList choices;
+        QList<Part> nested; // if not empty, replaces text
     };
     QList<Part> parts;
     QList<QList<int>> variables;
