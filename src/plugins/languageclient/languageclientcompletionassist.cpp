@@ -4,6 +4,7 @@
 #include "languageclientcompletionassist.h"
 
 #include "client.h"
+#include "dynamiccapabilities.h"
 #include "languageclientutils.h"
 #include "snippet.h"
 
@@ -27,6 +28,8 @@
 #include <QTextDocument>
 #include <QTime>
 
+#include <memory>
+
 static Q_LOGGING_CATEGORY(LOGLSPCOMPLETION, "qtc.languageclient.completion", QtWarningMsg);
 
 using namespace LanguageServerProtocol;
@@ -45,9 +48,172 @@ static std::optional<TextEdit> textEditOf(const CompletionItem &item)
     return TextEdit().range(edit.replace()).newText(edit.newText());
 }
 
-LanguageClientCompletionItem::LanguageClientCompletionItem(CompletionItem item)
+// Maps positions of the document as it was when the tracker was created to the current one.
+class DocumentChangeTracker final : public QObject
+{
+public:
+    explicit DocumentChangeTracker(QTextDocument *document)
+        : QObject(document)
+        , m_characterCount(document->characterCount())
+        , m_undoStepsBefore(document->availableUndoSteps())
+    {
+        for (QTextBlock block = document->begin(); block.isValid(); block = block.next())
+            m_blockStarts << block.position();
+        connect(document, &QTextDocument::contentsChange,
+                this, [this, document](int position, int removed, int added) {
+                    // Later edits add undo steps again, so check on every change.
+                    if (m_revision != -1 && document->availableUndoSteps() < m_undoSteps)
+                        m_itemUndone = true;
+                    m_changes.append({position, removed, added});
+                });
+    }
+
+    void itemApplied()
+    {
+        const QTextDocument *document = this->document();
+        m_revision = document->revision();
+        m_undoSteps = document->availableUndoSteps();
+        m_itemAddedUndoStep = m_undoSteps > m_undoStepsBefore;
+    }
+
+    // Applies edits given in the coordinates of the original document. Calls
+    // beforeFirstEdit only if one of them is applied.
+    void apply(const QList<TextEdit> &edits, const std::function<void()> &beforeFirstEdit)
+    {
+        QTextDocument *document = this->document();
+        if (m_itemUndone) {
+            qCDebug(LOGLSPCOMPLETION) << "dropping resolved edits of an undone completion";
+            return;
+        }
+        QTextCursor cursor(document);
+        bool join = m_itemAddedUndoStep && document->revision() == m_revision;
+        bool edited = false;
+        // Each edit gets its own edit block, so that its change is reported, and mapped,
+        // before the next one. One block would report a single change spanning all of them.
+        for (const TextEdit &edit : edits) {
+            const std::optional<std::pair<int, int>> range = map(edit.range());
+            if (!range) {
+                qCDebug(LOGLSPCOMPLETION) << "dropping a resolved edit in changed text";
+                continue;
+            }
+            if (!edited) {
+                beforeFirstEdit();
+                edited = true;
+            }
+            if (join)
+                cursor.joinPreviousEditBlock();
+            else
+                cursor.beginEditBlock();
+            join = true;
+            cursor.setPosition(range->first);
+            cursor.setPosition(range->second, QTextCursor::KeepAnchor);
+            cursor.insertText(edit.newText());
+            cursor.endEditBlock();
+        }
+    }
+
+private:
+    class Change
+    {
+    public:
+        int position;
+        int removed;
+        int added;
+    };
+
+    QTextDocument *document() const { return static_cast<QTextDocument *>(parent()); }
+
+    // Whether a position stays before or after text inserted right at it.
+    enum class Gravity { Left, Right };
+
+    std::optional<int> offset(const Position &position) const
+    {
+        if (position.line() < 0 || position.line() >= m_blockStarts.size())
+            return std::nullopt;
+        const int blockStart = m_blockStarts.at(position.line());
+        const int blockEnd = position.line() + 1 < m_blockStarts.size()
+                                 ? m_blockStarts.at(position.line() + 1)
+                                 : m_characterCount;
+        return blockStart + qBound(0, position.character(), blockEnd - 1 - blockStart);
+    }
+
+    // Returns false if the position is in text the change replaced.
+    static bool follow(int &position, const Change &change, Gravity gravity)
+    {
+        const int delta = change.added - change.removed;
+        const bool insertedAt = change.removed == 0 && position == change.position;
+        if (insertedAt && gravity == Gravity::Left)
+            return true;
+        if (position >= change.position + change.removed)
+            position += delta;
+        else if (position > change.position && delta != 0)
+            return false;
+        return true;
+    }
+
+    // The offsets of the range in the current document, or nothing if changed text
+    // lies in it.
+    std::optional<std::pair<int, int>> map(const Range &range) const
+    {
+        std::optional<int> start = offset(range.start());
+        std::optional<int> end = offset(range.end());
+        if (!start || !end)
+            return std::nullopt;
+        const Gravity endGravity = range.start() == range.end() ? Gravity::Right
+                                                                : Gravity::Left;
+        for (const Change &change : m_changes) {
+            const bool inRange = change.removed == 0
+                                     ? *start < change.position && change.position < *end
+                                     : change.position < *end
+                                           && change.position + change.removed > *start;
+            if (inRange && change.added != change.removed)
+                return std::nullopt;
+            if (!follow(*start, change, Gravity::Right) || !follow(*end, change, endGravity))
+                return std::nullopt;
+        }
+        if (*start > *end)
+            return std::nullopt;
+        return std::make_pair(*start, *end);
+    }
+
+    QList<int> m_blockStarts;
+    const int m_characterCount;
+    QList<Change> m_changes;
+    int m_revision = -1;
+    const int m_undoStepsBefore;
+    int m_undoSteps = 0;
+    bool m_itemAddedUndoStep = false;
+    bool m_itemUndone = false;
+};
+
+static bool serverResolvesCompletionItems(const Client *client)
+{
+    const DynamicCapabilities &dynamicCapabilities = client->dynamicCapabilities();
+    if (dynamicCapabilities.isRegistered(CompletionRequest::method).value_or(false)) {
+        const Utils::Result<CompletionOptions> options = fromJson<CompletionOptions>(
+            dynamicCapabilities.option(CompletionRequest::method));
+        return options && options->resolveProvider().value_or(false);
+    }
+    if (const std::optional<CompletionOptions> &options = client->capabilities().completionProvider())
+        return options->resolveProvider().value_or(false);
+    return false;
+}
+
+LanguageClientCompletionItem::LanguageClientCompletionItem(CompletionItem item, Client *client)
     : m_item(std::move(item))
+    , m_client(client)
 { }
+
+bool LanguageClientCompletionItem::needsResolve() const
+{
+    if (!m_client)
+        return false;
+    if (const std::optional<QList<TextEdit>> edits = m_item.additionalTextEdits()) {
+        if (!edits->isEmpty())
+            return false;
+    }
+    return serverResolvesCompletionItems(m_client);
+}
 
 QString LanguageClientCompletionItem::text() const
 { return m_item.label(); }
@@ -73,6 +239,46 @@ void LanguageClientCompletionItem::apply(TextEditorWidget *editorWidget,
                                          int /*basePosition*/) const
 {
     QTC_ASSERT(editorWidget, return);
+    // Edits added on resolve refer to the document before this item was applied.
+    // Sending the request before applying the item lets the server resolve against
+    // the same document.
+    QPointer<DocumentChangeTracker> tracker;
+    if (needsResolve()) {
+        tracker = new DocumentChangeTracker(editorWidget->document());
+        // The response handler is dropped without being called when the client resets.
+        const std::shared_ptr<void> cleanup(nullptr, [tracker](void *) { delete tracker.data(); });
+        m_client->sendRequest<CompletionResolveRequest>(
+            m_item,
+            [tracker, cleanup, client = m_client, widget = QPointer<TextEditorWidget>(editorWidget)](
+                const Utils::Result<CompletionItem> &result) {
+                if (!tracker)
+                    return;
+                if (!result) {
+                    if (client)
+                        client->log(QtWarningMsg, result.error());
+                    return;
+                }
+                if (const std::optional<QList<TextEdit>> edits = result->additionalTextEdits()) {
+                    // A proposal requested meanwhile refers to the document before these
+                    // edits, so request it again after them.
+                    bool assistSuspended = false;
+                    tracker->apply(*edits, [widget, &assistSuspended] {
+                        if (widget && widget->isAssistRunning()) {
+                            widget->suspendAssist();
+                            assistSuspended = true;
+                        }
+                    });
+                    if (assistSuspended && widget)
+                        widget->resumeAssist();
+                }
+            });
+    }
+    // One undo step, which the resolved edits can join. Not for snippets: the editor
+    // ends snippet mode on a change reported after it set up the snippet.
+    QTextCursor editBlock(editorWidget->document());
+    if (!isSnippet())
+        editBlock.beginEditBlock();
+
     if (const std::optional<TextEdit> edit = textEditOf(m_item)) {
         applyTextEdit(editorWidget, *edit, isSnippet());
     } else {
@@ -109,6 +315,11 @@ void LanguageClientCompletionItem::apply(TextEditorWidget *editorWidget,
         editorWidget->insertCodeSnippet(editorWidget->position(),
                                       m_triggeredCommitCharacter,
                                       &Snippet::parse);
+    if (!isSnippet())
+        editBlock.endEditBlock();
+
+    if (tracker)
+        tracker->itemApplied();
 }
 
 QIcon LanguageClientCompletionItem::icon() const
@@ -400,7 +611,9 @@ QList<AssistProposalItemInterface *> LanguageClientCompletionAssistProcessor::ge
     const QList<CompletionItem> &items) const
 {
     return Utils::transform<QList<AssistProposalItemInterface *>>(
-        items, [](const CompletionItem &item) { return new LanguageClientCompletionItem(item); });
+        items, [client = m_client.data()](const CompletionItem &item) {
+            return new LanguageClientCompletionItem(item, client);
+        });
 }
 
 static QString assistReasonString(AssistReason reason)
@@ -567,3 +780,633 @@ void LanguageClientCompletionAssistProvider::setTriggerCharacters(
 }
 
 } // namespace LanguageClient
+
+#ifdef WITH_TESTS
+
+#include "languageclientinterface.h"
+#include "languageclientmanager.h"
+
+#include <coreplugin/coreconstants.h>
+#include <coreplugin/editormanager/editormanager.h>
+#include <texteditor/codeassist/assistproposalitem.h>
+#include <texteditor/codeassist/completionassistprovider.h>
+#include <texteditor/codeassist/iassistprocessor.h>
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QScopeGuard>
+#include <QTest>
+
+namespace LanguageClient {
+
+static QJsonObject textEditJson(int startLine, int startCharacter, int endLine,
+                                int endCharacter, const QString &newText)
+{
+    const QJsonObject start{{"line", startLine}, {"character", startCharacter}};
+    const QJsonObject end{{"line", endLine}, {"character", endCharacter}};
+    return {{"range", QJsonObject{{"start", start}, {"end", end}}}, {"newText", newText}};
+}
+
+static QJsonObject textEditJson(int line, int character, const QString &newText)
+{
+    return textEditJson(line, character, line, character, newText);
+}
+
+class FakeLanguageServer final : public BaseClientInterface
+{
+public:
+    FakeLanguageServer(bool resolveProvider,
+                       const QJsonArray &resolvedEdits,
+                       const std::optional<QJsonObject> &dynamicCompletionOptions = {})
+        : m_resolveProvider(resolveProvider)
+        , m_resolvedEdits(resolvedEdits)
+        , m_dynamicCompletionOptions(dynamicCompletionOptions)
+    {}
+
+    Utils::FilePath serverDeviceTemplate() const final { return {}; }
+
+    QStringList requestedMethods;
+    QJsonObject resolveParams;
+
+protected:
+    void sendData(const QByteArray &data) final
+    {
+        m_buffer.append(data);
+        while (true) {
+            const int headerEnd = m_buffer.indexOf("\r\n\r\n");
+            if (headerEnd < 0)
+                return;
+            int length = -1;
+            for (const QByteArray &line : m_buffer.left(headerEnd).split('\n')) {
+                const QByteArray header = line.trimmed().toLower();
+                if (header.startsWith("content-length:"))
+                    length = header.mid(15).trimmed().toInt();
+            }
+            QTC_ASSERT(length >= 0, m_buffer.clear(); return);
+            if (m_buffer.size() < headerEnd + 4 + length)
+                return;
+            const QByteArray content = m_buffer.mid(headerEnd + 4, length);
+            m_buffer.remove(0, headerEnd + 4 + length);
+            handleMessage(QJsonDocument::fromJson(content).object());
+        }
+    }
+
+private:
+    void handleMessage(const QJsonObject &message)
+    {
+        const QString method = message.value("method").toString();
+        if (!message.contains("id")) {
+            if (method == "exit")
+                QMetaObject::invokeMethod(this, [this] { emit finished(); }, Qt::QueuedConnection);
+            else if (method == "initialized" && m_dynamicCompletionOptions)
+                registerCompletion();
+            return;
+        }
+        if (!message.contains("method"))
+            return; // The answer to a request of the server.
+        requestedMethods << method;
+        QJsonValue result;
+        if (method == "initialize") {
+            QJsonObject completionProvider;
+            if (m_resolveProvider)
+                completionProvider.insert("resolveProvider", true);
+            result = QJsonObject{
+                {"capabilities", QJsonObject{{"completionProvider", completionProvider}}}};
+        } else if (method == "completionItem/resolve") {
+            resolveParams = message.value("params").toObject();
+            QJsonObject item = resolveParams;
+            item.insert("additionalTextEdits", m_resolvedEdits);
+            result = item;
+        }
+        const QJsonObject response{{"jsonrpc", "2.0"}, {"id", message.value("id")}, {"result", result}};
+        // Answer asynchronously, like a server process does.
+        QMetaObject::invokeMethod(
+            this, [this, response] { emit messageReceived(response); }, Qt::QueuedConnection);
+    }
+
+    void registerCompletion()
+    {
+        const QJsonObject registration{{"id", "completion"},
+                                       {"method", "textDocument/completion"},
+                                       {"registerOptions", *m_dynamicCompletionOptions}};
+        const QJsonObject request{{"jsonrpc", "2.0"},
+                                  {"id", "register"},
+                                  {"method", "client/registerCapability"},
+                                  {"params", QJsonObject{{"registrations", QJsonArray{registration}}}}};
+        QMetaObject::invokeMethod(
+            this, [this, request] { emit messageReceived(request); }, Qt::QueuedConnection);
+    }
+
+    const bool m_resolveProvider;
+    const QJsonArray m_resolvedEdits;
+    const std::optional<QJsonObject> m_dynamicCompletionOptions;
+    QByteArray m_buffer;
+};
+
+class CompletionResolveTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testResolveAdditionalTextEdits_data();
+    void testResolveAdditionalTextEdits();
+    void testNoResolve_data();
+    void testNoResolve();
+    void testUndoBeforeAnswer_data();
+    void testUndoBeforeAnswer();
+    void testUndoSnippet();
+    void testEditOutsideSnippet();
+    void testPerfectMatch_data();
+    void testPerfectMatch();
+    void testUnchangedTextKeepsUndoSteps();
+    void testDynamicRegistration_data();
+    void testDynamicRegistration();
+    void testProposalAfterResolvedEdits_data();
+    void testProposalAfterResolvedEdits();
+};
+
+static const QString documentText("fn main() {\n\n}\n");
+
+static CompletionItem displayItem(const QJsonArray &additionalTextEdits = {},
+                                  const QString &newText = "fmt::Display",
+                                  bool isSnippet = false)
+{
+    QJsonObject json{{"label", "Display"},
+                     {"textEdit", textEditJson(1, 0, newText)},
+                     {"data", QJsonObject{{"id", 42}}}};
+    if (isSnippet)
+        json.insert("insertTextFormat", 2);
+    if (!additionalTextEdits.isEmpty())
+        json.insert("additionalTextEdits", additionalTextEdits);
+    const Utils::Result<CompletionItem> item = fromJson<CompletionItem>(json);
+    QTC_ASSERT(item, return {});
+    return *item;
+}
+
+void CompletionResolveTest::testResolveAdditionalTextEdits_data()
+{
+    QTest::addColumn<QJsonArray>("resolvedEdits");
+    QTest::addColumn<QString>("newText");
+    QTest::addColumn<bool>("isSnippet");
+    QTest::addColumn<QString>("typedBefore");
+    QTest::addColumn<QString>("typedAfter");
+    QTest::addColumn<QString>("expected");
+
+    // One edit before and one after the completed text, in the coordinates of the
+    // document before the completion was applied.
+    const QJsonArray importAndEnd{textEditJson(0, 0, "use std::fmt;\n"),
+                                  textEditJson(3, 0, "// end\n")};
+
+    QTest::newRow("resolved at once")
+        << importAndEnd << QString("fmt::Display") << false << QString() << QString()
+        << QString("use std::fmt;\nfn main() {\nfmt::Display\n}\n// end\n");
+    QTest::newRow("typed before the answer")
+        << importAndEnd << QString("fmt::Display") << false << QString("X") << QString()
+        << QString("use std::fmt;\nfn main() {\nfmt::DisplayX\n}\n// end\n");
+    QTest::newRow("snippet")
+        << importAndEnd << QString("fmt::${1:Display}::${2:fmt}$0") << true << QString()
+        << QString("Debug\tWrite")
+        << QString("use std::fmt;\nfn main() {\nfmt::Debug::Write\n}\n// end\n");
+    QTest::newRow("inserts at the same position")
+        << QJsonArray{textEditJson(0, 0, "use std::fmt;\n"), textEditJson(0, 0, "use std::io;\n")}
+        << QString("fmt::Display") << false << QString() << QString()
+        << QString("use std::fmt;\nuse std::io;\nfn main() {\nfmt::Display\n}\n");
+    QTest::newRow("character beyond the line")
+        << QJsonArray{textEditJson(0, 0, "use std::fmt;\n"), textEditJson(2, INT_MAX, " // end")}
+        << QString("fmt::Display") << false << QString() << QString()
+        << QString("use std::fmt;\nfn main() {\nfmt::Display\n} // end\n");
+    QTest::newRow("replacement ending where the item was inserted")
+        << QJsonArray{textEditJson(0, 0, "use std::fmt;\n"), textEditJson(0, 10, 1, 0, "{ // body\n")}
+        << QString("fmt::Display") << false << QString() << QString()
+        << QString("use std::fmt;\nfn main() { // body\nfmt::Display\n}\n");
+    QTest::newRow("replacement around where the item was inserted")
+        << QJsonArray{textEditJson(0, 0, "use std::fmt;\n"), textEditJson(0, 10, 2, 0, "{ // body\n")}
+        << QString("fmt::Display") << false << QString() << QString()
+        << QString("use std::fmt;\nfn main() {\nfmt::Display\n}\n");
+}
+
+void CompletionResolveTest::testResolveAdditionalTextEdits()
+{
+    QFETCH(QJsonArray, resolvedEdits);
+    QFETCH(QString, newText);
+    QFETCH(bool, isSnippet);
+    QFETCH(QString, typedBefore);
+    QFETCH(QString, typedAfter);
+    QFETCH(QString, expected);
+
+    auto server = new FakeLanguageServer(true, resolvedEdits);
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    QString title("resolve.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] {
+        Core::EditorManager::closeEditors({editor}, false);
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    client->start();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem({}, newText, isSnippet), client).apply(editorWidget, 12);
+    QTest::keyClicks(editorWidget, typedBefore);
+
+    QTRY_VERIFY(editorWidget->textDocument()->plainText().startsWith("use "));
+    // Snippet mode survives the resolved edits: Tab still moves to the next placeholder.
+    QTest::keyClicks(editorWidget, typedAfter);
+    QCOMPARE(editorWidget->textDocument()->plainText(), expected);
+    QCOMPARE(server->requestedMethods.count("completionItem/resolve"), 1);
+    QCOMPARE(server->resolveParams.value("data").toObject().value("id").toInt(), 42);
+
+    if (typedBefore.isEmpty() && typedAfter.isEmpty()) {
+        // The resolved edits belong to the undo step of the completion.
+        editorWidget->undo();
+        QCOMPARE(editorWidget->textDocument()->plainText(), documentText);
+    }
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+void CompletionResolveTest::testNoResolve_data()
+{
+    QTest::addColumn<bool>("resolveProvider");
+    QTest::addColumn<QJsonArray>("additionalTextEdits");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("server does not resolve")
+        << false << QJsonArray() << QString("fn main() {\nfmt::Display\n}\n");
+    QTest::newRow("item has edits")
+        << true << QJsonArray{textEditJson(0, 0, "use std::fmt;\n")}
+        << QString("use std::fmt;\nfn main() {\nfmt::Display\n}\n");
+}
+
+void CompletionResolveTest::testNoResolve()
+{
+    QFETCH(bool, resolveProvider);
+    QFETCH(QJsonArray, additionalTextEdits);
+    QFETCH(QString, expected);
+
+    auto server = new FakeLanguageServer(resolveProvider, {textEditJson(3, 0, "// end\n")});
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    QString title("resolve.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] {
+        Core::EditorManager::closeEditors({editor}, false);
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    client->start();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem(additionalTextEdits), client).apply(editorWidget, 12);
+
+    // The server handles messages in order: once this is answered, a resolve request
+    // sent by apply() would have been received, and its edits applied.
+    bool answered = false;
+    client->sendRawRequest({}, "test/probe", [&answered](const QJsonObject &) { answered = true; });
+    QTRY_VERIFY(answered);
+    QVERIFY(server->requestedMethods.contains("test/probe"));
+    QVERIFY(!server->requestedMethods.contains("completionItem/resolve"));
+    QCOMPARE(editorWidget->textDocument()->plainText(), expected);
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+void CompletionResolveTest::testUndoBeforeAnswer_data()
+{
+    QTest::addColumn<QString>("typedAfterUndo");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("undone") << QString() << documentText;
+    QTest::newRow("typed after the undo")
+        << QString("a\nb\nc\nd") << QString("fn main() {\na\nb\nc\nd\n}\n");
+}
+
+void CompletionResolveTest::testUndoBeforeAnswer()
+{
+    QFETCH(QString, typedAfterUndo);
+    QFETCH(QString, expected);
+
+    auto server = new FakeLanguageServer(true, {textEditJson(0, 0, "use std::fmt;\n")});
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    QString title("resolve.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] {
+        Core::EditorManager::closeEditors({editor}, false);
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    client->start();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem(), client).apply(editorWidget, 12);
+    editorWidget->undo();
+    for (const QString &line : typedAfterUndo.split('\n', Qt::SkipEmptyParts)) {
+        if (editorWidget->textCursor().positionInBlock() > 0)
+            QTest::keyClick(editorWidget, Qt::Key_Return);
+        QTest::keyClicks(editorWidget, line);
+    }
+
+    // The server answers in order: once this is answered, the resolve answer was handled.
+    bool answered = false;
+    client->sendRawRequest({}, "test/probe", [&answered](const QJsonObject &) { answered = true; });
+    QTRY_VERIFY(answered);
+    QCOMPARE(server->requestedMethods.count("completionItem/resolve"), 1);
+    QCOMPARE(editorWidget->textDocument()->plainText(), expected);
+    if (typedAfterUndo.isEmpty())
+        QVERIFY(editorWidget->document()->isRedoAvailable());
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+void CompletionResolveTest::testUndoSnippet()
+{
+    QString title("snippet.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] { Core::EditorManager::closeEditors({editor}, false); });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem({}, "fmt::${1:Display}::${2:fmt}$0", true))
+        .apply(editorWidget, 12);
+    QCOMPARE(editorWidget->textDocument()->plainText(), "fn main() {\nfmt::Display::fmt\n}\n");
+    editorWidget->undo();
+    QCOMPARE(editorWidget->textDocument()->plainText(), documentText);
+
+    // Snippet mode ended with the undo: Tab indents instead of moving between placeholders.
+    QTest::keyClick(editorWidget, Qt::Key_Tab);
+    QVERIFY(editorWidget->textDocument()->plainText() != documentText);
+}
+
+void CompletionResolveTest::testEditOutsideSnippet()
+{
+    QString title("snippet.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] { Core::EditorManager::closeEditors({editor}, false); });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem({}, "fmt::${1:Display}::${2:fmt}$0", true))
+        .apply(editorWidget, 12);
+    editorWidget->setCursorPosition(0);
+    editorWidget->insertPlainText("x");
+    const QString edited = editorWidget->textDocument()->plainText();
+    QCOMPARE(edited, "xfn main() {\nfmt::Display::fmt\n}\n");
+
+    // Snippet mode ended with the edit outside: Tab stays on the first line.
+    QTest::keyClick(editorWidget, Qt::Key_Tab);
+    QCOMPARE(editorWidget->textCursor().blockNumber(), 0);
+    QVERIFY(editorWidget->textDocument()->plainText() != edited);
+}
+
+void CompletionResolveTest::testPerfectMatch_data()
+{
+    QTest::addColumn<bool>("resolveProvider");
+    QTest::addColumn<bool>("isPerfectMatch");
+
+    QTest::newRow("server does not resolve") << false << true;
+    QTest::newRow("server resolves") << true << true;
+}
+
+void CompletionResolveTest::testPerfectMatch()
+{
+    QFETCH(bool, resolveProvider);
+    QFETCH(bool, isPerfectMatch);
+
+    auto server = new FakeLanguageServer(resolveProvider, {});
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    const auto cleanup = qScopeGuard([&] {
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    client->start();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+
+    // The document already contains the text of the item.
+    QTextDocument document("fn main() {\nfmt::Display\n}\n");
+    const QJsonObject edit = textEditJson(1, 0, 1, 12, "fmt::Display");
+    const Utils::Result<CompletionItem> item = fromJson<CompletionItem>(
+        QJsonObject{{"label", "Display"}, {"textEdit", edit}});
+    QVERIFY(item);
+    QCOMPARE(LanguageClientCompletionItem(*item, client).isPerfectMatch(24, &document),
+             isPerfectMatch);
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+void CompletionResolveTest::testUnchangedTextKeepsUndoSteps()
+{
+    auto server = new FakeLanguageServer(true, {textEditJson(0, 0, "use std::fmt;\n")});
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    QString title("resolve.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] {
+        Core::EditorManager::closeEditors({editor}, false);
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    client->start();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+
+    QTextCursor cursor(editorWidget->document());
+    cursor.setPosition(12);
+    cursor.beginEditBlock();
+    cursor.insertText("fmt::Display");
+    cursor.endEditBlock();
+    const QString typed = editorWidget->textDocument()->plainText();
+
+    // Applying the item leaves the text as it is.
+    const Utils::Result<CompletionItem> item = fromJson<CompletionItem>(
+        QJsonObject{{"label", "Display"},
+                    {"textEdit", textEditJson(1, 0, 1, 12, "fmt::Display")}});
+    QVERIFY(item);
+    LanguageClientCompletionItem(*item, client).apply(editorWidget, 24);
+    QTRY_VERIFY(editorWidget->textDocument()->plainText().startsWith("use "));
+
+    // The resolved edits do not join the step of the earlier edit.
+    editorWidget->undo();
+    QCOMPARE(editorWidget->textDocument()->plainText(), typed);
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+void CompletionResolveTest::testDynamicRegistration_data()
+{
+    QTest::addColumn<bool>("staticResolveProvider");
+    QTest::addColumn<QJsonObject>("registerOptions");
+    QTest::addColumn<int>("resolveRequests");
+
+    QTest::newRow("registered with resolve")
+        << false << QJsonObject{{"resolveProvider", true}} << 1;
+    QTest::newRow("registered without resolve") << true << QJsonObject() << 0;
+}
+
+void CompletionResolveTest::testDynamicRegistration()
+{
+    QFETCH(bool, staticResolveProvider);
+    QFETCH(QJsonObject, registerOptions);
+    QFETCH(int, resolveRequests);
+
+    auto server = new FakeLanguageServer(staticResolveProvider,
+                                         {textEditJson(0, 0, "use std::fmt;\n")},
+                                         registerOptions);
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    QString title("resolve.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] {
+        Core::EditorManager::closeEditors({editor}, false);
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+
+    client->start();
+    QTRY_VERIFY(client->dynamicCapabilities()
+                    .isRegistered(CompletionRequest::method)
+                    .value_or(false));
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem(), client).apply(editorWidget, 12);
+
+    // The server handles messages in order: once this is answered, a resolve request
+    // sent by apply() would have been received.
+    bool answered = false;
+    client->sendRawRequest({}, "test/probe", [&answered](const QJsonObject &) { answered = true; });
+    QTRY_VERIFY(answered);
+    QCOMPARE(server->requestedMethods.count("completionItem/resolve"), resolveRequests);
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+class MemberProcessor final : public IAssistProcessor
+{
+    IAssistProposal *perform() final
+    {
+        QList<AssistProposalItemInterface *> items;
+        for (const QString &text : {QString("fmt"), QString("to_string")}) {
+            auto item = new AssistProposalItem;
+            item->setText(text);
+            items << item;
+        }
+        return new GenericProposal(interface()->position(), items);
+    }
+};
+
+class MemberProvider final : public CompletionAssistProvider
+{
+public:
+    int activationCharSequenceLength() const final { return 1; }
+    bool isActivationCharSequence(const QString &sequence) const final { return sequence == "."; }
+
+    IAssistProcessor *createProcessor(const AssistInterface *) const final
+    {
+        ++requests;
+        return new MemberProcessor;
+    }
+
+    mutable int requests = 0;
+};
+
+void CompletionResolveTest::testProposalAfterResolvedEdits_data()
+{
+    QTest::addColumn<bool>("explicitlyInvoked");
+
+    QTest::newRow("activation character") << false;
+    QTest::newRow("explicitly invoked") << true;
+}
+
+void CompletionResolveTest::testProposalAfterResolvedEdits()
+{
+    QFETCH(bool, explicitlyInvoked);
+
+    MemberProvider provider;
+    auto server = new FakeLanguageServer(true, {textEditJson(0, 0, "use std::fmt;\n")});
+    QPointer<Client> client = new Client(server);
+    client->setName("Fake Server");
+    QString title("resolve.txt");
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, documentText.toUtf8());
+    const auto cleanup = qScopeGuard([&] {
+        Core::EditorManager::closeEditors({editor}, false);
+        if (client)
+            LanguageClientManager::shutdownClient(client);
+    });
+    auto textEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(textEditor);
+    TextEditorWidget *editorWidget = textEditor->editorWidget();
+    editorWidget->textDocument()->setCompletionAssistProvider(&provider);
+
+    client->start();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+
+    editorWidget->setCursorPosition(12);
+    LanguageClientCompletionItem(displayItem(), client).apply(editorWidget, 12);
+    if (explicitlyInvoked)
+        editorWidget->invokeAssist(Completion);
+    else
+        QTest::keyClicks(editorWidget, ".");
+    QCOMPARE(provider.requests, 1);
+    QVERIFY(editorWidget->isAssistRunning());
+
+    // The proposal is requested again after the resolved edits.
+    QTRY_VERIFY(editorWidget->textDocument()->plainText().startsWith("use "));
+    QCOMPARE(provider.requests, 2);
+    QVERIFY(editorWidget->isAssistRunning());
+    editorWidget->abortAssist();
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(!client);
+}
+
+QObject *createCompletionResolveTest()
+{
+    return new CompletionResolveTest;
+}
+
+} // namespace LanguageClient
+
+#include "languageclientcompletionassist.moc"
+
+#endif // WITH_TESTS

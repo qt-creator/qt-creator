@@ -571,6 +571,9 @@ public:
 
     /// Abort code assistant if it is running.
     void abortAssist();
+    bool isAssistRunning() const;
+    void suspendAssist();
+    void resumeAssist();
 
     /// Overwrite the current highlighter with a new generic highlighter based on the mimetype of
     /// the current document

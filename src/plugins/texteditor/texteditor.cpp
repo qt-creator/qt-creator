@@ -3213,8 +3213,10 @@ void TextEditorWidgetPrivate::editorContentsChange(int position, int charsRemove
     }
 
     if (m_snippetOverlay.isVisible()) {
+        // A change outside the snippet ends snippet mode only if the user made it there.
         QTextCursor cursor = q->textCursor();
-        cursor.setPosition(position);
+        if (!m_snippetOverlay.followChangeOutsideSelections(position, charsRemoved, charsAdded))
+            cursor.setPosition(position);
         snippetCheckCursor(cursor);
     }
 
@@ -3961,6 +3963,31 @@ void TextEditorWidget::openCallHierarchy()
 void TextEditorWidget::abortAssist()
 {
     d->m_codeAssistant.destroyContext();
+}
+
+/*!
+    Returns whether the code assistant waits for or shows a proposal.
+*/
+bool TextEditorWidget::isAssistRunning() const
+{
+    return d->m_codeAssistant.hasContext();
+}
+
+/*!
+    Closes the running code assist proposal, or cancels the request for one,
+    so that resumeAssist() can request it again.
+*/
+void TextEditorWidget::suspendAssist()
+{
+    d->m_codeAssistant.suspend();
+}
+
+/*!
+    Requests the code assist proposal closed by suspendAssist() again.
+*/
+void TextEditorWidget::resumeAssist()
+{
+    d->m_codeAssistant.resume();
 }
 
 void TextEditorWidgetPrivate::moveLineUpDown(bool up)

@@ -22,9 +22,13 @@
 #include <QKeyEvent>
 #include <QList>
 #include <QObject>
+#include <QPointer>
 #include <QScopedPointer>
 #include <QScopeGuard>
 #include <QTimer>
+
+#include <optional>
+#include <utility>
 
 using namespace TextEditor::Internal;
 
@@ -50,6 +54,8 @@ public:
     void notifyChange();
     bool hasContext() const;
     void destroyContext();
+    void suspend();
+    void resume();
 
     QVariant userData() const;
     void setUserData(const QVariant &data);
@@ -75,9 +81,19 @@ private:
     bool isDestroyEvent(int key, const QString &keyText);
 
 private:
+    struct Request
+    {
+        AssistReason reason;
+        AssistKind kind;
+        QPointer<IAssistProvider> provider;
+    };
+
     CodeAssistant *q = nullptr;
     TextEditorWidget *m_editorWidget = nullptr;
     IAssistProvider *m_requestProvider = nullptr;
+    AssistReason m_requestReason = IdleEditor;
+    QPointer<IAssistProvider> m_contextProvider;
+    std::optional<Request> m_suspendedRequest;
     IAssistProcessor *m_processor = nullptr;
     AssistKind m_assistKind = TextEditor::Completion;
     IAssistProposalWidget *m_proposalWidget = nullptr;
@@ -183,7 +199,9 @@ void CodeAssistantPrivate::requestProposal(AssistReason reason,
     cleanup.dismiss();
 
     m_assistKind = kind;
+    m_requestReason = reason;
     m_requestProvider = provider;
+    m_contextProvider = provider;
     connect(
         m_requestProvider, &QObject::destroyed, this, &CodeAssistantPrivate::cancelCurrentRequest);
     IAssistProcessor *processor = provider->createProcessor(assistInterface.get());
@@ -437,6 +455,22 @@ void CodeAssistantPrivate::destroyContext()
     }
 }
 
+void CodeAssistantPrivate::suspend()
+{
+    if (!hasContext())
+        return;
+    const AssistReason reason = m_proposalWidget ? m_proposalWidget->reason() : m_requestReason;
+    m_suspendedRequest = Request{reason, m_assistKind, m_contextProvider};
+    destroyContext();
+}
+
+void CodeAssistantPrivate::resume()
+{
+    const std::optional<Request> request = std::exchange(m_suspendedRequest, std::nullopt);
+    if (request && request->provider)
+        requestProposal(request->reason, request->kind, request->provider);
+}
+
 QVariant CodeAssistantPrivate::userData() const
 {
     return m_userData;
@@ -553,6 +587,24 @@ bool CodeAssistant::hasContext() const
 void CodeAssistant::destroyContext()
 {
     d->destroyContext();
+}
+
+/*!
+    Closes the running code assist proposal, or cancels the request for one.
+    resume() requests it again.
+*/
+void CodeAssistant::suspend()
+{
+    d->suspend();
+}
+
+/*!
+    Requests the code assist proposal closed by suspend() again, with the
+    reason, kind and provider of the original request.
+*/
+void CodeAssistant::resume()
+{
+    d->resume();
 }
 
 QVariant CodeAssistant::userData() const

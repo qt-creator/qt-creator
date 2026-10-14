@@ -448,7 +448,11 @@ static ClientCapabilities generateClientCapabilities()
             .dynamicRegistration(true)
             .completionItemKind(ClientCompletionItemOptionsKind().valueSet(completionItemKinds))
             .completionItem(
-                ClientCompletionItemOptions().snippetSupport(true).commitCharactersSupport(true)));
+                ClientCompletionItemOptions()
+                    .snippetSupport(true)
+                    .commitCharactersSupport(true)
+                    .resolveSupport(
+                        ClientCompletionItemResolveOptions().properties({"additionalTextEdits"}))));
 
     documentCapabilities.codeAction(CodeActionClientCapabilities().codeActionLiteralSupport(
         ClientCodeActionLiteralOptions().codeActionKind(

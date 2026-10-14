@@ -423,4 +423,33 @@ bool TextEditorOverlay::hasFirstSelectionBeginMoved() const
     return m_selections.at(0).m_cursor_begin.position() != m_firstSelectionOriginalBegin;
 }
 
+/*!
+    Returns whether the change at \a position, given in the coordinates of the changed
+    document, lies entirely before or after all selections. A change before them moves
+    the selections, which then does not count as a move of the first selection.
+
+    The positions are read after the change, when a removal has collapsed the selections
+    it swallowed onto \a position. A change touching the selections therefore does not
+    count as outside.
+*/
+bool TextEditorOverlay::followChangeOutsideSelections(int position, int charsRemoved,
+                                                       int charsAdded)
+{
+    if (m_selections.isEmpty())
+        return false;
+    int begin = m_selections.constFirst().m_cursor_begin.position();
+    int end = m_selections.constFirst().m_cursor_end.position();
+    for (const OverlaySelection &selection : std::as_const(m_selections)) {
+        begin = qMin(begin, selection.m_cursor_begin.position());
+        end = qMax(end, selection.m_cursor_end.position());
+    }
+    if (position > end)
+        return true;
+    if (position + charsAdded >= begin)
+        return false;
+    if (m_firstSelectionOriginalBegin != -1)
+        m_firstSelectionOriginalBegin += charsAdded - charsRemoved;
+    return true;
+}
+
 } // namespace TextEditor::Internal

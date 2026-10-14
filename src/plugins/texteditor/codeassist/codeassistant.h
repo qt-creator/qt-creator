@@ -27,6 +27,8 @@ public:
     void notifyChange();
     bool hasContext() const;
     void destroyContext();
+    void suspend();
+    void resume();
 
     QVariant userData() const;
     void setUserData(const QVariant &data);

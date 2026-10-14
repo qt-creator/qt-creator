@@ -96,7 +96,8 @@ class LANGUAGECLIENT_EXPORT LanguageClientCompletionItem
     : public TextEditor::AssistProposalItemInterface
 {
 public:
-    LanguageClientCompletionItem(LanguageServerProtocol::CompletionItem item);
+    explicit LanguageClientCompletionItem(LanguageServerProtocol::CompletionItem item,
+                                          Client *client = nullptr);
 
     // AssistProposalItemInterface interface
     QString text() const override;
@@ -122,10 +123,17 @@ public:
     bool isDeprecated() const;
 
 private:
+    bool needsResolve() const;
+
     LanguageServerProtocol::CompletionItem m_item;
+    QPointer<Client> m_client;
     mutable QChar m_triggeredCommitCharacter;
     mutable QString m_sortText;
     mutable QString m_filterText;
 };
+
+#ifdef WITH_TESTS
+QObject *createCompletionResolveTest();
+#endif
 
 } // namespace LanguageClient

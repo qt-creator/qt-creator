@@ -67,6 +67,7 @@ public:
     inline int dropShadowWidth() const { return m_dropShadowWidth; }
 
     bool hasFirstSelectionBeginMoved() const;
+    bool followChangeOutsideSelections(int position, int charsRemoved, int charsAdded);
 
 protected:
     QTextCursor cursorForSelection(const OverlaySelection &selection) const;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "callandtypehierarchy.h"
+#include "languageclientcompletionassist.h"
 #include "languageclientmanager.h"
 #include "languageclientmanager_test.h"
 #include "languageclientoutline.h"
@@ -67,6 +68,7 @@ void LanguageClientPlugin::initialize()
     addTestCreator(&createMcpToolsTest);
     addTestCreator(&Internal::createMimeTypesAspectTest);
     addTestCreator(&createSymbolSupportTest);
+    addTestCreator(&createCompletionResolveTest);
 #endif
 
     LanguageClientSettings::registerClientType({Constants::LANGUAGECLIENT_STDIO_SETTINGS_ID,
