@@ -4,6 +4,7 @@
 #include <QList>
 #include <QMetaType>
 #include <QObject>
+#include <QPromise>
 #include <QTest>
 #include <QPromise>
 #include <QRandomGenerator>
@@ -65,6 +66,10 @@ private Q_SLOTS:
     void cleanupSemanticsLossless();
     void diffBetweenEqualitiesRepeatedSubstrings_data();
     void diffBetweenEqualitiesRepeatedSubstrings();
+    void largeUnifiedDiff_data();
+    void largeUnifiedDiff();
+    void cancellation_data();
+    void cancellation();
     void patience_data();
     void patience();
     void patienceLinesUpUniqueLines();
@@ -103,6 +108,105 @@ static QString textOfSide(const QList<Diff> &diffList, Diff::Command side)
             text += diff.text;
     }
     return text;
+}
+
+void tst_Differ::largeUnifiedDiff_data()
+{
+    QTest::addColumn<bool>("reverse");
+    QTest::addColumn<bool>("patience");
+    QTest::addColumn<int>("lineCount");
+    for (bool reverse : {false, true}) {
+        for (bool patience : {false, true}) {
+            for (int lineCount : {32766, 32767, 32768, 40000, 65533, 65535, 65536, 70000}) {
+                QTest::addRow("reverse%d-patience%d-lines%d", reverse, patience, lineCount)
+                    << reverse << patience << lineCount;
+            }
+        }
+    }
+}
+
+void tst_Differ::largeUnifiedDiff()
+{
+    QFETCH(bool, reverse);
+    QFETCH(bool, patience);
+    QFETCH(int, lineCount);
+    QString left;
+    for (int i = 0; i < lineCount; ++i)
+        left += QString("line %1\n").arg(i);
+    QString right = left;
+    right.replace("line 2\n", "changed 2\n");
+    right.replace(QString("line %1\n").arg(lineCount - 2), "changed near end\n");
+    right += "additional line\n";
+    if (reverse)
+        left.swap(right);
+    Differ differ;
+    differ.setDiffAlgorithm(patience ? Differ::Patience : Differ::Myers);
+    const QList<Diff> result = differ.unifiedDiff(left, right);
+    QCOMPARE(textOfSide(result, Diff::Delete), left);
+    QCOMPARE(textOfSide(result, Diff::Insert), right);
+    QVERIFY(std::any_of(result.cbegin(), result.cend(), [](const Diff &diff) {
+        return diff.command == Diff::Equal && diff.text.contains("line 100\n");
+    }));
+    if (lineCount == 40000) {
+        QString removed;
+        QString added;
+        for (const Diff &diff : result) {
+            if (diff.command == Diff::Delete)
+                removed += diff.text;
+            if (diff.command == Diff::Insert)
+                added += diff.text;
+        }
+        const QString original = "line 2\nline 39998\n";
+        const QString replacement = "changed 2\nchanged near end\nadditional line\n";
+        QCOMPARE(removed, reverse ? replacement : original);
+        QCOMPARE(added, reverse ? original : replacement);
+    }
+    const QList<Diff> refined = differ.diff(left, right);
+    QCOMPARE(textOfSide(refined, Diff::Delete), left);
+    QCOMPARE(textOfSide(refined, Diff::Insert), right);
+    QCOMPARE(differ.unifiedDiff(left, left), QList<Diff>{Diff(Diff::Equal, left)});
+}
+
+void tst_Differ::cancellation_data()
+{
+    QTest::addColumn<int>("operation");
+    QTest::newRow("diff") << 0;
+    QTest::newRow("unified-diff") << 1;
+    QTest::newRow("whitespace-reduced") << 2;
+    QTest::newRow("ignore-whitespace") << 3;
+    QTest::newRow("between-equalities") << 4;
+}
+
+void tst_Differ::cancellation()
+{
+    QFETCH(int, operation);
+    QPromise<void> promise;
+    promise.start();
+    QFuture<void> future = promise.future();
+    future.cancel();
+    Differ differ(future);
+    if (operation == 0) {
+        QVERIFY(differ.diff("unchanged", "unchanged").isEmpty());
+    } else if (operation == 1) {
+        QVERIFY(differ.unifiedDiff("unchanged\n", "unchanged\n").isEmpty());
+    } else {
+        QList<Diff> left = {Diff(Diff::Equal, "previous result")};
+        QList<Diff> right = left;
+        const QList<Diff> leftInput = {Diff(Diff::Equal, "unchanged\n"),
+                                      Diff(Diff::Delete, "a = 1;\n")};
+        const QList<Diff> rightInput = {Diff(Diff::Equal, "unchanged\n"),
+                                       Diff(Diff::Insert, "a  = 2;\n")};
+        if (operation == 2) {
+            Differ::diffWithWhitespaceReduced("a = 1;\n", "a  = 2;\n", &left, &right, future);
+        } else if (operation == 3) {
+            Differ::ignoreWhitespaceBetweenEqualities(leftInput, rightInput, &left, &right, future);
+        } else {
+            Differ::diffBetweenEqualities(leftInput, rightInput, &left, &right, future);
+        }
+        QVERIFY(left.isEmpty());
+        QVERIFY(right.isEmpty());
+    }
+    promise.finish();
 }
 
 void tst_Differ::patience_data()

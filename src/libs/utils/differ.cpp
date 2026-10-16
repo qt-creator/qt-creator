@@ -18,7 +18,14 @@ publication by Neil Fraser: http://neil.fraser.name/writing/diff/
 #include <QRegularExpression>
 #include <QStringList>
 
+#include <limits>
+
 namespace Utils {
+
+static bool isCanceled(const std::optional<QFuture<void>> &future)
+{
+    return future && future->isCanceled();
+}
 
 static int commonPrefix(const QString &text1, const QString &text2)
 {
@@ -396,7 +403,8 @@ static QList<Diff> decodeReducedWhitespace(const QList<Diff> &input,
 void Differ::diffWithWhitespaceReduced(const QString &leftInput,
                                        const QString &rightInput,
                                        QList<Diff> *leftOutput,
-                                       QList<Diff> *rightOutput)
+                                       QList<Diff> *rightOutput,
+                                       const std::optional<QFuture<void>> &future)
 {
     if (!leftOutput || !rightOutput)
         return;
@@ -404,12 +412,15 @@ void Differ::diffWithWhitespaceReduced(const QString &leftInput,
     leftOutput->clear();
     rightOutput->clear();
 
+    if (isCanceled(future))
+        return;
+
     QMap<int, QString> leftCodeMap;
     QMap<int, QString> rightCodeMap;
     const QString &leftString = encodeReducedWhitespace(leftInput, &leftCodeMap);
     const QString &rightString = encodeReducedWhitespace(rightInput, &rightCodeMap);
 
-    Differ differ;
+    Differ differ(future);
     QList<Diff> diffList = differ.diff(leftString, rightString);
 
     QList<Diff> leftDiffList;
@@ -610,13 +621,17 @@ static QList<Diff> decodeExpandedWhitespace(const QList<Diff> &input,
 static bool diffWithWhitespaceExpandedInEqualities(const QList<Diff> &leftInput,
                                                    const QList<Diff> &rightInput,
                                                    QList<Diff> *leftOutput,
-                                                   QList<Diff> *rightOutput)
+                                                   QList<Diff> *rightOutput,
+                                                   const std::optional<QFuture<void>> &future)
 {
     if (!leftOutput || !rightOutput)
         return false;
 
     leftOutput->clear();
     rightOutput->clear();
+
+    if (isCanceled(future))
+        return false;
 
     const int leftCount = leftInput.size();
     const int rightCount = rightInput.size();
@@ -630,6 +645,9 @@ static bool diffWithWhitespaceExpandedInEqualities(const QList<Diff> &leftInput,
     QMap<int, QPair<int, QString>> commonRightCodeMap;
 
     while (l <= leftCount && r <= rightCount) {
+        if (isCanceled(future))
+            return false;
+
         const Diff leftDiff = l < leftCount ? leftInput.at(l) : Diff(Diff::Equal);
         const Diff rightDiff = r < rightCount ? rightInput.at(r) : Diff(Diff::Equal);
 
@@ -670,7 +688,7 @@ static bool diffWithWhitespaceExpandedInEqualities(const QList<Diff> &leftInput,
         }
     }
 
-    Differ differ;
+    Differ differ(future);
     const QList<Diff> &diffList = Differ::cleanupSemantics(
                 differ.diff(leftText, rightText));
 
@@ -728,9 +746,10 @@ static void appendWithEqualitiesSquashed(const QList<Diff> &leftInput,
  *                            equalities only and rediff with cleanup
  */
 void Differ::ignoreWhitespaceBetweenEqualities(const QList<Diff> &leftInput,
-                                  const QList<Diff> &rightInput,
-                                  QList<Diff> *leftOutput,
-                                  QList<Diff> *rightOutput)
+                                               const QList<Diff> &rightInput,
+                                               QList<Diff> *leftOutput,
+                                               QList<Diff> *rightOutput,
+                                               const std::optional<QFuture<void>> &future)
 {
     if (!leftOutput || !rightOutput)
         return;
@@ -738,12 +757,18 @@ void Differ::ignoreWhitespaceBetweenEqualities(const QList<Diff> &leftInput,
     leftOutput->clear();
     rightOutput->clear();
 
+    if (isCanceled(future))
+        return;
+
     const int leftCount = leftInput.size();
     const int rightCount = rightInput.size();
     int l = 0;
     int r = 0;
 
     while (l <= leftCount && r <= rightCount) {
+        if (isCanceled(future))
+            return;
+
         const Diff leftDiff = l < leftCount
                 ? leftInput.at(l)
                 : Diff(Diff::Equal);
@@ -765,7 +790,7 @@ void Differ::ignoreWhitespaceBetweenEqualities(const QList<Diff> &leftInput,
                 diffWithWhitespaceReduced(previousLeftDiff.text,
                                            previousRightDiff.text,
                                            &reducedLeftDiffList,
-                                           &reducedRightDiffList);
+                                           &reducedRightDiffList, future);
 
                 reducedLeftDiffList = moveWhitespaceIntoEqualities(reducedLeftDiffList);
                 reducedRightDiffList = moveWhitespaceIntoEqualities(reducedRightDiffList);
@@ -775,7 +800,7 @@ void Differ::ignoreWhitespaceBetweenEqualities(const QList<Diff> &leftInput,
                 if (diffWithWhitespaceExpandedInEqualities(reducedLeftDiffList,
                                                            reducedRightDiffList,
                                                            &cleanedLeftDiffList,
-                                                           &cleanedRightDiffList)) {
+                                                           &cleanedRightDiffList, future)) {
                     outputLeftDiffList = cleanedLeftDiffList;
                     outputRightDiffList = cleanedRightDiffList;
                 } else {
@@ -827,7 +852,8 @@ void Differ::ignoreWhitespaceBetweenEqualities(const QList<Diff> &leftInput,
 void Differ::diffBetweenEqualities(const QList<Diff> &leftInput,
                                    const QList<Diff> &rightInput,
                                    QList<Diff> *leftOutput,
-                                   QList<Diff> *rightOutput)
+                                   QList<Diff> *rightOutput,
+                                   const std::optional<QFuture<void>> &future)
 {
     if (!leftOutput || !rightOutput)
         return;
@@ -835,12 +861,18 @@ void Differ::diffBetweenEqualities(const QList<Diff> &leftInput,
     leftOutput->clear();
     rightOutput->clear();
 
+    if (isCanceled(future))
+        return;
+
     const int leftCount = leftInput.size();
     const int rightCount = rightInput.size();
     int l = 0;
     int r = 0;
 
     while (l <= leftCount && r <= rightCount) {
+        if (isCanceled(future))
+            return;
+
         const Diff leftDiff = l < leftCount
                 ? leftInput.at(l)
                 : Diff(Diff::Equal);
@@ -867,13 +899,15 @@ void Differ::diffBetweenEqualities(const QList<Diff> &leftInput,
                 const QStringList rightLines = previousRightDiff.text.split(QLatin1Char('\n'));
                 if (leftLines.size() > 1 && leftLines.size() == rightLines.size()) {
                     for (int k = 0; k < leftLines.size(); ++k) {
+                        if (isCanceled(future))
+                            return;
                         if (k > 0) {
                             QList<Diff> newLineLeft = {Diff(Diff::Equal, QString(QLatin1Char('\n')))};
                             QList<Diff> newLineRight = {Diff(Diff::Equal, QString(QLatin1Char('\n')))};
                             appendWithEqualitiesSquashed(newLineLeft, newLineRight,
                                                          &outputLeftDiffList, &outputRightDiffList);
                         }
-                        Differ lineDiffer;
+                        Differ lineDiffer(future);
                         lineDiffer.setDiffMode(Differ::CharMode);
                         const QList<Diff> lineOutput = cleanupSemantics(
                                     lineDiffer.diff(leftLines.at(k), rightLines.at(k)));
@@ -884,7 +918,7 @@ void Differ::diffBetweenEqualities(const QList<Diff> &leftInput,
                                                      &outputLeftDiffList, &outputRightDiffList);
                     }
                 } else {
-                    Differ differ;
+                    Differ differ(future);
                     differ.setDiffMode(Differ::CharMode);
                     const QList<Diff> commonOutput = cleanupSemantics(
                                 differ.diff(previousLeftDiff.text, previousRightDiff.text));
@@ -961,14 +995,46 @@ Differ::Differ(const std::optional<QFuture<void>> &future)
 QList<Diff> Differ::diff(const QString &text1, const QString &text2)
 {
     m_currentDiffMode = m_diffMode;
-    return merge(preprocess1AndDiff(text1, text2));
+    if (isCanceled(m_future))
+        return {};
+    const QList<Diff> result = merge(preprocess1AndDiff(text1, text2));
+    return isCanceled(m_future) ? QList<Diff>{} : result;
 }
 
 QList<Diff> Differ::unifiedDiff(const QString &text1, const QString &text2)
 {
+    if (isCanceled(m_future))
+        return {};
+    if (text1 == text2)
+        return text1.isEmpty() ? QList<Diff>{} : QList<Diff>{Diff(Diff::Equal, text1)};
+    int prefix = 0;
+    int suffix = 0;
+    if (m_currentDiffMode == LineMode) {
+        const int matchingPrefix = commonPrefix(text1, text2);
+        if (matchingPrefix > 0) {
+            const QStringView sharedPrefix = QStringView(text1).first(matchingPrefix);
+            prefix = sharedPrefix.lastIndexOf('\n') + 1;
+        }
+        const int limit = qMin(text1.size(), text2.size()) - prefix;
+        while (suffix < limit && text1.at(text1.size() - suffix - 1)
+                                     == text2.at(text2.size() - suffix - 1)) {
+            ++suffix;
+        }
+        if (suffix > 0
+            && (text1.size() - suffix == 0 || text1.at(text1.size() - suffix - 1) != '\n'
+                || text2.size() - suffix == 0 || text2.at(text2.size() - suffix - 1) != '\n')) {
+            const auto tail = QStringView(text1).last(suffix);
+            const auto newline = tail.indexOf('\n');
+            suffix = newline < 0 ? 0 : suffix - newline - 1;
+        }
+    }
+
     QString encodedText1;
     QString encodedText2;
-    QStringList subtexts = encode(text1, text2, &encodedText1, &encodedText2);
+    const QStringList subtexts = encode(text1.mid(prefix, text1.size() - prefix - suffix),
+                                        text2.mid(prefix, text2.size() - prefix - suffix),
+                                        &encodedText1,
+                                        &encodedText2);
 
     const DiffMode diffMode = m_currentDiffMode;
     m_currentDiffMode = CharMode;
@@ -979,7 +1045,11 @@ QList<Diff> Differ::unifiedDiff(const QString &text1, const QString &text2)
 
     diffList = decode(diffList, subtexts);
     m_currentDiffMode = diffMode;
-    return diffList;
+    if (prefix)
+        diffList.prepend(Diff(Diff::Equal, text1.left(prefix)));
+    if (suffix)
+        diffList.append(Diff(Diff::Equal, text1.right(suffix)));
+    return isCanceled(m_future) ? QList<Diff>{} : diffList;
 }
 
 void Differ::setDiffMode(Differ::DiffMode mode)
@@ -1015,6 +1085,8 @@ QList<Diff> Differ::diffEncoded(const QString &text1, const QString &text2)
 
 QList<Diff> Differ::preprocess1AndDiff(const QString &text1, const QString &text2)
 {
+    if (isCanceled(m_future))
+        return {};
     if (text1.isNull() && text2.isNull())
         return {};
 
@@ -1519,8 +1591,19 @@ QStringList Differ::encode(const QString &text1,
     QStringList lines{{}}; // don't use code: 0
     QMap<QString, int> lineToCode;
 
-    *encodedText1 = encode(text1, &lines, &lineToCode);
-    *encodedText2 = encode(text2, &lines, &lineToCode);
+    constexpr int maxCode = std::numeric_limits<ushort>::max();
+    bool overflow = false;
+    *encodedText1 = encode(text1, &lines, &lineToCode, maxCode + 1, &overflow);
+    if (!overflow)
+        *encodedText2 = encode(text2, &lines, &lineToCode, maxCode + 1, &overflow);
+    if (!overflow || isCanceled(m_future))
+        return lines;
+
+    // Reserve identifiers for a fallback token from each input.
+    lines = QStringList{{}};
+    lineToCode.clear();
+    *encodedText1 = encode(text1, &lines, &lineToCode, maxCode / 2);
+    *encodedText2 = encode(text2, &lines, &lineToCode, maxCode);
 
     return lines;
 }
@@ -1547,19 +1630,33 @@ int Differ::findSubtextEnd(const QString &text,
 }
 
 QString Differ::encode(const QString &text,
-                              QStringList *lines,
-                              QMap<QString, int> *lineToCode)
+                       QStringList *lines,
+                       QMap<QString, int> *lineToCode,
+                       int maxCode,
+                       bool *overflow)
 {
     int subtextStart = 0;
-    int subtextEnd = -1;
     QString codes;
-    while (subtextEnd < text.size()) {
-        subtextEnd = findSubtextEnd(text, subtextStart);
-        const QString line = text.mid(subtextStart, subtextEnd - subtextStart);
+    while (subtextStart < text.size()) {
+        if (isCanceled(m_future))
+            return {};
+        int subtextEnd = findSubtextEnd(text, subtextStart);
+        QString line = text.mid(subtextStart, subtextEnd - subtextStart);
+        auto it = lineToCode->constFind(line);
+        if (it == lineToCode->cend() && lines->size() >= maxCode) {
+            if (overflow) {
+                *overflow = true;
+                return {};
+            }
+            // Keep the remaining input in one symbol rather than wrapping the code.
+            subtextEnd = text.size();
+            line = text.mid(subtextStart);
+            it = lineToCode->constFind(line);
+        }
         subtextStart = subtextEnd;
 
-        if (lineToCode->contains(line)) {
-            codes += QChar(static_cast<ushort>(lineToCode->value(line)));
+        if (it != lineToCode->cend()) {
+            codes += QChar(static_cast<ushort>(it.value()));
         } else {
             lines->append(line);
             lineToCode->insert(line, lines->size() - 1);

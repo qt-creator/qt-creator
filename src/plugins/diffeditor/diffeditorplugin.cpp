@@ -87,15 +87,19 @@ public:
 
     void operator()(QPromise<FileData> &promise, const ReloadInput &reloadInput) const
     {
+        if (promise.isCanceled())
+            return;
         if (reloadInput.text[LeftSide] == reloadInput.text[RightSide])
             return; // We show "No difference" in this case, regardless if it's binary or not
 
-        Differ differ(QFuture<void>(promise.future()));
+        const QFuture<void> future(promise.future());
+        Differ differ(future);
 
         FileData fileData;
         if (!reloadInput.binaryFiles) {
-            const QList<Diff> diffList = Differ::cleanupSemantics(
-                        differ.diff(reloadInput.text[LeftSide], reloadInput.text[RightSide]));
+            // Anchor on whole lines before refining the changed blocks.
+            const QList<Diff> diffList
+                = differ.unifiedDiff(reloadInput.text[LeftSide], reloadInput.text[RightSide]);
 
             QList<Diff> leftDiffList;
             QList<Diff> rightDiffList;
@@ -108,13 +112,16 @@ public:
                         = Differ::moveWhitespaceIntoEqualities(leftDiffList);
                 const QList<Diff> rightIntermediate
                         = Differ::moveWhitespaceIntoEqualities(rightDiffList);
-                Differ::ignoreWhitespaceBetweenEqualities(leftIntermediate, rightIntermediate,
-                                                          &outputLeftDiffList, &outputRightDiffList);
+                Differ::ignoreWhitespaceBetweenEqualities(
+                    leftIntermediate, rightIntermediate,
+                    &outputLeftDiffList, &outputRightDiffList, future);
             } else {
-                outputLeftDiffList = leftDiffList;
-                outputRightDiffList = rightDiffList;
+                Differ::diffBetweenEqualities(leftDiffList, rightDiffList,
+                                              &outputLeftDiffList, &outputRightDiffList, future);
             }
 
+            if (promise.isCanceled())
+                return;
             const ChunkData chunkData = DiffUtils::calculateOriginalData(
                         outputLeftDiffList, outputRightDiffList);
             fileData = DiffUtils::calculateContextData(chunkData, m_contextLineCount, 0);
@@ -138,7 +145,8 @@ public:
         }
         fileData.fileOperation = reloadInput.fileOperation;
         fileData.binaryFiles = reloadInput.binaryFiles;
-        promise.addResult(fileData);
+        if (!promise.isCanceled())
+            promise.addResult(fileData);
     }
 
 private:
@@ -705,6 +713,10 @@ private slots:
     void testUnifiedRangeComparisonFallsBackToJumpableSide();
     void testDiffFileInfoSourceColumn();
     void testLineAnnotationMapping();
+    void testDiffFilesPreservesLines_data();
+    void testDiffFilesPreservesLines();
+    void testDiffFilesCharacterHighlights_data();
+    void testDiffFilesCharacterHighlights();
     void testInlineDiff();
     void testInlineDiffCollapse();
     void testInlineDiffCollapseAddedLines();
@@ -2591,6 +2603,136 @@ void DiffEditor::Internal::DiffEditorPlugin::testFilterPatch()
     for (int i = 0; i < rows.size(); ++i) {
         QCOMPARE(result.rows.at(i).line[LeftSide].text, rows.at(i).first);
         QCOMPARE(result.rows.at(i).line[RightSide].text, rows.at(i).second);
+    }
+}
+
+void DiffEditor::Internal::DiffEditorPlugin::testDiffFilesPreservesLines_data()
+{
+    QTest::addColumn<bool>("reverse");
+    QTest::addColumn<bool>("ignoreWhitespace");
+    QTest::addColumn<bool>("trailingNewline");
+    QTest::addColumn<bool>("crlf");
+    for (bool reverse : {false, true}) {
+        for (bool ignoreWhitespace : {false, true}) {
+            for (bool trailingNewline : {false, true}) {
+                for (bool crlf : {false, true}) {
+                    QTest::addRow("reverse%d-ignore%d-newline%d-crlf%d", reverse,
+                                  ignoreWhitespace, trailingNewline, crlf)
+                        << reverse << ignoreWhitespace << trailingNewline << crlf;
+                }
+            }
+        }
+    }
+}
+
+void DiffEditor::Internal::DiffEditorPlugin::testDiffFilesPreservesLines()
+{
+    QFETCH(bool, reverse);
+    QFETCH(bool, ignoreWhitespace);
+    QFETCH(bool, trailingNewline);
+    QFETCH(bool, crlf);
+    QString source = "1\n2\n3\n4\n5";
+    QString changed = "1\nSomeone\n2\nadded\n3\nsome\n4\nlines\n5";
+    if (trailingNewline) {
+        source += '\n';
+        changed += '\n';
+    }
+    if (crlf) {
+        source.replace("\n", "\r\n");
+        changed.replace("\n", "\r\n");
+    }
+    if (reverse)
+        source.swap(changed);
+    TemporaryDirectory directory("diff-preserve-lines");
+    QVERIFY(directory.isValid());
+    const FilePath left = directory.filePath("left.txt");
+    const FilePath right = directory.filePath("right.txt");
+    QVERIFY(left.writeFileContents(source.toUtf8()));
+    QVERIFY(right.writeFileContents(changed.toUtf8()));
+    const QList<ReloadInput> inputs = externalFilesReloadInputList(left, right);
+    QCOMPARE(inputs.size(), 1);
+    QPromise<FileData> promise;
+    promise.start();
+    DiffFile(ignoreWhitespace, -1)(promise, inputs.first());
+    promise.finish();
+    QCOMPARE(promise.future().resultCount(), 1);
+    const FileData result = promise.future().result();
+    QCOMPARE(result.chunks.size(), 1);
+    const QList<RowData> rows = result.chunks.first().rows;
+    QCOMPARE(rows.size(), trailingNewline ? 10 : 9);
+    const QStringList inserted = {"Someone", "added", "some", "lines"};
+    for (int i = 0; i < 5; ++i) {
+        const RowData row = rows.at(2 * i);
+        QVERIFY(row.equal);
+        for (int side : {LeftSide, RightSide}) {
+            const TextLineData &line = row.line[side];
+            QCOMPARE(line.text, QString::number(i + 1));
+            for (auto it = line.changedPositions.cbegin(); it != line.changedPositions.cend();
+                 ++it) {
+                const int start = qMax(0, it.key());
+                const int end = it.value() < 0 ? line.text.size() : it.value();
+                QVERIFY(start >= end);
+            }
+        }
+        if (i < 4) {
+            const RowData edit = rows.at(2 * i + 1);
+            QVERIFY(!edit.equal);
+            QCOMPARE(edit.line[reverse ? LeftSide : RightSide].text, inserted.at(i));
+            QCOMPARE(edit.line[reverse ? RightSide : LeftSide].textLineType,
+                     TextLineData::Separator);
+        }
+    }
+}
+
+void DiffEditor::Internal::DiffEditorPlugin::testDiffFilesCharacterHighlights_data()
+{
+    QTest::addColumn<bool>("ignoreWhitespace");
+    QTest::addColumn<bool>("whitespaceOnly");
+    for (bool ignoreWhitespace : {false, true}) {
+        QTest::addRow("replacement-ignore%d", ignoreWhitespace) << ignoreWhitespace << false;
+        QTest::addRow("whitespace-ignore%d", ignoreWhitespace) << ignoreWhitespace << true;
+    }
+}
+
+void DiffEditor::Internal::DiffEditorPlugin::testDiffFilesCharacterHighlights()
+{
+    QFETCH(bool, ignoreWhitespace);
+    QFETCH(bool, whitespaceOnly);
+    ReloadInput input;
+    input.text = whitespaceOnly ? std::array<QString, SideCount>{"a = 1;\n", "a  = 1;\n"}
+                               : std::array<QString, SideCount>{"a=123;\nb=456;\n",
+                                                                "a=124;\nb=457;\n"};
+    QPromise<FileData> promise;
+    promise.start();
+    DiffFile(ignoreWhitespace, -1)(promise, input);
+    promise.finish();
+    QCOMPARE(promise.future().resultCount(), 1);
+    const FileData result = promise.future().result();
+    QCOMPARE(result.chunks.size(), 1);
+    const QList<RowData> rows = result.chunks.first().rows;
+    const QStringList leftLines = input.text[LeftSide].split('\n');
+    const QStringList rightLines = input.text[RightSide].split('\n');
+    QCOMPARE(rows.size(), leftLines.size());
+    for (int i = 0; i + 1 < rows.size(); ++i) {
+        const RowData row = rows.at(i);
+        QCOMPARE(row.line[LeftSide].text, leftLines.at(i));
+        QCOMPARE(row.line[RightSide].text, rightLines.at(i));
+        QCOMPARE(row.equal, whitespaceOnly && ignoreWhitespace);
+        if (!whitespaceOnly) {
+            const QMap<int, int> expected = {{4, 5}};
+            QCOMPARE(row.line[LeftSide].changedPositions, expected);
+            QCOMPARE(row.line[RightSide].changedPositions, expected);
+        } else {
+            QVERIFY(row.line[LeftSide].changedPositions.isEmpty());
+            const QMap<int, int> ranges = row.line[RightSide].changedPositions;
+            if (ignoreWhitespace) {
+                QVERIFY(ranges.isEmpty());
+            } else {
+                QCOMPARE(ranges.size(), 1);
+                QCOMPARE(rightLines.at(i).mid(ranges.firstKey(),
+                                             ranges.first() - ranges.firstKey()), QString(" "));
+            }
+        }
     }
 }
 

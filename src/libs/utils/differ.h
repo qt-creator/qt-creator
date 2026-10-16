@@ -69,19 +69,22 @@ public:
     static void diffWithWhitespaceReduced(const QString &leftInput,
                                           const QString &rightInput,
                                           QList<Diff> *leftOutput,
-                                          QList<Diff> *rightOutput);
+                                          QList<Diff> *rightOutput,
+                                          const std::optional<QFuture<void>> &future = {});
     static void unifiedDiffWithWhitespaceReduced(const QString &leftInput,
                                           const QString &rightInput,
                                           QList<Diff> *leftOutput,
                                           QList<Diff> *rightOutput);
     static void ignoreWhitespaceBetweenEqualities(const QList<Diff> &leftInput,
-                                      const QList<Diff> &rightInput,
-                                      QList<Diff> *leftOutput,
-                                      QList<Diff> *rightOutput);
+                                                  const QList<Diff> &rightInput,
+                                                  QList<Diff> *leftOutput,
+                                                  QList<Diff> *rightOutput,
+                                                  const std::optional<QFuture<void>> &future = {});
     static void diffBetweenEqualities(const QList<Diff> &leftInput,
                                       const QList<Diff> &rightInput,
                                       QList<Diff> *leftOutput,
-                                      QList<Diff> *rightOutput);
+                                      QList<Diff> *rightOutput,
+                                      const std::optional<QFuture<void>> &future = {});
 
 private:
     QList<Diff> preprocess1AndDiff(const QString &text1, const QString &text2);
@@ -100,7 +103,9 @@ private:
                        QString *encodedText2);
     QString encode(const QString &text,
                    QStringList *lines,
-                   QMap<QString, int> *lineToCode);
+                   QMap<QString, int> *lineToCode,
+                   int maxCode,
+                   bool *overflow = nullptr);
     int findSubtextEnd(const QString &text,
                        int subTextStart);
     DiffMode m_diffMode = Differ::LineMode;
