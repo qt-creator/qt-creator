@@ -112,7 +112,7 @@
                     "openInEditor": true
                 },
                 {
-                    "source": "../main_widget.ui",
+                    "source": "../main_widget.ui.tpl",
                     "target": "form.ui"
                 },
                 {

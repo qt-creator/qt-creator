@@ -41,7 +41,7 @@
             "typeId": "File",
             "data":
             {
-                "source": "file.ui",
+                "source": "file.ui.tpl",
                 "target": "%{JS: Util.fileName(value('TargetPath'), value('Extension'))}",
                 "openInEditor": true
             }

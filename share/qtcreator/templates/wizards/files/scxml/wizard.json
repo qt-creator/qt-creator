@@ -58,7 +58,7 @@
             "typeId": "File",
             "data":
             {
-                "source": "file.scxml",
+                "source": "file.scxml.tpl",
                 "target": "%{TargetPath}",
                 "openInEditor": true
             }

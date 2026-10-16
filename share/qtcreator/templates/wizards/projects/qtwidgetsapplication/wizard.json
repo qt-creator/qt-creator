@@ -225,7 +225,7 @@
                     "target": "%{HdrFileName}"
                 },
                 {
-                    "source": "widget.ui",
+                    "source": "widget.ui.tpl",
                     "target": "%{FormFileName}",
                     "condition": "%{GenerateForm}"
                 },
