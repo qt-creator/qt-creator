@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "linuxdevice.h"
+
 #include <projectexplorer/devicesupport/idevicefwd.h>
 
 #include <QObject>
@@ -17,10 +19,15 @@ private slots:
     void initTestCase();
     void testStandardInput();
     void testEnvironmentListChanges();
+    void testRefusedPortsAreSkipped();
+    void testNoReachablePortStopsTheRun();
+    // Last: it closes the connection to the device, also when it fails or is skipped.
+    void testTunneledChannelReachesTheDevice();
     void cleanupTestCase();
 
 private:
     ProjectExplorer::IDeviceConstPtr m_device;
+    LinuxDevice::Ptr m_linuxDevice;
 };
 
 } // Remote::Internal

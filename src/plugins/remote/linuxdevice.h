@@ -63,6 +63,8 @@ public:
                        const std::function<void()> &onDone) override;
     void closeConnection(bool announce) const;
 
+    std::optional<QUrl> makeToolPortReachable(const QUrl &channel) const override;
+
     void fromMap(const Utils::Store &map) override;
     void toMap(Utils::Store &map) const override;
     void postLoad() override;
@@ -70,6 +72,7 @@ public:
 public:
     Utils::BoolAspect sourceProfile{this};
     Utils::BoolAspect autoConnectOnStartup{this};
+    Utils::BoolAspect tunnelPorts{this};
     Utils::FilePathListAspect mounts{this};
 
 protected:

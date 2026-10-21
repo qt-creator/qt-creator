@@ -532,9 +532,15 @@ QUrl RunControlPrivate::getNextChannel(PortList *portList, const QList<Port> &us
     } else {
         result = q->device()->toolControlChannel(IDevice::ControlChannelHint());
     }
-    const Port port = portList->getNextFreePort(usedPorts);
-    if (port.isValid())
-        result.setPort(port.number());
+    for (;;) {
+        const Port port = portList->getNextFreePort(usedPorts);
+        if (!port.isValid())
+            break;
+        QUrl channel = result;
+        channel.setPort(port.number());
+        if (const std::optional<QUrl> reachable = q->device()->makeToolPortReachable(channel))
+            return *reachable;
+    }
     return result;
 }
 

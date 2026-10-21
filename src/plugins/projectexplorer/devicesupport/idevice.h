@@ -25,6 +25,7 @@
 #include <QUrl>
 
 #include <functional>
+#include <optional>
 
 QT_BEGIN_NAMESPACE
 class QPixmap;
@@ -276,6 +277,16 @@ public:
     // the application to bind on all interfaces so a port forwarder can reach it
     // (e.g. Docker via docker-proxy) return "0.0.0.0" here.
     virtual QString qmlDebugServerBindHost() const { return {}; }
+
+    // Called when a run has picked channel, a port of the device, for a
+    // connection of a tool on this machine, before the application is started.
+    // Returns the URL the tool connects to. A device that carries such
+    // connections through a tunnel makes the port reachable here, and returns
+    // nothing if it cannot, so that the run picks another port.
+    virtual std::optional<QUrl> makeToolPortReachable(const QUrl &channel) const
+    {
+        return channel;
+    }
 
     Utils::PortList freePorts() const;
     void setFreePorts(const Utils::PortList &freePorts);

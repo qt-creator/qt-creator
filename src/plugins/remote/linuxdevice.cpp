@@ -45,13 +45,18 @@
 #include <utils/stringutils.h>
 #include <utils/temporaryfile.h>
 
+#include <QHostInfo>
 #include <QLabel>
 #include <QLoggingCategory>
 #include <QMessageBox>
+#include <QNetworkInterface>
 #include <QPushButton>
 #include <QReadWriteLock>
 #include <QThread>
 #include <QTimer>
+
+#include <map>
+#include <memory>
 
 using namespace ProjectExplorer;
 using namespace Utils;
@@ -146,6 +151,7 @@ LinuxDeviceConfigurationWidget::LinuxDeviceConfigurationWidget(
         linuxDevice->autoConnectOnStartup, br,
         linuxDevice->sourceProfile, br,
         device->sshForwardDebugServerPort, br,
+        linuxDevice->tunnelPorts, br,
         device->linkDevice, br,
         linuxDevice->mounts.labelText(), linuxDevice->mounts, br,
         device->deviceToolsGui(),
@@ -202,6 +208,16 @@ private:
     LinuxDevicePrivate *m_devicePrivate = nullptr;
 };
 
+static bool hostIsThisMachine(const QString &host)
+{
+    const QList<QHostAddress> local = QNetworkInterface::allAddresses();
+    for (const QHostAddress &address : QHostInfo::fromName(host).addresses()) {
+        if (address.isLoopback() || local.contains(address))
+            return true;
+    }
+    return false;
+}
+
 class LinuxDevicePrivate
 {
 public:
@@ -240,14 +256,46 @@ public:
     }
     QString mapToDevicePath(const FilePath &filePath) const;
 
+    // The bridge, if connections of tools to the device go through it. A device
+    // that is this machine needs no tunnel, and the tunnel, which uses the port
+    // number on both sides, would connect to itself.
+    std::shared_ptr<CmdBridge::FileAccess> tunnelingBridge() const
+    {
+        if (!q->tunnelPorts() || hostIsThisMachine(q->sshParameters().host()))
+            return {};
+        return m_bridge.readLocked()->lock();
+    }
+
+    bool tunnelPort(CmdBridge::FileAccess &bridge, int port)
+    {
+        if (m_tunnels.contains(port))
+            return true;
+
+        Result<std::unique_ptr<CmdBridge::TcpPortForward>> tunnel
+            = bridge.forwardTcpPort("127.0.0.1", port, port);
+        if (!tunnel) {
+            qCWarning(linuxDeviceLog).noquote() << "Cannot tunnel port" << port << ":"
+                                                << tunnel.error();
+            return false;
+        }
+        m_tunnels.emplace(port, std::move(*tunnel));
+        return true;
+    }
+
     void closeConnection(bool announce)
     {
+        m_tunnels.clear();
+        *m_bridge.writeLocked() = {};
         DeviceManager::setDeviceState(q->id(), IDevice::DeviceDisconnected, announce);
         q->setFileAccess(nullptr, announce);
         closeSharedConnections(q->sshParameters());
     }
 
     LinuxDevice *q = nullptr;
+
+    // The bridge of the current connection, and the ports tunneled through it.
+    Utils::SynchronizedValue<std::weak_ptr<CmdBridge::FileAccess>> m_bridge;
+    std::map<int, std::unique_ptr<CmdBridge::TcpPortForward>> m_tunnels;
 
     QReadWriteLock m_environmentCacheLock;
     std::optional<Environment> m_environmentCache;
@@ -798,6 +846,16 @@ LinuxDevice::LinuxDevice()
     sourceProfile.setLabelText(Tr::tr("Source %1 and %2").arg("/etc/profile").arg("$HOME/.profile"));
     sourceProfile.setLabelPlacement(BoolAspect::LabelPlacement::AtCheckBox);
 
+    tunnelPorts.setSettingsKey("TunnelPorts");
+    tunnelPorts.setDefaultValue(false);
+    tunnelPorts.setLabelText(Tr::tr("Tunnel debugging ports"));
+    tunnelPorts.setLabelPlacement(BoolAspect::LabelPlacement::AtCheckBox);
+    tunnelPorts.setToolTip(
+        Tr::tr("Connect to the ports used for QML debugging and profiling through the Command "
+               "Bridge. Use this when this machine cannot reach these ports of the device "
+               "directly, for example because a firewall blocks them. Requires the Command "
+               "Bridge. Has no effect if the device is this machine."));
+
     autoConnectOnStartup.setSettingsKey("AutoConnectOnStartup");
     autoConnectOnStartup.setDefaultValue(true);
     autoConnectOnStartup.setLabelText(Tr::tr("Auto-connect on startup"));
@@ -1106,7 +1164,7 @@ void LinuxDevicePrivate::setupFileAccess(const Continuation<> &cont)
     QFuture<CmdBridgeDeployResult> future = Utils::asyncRun(
         [this, rootPath = q->rootPath()]() -> CmdBridgeDeployResult {
             setOsTypeFromUnameResult(runUnameCommand(rootPath));
-            auto fileAccess = std::make_unique<LinuxBridgedFileAccess>(this, [&] {
+            auto fileAccess = std::make_shared<LinuxBridgedFileAccess>(this, [&] {
                 QMetaObject::invokeMethod(
                     this->q, [this] { announceConnectionLoss(); }, Qt::QueuedConnection);
             });
@@ -1117,8 +1175,10 @@ void LinuxDevicePrivate::setupFileAccess(const Continuation<> &cont)
             Utils::expected<void, CmdBridge::FileAccess::DeployError> deployAndInitResult
                 = fileAccess->deployAndInit(Core::ICore::libexecPath(), rootPath,
                                             getEnvironment().value_or(Environment(q->osType())));
-            if (deployAndInitResult)
+            if (deployAndInitResult) {
+                *m_bridge.writeLocked() = fileAccess;
                 return DeviceFileAccessPtr(std::move(fileAccess));
+            }
             return Utils::make_unexpected(deployAndInitResult.error());
         });
     future.then(q, [this, cont](const CmdBridgeDeployResult &res) {
@@ -1343,6 +1403,20 @@ void LinuxDevice::runAutoDetect(
 void LinuxDevice::closeConnection(bool announce) const
 {
     d->closeConnection(announce);
+}
+
+std::optional<QUrl> LinuxDevice::makeToolPortReachable(const QUrl &channel) const
+{
+    const std::shared_ptr<CmdBridge::FileAccess> bridge = d->tunnelingBridge();
+    if (!bridge)
+        return channel;
+    if (!d->tunnelPort(*bridge, channel.port()))
+        return {};
+    QUrl url = channel;
+    // The literal address: it is what the tunnel listens on, and what the tools
+    // pass on to the application as it is.
+    url.setHost("127.0.0.1");
+    return url;
 }
 
 Internal::LinuxDeviceFactory::LinuxDeviceFactory()
