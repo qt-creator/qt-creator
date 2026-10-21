@@ -54,6 +54,9 @@ public:
     static bool isDefaultVirgin();
     static bool isDefaultSession(const QString &session);
 
+    static bool isStartupSessionRestored();
+    static void addStartupFileOpenRequest(const QString &file);
+
     // Let other plugins store persistent values within the session file
     // These are settings that are also saved and loaded at startup, and are taken over
     // to the default session when switching from implicit to explicit default session

@@ -93,6 +93,9 @@ public:
     static QString windowTitleAddition(const FilePath &filePath);
     static QString sessionTitle(const FilePath &filePath);
 
+    bool m_startupSessionRestored = false;
+    QStringList m_startupFileOpenRequests;
+
     QString m_sessionName = "default";
     bool m_isAutoRestoreLastSession = false;
     bool m_virginSession = true;
@@ -203,6 +206,16 @@ bool SessionManager::isDefaultVirgin()
 bool SessionManager::isDefaultSession(const QString &session)
 {
     return session == QLatin1String(DEFAULT_SESSION);
+}
+
+bool SessionManager::isStartupSessionRestored()
+{
+    return d->m_startupSessionRestored;
+}
+
+void SessionManager::addStartupFileOpenRequest(const QString &file)
+{
+    d->m_startupFileOpenRequests.append(file);
 }
 
 bool SessionManager::isLoadingSession()
@@ -465,6 +478,15 @@ void SessionManagerPrivate::restoreStartupSession()
                                                                      : QString(),
                                 true);
 
+    arguments += m_startupFileOpenRequests;
+    m_startupFileOpenRequests.clear();
+    // It's important to set m_startupSessionRestored to true before
+    // calling ICore::openFiles since ICore::openFiles runs a separate
+    // event loop if modal message boxes (e.g. file not found) are displayed.
+    // In this case we may lose Open File requests which arrive while
+    // this modal message box is displayed because
+    // CorePlugin::fileOpenRequest will be reentered recursively.
+    m_startupSessionRestored = true;
     ICore::openFiles(
         Utils::transform(arguments, &FilePath::fromUserInput),
         ICore::OpenFilesFlags(ICore::CanContainLineAndColumnNumbers | ICore::SwitchMode),

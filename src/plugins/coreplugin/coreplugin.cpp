@@ -583,7 +583,11 @@ void CorePlugin::fileOpenRequest(const QString &f)
 {
     if (ExtensionSystem::PluginManager::isShuttingDown())
         return;
-    remoteCommand(QStringList(), QString(), QStringList(f));
+
+    if (SessionManager::isStartupSessionRestored())
+        remoteCommand(QStringList(), QString(), QStringList(f));
+    else
+        SessionManager::addStartupFileOpenRequest(f);
 }
 
 void CorePlugin::checkSettings()
