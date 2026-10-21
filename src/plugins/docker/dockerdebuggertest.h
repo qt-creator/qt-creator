@@ -9,5 +9,6 @@ namespace Docker::Internal {
 
 QObject *createDockerQmlChannelTest();
 QObject *createDockerPortsGatheringTest();
+QObject *createDockerTunneledPortsTest();
 
 } // namespace Docker::Internal

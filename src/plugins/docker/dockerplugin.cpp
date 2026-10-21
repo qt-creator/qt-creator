@@ -100,6 +100,7 @@ private:
         addTestCreator(createDockerMountTest);
         addTestCreator(createDockerQmlChannelTest);
         addTestCreator(createDockerPortsGatheringTest);
+        addTestCreator(createDockerTunneledPortsTest);
 #endif
     }
 

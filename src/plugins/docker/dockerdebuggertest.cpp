@@ -23,8 +23,11 @@
 
 #include <QLoggingCategory>
 #include <QScopeGuard>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
+
+#include <memory>
 
 using namespace ProjectExplorer;
 using namespace QtTaskTree;
@@ -370,6 +373,144 @@ private slots:
 QObject *createDockerPortsGatheringTest()
 {
     return new DockerPortsGatheringTest;
+}
+
+// DockerTunneledPortsTest
+//
+// With "Tunnel debugging ports", the ports offered for QML debugging are not
+// published with the container but forwarded through the command bridge.
+//
+// Requires a running Docker daemon and alpine:latest; skipped automatically
+// when either is unavailable.
+
+class DockerTunneledPortsTest : public QObject
+{
+    Q_OBJECT
+
+private:
+    DockerDevice::Ptr m_device;
+    QString m_imageId;
+
+    static bool isBoundOnHost(int port)
+    {
+        QTcpServer probe;
+        return !probe.listen(QHostAddress::LocalHost, port);
+    }
+
+    // The tunnels are started once the bridge is up, which the first file
+    // access in the main thread does.
+    Result<> startContainer()
+    {
+        if (const Result<> r = m_device->updateContainerAccess(); !r)
+            return r;
+        if (!m_device->fileAccess())
+            return ResultError(QString("No file access"));
+        return ResultOk;
+    }
+
+    void verifyReachable(int port)
+    {
+        Process server;
+        server.setCommand(CommandLine{
+            m_device->filePath("/bin/sh"),
+            {"-c", QString("while true; do echo reachable | nc -l -p %1; done").arg(port)}});
+        server.start();
+
+        // The tunnel accepts at once, but closes the connection again until the
+        // application in the container listens. It runs in this thread, so the
+        // socket must not be waited for with the event loop blocked.
+        QByteArray received;
+        std::unique_ptr<QTcpSocket> socket;
+        const auto probe = [&received, &socket, port] {
+            if (socket)
+                received += socket->readAll();
+            if (!received.isEmpty())
+                return true;
+            if (!socket || socket->state() == QAbstractSocket::UnconnectedState) {
+                socket = std::make_unique<QTcpSocket>();
+                socket->connectToHost(QHostAddress::LocalHost, port);
+            }
+            return false;
+        };
+        QTRY_VERIFY2_WITH_TIMEOUT(
+            probe(),
+            qPrintable(QString("server running: %1, port %2").arg(server.isRunning()).arg(port)),
+            30000);
+        QCOMPARE(received.trimmed(), QByteArray("reachable"));
+        server.close();
+    }
+
+private slots:
+    void initTestCase()
+    {
+        if (!DockerApi::instance()->canConnect())
+            QSKIP("Docker daemon is not reachable");
+
+        const FilePath dockerBin = dockerSettings().binaryPath.effectiveBinary();
+        Process imageCheck;
+        imageCheck.setCommand({dockerBin, {"image", "inspect", "alpine:latest",
+                                           "--format", "{{.Id}}"}});
+        imageCheck.runBlocking();
+        if (imageCheck.result() != ProcessResult::FinishedWithSuccess)
+            QSKIP("alpine:latest not available; run: docker pull alpine:latest");
+
+        m_device = DockerDevice::create(&dockerSettings());
+        m_device->repo.setValue("alpine");
+        m_device->tag.setValue("latest");
+        m_device->imageId.setValue(imageCheck.stdOut().trimmed());
+        m_device->tunnelPorts.setValue(true);
+
+        DeviceManager::addDevice(m_device);
+
+        if (const Result<> r = startContainer(); !r)
+            QSKIP(qPrintable("Failed to start Docker container: " + r.error()));
+    }
+
+    void cleanupTestCase()
+    {
+        QLoggingCategory::setFilterRules("qtc.cmdbridge.client=false");
+        if (m_device) {
+            DeviceManager::removeDevice(m_device->id());
+            m_device->shutdown();
+        }
+        m_device.reset();
+        QLoggingCategory::setFilterRules("");
+    }
+
+    // Every offered port is held by a tunnel on the host and reaches the
+    // application in the container.
+    void testOfferedPortsAreTunneled()
+    {
+        const PortList ports = m_device->freePorts();
+        QVERIFY(ports.count() > 0);
+        PortList remaining = ports;
+        while (remaining.hasMore()) {
+            const int port = remaining.getNext().number();
+            QVERIFY2(isBoundOnHost(port), qPrintable(QString("port %1").arg(port)));
+        }
+        verifyReachable(PortList(ports).getNext().number());
+    }
+
+    // Stopping the container releases the tunnels, and starting it again
+    // brings them back.
+    void testRestartReplacesTunnels()
+    {
+        const int port = m_device->freePorts().getNextFreePort({}).number();
+        QVERIFY(isBoundOnHost(port));
+
+        emit m_device->applied(); // Stops the container.
+        QVERIFY(!isBoundOnHost(port));
+
+        if (const Result<> r = startContainer(); !r)
+            QFAIL(qPrintable(r.error()));
+        QVERIFY(m_device->freePorts().count() > 0);
+        verifyReachable(m_device->freePorts().getNextFreePort({}).number());
+    }
+};
+
+QObject *createDockerTunneledPortsTest()
+{
+    return new DockerTunneledPortsTest;
 }
 
 } // namespace Docker::Internal

@@ -138,6 +138,7 @@ public:
     DockerDeviceEnvironmentAspect environment{this};
     Internal::PortMappings portMappings{this};
     Utils::BoolAspect mountCmdBridge{this};
+    Utils::BoolAspect tunnelPorts{this};
     Utils::BoolAspect enableX11Forwarding{this};
     Utils::StringAspect x11Display{this};
 

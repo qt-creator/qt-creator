@@ -124,6 +124,7 @@ DockerDeviceWidget::DockerDeviceWidget(const IDevice::Ptr &device)
             dockerDevice->keepEntryPoint, br,
             dockerDevice->enableLldbFlags, br,
             dockerDevice->mountCmdBridge, br,
+            dockerDevice->tunnelPorts, br,
             dockerDevice->enableX11Forwarding, br,
             dockerDevice->x11Display, br,
             dockerDevice->network, refreshNetworksButton,br,

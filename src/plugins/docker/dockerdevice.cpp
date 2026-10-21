@@ -72,7 +72,9 @@
 #include <QtTaskTree/QConditional>
 
 #include <chrono>
+#include <memory>
 #include <optional>
+#include <vector>
 
 #ifdef Q_OS_UNIX
 #include <unistd.h>
@@ -252,6 +254,33 @@ public:
         return fAccess;
     }
 
+    // The ports for tool connections were chosen when the container was created.
+    // Each is made reachable on the same number here, so that one URL serves the
+    // application inside the container and the tool outside. Only the ports that
+    // are tunneled are offered. Runs in the main thread, where the tunnels live.
+    void startTunnels(const DeviceFileAccessPtr &bridge, const QList<int> &ports)
+    {
+        QTC_ASSERT(QThread::currentThread() == thread(), return);
+        if (ports.isEmpty() || *m_fileAccess.readLocked() != bridge)
+            return; // The container was stopped, or the bridge replaced, in the meantime.
+
+        m_tunnels.clear();
+        PortList tunneledPorts;
+        for (const int port : ports) {
+            Result<std::unique_ptr<CmdBridge::TcpPortForward>> tunnel
+                = static_cast<CmdBridge::FileAccess *>(bridge.get())
+                      ->forwardTcpPort("127.0.0.1", port, port);
+            if (!tunnel) {
+                qCWarning(dockerDeviceLog).noquote()
+                    << "Cannot tunnel port" << port << ":" << tunnel.error();
+                continue;
+            }
+            m_tunnels.push_back(std::move(*tunnel));
+            tunneledPorts.addPort(Port(port));
+        }
+        q->setFreePorts(tunneledPorts);
+    }
+
     bool shouldRetryBridge() const { return m_retryBridge && m_bridgeRetryTimer.hasExpired(); }
 
     // Returns the cached access, unless it is a fallback that is still worth retrying.
@@ -281,11 +310,26 @@ public:
 
         Result<DeviceFileAccessPtr> fAccess = createBridgeFileAccess(fileAccess);
 
+        const QList<int> tunnelPorts = [this] {
+            const auto deviceThread = m_deviceThread.readLocked(); // Guards m_tunnelPorts.
+            return m_tunnelPorts;
+        }();
         if (fAccess) {
             *fileAccess = std::move(*fAccess);
             m_bridgeAttempts = 0;
-            return *fileAccess;
+            DeviceFileAccessPtr bridge = *fileAccess;
+            fileAccess.unlock();
+            // Off the main thread, forwardTcpPort() waits for the main thread, which
+            // may be waiting for m_fileAccess.
+            QMetaObject::invokeMethod(this, [this, bridge, tunnelPorts] {
+                startTunnels(bridge, tunnelPorts);
+            });
+            return bridge;
         }
+
+        // Without the bridge nothing carries the tunneled ports.
+        if (!tunnelPorts.isEmpty())
+            q->setFreePorts({});
 
         m_retryBridge = ++m_bridgeAttempts < MaxBridgeAttempts;
         m_bridgeRetryTimer = QDeadlineTimer(BridgeRetryDelay);
@@ -319,6 +363,8 @@ public:
     static constexpr int MaxBridgeAttempts = 3;
     static constexpr std::chrono::seconds BridgeRetryDelay{5};
     bool m_retryBridge = false;
+    QList<int> m_tunnelPorts; // Guarded by m_deviceThread.
+    std::vector<std::unique_ptr<CmdBridge::TcpPortForward>> m_tunnels; // Main thread only.
     int m_bridgeAttempts = 0;
     QDeadlineTimer m_bridgeRetryTimer;
 
@@ -617,6 +663,8 @@ Result<CommandLine> DockerDevicePrivate::withDockerExecCmd(
 
 void DockerDevicePrivate::stopCurrentContainer()
 {
+    m_tunnels.clear();
+
     { // scope, so they are unlocked before setDeviceState
         auto fileAccess = m_fileAccess.writeLocked();
         fileAccess->reset();
@@ -625,6 +673,7 @@ void DockerDevicePrivate::stopCurrentContainer()
 
         auto locked = m_deviceThread.writeLocked();
         locked->reset();
+        m_tunnelPorts.clear();
     }
 
     q->setDeviceState(ProjectExplorer::IDevice::DeviceDisconnected);
@@ -906,22 +955,34 @@ Result<QString> DockerDevicePrivate::updateContainerAccess()
 
     CreateCommandLineParams params = appliedParams();
 
-    // The tools reach the container through 127.0.0.1, which only works for
-    // ports that are published. Offer just the ports that are usable on both sides.
+    // The tools reach the container through 127.0.0.1. Either the ports are
+    // published with the container, or each is tunneled through the command
+    // bridge once that is running, which needs no help from the container.
+    // The ports offered are those that are usable on the host.
     const QSet<int> usedPorts = q->portMappings.usedPorts();
-    const bool isPublishable = params.network != "host" && params.network != "none";
+    // With "host" networking on a Linux host, the container already shares this
+    // machine's ports, and a tunnel would take the port from the application.
+    const bool sharesHostPorts = params.network == "host" && HostOsInfo::isLinuxHost();
+    const bool tunnel = q->tunnelPorts() && !sharesHostPorts && getCmdBridgePath();
+    const bool isPublishable = tunnel
+                               || (params.network != "host" && params.network != "none");
+    QList<int> ports;
     PortList freePortRange;
-    for (int port = 10002; isPublishable && port <= 10099 && params.publishedPorts.size() < 10;
-         ++port) {
+    for (int port = 10002; isPublishable && port <= 10099 && ports.size() < 10; ++port) {
         QTcpServer probe;
         if (usedPorts.contains(port) || !probe.listen(QHostAddress::LocalHost, port))
             continue;
-        params.publishedPorts.append(port);
+        ports.append(port);
         freePortRange.addRange(Port(port), Port(port));
+    }
+    if (tunnel) {
+        m_tunnelPorts = ports;
+    } else {
+        params.publishedPorts = ports;
     }
     if (!isPublishable)
         freePortRange.addRange(Port(10002), Port(10099));
-    else if (params.publishedPorts.isEmpty())
+    else if (ports.isEmpty())
         qCWarning(dockerDeviceLog) << "No free host port for QML debugging found.";
     q->setFreePorts(freePortRange);
 
@@ -1503,6 +1564,20 @@ DockerDevice::DockerDevice(ContainerToolSettings *settings)
                "Container. It is mounted into the Container by default. If your Docker server does "
                "not have access to the folder where Qt Creator is installed this can fail. In that "
                "case you can disable this option for a slower workaround."));
+
+    tunnelPorts.setSettingsKey("TunnelPorts");
+    tunnelPorts.setLabelText(Tr::tr("Tunnel debugging ports:"));
+    tunnelPorts.setDefaultValue(false);
+    tunnelPorts.setLabelPlacement(BoolAspect::LabelPlacement::InExtraLabel);
+    tunnelPorts.setToolTip(
+        Tr::tr("Reach the ports used for QML debugging and profiling through the Command Bridge "
+               "instead of publishing them with the Container. This works without a free host "
+               "port mapping, with a remote Docker server and with any network mode, but is "
+               "somewhat slower. Requires the Command Bridge. Without a Command Bridge "
+               "for the image, ports are published; if it is there but cannot be started, no "
+               "ports are available for debugging. "
+               "Not used with the \"host\" network on a Linux host, where the Container "
+               "shares the ports of this machine."));
 
     enableX11Forwarding.setSettingsKey("EnableX11Forwarding");
     enableX11Forwarding.setLabelText(Tr::tr("Enable X11 forwarding:"));
