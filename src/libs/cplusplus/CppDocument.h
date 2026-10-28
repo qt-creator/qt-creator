@@ -430,6 +430,7 @@ public:
                                      const Utils::FilePath &filePath) const;
 
     QSet<Utils::FilePath> allIncludesForDocument(const Utils::FilePath &filePath) const;
+    QSet<Utils::FilePath> allIncludesForDocument(const Document::Ptr &doc) const;
 
     Utils::FilePaths filesDependingOn(const Utils::FilePath &filePath) const;
 

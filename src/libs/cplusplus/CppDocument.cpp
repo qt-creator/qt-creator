@@ -870,19 +870,26 @@ Document::Ptr Snapshot::documentFromSource(const QByteArray &preprocessedCode,
 
 QSet<FilePath> Snapshot::allIncludesForDocument(const FilePath &filePath) const
 {
+    return allIncludesForDocument(document(filePath));
+}
+
+QSet<Utils::FilePath> CPlusPlus::Snapshot::allIncludesForDocument(const Document::Ptr &doc) const
+{
     QSet<FilePath> result;
 
-    QStack<FilePath> files;
-    files.push(filePath);
+    QStack<Document::Ptr> docs;
+    const auto addDocument = [&](const Document::Ptr &doc) {
+        if (doc)
+            docs.push(doc);
+    };
+    addDocument(doc);
 
-    while (!files.isEmpty()) {
-        FilePath file = files.pop();
-        if (Document::Ptr doc = document(file)) {
-            const FilePaths includedFiles = doc->includedFiles(Document::Duplicates::Keep);
-            for (const FilePath &inc : includedFiles) {
-                if (Utils::insert(result, inc))
-                    files.push(inc);
-            }
+    while (!docs.isEmpty()) {
+        const Document::Ptr current = docs.pop();
+        const FilePaths includedFiles = current->includedFiles(Document::Duplicates::Keep);
+        for (const FilePath &inc : includedFiles) {
+            if (Utils::insert(result, inc))
+                addDocument(document(inc));
         }
     }
 
