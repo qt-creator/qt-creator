@@ -4,6 +4,7 @@
     "Name" : "Qnx",
     "Version" : "${IDE_VERSION}",
     "CompatVersion" : "${IDE_VERSION_COMPAT}",
+    "SoftLoadable" : true,
     "VendorId" : "blackberry",
     "Vendor" : "BlackBerry",
     "Copyright" : "(C) 2017 BlackBerry, ${IDE_COPYRIGHT}",

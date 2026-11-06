@@ -23,6 +23,7 @@
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/deployconfiguration.h>
 #include <projectexplorer/devicesupport/devicekitaspects.h>
+#include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/kitmanager.h>
 #include <projectexplorer/project.h>
@@ -149,8 +150,7 @@ class QnxPlugin final : public ExtensionSystem::IPlugin
             .bindContextAction(&attachToQnxApplication)
             .addOnTriggered(this, &showAttachToProcessDialog);
 
-        connect(KitManager::instance(), &KitManager::kitsChanged, this,
-                [attachToQnxApplication, debugSeparator] {
+        const auto updateAttachVisibility = [attachToQnxApplication, debugSeparator] {
             auto isQnxKit = [](const Kit *kit) {
                 return RunDeviceTypeKitAspect::deviceTypeId(kit) == Constants::QNX_QNX_OS_TYPE
                        && RunDeviceKitAspect::device(kit) && kit->isValid();
@@ -160,7 +160,14 @@ class QnxPlugin final : public ExtensionSystem::IPlugin
 
             attachToQnxApplication->setVisible(hasValidQnxKit);
             debugSeparator->setVisible(hasValidQnxKit);
+        };
+        connect(KitManager::instance(), &KitManager::kitsChanged, this, updateAttachVisibility);
+        connect(DeviceManager::instance(), &DeviceManager::updated, this, [updateAttachVisibility] {
+            if (KitManager::isLoaded())
+                updateAttachVisibility();
         });
+        if (KitManager::isLoaded())
+            updateAttachVisibility();
     }
 };
 
