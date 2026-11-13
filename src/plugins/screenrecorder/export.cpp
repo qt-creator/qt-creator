@@ -59,13 +59,13 @@ static const QVector<ExportWidget::Format> &formats()
             "MP4/H.264",
             ".mp4",
             {
-                "-pix_fmt", "yuv420p", // 4:2:0 chroma subsampling for Firefox compatibility
                 "-codec", "libx264",
                 "-preset", "veryslow",
                 "-level", "5.2",
                 "-tune", "animation",
                 "-movflags", "+faststart",
             },
+            "yuv420p", // 4:2:0 chroma subsampling for Firefox compatibility
         },
         {
             ExportWidget::Format::Video,
@@ -73,12 +73,12 @@ static const QVector<ExportWidget::Format> &formats()
             "WebM/VP9",
             ".webm",
             {
-                "-pix_fmt", "yuv420p",
                 "-codec", "libvpx-vp9",
                 "-crf", "36", // Creates slightly smaller files than the "MP4/H.264" preset
                 "-deadline", "best",
                 "-row-mt", "1",
             },
+            "yuv420p",
         },
         {
             ExportWidget::Format::AnimatedImage,
@@ -95,9 +95,9 @@ static const QVector<ExportWidget::Format> &formats()
             "WebM/AV1",
             ".webm",
             {
-                "-pix_fmt", "yuv422p",
                 "-codec", "libaom-av1",
             },
+            "yuv422p",
         },
         {
             ExportWidget::Format::Video,
@@ -233,15 +233,27 @@ QStringList ExportWidget::ffmpegExportParameters() const
                   .arg(m_cropRect.left()).arg(m_cropRect.top())
             : QString(";[setpts]null[cropped]");
 
-    const QString extraFilter =
-        isGif
-            ? QString(";[cropped]split[cropped1][cropped2]"
+    QString extraFilter = ";[cropped]null[out]";
+    QStringList colorTags;
+    if (isGif) {
+        extraFilter = ";[cropped]split[cropped1][cropped2]"
                       ";[cropped1]palettegen="
                       "reserve_transparent=false"
                       ":max_colors=256[pal]"
                       ";[cropped2][pal]paletteuse="
-                      "diff_mode=rectangle[out]")
-            : QString(";[cropped]null[out]");
+                      "diff_mode=rectangle[out]";
+    } else if (!m_currentFormat.yuvPixelFormat.isEmpty()) {
+        // Left to itself, FFmpeg converts RGB to YUV with the BT.601 colors of SD video and
+        // does not say so in the file. Players then guess, often BT.709 for HD sizes, which
+        // shifts the colors. So convert with the BT.709 colors, and tag the frames and the
+        // file with them.
+        extraFilter = QString(";[cropped]scale=out_color_matrix=bt709:out_range=tv,format=%1"
+                              ",setparams=color_primaries=bt709:color_trc=bt709"
+                              ":colorspace=bt709:range=tv[out]")
+                          .arg(m_currentFormat.yuvPixelFormat);
+        colorTags = {"-colorspace", "bt709", "-color_primaries", "bt709",
+                     "-color_trc", "bt709", "-color_range", "tv"};
+    }
 
     QStringList loop;
     if (m_currentFormat.kind == Format::AnimatedImage) {
@@ -261,6 +273,7 @@ QStringList ExportWidget::ffmpegExportParameters() const
         }
         << "-filter_complex" << trimFilter + cropFilter + extraFilter << "-map" << "[out]"
         << m_currentFormat.encodingParameters
+        << colorTags
         << loop
         << m_outputClipInfo.file.toUrlishString();
 

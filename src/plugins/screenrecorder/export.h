@@ -32,6 +32,7 @@ public:
         QString displayName;
         QString fileExtension;
         QStringList encodingParameters;
+        QString yuvPixelFormat = {};
 
         QString fileDialogFilter() const;
     };
