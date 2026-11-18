@@ -65,6 +65,7 @@
 #include <utils/qtcassert.h>
 #include <utils/qtcsettings.h>
 #include <utils/stringutils.h>
+#include <utils/theme/theme.h>
 #include <utils/utilsicons.h>
 #include <utils/widgets.h>
 
@@ -89,6 +90,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDebug>
+#include <QDateTime>
 #include <QDialog>
 #include <QDir>
 #include <QFile>
@@ -4206,7 +4208,15 @@ void GitTest::testBlameSyntaxHighlighting()
     QVERIFY((repository / cppName).writeFileContents(source));
     QVERIFY((repository / unknownName).writeFileContents(source));
     QVERIFY(runGit({"add", "--", cppName, unknownName}));
-    QVERIFY(runGit({"commit", "-m", "Initial source"}));
+    QVERIFY(runGit({"commit", "--date=2020-01-01T00:00:00+0000", "-m", "Initial source"}));
+    QVERIFY((repository / cppName).writeFileContents(
+        "/* open\nint middle = 1;\n   return deadbeef is a comment */\n\treturn 42;\n"));
+    QVERIFY(runGit({"add", "--", cppName}));
+    QVERIFY(runGit({"commit", "--date=2022-01-01T00:00:00+0000", "-m", "Middle source"}));
+    QVERIFY((repository / cppName).writeFileContents(
+        "/* open\nint middle = 1;\n   return deadbeef is a comment */\n\treturn 43;\n"));
+    QVERIFY(runGit({"add", "--", cppName}));
+    QVERIFY(runGit({"commit", "--date=2024-01-01T00:00:00+0000", "-m", "Newest source"}));
 
     auto &setting = settings().blameSyntaxHighlighting;
     const QScopeGuard restoreSetting([previous = setting()] {
@@ -4248,6 +4258,19 @@ void GitTest::testBlameSyntaxHighlighting()
                  fontSettings.toTextCharFormat(TextEditor::C_KEYWORD).foreground().color());
     const QColor commitColor = foreground(keyword, 0);
     QVERIFY(commitColor.isValid());
+    const QTextBlock oldest = widget->document()->firstBlock();
+    const QTextBlock middle = oldest.next();
+    const double background = Utils::StyleHelper::luminance(
+        fontSettings.toTextCharFormat(TextEditor::C_TEXT).background().color()) + 0.05;
+    const auto readable = [background](const QColor &color) {
+        const double foreground = Utils::StyleHelper::luminance(color) + 0.05;
+        return color.isValid() && qMax(background / foreground, foreground / background) >= 4.5;
+    };
+    QTRY_VERIFY(readable(foreground(oldest, 0)));
+    QVERIFY(readable(foreground(middle, 0)));
+    QVERIFY(readable(commitColor));
+    QVERIFY(foreground(oldest, 0) != foreground(middle, 0));
+    QVERIFY(foreground(middle, 0) != commitColor);
     QTextCursor hover(comment);
     hover.setPosition(comment.position() + 1);
     QVERIFY(!widget->changeUnderCursor(hover).isEmpty());

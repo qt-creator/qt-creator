@@ -26,8 +26,9 @@
 #include <utils/qtcassert.h>
 #include <utils/temporaryfile.h>
 
-#include <QKeyEvent>
+#include <QDateTime>
 #include <QElapsedTimer>
+#include <QKeyEvent>
 #include <QMenu>
 #include <QRegularExpression>
 #include <QSet>
@@ -151,9 +152,18 @@ int GitEditorWidget::originalLineUnderCursor(const QTextCursor &c) const
 
 VcsBase::BaseAnnotationHighlighterCreator GitEditorWidget::annotationHighlighterCreator() const
 {
-    return [source = source(), columns = m_blameSourceColumns](const Annotation &annotation) {
-        return new GitAnnotationHighlighter(annotation, source, columns);
+    return [source = source(), columns = m_blameSourceColumns, dates = m_blameDates](
+               const Annotation &annotation) {
+        return new GitAnnotationHighlighter(annotation, source, columns, dates);
     };
+}
+
+static qint64 blameDate(const QString &text)
+{
+    const QString isoDateTime = text.left(10) + 'T' + text.mid(11, 8) + text.mid(20, 3) + ':'
+                                + text.mid(23, 2);
+    const QDateTime dateTime = QDateTime::fromString(isoDateTime, Qt::ISODate);
+    return dateTime.isValid() ? dateTime.toSecsSinceEpoch() : -1;
 }
 
 /**
@@ -162,13 +172,15 @@ VcsBase::BaseAnnotationHighlighterCreator GitEditorWidget::annotationHighlighter
  * 8ca887aa filepath <orig line> (author YYYY-MM-DD HH:MM:SS <offset> <line>) <content>
  * \endcode
  */
-static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<int> *sourceColumns)
+static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<int> *sourceColumns,
+                                   QList<qint64> *dates)
 {
     static const char pattern[] =
         R"(^(\S+)\s(.+?)(\s+\d+)\s\((.*)\s+(\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}\s[+-]\d{4}).*?\)(.*)$)";
     static const QRegularExpression re(pattern, QRegularExpression::MultilineOption);
 
     sourceColumns->clear();
+    dates->clear();
     if (b.isEmpty())
         return b;
 
@@ -190,6 +202,7 @@ static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<
         const QString author = omitAuthor ? QString() : match.captured(4) + sep;
         const QString date   = omitDate   ? QString() : match.captured(5);
         const QString code   = match.captured(6);
+        dates->append(blameDate(match.captured(5)));
         const QString prefix = hash + path + "  (" + author + date + ")  ";
         sourceColumns->append(prefix.size() + (code.startsWith(' ') ? 1 : 0));
         result.append(prefix + code + '\n');
@@ -223,10 +236,11 @@ void GitEditorWidget::setPlainText(const QString &text)
         return;
     }
     case AnnotateOutput:
-        modText = sanitizeBlameOutput(text, &m_originalLines, &m_blameSourceColumns);
+        modText = sanitizeBlameOutput(text, &m_originalLines, &m_blameSourceColumns,
+                                      &m_blameDates);
         if (auto *highlighter = qobject_cast<GitAnnotationHighlighter *>(
                 textDocument()->syntaxHighlighter())) {
-            highlighter->setSourceColumns(m_blameSourceColumns);
+            highlighter->setBlameInfo(m_blameSourceColumns, m_blameDates);
         }
         break;
     default:

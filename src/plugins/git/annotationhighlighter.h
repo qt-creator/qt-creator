@@ -7,6 +7,11 @@
 
 #include <KSyntaxHighlighting/AbstractHighlighter>
 
+#include <QColor>
+#include <QHash>
+#include <QList>
+#include <QtGlobal>
+
 namespace Utils { class FilePath; }
 
 namespace Git::Internal {
@@ -17,16 +22,25 @@ class GitAnnotationHighlighter final : public VcsBase::BaseAnnotationHighlighter
     Q_OBJECT
 public:
     GitAnnotationHighlighter(const VcsBase::Annotation &annotation,
-                             const Utils::FilePath &source, const QList<int> &sourceColumns);
+                             const Utils::FilePath &source, const QList<int> &sourceColumns,
+                             const QList<qint64> &dates);
 
-    void setSourceColumns(const QList<int> &columns);
+    void setBlameInfo(const QList<int> &sourceColumns, const QList<qint64> &dates);
 
 private:
     QString changeNumber(const QString &block) const override;
+    void setFontSettings(const TextEditor::FontSettingsData &fontSettings) override;
     void highlightBlock(const QString &text) override;
     void applyFormat(int offset, int length, const KSyntaxHighlighting::Format &format) override;
+    QColor colorForDate(qint64 date) const;
+
+    QHash<qint64, QColor> m_ageColors;
+    double m_backgroundLuminance = 0.05;
 
     QList<int> m_sourceColumns;
+    QList<qint64> m_dates;
+    qint64 m_oldestDate = -1;
+    qint64 m_newestDate = -1;
     int m_sourceColumn = 0;
 };
 
