@@ -407,16 +407,74 @@ static QString blameCommitDetails(const CommitInfo &info,
                                   const QString &showAction,
                                   const ColorNames &colors)
 {
+    const QString hash = showAction.isEmpty()
+        ? QString("<span style=\"color: %1;\">%2</span>").arg(colors.hash, info.hash.toHtmlEscaped())
+        : QString("<a style=\"color: %1;\" href=\"%2\">%3</a>")
+              .arg(colors.hash, showAction, info.hash.toHtmlEscaped());
     return QString(
                "<table>"
-               "<tr><td>commit</td><td><a style=\"color: %1;\" href=\"%2\">%3</a></td></tr>"
-               "<tr><td>Author:</td><td style=\"color: %4;\">%5 &lt;%6&gt;</td></tr>"
-               "<tr><td>Date:</td><td style=\"color: %7;\">%8</td></tr>"
-               "</table><p style=\"color: %9;\">%10</p>")
-        .arg(colors.hash, showAction, info.hash,
-             colors.author, info.author.toHtmlEscaped(), info.authorMail.toHtmlEscaped(),
+               "<tr><td>commit</td><td>%1</td></tr>"
+               "<tr><td>Author:</td><td style=\"color: %2;\">%3 &lt;%4&gt;</td></tr>"
+               "<tr><td>Date:</td><td style=\"color: %5;\">%6</td></tr>"
+               "</table><p style=\"color: %7;\">%8</p>")
+        .arg(hash, colors.author, info.author.toHtmlEscaped(), info.authorMail.toHtmlEscaped(),
              colors.date, info.authorDate.toString("yyyy-MM-dd hh:mm:ss"),
              colors.subject, info.subject.toHtmlEscaped());
+}
+
+static QString blameDiffHtml(const CommitInfo &info)
+{
+    QString diff;
+    if (!info.oldLines.isEmpty()) {
+        const QString removed = GitClient::styleColorName(TextEditor::C_REMOVED_LINE);
+
+        QStringList oldLines = info.oldLines;
+        if (oldLines.size() > 5) {
+            oldLines = info.oldLines.first(2);
+            oldLines.append("- ...");
+            oldLines.append(info.oldLines.last(2));
+        }
+
+        for (const QString &oldLine : std::as_const(oldLines)) {
+            diff.append("<p style=\"margin: 0px; color: " + removed + " ;\">" + oldLine.toHtmlEscaped() + "</p>");
+        }
+    }
+    if (!info.newLine.isEmpty()) {
+        const QString added = GitClient::styleColorName(TextEditor::C_ADDED_LINE);
+        diff.append("<p style=\"margin-top: 0px; color: " + added + ";\">" + info.newLine.toHtmlEscaped() + "</p>");
+    }
+    return diff;
+}
+
+QString blameHoverHtml(QByteArrayView output, const Utils::TextEncoding &sourceEncoding)
+{
+    QStringList fields;
+    for (int i = 0; i < 5; ++i) {
+        const qsizetype separator = output.indexOf('\0');
+        if (separator < 0)
+            return {};
+        fields.append(QString::fromUtf8(output.first(separator)));
+        output = output.sliced(separator + 1);
+    }
+    CommitInfo info;
+    info.hash = fields.at(0);
+    info.author = fields.at(1);
+    info.authorMail = fields.at(2);
+    info.authorDate = QDateTime::fromString(fields.at(3), Qt::ISODate);
+    info.subject = fields.at(4);
+    const QStringList lines = sourceEncoding.decode(output).split('\n');
+    bool inHunk = false;
+    for (const QString &line : lines) {
+        if (line.startsWith("@@ "))
+            inHunk = true;
+        else if (inHunk && line.startsWith('-'))
+            info.oldLines.append(line);
+        else if (inHunk && line.startsWith('+'))
+            info.newLine = line;
+    }
+    const QString details = blameCommitDetails(info, {}, GitClient::colorNames());
+    const QString diff = blameDiffHtml(info);
+    return diff.isEmpty() ? details : details + "<pre>" + diff + "</pre>";
 }
 
 static QString blameToolTipText(const CommitInfo &info)
@@ -443,25 +501,7 @@ static QString blameToolTipText(const CommitInfo &info)
     }
     actions.append("</tr></table><p></p>");
 
-    QString diff;
-    if (!info.oldLines.isEmpty()) {
-        const QString removed = GitClient::styleColorName(TextEditor::C_REMOVED_LINE);
-
-        QStringList oldLines = info.oldLines;
-        if (oldLines.size() > 5) {
-            oldLines = info.oldLines.first(2);
-            oldLines.append("- ...");
-            oldLines.append(info.oldLines.last(2));
-        }
-
-        for (const QString &oldLine : std::as_const(oldLines)) {
-            diff.append("<p style=\"margin: 0px; color: " + removed + " ;\">" + oldLine.toHtmlEscaped() + "</p>");
-        }
-    }
-    if (!info.newLine.isEmpty()) {
-        const QString added = GitClient::styleColorName(TextEditor::C_ADDED_LINE);
-        diff.append("<p style=\"margin-top: 0px; color: " + added + ";\">" + info.newLine.toHtmlEscaped() + "</p>");
-    }
+    const QString diff = blameDiffHtml(info);
 
     QString result = actions;
     if (info.modified) {
@@ -1735,6 +1775,7 @@ class InstantBlameTest final : public QObject
 private slots:
     void testBlameCommandArguments();
     void testBlameOutputParsing();
+    void testBlameHoverEncoding();
     void testBlameDocumentContents();
     void testBlameGutter();
     void testBlameGutterEditor();
@@ -2122,6 +2163,17 @@ void InstantBlameTest::testBlameGutterEditor()
     gutter->refresh();
     QVERIFY(EditorManager::closeEditors({editor}, false));
     QTRY_VERIFY(gutter.isNull());
+}
+
+void InstantBlameTest::testBlameHoverEncoding()
+{
+    const char raw[] = "abcdef01\0Author\0author@example.org\0"
+                       "2026-01-01T00:00:00+00:00\0Gr\xc3\xbc" "n\0"
+                       "\n@@ -1 +1 @@\n-alt\n+m\xf6" "glich\n";
+    const QString html = blameHoverHtml(QByteArrayView(raw, sizeof(raw) - 1),
+                                       TextEncoding(TextEncoding::Latin1));
+    QVERIFY(html.contains(QString::fromUtf8("Gr\xc3\xbc" "n")));
+    QVERIFY(html.contains(QString::fromLatin1("m\xf6" "glich")));
 }
 
 void InstantBlameTest::testBlameDocumentContents()

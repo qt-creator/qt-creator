@@ -30,6 +30,8 @@ enum class BlameContext { Editor, Merge };
 
 void toggleBlameGutter(TextEditor::TextEditorWidget *widget, const Utils::FilePath &topLevel);
 
+QString blameHoverHtml(QByteArrayView output, const Utils::TextEncoding &sourceEncoding);
+
 QStringList instantBlameArguments(const QString &filePath, const QString &ref, int line);
 DiffEditor::LineAnnotation instantBlameAnnotation(const QString &output,
                                                   const Utils::FilePath &topLevel,

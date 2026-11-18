@@ -9,6 +9,7 @@
 #include "githighlighters.h"
 #include "gitsettings.h"
 #include "gittr.h"
+#include "instantblame.h"
 
 #include <coreplugin/icore.h>
 #include <coreplugin/vcsmanager.h>
@@ -25,9 +26,12 @@
 #include <utils/ansiescapecodehandler.h>
 #include <utils/qtcassert.h>
 #include <utils/temporaryfile.h>
+#include <utils/tooltip/tooltip.h>
 
+#include <QCursor>
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QRegularExpression>
@@ -118,6 +122,78 @@ GitEditorWidget::GitEditorWidget() :
     connect(&m_logTimer, &QTimer::timeout, this, &GitEditorWidget::appendLogText);
 }
 
+bool GitEditorWidget::viewportEvent(QEvent *event)
+{
+    if (contentType() != AnnotateOutput || event->type() != QEvent::ToolTip)
+        return VcsBaseEditorWidget::viewportEvent(event);
+
+    const auto *help = static_cast<QHelpEvent *>(event);
+    QTextCursor cursor = cursorForPosition(help->pos());
+    const QString hash = changeUnderCursor(cursor);
+    const int block = cursor.blockNumber();
+    const QString path = m_blamePaths.value(block);
+    if (hash.isEmpty() || path.isEmpty() || hash.count('0') == hash.size())
+        return VcsBaseEditorWidget::viewportEvent(event);
+
+    cursor.select(QTextCursor::WordUnderCursor);
+    QRect hashRect = cursorRect(cursor.selectionStart()).united(cursorRect(cursor.selectionEnd()));
+    hashRect.moveTopLeft(viewport()->mapFromGlobal(hashRect.topLeft()));
+    if (!hashRect.contains(help->pos()))
+        return VcsBaseEditorWidget::viewportEvent(event);
+
+    const int line = originalLineUnderCursor(cursor);
+    if (line <= 0)
+        return VcsBaseEditorWidget::viewportEvent(event);
+
+    if (const QString *html = m_blameHoverCache.object(block)) {
+        if (!html->isEmpty())
+            Utils::ToolTip::show(help->globalPos(), *html, Qt::RichText, viewport(), {}, hashRect);
+        return true;
+    }
+    if (m_pendingBlameHoverBlock == block)
+        return true;
+
+    const FilePath repository = VcsManager::findTopLevelForDirectory(workingDirectory());
+    if (repository.isEmpty())
+        return VcsBaseEditorWidget::viewportEvent(event);
+
+    const TextEncoding sourceEncoding = encoding();
+    QString gitPath = path;
+    if (!sourceEncoding.isUtf8()) {
+        // Blame decodes the source and Git's path bytes together.
+        QStringDecoder utf8(QStringConverter::Utf8);
+        const QString decodedPath = utf8(sourceEncoding.encode(path));
+        if (!utf8.hasError())
+            gitPath = decodedPath;
+    }
+    const QString range = QString("%1,%1:%2").arg(line).arg(gitPath);
+    const QStringList arguments = {"log", "-1", "--no-color", "--no-show-signature", "--encoding=UTF-8",
+                                   "--format=%H%x00%an%x00%ae%x00%aI%x00%s%x00",
+                                   "-L", range, hash};
+    const auto done = [this, hashRect, block, sourceEncoding](
+                          const VcsBase::CommandResult &result) {
+        m_pendingBlameHoverBlock = -1;
+        if (result.result() != ProcessResult::FinishedWithSuccess)
+            return;
+        const QString html = blameHoverHtml(result.rawStdOut(), sourceEncoding);
+        m_blameHoverCache.insert(block, new QString(html));
+        if (html.isEmpty() || !viewport()->underMouse())
+            return;
+        const QPoint pos = QCursor::pos();
+        const QPoint viewportPos = viewport()->mapFromGlobal(pos);
+        if (!hashRect.contains(viewportPos))
+            return;
+        const QTextCursor cursor = cursorForPosition(viewportPos);
+        if (cursor.blockNumber() == block && !changeUnderCursor(cursor).isEmpty())
+            Utils::ToolTip::show(pos, html, Qt::RichText, viewport(), {}, hashRect);
+    };
+    m_blameHoverRunner.reset();
+    m_pendingBlameHoverBlock = block;
+    m_blameHoverRunner.start({gitClient().commandTask(
+        {repository, arguments, RunFlag::NoOutput, {}, {}, done})});
+    return true;
+}
+
 QString GitEditorWidget::changeUnderCursor(const QTextCursor &c) const
 {
     QTextCursor cursor = c;
@@ -173,7 +249,7 @@ static qint64 blameDate(const QString &text)
  * \endcode
  */
 static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<int> *sourceColumns,
-                                   QList<qint64> *dates)
+                                   QList<qint64> *dates, QStringList *paths)
 {
     static const char pattern[] =
         R"(^(\S+)\s(.+?)(\s+\d+)\s\((.*)\s+(\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}\s[+-]\d{4}).*?\)(.*)$)";
@@ -181,6 +257,7 @@ static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<
 
     sourceColumns->clear();
     dates->clear();
+    paths->clear();
     if (b.isEmpty())
         return b;
 
@@ -203,6 +280,7 @@ static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<
         const QString date   = omitDate   ? QString() : match.captured(5);
         const QString code   = match.captured(6);
         dates->append(blameDate(match.captured(5)));
+        paths->append(match.captured(2));
         const QString prefix = hash + path + "  (" + author + date + ")  ";
         sourceColumns->append(prefix.size() + (code.startsWith(' ') ? 1 : 0));
         result.append(prefix + code + '\n');
@@ -236,8 +314,11 @@ void GitEditorWidget::setPlainText(const QString &text)
         return;
     }
     case AnnotateOutput:
+        m_blameHoverRunner.reset();
+        m_pendingBlameHoverBlock = -1;
+        m_blameHoverCache.clear();
         modText = sanitizeBlameOutput(text, &m_originalLines, &m_blameSourceColumns,
-                                      &m_blameDates);
+                                      &m_blameDates, &m_blamePaths);
         if (auto *highlighter = qobject_cast<GitAnnotationHighlighter *>(
                 textDocument()->syntaxHighlighter())) {
             highlighter->setBlameInfo(m_blameSourceColumns, m_blameDates);

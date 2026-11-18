@@ -6,8 +6,11 @@
 #include <utils/ansiescapecodehandler.h>
 #include <vcsbase/vcsbaseeditor.h>
 
+#include <QCache>
 #include <QRegularExpression>
 #include <QTimer>
+
+#include <QtTaskTree/QSingleTaskTreeRunner>
 
 QT_FORWARD_DECLARE_CLASS(QKeyEvent)
 
@@ -53,6 +56,7 @@ private:
     void applyDiffChunk(const VcsBase::DiffChunk& chunk, Core::PatchAction patchAction);
 
     void init() override;
+    bool viewportEvent(QEvent *event) override;
     void keyPressEvent(QKeyEvent *e) override;
     bool replaceRebaseAction(QKeyEvent *e);
     void addDiffActions(QMenu *menu, const VcsBase::DiffChunk &chunk) override;
@@ -76,6 +80,10 @@ private:
     GitLogFilterWidget *m_logFilterWidget = nullptr;
     QVector<int> m_originalLines;
     QList<int> m_blameSourceColumns;
+    QStringList m_blamePaths;
+    QCache<int, QString> m_blameHoverCache{16};
+    int m_pendingBlameHoverBlock = -1;
+    QtTaskTree::QSingleTaskTreeRunner m_blameHoverRunner;
     QList<qint64> m_blameDates;
     QString m_logText;
     qsizetype m_logTextPosition = 0;
