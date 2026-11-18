@@ -5,6 +5,7 @@ QtcPlugin {
 
     Depends { name: "Qt"; submodules: ["widgets", "network"] }
     Depends { name: "Utils" }
+    Depends { name: "KSyntaxHighlighting" }
 
     Depends { name: "Core" }
     Depends { name: "ProjectExplorer" }

@@ -1,5 +1,11 @@
+if(TARGET KSyntaxHighlighting)
+  set(KSYNTAXHIGHLIGHTING_TARGET KSyntaxHighlighting)
+else()
+  set(KSYNTAXHIGHLIGHTING_TARGET KF5::SyntaxHighlighting)
+endif()
+
 add_qtc_plugin(Git
-  DEPENDS McpServerLib
+  DEPENDS McpServerLib ${KSYNTAXHIGHLIGHTING_TARGET}
   PLUGIN_DEPENDS Core DiffEditor ProjectExplorer TextEditor VcsBase
   LONG_DESCRIPTION_MD GitDescription.md
   SOURCES

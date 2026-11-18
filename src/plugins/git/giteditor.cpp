@@ -124,6 +124,13 @@ QString GitEditorWidget::changeUnderCursor(const QTextCursor &c) const
     cursor.select(QTextCursor::WordUnderCursor);
     if (!cursor.hasSelection())
         return {};
+    if (contentType() == AnnotateOutput) {
+        const QString blockText = c.block().text();
+        const int hashOffset = !blockText.isEmpty() && QStringView(u"^?*").contains(blockText.front())
+                                   ? 1 : 0;
+        if (cursor.selectionStart() != c.block().position() + hashOffset)
+            return {};
+    }
     const QString change = cursor.selectedText();
     if (m_changeNumberPattern.match(change).hasMatch())
         return change;
@@ -144,7 +151,9 @@ int GitEditorWidget::originalLineUnderCursor(const QTextCursor &c) const
 
 VcsBase::BaseAnnotationHighlighterCreator GitEditorWidget::annotationHighlighterCreator() const
 {
-    return VcsBase::getAnnotationHighlighterCreator<GitAnnotationHighlighter>();
+    return [source = source(), columns = m_blameSourceColumns](const Annotation &annotation) {
+        return new GitAnnotationHighlighter(annotation, source, columns);
+    };
 }
 
 /**
@@ -153,12 +162,13 @@ VcsBase::BaseAnnotationHighlighterCreator GitEditorWidget::annotationHighlighter
  * 8ca887aa filepath <orig line> (author YYYY-MM-DD HH:MM:SS <offset> <line>) <content>
  * \endcode
  */
-static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines)
+static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines, QList<int> *sourceColumns)
 {
     static const char pattern[] =
         R"(^(\S+)\s(.+?)(\s+\d+)\s\((.*)\s+(\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}:\d{2}\s[+-]\d{4}).*?\)(.*)$)";
     static const QRegularExpression re(pattern, QRegularExpression::MultilineOption);
 
+    sourceColumns->clear();
     if (b.isEmpty())
         return b;
 
@@ -180,7 +190,9 @@ static QString sanitizeBlameOutput(const QString &b, QVector<int> *lines)
         const QString author = omitAuthor ? QString() : match.captured(4) + sep;
         const QString date   = omitDate   ? QString() : match.captured(5);
         const QString code   = match.captured(6);
-        result.append(hash + path + "  (" + author + date + ")  " + code + "\n");
+        const QString prefix = hash + path + "  (" + author + date + ")  ";
+        sourceColumns->append(prefix.size() + (code.startsWith(' ') ? 1 : 0));
+        result.append(prefix + code + '\n');
         lines->append(line.trimmed().toInt());
     }
     return result;
@@ -211,7 +223,11 @@ void GitEditorWidget::setPlainText(const QString &text)
         return;
     }
     case AnnotateOutput:
-        modText = sanitizeBlameOutput(text, &m_originalLines);
+        modText = sanitizeBlameOutput(text, &m_originalLines, &m_blameSourceColumns);
+        if (auto *highlighter = qobject_cast<GitAnnotationHighlighter *>(
+                textDocument()->syntaxHighlighter())) {
+            highlighter->setSourceColumns(m_blameSourceColumns);
+        }
         break;
     default:
         break;

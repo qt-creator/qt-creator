@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "texteditorconstants.h"
 #include "texteditor_global.h"
 
 #include <KSyntaxHighlighting/Definition>
@@ -10,8 +11,10 @@
 #include <QFuture>
 #include <QLabel>
 #include <QPointer>
+#include <QTextCharFormat>
 #include <QTextDocument>
 
+namespace KSyntaxHighlighting { class Format; }
 namespace Utils { class FilePath; }
 
 namespace TextEditor {
@@ -26,10 +29,15 @@ Definition definitionForName(const QString &name);
 
 Definitions definitionsForDocument(const TextDocument *document);
 Definitions definitionsForMimeType(const QString &mimeType);
-Definitions definitionsForFileName(const Utils::FilePath &filePath);
+TEXTEDITOR_EXPORT Definitions definitionsForFileName(const Utils::FilePath &filePath);
 
 void rememberDefinitionForDocument(const Definition &definition, const TextDocument *document);
 void clearDefinitionForDocumentCache();
+
+TEXTEDITOR_EXPORT TextStyle categoryForKateStyle(int style);
+TEXTEDITOR_EXPORT QTextCharFormat applyKateFormat(const KSyntaxHighlighting::Format &format,
+                                                  QTextCharFormat baseFormat,
+                                                  bool useDefinitionColors = true);
 
 TEXTEDITOR_EXPORT void addCustomHighlighterPath(const Utils::FilePath &path);
 void downloadDefinitions(const QPointer<QLabel> &logger = {});

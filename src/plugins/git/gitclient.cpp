@@ -908,6 +908,21 @@ public:
     explicit GitBlameConfig(TextEditor::TextEditorWidget *editor)
         : VcsBaseEditorConfig(editor)
     {
+        auto *syntax = new QAction(Tr::tr("Syntax"), this);
+        syntax->setObjectName("GitBlameSyntaxHighlighting");
+        syntax->setToolTip(Tr::tr("Highlight source code syntax in the blame output."));
+        syntax->setCheckable(true);
+        auto &setting = settings().blameSyntaxHighlighting;
+        syntax->setChecked(setting());
+        connect(syntax, &QAction::triggered, syntax, [&setting](bool checked) {
+            setting.setValue(checked);
+            settings().writeSettings();
+        });
+        connect(&setting, &BaseAspect::changed, syntax, [syntax, &setting] {
+            syntax->setChecked(setting());
+        });
+        addAction(syntax);
+
         mapSetting(addToggleButton(QString(), Tr::tr("Omit Path"),
                                    Tr::tr("Hide the file path of a change from the output.")),
                    &settings().omitAnnotationPath);

@@ -3,6 +3,7 @@
 
 #include "highlighter.h"
 
+#include "highlighterhelper.h"
 #include "spellchecksettings.h"
 #include "tabsettings.h"
 #include "textdocumentlayout.h"
@@ -31,7 +32,7 @@ namespace TextEditor {
 
 static Q_LOGGING_CATEGORY(highlighterLog, "qtc.editor.highlighter", QtWarningMsg)
 
-static TextStyle categoryForTextStyle(int style)
+TextStyle HighlighterHelper::categoryForKateStyle(int style)
 {
     switch (style) {
     case KSyntaxHighlighting::Theme::Normal: return C_TEXT;
@@ -80,7 +81,7 @@ Highlighter::Highlighter()
     const int count = QMetaEnum::fromType<KSyntaxHighlighting::Theme::TextStyle>().keyCount();
     setTextFormatCategories(count + C_MARKDOWN_TABLE - C_MARKDOWN_HEADING + 1,
                             [count](int category) {
-        return category < count ? categoryForTextStyle(category)
+        return category < count ? HighlighterHelper::categoryForKateStyle(category)
                                 : TextStyle(C_MARKDOWN_HEADING + category - count);
     });
     followSpellCheckSettings(this);
@@ -211,7 +212,7 @@ static bool namesProse(const QList<KSyntaxHighlighting::Format> &formats)
 {
     return std::any_of(
         formats.cbegin(), formats.cend(), [](const KSyntaxHighlighting::Format &format) {
-            const TextStyle category = categoryForTextStyle(format.textStyle());
+            const TextStyle category = HighlighterHelper::categoryForKateStyle(format.textStyle());
             return !format.spellCheck() && category != C_STRING
                    && !holdsProseInAnyLanguage(category);
         });
@@ -243,7 +244,7 @@ static bool isProse(const KSyntaxHighlighting::Format &format, bool checkStrings
 {
     if (!format.spellCheck())
         return false;
-    const TextStyle category = categoryForTextStyle(format.textStyle());
+    const TextStyle category = HighlighterHelper::categoryForKateStyle(format.textStyle());
     if (category == C_STRING)
         return checkStrings;
     return marksProse || holdsProseInAnyLanguage(category);
@@ -256,13 +257,21 @@ void Highlighter::applyFormat(int offset, int length, const KSyntaxHighlighting:
         addProseRange(offset, length);
     }
 
-    const KSyntaxHighlighting::Theme defaultTheme;
     const auto markdown = m_markdownFormats.constFind(format.id());
     const bool isMarkdown = markdown != m_markdownFormats.cend();
     QTextCharFormat qformat = formatForCategory(isMarkdown ? markdownCategory(*markdown)
                                                          : int(format.textStyle()));
 
-    if (!isMarkdown && format.hasTextColor(defaultTheme)) {
+    setFormat(offset, length,
+              HighlighterHelper::applyKateFormat(format, qformat, !isMarkdown));
+}
+
+QTextCharFormat HighlighterHelper::applyKateFormat(const KSyntaxHighlighting::Format &format,
+                                                   QTextCharFormat qformat,
+                                                   bool useDefinitionColors)
+{
+    const KSyntaxHighlighting::Theme defaultTheme;
+    if (useDefinitionColors && format.hasTextColor(defaultTheme)) {
         const QColor textColor = format.textColor(defaultTheme);
         if (format.hasBackgroundColor(defaultTheme)) {
             const QColor backgroundColor = format.backgroundColor(defaultTheme);
@@ -275,7 +284,7 @@ void Highlighter::applyFormat(int offset, int length, const KSyntaxHighlighting:
         } else if (StyleHelper::isReadableOn(qformat.background().color(), textColor)) {
             qformat.setForeground(textColor);
         }
-    } else if (!isMarkdown && format.hasBackgroundColor(defaultTheme)) {
+    } else if (useDefinitionColors && format.hasBackgroundColor(defaultTheme)) {
         const QColor backgroundColor = format.backgroundColor(defaultTheme);
         if (StyleHelper::isReadableOn(backgroundColor, qformat.foreground().color()))
             qformat.setBackground(backgroundColor);
@@ -292,7 +301,7 @@ void Highlighter::applyFormat(int offset, int length, const KSyntaxHighlighting:
 
     if (format.isStrikeThrough(defaultTheme))
         qformat.setFontStrikeOut(true);
-    setFormat(offset, length, qformat);
+    return qformat;
 }
 
 void Highlighter::applyFolding(int offset,

@@ -75,6 +75,7 @@ private:
     const QRegularExpression m_changeNumberPattern;
     GitLogFilterWidget *m_logFilterWidget = nullptr;
     QVector<int> m_originalLines;
+    QList<int> m_blameSourceColumns;
     QString m_logText;
     qsizetype m_logTextPosition = 0;
     qsizetype m_logChunkSize = 10000;

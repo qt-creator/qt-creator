@@ -38,6 +38,7 @@ public slots:
     void rehighlight() override;
 
 protected:
+    void highlightAnnotation(const QString &text, int length);
     void documentChanged(QTextDocument *oldDoc, QTextDocument *newDoc) override;
 
 private:

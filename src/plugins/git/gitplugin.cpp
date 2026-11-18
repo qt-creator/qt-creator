@@ -74,6 +74,7 @@
 #include <vcsbase/submitfilemodel.h>
 #include <vcsbase/vcsbaseconstants.h>
 #include <vcsbase/vcsbaseeditor.h>
+#include <vcsbase/vcsbaseeditorconfig.h>
 #include <vcsbase/vcsbaseplugin.h>
 #include <vcsbase/vcscommand.h>
 #include <vcsbase/vcsoutputformatter.h>
@@ -2597,6 +2598,7 @@ private slots:
     void testShowMergeParents_data();
     void testShowMergeParents();
     void testMergeEditorBlameAnnotation();
+    void testBlameSyntaxHighlighting();
     void testFileLinkResolution();
     void testFileLinkContextMenu();
     void testRevisionFilenameCollision();
@@ -4183,6 +4185,108 @@ void GitTest::testShowMergeParents()
     QComboBox *tagSelector = tagEditor->toolBar()->findChild<QComboBox *>("GitShowMergeParent");
     QVERIFY(tagSelector);
     QVERIFY(!tagSelector->isVisible());
+}
+
+void GitTest::testBlameSyntaxHighlighting()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const FilePath repository = FilePath::fromString(directory.path()).canonicalPath();
+    const auto runGit = [&repository](const QStringList &arguments) {
+        return gitClient().vcsSynchronousExec(repository, arguments).result()
+               == ProcessResult::FinishedWithSuccess;
+    };
+    QVERIFY(runGit({"init", "."}));
+    QVERIFY(runGit({"config", "user.name", "Blame Tester (QA)"}));
+    QVERIFY(runGit({"config", "user.email", "blame@test"}));
+    QVERIFY(runGit({"config", "commit.gpgsign", "false"}));
+    const QByteArray source = "/* open\n\n   return deadbeef is a comment */\n\treturn 42;\n";
+    const QString cppName = "source.cpp";
+    const QString unknownName = "source.qtc-unknown-blame-syntax";
+    QVERIFY((repository / cppName).writeFileContents(source));
+    QVERIFY((repository / unknownName).writeFileContents(source));
+    QVERIFY(runGit({"add", "--", cppName, unknownName}));
+    QVERIFY(runGit({"commit", "-m", "Initial source"}));
+
+    auto &setting = settings().blameSyntaxHighlighting;
+    const QScopeGuard restoreSetting([previous = setting()] {
+        settings().blameSyntaxHighlighting.setValue(previous);
+        settings().writeSettings();
+    });
+    setting.setValue(true);
+
+    const auto foreground = [](const QTextBlock &block, int column) {
+        for (const QTextLayout::FormatRange &range : block.layout()->formats()) {
+            if (column >= range.start && column < range.start + range.length)
+                return range.format.foreground().color();
+        }
+        return QColor();
+    };
+
+    gitClient().annotate(repository, cppName, 1);
+    IEditor *editor = EditorManager::currentEditor();
+    QVERIFY(editor);
+    auto *widget = qobject_cast<GitEditorWidget *>(TextEditorWidget::fromEditor(editor));
+    QVERIFY(widget);
+    const QScopeGuard closeEditor([editor] { EditorManager::closeEditors({editor}, false); });
+    QVERIFY(widget->editorConfig());
+    auto *syntax = widget->editorConfig()->findChild<QAction *>("GitBlameSyntaxHighlighting");
+    QVERIFY(syntax);
+    QVERIFY(syntax->isChecked());
+
+    QTRY_VERIFY(widget->document()->findBlockByNumber(2).text().endsWith("return deadbeef is a comment */"));
+    const QTextBlock comment = widget->document()->findBlockByNumber(2);
+    const QTextBlock keyword = comment.next();
+    const int commentColumn = comment.text().lastIndexOf("return");
+    const int keywordColumn = keyword.text().lastIndexOf("return");
+    QVERIFY(commentColumn > 0);
+    QVERIFY(keywordColumn > 0);
+    const auto fontSettings = TextEditor::globalFontSettings().data();
+    QTRY_COMPARE(foreground(comment, commentColumn),
+                 fontSettings.toTextCharFormat(TextEditor::C_COMMENT).foreground().color());
+    QTRY_COMPARE(foreground(keyword, keywordColumn),
+                 fontSettings.toTextCharFormat(TextEditor::C_KEYWORD).foreground().color());
+    const QColor commitColor = foreground(keyword, 0);
+    QVERIFY(commitColor.isValid());
+    QTextCursor hover(comment);
+    hover.setPosition(comment.position() + 1);
+    QVERIFY(!widget->changeUnderCursor(hover).isEmpty());
+    hover.setPosition(comment.position() + comment.text().lastIndexOf("deadbeef") + 1);
+    QVERIFY(widget->changeUnderCursor(hover).isEmpty());
+    QSignalSpy reloads(editor->document(), &IDocument::reloadFinished);
+
+    gitClient().annotate(repository, unknownName, 1);
+    IEditor *unknownEditor = EditorManager::currentEditor();
+    QVERIFY(unknownEditor && unknownEditor != editor);
+    const QScopeGuard closeUnknown([unknownEditor] {
+        EditorManager::closeEditors({unknownEditor}, false);
+    });
+    auto *unknownWidget = qobject_cast<GitEditorWidget *>(TextEditorWidget::fromEditor(unknownEditor));
+    QVERIFY(unknownWidget);
+    QVERIFY(unknownWidget->editorConfig());
+    auto *unknownSyntax = unknownWidget->editorConfig()->findChild<QAction *>(
+        "GitBlameSyntaxHighlighting");
+    QVERIFY(unknownSyntax && unknownSyntax->isChecked());
+    QTRY_VERIFY(unknownWidget->document()->findBlockByNumber(3).text().endsWith("return 42;"));
+    const QTextBlock unknownBlock = unknownWidget->document()->findBlockByNumber(3);
+    QTRY_VERIFY(foreground(unknownBlock, 0).isValid());
+    QCOMPARE(foreground(unknownBlock, unknownBlock.text().lastIndexOf("return")),
+             foreground(unknownBlock, 0));
+
+    syntax->trigger();
+    QVERIFY(!syntax->isChecked());
+    QVERIFY(!unknownSyntax->isChecked());
+    // An incremental pass can run before the queued full rehighlight.
+    QTextCursor tail(widget->document());
+    tail.movePosition(QTextCursor::End);
+    tail.insertText(" ");
+    QTRY_COMPARE(foreground(keyword, keywordColumn), commitColor);
+    syntax->trigger();
+    QVERIFY(unknownSyntax->isChecked());
+    QTRY_COMPARE(foreground(keyword, keywordColumn),
+                 fontSettings.toTextCharFormat(TextEditor::C_KEYWORD).foreground().color());
+    QCOMPARE(foreground(keyword, 0), commitColor);
+    QVERIFY(reloads.isEmpty());
 }
 
 void GitTest::testDiffEditorBlameAnnotation()

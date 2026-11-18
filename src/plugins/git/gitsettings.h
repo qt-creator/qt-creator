@@ -33,6 +33,7 @@ public:
     Utils::BoolAspect ignoreSpaceChangesInDiff{this};
     Utils::BoolAspect ignoreSpaceChangesInBlame{this};
     Utils::IntegerAspect blameMoveDetection{this};
+    Utils::BoolAspect blameSyntaxHighlighting{this};
     Utils::BoolAspect diffPatience{this};
     Utils::BoolAspect winSetHomeEnvironment{this};
     Utils::StringAspect gitkOptions{this};

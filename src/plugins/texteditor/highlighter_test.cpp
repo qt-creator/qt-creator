@@ -21,6 +21,7 @@
 
 #include <QRegularExpression>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -49,6 +50,8 @@ private slots:
     void testHighlight_data();
     void testHighlight();
     void testChange();
+    void testQueuedRehighlight_data();
+    void testQueuedRehighlight();
     void testPreeditText();
     void testMarkdownColors_data();
     void testMarkdownColors();
@@ -63,6 +66,40 @@ private slots:
 private:
     BaseTextEditor *m_editor = nullptr;
 };
+
+void GenerigHighlighterTests::testQueuedRehighlight_data()
+{
+    QTest::addColumn<QString>("operation");
+    QTest::addColumn<int>("finishedCount");
+    QTest::newRow("whole document rehighlight") << QString("full") << 1;
+    QTest::newRow("whole document edit") << QString("edit") << 1;
+    QTest::newRow("partial rehighlight") << QString("partial") << 2;
+}
+
+void GenerigHighlighterTests::testQueuedRehighlight()
+{
+    QFETCH(QString, operation);
+    QFETCH(int, finishedCount);
+
+    QTextDocument document;
+    document.setDocumentLayout(new TextDocumentLayout(&document));
+    if (operation != "edit")
+        document.setPlainText("first\nsecond");
+    SyntaxHighlighter highlighter(&document);
+    QSignalSpy finished(&highlighter, &SyntaxHighlighter::finished);
+
+    if (operation == "edit")
+        QTextCursor(&document).insertText("first\nsecond");
+    else if (operation == "partial")
+        highlighter.rehighlightBlock(document.lastBlock());
+    else
+        highlighter.rehighlight();
+
+    QCOMPARE(finished.size(), 1);
+    QCoreApplication::sendPostedEvents(&highlighter, QEvent::MetaCall);
+    QCOMPARE(finished.size(), finishedCount);
+    QVERIFY(highlighter.syntaxHighlighterUpToDate());
+}
 
 void GenerigHighlighterTests::initTestCase()
 {

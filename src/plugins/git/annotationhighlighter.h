@@ -5,19 +5,29 @@
 
 #include <vcsbase/baseannotationhighlighter.h>
 
+#include <KSyntaxHighlighting/AbstractHighlighter>
+
+namespace Utils { class FilePath; }
+
 namespace Git::Internal {
 
-// Annotation highlighter for p4 triggering on 'changenumber:'
-class GitAnnotationHighlighter : public VcsBase::BaseAnnotationHighlighter
+class GitAnnotationHighlighter final : public VcsBase::BaseAnnotationHighlighter,
+                                       private KSyntaxHighlighting::AbstractHighlighter
 {
     Q_OBJECT
 public:
-    explicit GitAnnotationHighlighter(const VcsBase::Annotation &annotation);
+    GitAnnotationHighlighter(const VcsBase::Annotation &annotation,
+                             const Utils::FilePath &source, const QList<int> &sourceColumns);
+
+    void setSourceColumns(const QList<int> &columns);
 
 private:
     QString changeNumber(const QString &block) const override;
+    void highlightBlock(const QString &text) override;
+    void applyFormat(int offset, int length, const KSyntaxHighlighting::Format &format) override;
 
-    const QChar m_blank = ' ';
+    QList<int> m_sourceColumns;
+    int m_sourceColumn = 0;
 };
 
 } // namespace Git::Internal

@@ -76,6 +76,9 @@ GitSettings::GitSettings()
     blameMoveDetection.setSettingsKey("BlameDetectMove");
     blameMoveDetection.setDefaultValue(0);
 
+    blameSyntaxHighlighting.setSettingsKey("BlameSyntaxHighlighting");
+    blameSyntaxHighlighting.setDefaultValue(true);
+
     diffPatience.setSettingsKey("DiffPatience");
     diffPatience.setDefaultValue(true);
 

@@ -142,12 +142,17 @@ void BaseAnnotationHighlighter::setChangeNumbers(const ChangeNumbers &changeNumb
 
 void BaseAnnotationHighlighter::highlightBlock(const QString &text)
 {
+    highlightAnnotation(text, text.size());
+}
+
+void BaseAnnotationHighlighter::highlightAnnotation(const QString &text, int length)
+{
     if (text.isEmpty() || d->m_changeNumberMap.empty())
         return;
     const QString change = changeNumber(text);
     const ChangeNumberFormatMap::const_iterator it = d->m_changeNumberMap.constFind(change);
     if (it != d->m_changeNumberMap.constEnd())
-        setFormatWithSpaces(text, 0, text.size(), it.value());
+        setFormatWithSpaces(text, 0, length, it.value());
 }
 
 void BaseAnnotationHighlighter::setFontSettings(const TextEditor::FontSettingsData &fontSettings)

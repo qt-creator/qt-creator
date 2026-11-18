@@ -239,6 +239,10 @@ void SyntaxHighlighterPrivate::reformatBlocks(int from, int charsRemoved, int ch
 
 void SyntaxHighlighterPrivate::rehighlightBlocks(int from, int charsRemoved, int charsAdded)
 {
+    // A full pass already covers the queued request. A partial pass must leave it queued.
+    if (from == 0 && charsAdded >= doc->characterCount() - 1)
+        rehighlightPending = false;
+
     QTextBlock block = doc->findBlock(from);
     if (block.isValid() && block.blockNumber() < highlightStartBlock)
         highlightStartBlock = block.blockNumber();
@@ -261,7 +265,6 @@ void SyntaxHighlighterPrivate::reformatBlocks()
 
     continueRehighlightScheduled = false;
     syntaxInfoUpToDate = false;
-    rehighlightPending = false;
 
     bool forceHighlightOfNextBlock = false;
     qCDebug(Log) << "continue reformat blocks start block:" << highlightStartBlock
@@ -309,7 +312,7 @@ void SyntaxHighlighterPrivate::reformatBlocks()
         highlightStartBlock = INT_MAX;
         qCDebug(Log) << "reformat blocks done";
         foldValidator.setIndentsFromOtherSource(false);
-        syntaxInfoUpToDate = true;
+        syntaxInfoUpToDate = !rehighlightPending;
         emit q->finished();
         if (rehighlightUncheckedPending) {
             rehighlightUncheckedPending = false;
@@ -516,13 +519,8 @@ void SyntaxHighlighter::rehighlightBlock(const QTextBlock &block)
     if (!d->doc || !block.isValid() || block.document() != d->doc)
         return;
 
-    const bool rehighlightPending = d->rehighlightPending;
-
     QTextCursor cursor(block);
     d->rehighlight(cursor, QTextCursor::EndOfBlock);
-
-    if (rehighlightPending)
-        d->rehighlightPending = rehighlightPending;
 }
 
 /*!
@@ -1048,7 +1046,6 @@ bool SyntaxHighlighterPrivate::isBlockVisible(const QTextBlock &block) const
 
 void SyntaxHighlighterPrivate::rehighlightBlocks(const QTextBlock &first, const QTextBlock &last)
 {
-    const bool wasPending = rehighlightPending;
     const bool wasInReformatBlocks = inReformatBlocks;
     const int from = first.position();
     const int to = last.position() + last.length() - 1;
@@ -1057,9 +1054,6 @@ void SyntaxHighlighterPrivate::rehighlightBlocks(const QTextBlock &first, const 
     // The text itself did not change, so the formats of a block stay where they are.
     rehighlightBlocks(from, 0, to - from);
     inReformatBlocks = wasInReformatBlocks;
-
-    if (wasPending)
-        rehighlightPending = true;
 }
 
 // A run of blocks that a viewer shows in one piece and the dictionary was not asked
