@@ -224,6 +224,8 @@ public:
     DocumentSymbolCache *documentSymbolCache();
     HoverHandler *hoverHandler();
     SemanticTokenSupport *semanticTokenSupport();
+    QList<LanguageServerProtocol::Diagnostic> diagnostics(const Utils::FilePath &filePath) const;
+    Utils::FilePaths filesWithDiagnostics() const;
     QList<LanguageServerProtocol::Diagnostic> diagnosticsAt(
         const Utils::FilePath &filePath, const QTextCursor &cursor) const;
     bool hasDiagnostic(
@@ -272,6 +274,7 @@ signals:
     void initialized(const LanguageServerProtocol::ServerCapabilities &capabilities);
     void capabilitiesChanged(const DynamicCapabilities &capabilities);
     void documentUpdated(TextEditor::TextDocument *document);
+    void diagnosticsChanged(const Utils::FilePath &filePath);
     void workDone(const LanguageServerProtocol::ProgressToken &token);
     void shadowDocumentSwitched(const Utils::FilePath &filePath);
     void stateChanged(State state);

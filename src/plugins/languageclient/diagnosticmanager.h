@@ -45,6 +45,8 @@ public:
     void disableDiagnostics(TextEditor::TextDocument *document);
     void clearDiagnostics();
 
+    QList<LanguageServerProtocol::Diagnostic> diagnostics(const Utils::FilePath &filePath) const;
+    Utils::FilePaths filesWithDiagnostics() const;
     QList<LanguageServerProtocol::Diagnostic> diagnosticsAt(
         const Utils::FilePath &filePath, const QTextCursor &cursor) const;
     bool hasDiagnostic(

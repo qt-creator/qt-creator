@@ -1661,6 +1661,20 @@ void Client::removeAssistProcessor(TextEditor::IAssistProcessor *processor)
     d->m_runningAssistProcessors.remove(processor);
 }
 
+QList<Diagnostic> Client::diagnostics(const FilePath &filePath) const
+{
+    if (d->m_diagnosticManager)
+        return d->m_diagnosticManager->diagnostics(filePath);
+    return {};
+}
+
+FilePaths Client::filesWithDiagnostics() const
+{
+    if (d->m_diagnosticManager)
+        return d->m_diagnosticManager->filesWithDiagnostics();
+    return {};
+}
+
 QList<Diagnostic> Client::diagnosticsAt(const FilePath &filePath, const QTextCursor &cursor) const
 {
     if (d->m_diagnosticManager)
@@ -1778,8 +1792,12 @@ bool ClientPrivate::reset()
     updateOpenedEditorToolBars();
     m_serverCapabilities = ServerCapabilities();
     m_dynamicCapabilities.reset();
-    if (m_diagnosticManager)
+    if (m_diagnosticManager) {
+        const FilePaths cleared = m_diagnosticManager->filesWithDiagnostics();
         m_diagnosticManager->clearDiagnostics();
+        for (const FilePath &filePath : cleared)
+            emit q->diagnosticsChanged(filePath);
+    }
     m_openedDocument.clear();
     // temporary container needed since m_resetAssistProvider is changed in resetAssistProviders
     for (TextEditor::TextDocument *document : m_resetAssistProvider.keys())
@@ -2233,6 +2251,7 @@ void Client::handleDiagnostics(const PublishDiagnosticsParams &params, const QJs
         if (d->m_autoRequestCodeActions)
             requestCodeActions(uri, params.diagnostics());
     }
+    emit diagnosticsChanged(path);
 }
 
 int ClientPrivate::serverTextDocumentSyncKind() const

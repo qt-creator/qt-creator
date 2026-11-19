@@ -304,6 +304,21 @@ void DiagnosticManager::clearDiagnostics()
     QTC_ASSERT(d->m_marks.isEmpty(), d->m_marks.clear());
 }
 
+QList<Diagnostic> DiagnosticManager::diagnostics(const FilePath &filePath) const
+{
+    return d->m_diagnostics.value(filePath).diagnostics;
+}
+
+FilePaths DiagnosticManager::filesWithDiagnostics() const
+{
+    FilePaths result;
+    for (auto it = d->m_diagnostics.cbegin(); it != d->m_diagnostics.cend(); ++it) {
+        if (!it->diagnostics.isEmpty())
+            result.append(it.key());
+    }
+    return result;
+}
+
 QList<Diagnostic> DiagnosticManager::diagnosticsAt(
     const FilePath &filePath, const QTextCursor &cursor) const
 {
