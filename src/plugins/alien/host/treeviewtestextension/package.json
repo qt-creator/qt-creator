@@ -1,0 +1,120 @@
+{
+    "name": "alien-treeview-test",
+    "publisher": "theqtcompany",
+    "displayName": "Alien Tree View Test Extension",
+    "description": "Registers a tree data provider through vscode.window.",
+    "version": "0.0.1",
+    "engines": {
+        "vscode": "^1.0.0"
+    },
+    "main": "./extension.js",
+    "activationEvents": [
+        "*"
+    ],
+    "contributes": {
+        "commands": [
+            {
+                "command": "alien.tree.always",
+                "title": "Always"
+            },
+            {
+                "command": "alien.tree.gated",
+                "title": "Gated",
+                "icon": "$(gear)"
+            },
+            {
+                "command": "alien.tree.setReady",
+                "title": "Set Ready"
+            },
+            {
+                "command": "alien.tree.sortByName",
+                "title": "By Name",
+                "enablement": "alien.sortBy != name"
+            },
+            {
+                "command": "alien.tree.sortByPath",
+                "title": "By Path",
+                "enablement": "alien.sortBy != path"
+            },
+            {
+                "command": "alien.tree.configure",
+                "title": "Configure",
+                "icon": "$(gear)"
+            }
+        ],
+        "submenus": [
+            {
+                "id": "alien.tree.sort",
+                "label": "View & Sort"
+            }
+        ],
+        "menus": {
+            "view/title": [
+                {
+                    "command": "alien.tree.always",
+                    "when": "view == alienExplorer",
+                    "group": "navigation@1"
+                },
+                {
+                    "command": "alien.tree.gated",
+                    "when": "view == alienExplorer && alien.ready",
+                    "group": "navigation@2"
+                },
+                {
+                    "command": "alien.tree.setReady",
+                    "when": "view == alienWatched"
+                },
+                {
+                    "submenu": "alien.tree.sort",
+                    "when": "view == alienExplorer",
+                    "group": "1_sort"
+                },
+                {
+                    "command": "alien.tree.configure",
+                    "when": "view == alienExplorer",
+                    "group": "2_configure"
+                }
+            ],
+            "alien.tree.sort": [
+                {
+                    "command": "alien.tree.sortByName"
+                },
+                {
+                    "command": "alien.tree.sortByPath"
+                }
+            ],
+            "view/item/context": [
+                {
+                    "command": "alien.tree.always",
+                    "when": "view == alienExplorer"
+                },
+                {
+                    "command": "alien.tree.gated",
+                    "when": "view == alienExplorer && alien.ready && !alien.busy"
+                }
+            ],
+            "commandPalette": [
+                {
+                    "command": "alien.tree.always",
+                    "when": "false"
+                },
+                {
+                    "command": "alien.tree.gated",
+                    "when": "alien.ready"
+                },
+                {
+                    "command": "alien.tree.sortByName",
+                    "when": "false"
+                },
+                {
+                    "command": "alien.tree.sortByPath",
+                    "when": "false"
+                },
+                {
+                    "command": "alien.tree.configure",
+                    "when": "false"
+                }
+            ]
+        }
+    }
+}
