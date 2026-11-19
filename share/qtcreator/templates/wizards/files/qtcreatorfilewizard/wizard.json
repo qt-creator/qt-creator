@@ -1,0 +1,161 @@
+{
+    "version": 1,
+    "supportedProjectTypes": [ ],
+    "id": "S.QtCreatorFileWizard",
+    "category": "G.QtCreator",
+    "trDescription": "Creates a custom Qt Creator wizard that creates a single file from a template.",
+    "trDisplayName": "Qt Creator File Wizard",
+    "trDisplayCategory": "Qt Creator",
+    "iconText": "json",
+    "platformIndependent": true,
+    "enabled": "%{JS: isPluginRunning('texteditor')}",
+    "reloadWizards": true,
+
+    "options":
+    [
+        { "key": "WizardPath", "value": "%{TargetPath}/%{DirectoryName}" },
+        { "key": "TemplateFileName", "value": "%{JS: Util.fileName('file', value('Extension'))}" },
+        { "key": "JsonDisplayName", "value": "%{JS: JSON.stringify(value('DisplayName')).split(String.fromCharCode(92)).join(String.fromCharCode(92, 92))}" },
+        { "key": "JsonDescription", "value": "%{JS: JSON.stringify(value('Description')).split(String.fromCharCode(92)).join(String.fromCharCode(92, 92))}" },
+        { "key": "JsonDisplayCategory", "value": "%{JS: JSON.stringify(value('DisplayCategory')).split(String.fromCharCode(92)).join(String.fromCharCode(92, 92))}" }
+    ],
+
+    "pages":
+    [
+        {
+            "trDisplayName": "Define Wizard Details",
+            "trShortTitle": "Details",
+            "typeId": "Fields",
+            "data":
+            [
+                {
+                    "name": "DisplayName",
+                    "trDisplayName": "Display name:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data": { "trText": "My File" }
+                },
+                {
+                    "name": "Description",
+                    "trDisplayName": "Description:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data": { "trText": "Creates a custom file." }
+                },
+                {
+                    "name": "Extension",
+                    "trDisplayName": "File extension:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data":
+                    {
+                        "validator": "[a-zA-Z0-9_+-]+",
+                        "text": "txt"
+                    }
+                }
+            ]
+        },
+        {
+            "trDisplayName": "Define Wizard ID and Category",
+            "trShortTitle": "Category",
+            "typeId": "Fields",
+            "data":
+            [
+                {
+                    "name": "Id",
+                    "trDisplayName": "ID:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data":
+                    {
+                        "validator": "[a-zA-Z0-9_.]+",
+                        "text": "%{JS: 'Z.Custom.' + value('DisplayName').replace(/[^a-zA-Z0-9_]/g, '')}"
+                    }
+                },
+                {
+                    "name": "Category",
+                    "trDisplayName": "Category:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data":
+                    {
+                        "validator": "[a-zA-Z0-9_.]+",
+                        "text": "U.General"
+                    }
+                },
+                {
+                    "name": "DisplayCategory",
+                    "trDisplayName": "Display category:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data": { "trText": "General" }
+                }
+            ]
+        },
+        {
+            "trDisplayName": "Location",
+            "trShortTitle": "Location",
+            "typeId": "Fields",
+            "data":
+            [
+                {
+                    "name": "LocationDescription",
+                    "type": "Label",
+                    "data":
+                    {
+                        "trText": "Qt Creator loads custom wizards from the \"templates/wizards\" directory in its user settings directory.",
+                        "wordWrap": true
+                    }
+                },
+                {
+                    "name": "DirectoryName",
+                    "trDisplayName": "Directory name:",
+                    "mandatory": true,
+                    "type": "LineEdit",
+                    "data":
+                    {
+                        "validator": "[a-zA-Z0-9_.-]+",
+                        "text": "%{JS: value('DisplayName').toLowerCase().replace(/[^a-z0-9_.-]/g, '')}"
+                    }
+                },
+                {
+                    "name": "TargetPath",
+                    "trDisplayName": "Create in:",
+                    "mandatory": true,
+                    "type": "PathChooser",
+                    "data":
+                    {
+                        "kind": "directory",
+                        "basePath": "%{InitialPath}",
+                        "path": "%{IDE:UserResourcePath}/templates/wizards"
+                    }
+                }
+            ]
+        },
+        {
+            "trDisplayName": "Project Management",
+            "trShortTitle": "Summary",
+            "typeId": "Summary"
+        }
+    ],
+
+    "generators":
+    [
+        {
+            "typeId": "File",
+            "data":
+            [
+                {
+                    "source": "wizard.json.tpl",
+                    "target": "%{WizardPath}/wizard.json",
+                    "openInEditor": true
+                },
+                {
+                    "source": "file.tpl",
+                    "target": "%{WizardPath}/%{TemplateFileName}",
+                    "openInEditor": true
+                }
+            ]
+        }
+    ]
+}

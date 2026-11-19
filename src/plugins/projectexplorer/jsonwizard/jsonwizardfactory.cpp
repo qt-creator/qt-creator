@@ -43,6 +43,7 @@ const char WIZARD_PATH[] = "templates/wizards";
 
 const char VERSION_KEY[] = "version";
 const char ENABLED_EXPRESSION_KEY[] = "enabled";
+const char RELOAD_WIZARDS_KEY[] = "reloadWizards";
 const char SKIP_FOR_SUBPROJECTS_KEY[] = "skipForSubprojects";
 
 const char KIND_KEY[] = "kind";
@@ -614,6 +615,7 @@ Wizard *JsonWizardFactory::runWizardImpl(const FilePath &path, Id platform,
     wizard->setWindowTitle(displayName());
 
     wizard->setValue(QStringLiteral("WizardDir"), m_wizardDir.toVariant());
+    wizard->setValue(QStringLiteral("ReloadWizards"), m_reloadWizardsExpression);
     QSet<Id> tmp = requiredFeatures();
     tmp.subtract(pluginFeatures());
     wizard->setValue(QStringLiteral("RequiredFeatures"), Id::toStringList(tmp));
@@ -785,6 +787,7 @@ Result<> JsonWizardFactory::initialize(const QVariantMap &data, const FilePath &
     m_wizardDir = baseDir.absoluteFilePath();
 
     m_enabledExpression = data.value(QLatin1String(ENABLED_EXPRESSION_KEY), true);
+    m_reloadWizardsExpression = data.value(QLatin1String(RELOAD_WIZARDS_KEY), false);
 
     QSet<Id> projectTypes = Id::fromStringList(data.value(QLatin1String(SUPPORTED_PROJECTS)).toStringList());
     // FIXME: "kind" was relevant up to and including Qt Creator 3.6:

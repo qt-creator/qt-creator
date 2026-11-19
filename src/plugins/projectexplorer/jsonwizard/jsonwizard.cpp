@@ -15,6 +15,7 @@
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/editormanager/ieditor.h>
 #include <coreplugin/icore.h>
+#include <coreplugin/iwizardfactory.h>
 #include <coreplugin/jsbind.h>
 #include <coreplugin/messagemanager.h>
 
@@ -387,6 +388,19 @@ void JsonWizard::accept()
     emit allDone(m_files);
 
     openFiles(m_files);
+
+    if (boolFromVariant(value("ReloadWizards"), expander())) {
+        // Reloading deletes all factories, so wait until this wizard is gone.
+        connect(
+            Core::ICore::instance(),
+            &Core::ICore::newItemDialogStateChanged,
+            Core::ICore::instance(),
+            [] {
+                if (!Core::ICore::isNewItemDialogRunning())
+                    Core::IWizardFactory::reloadWizardFactories();
+            },
+            Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+    }
 
     auto node = static_cast<ProjectExplorer::Node*>(value(ProjectExplorer::Constants::PREFERRED_PROJECT_NODE).value<void*>());
     if (node && ProjectTree::hasNode(node)) // PREFERRED_PROJECT_NODE is not set for newly created projects

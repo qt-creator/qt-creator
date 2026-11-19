@@ -85,6 +85,7 @@ private:
     QVariant mergeDataValueMaps(const QVariant &valueMap, const QVariant &defaultValueMap);
 
     QVariant m_enabledExpression;
+    QVariant m_reloadWizardsExpression;
     Utils::FilePath m_wizardDir;
     QList<Generator> m_generators;
 

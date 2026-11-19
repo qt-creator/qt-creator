@@ -221,6 +221,14 @@
 
                     The default value is \c true.
 
+                \li \c reloadWizards is evaluated after the wizard has
+                    generated its files to determine whether \QC should reload
+                    all wizards when the wizard closes. Set it to \c true in
+                    wizards that create other wizards, so that they become
+                    available without restarting \QC.
+
+                    The default value is \c false.
+
             \endlist
 
             \li The \c options section has an array of objects with \e key
