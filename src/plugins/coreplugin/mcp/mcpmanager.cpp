@@ -51,6 +51,7 @@ namespace Core {
 
 static const char MCPMANAGER_SETTINGS_PAGE_ID[] = "AI.MCPMANAGER";
 static const char QT_DOCS_MCPSERVER_MANAGER_ID[] = "QTCREATOR.BUILTIN.QTDOCS.MCP.SERVER";
+static const char QT_GERRIT_MCPSERVER_MANAGER_ID[] = "QTCREATOR.BUILTIN.QTGERRIT.MCP.SERVER";
 // --- MCP Registry Download & Cache ---
 
 static const char MCP_REGISTRY_URL[] = "https://qtccache.qt.io/mcp/registry.json";
@@ -1075,11 +1076,27 @@ public:
                 removeQtDocsServer();
         });
 
+        enableGerritMcpServer.setLabelText(Tr::tr("Enable Qt Code Review MCP Server"));
+        enableGerritMcpServer.setToolTip(
+            Tr::tr(
+                "When enabled, the Qt Gerrit code review MCP server from "
+                "https://codereview.qt-project.org/plugins/mcp-tools/mcp will be used."));
+        enableGerritMcpServer.setDefaultValue(false);
+        enableGerritMcpServer.setSettingsKey("EnableQtGerritServer");
+
+        connect(&enableGerritMcpServer, &BoolAspect::changed, this, [this] {
+            if (enableGerritMcpServer())
+                registerQtGerritServer();
+            else
+                removeQtGerritServer();
+        });
+
         setLayouter([this]() {
             using namespace Layouting;
             // clang-format off
             return Column{
                 enableDocsMcpServer,
+                enableGerritMcpServer,
                 &mcpServers,
             };
             // clang-format on
@@ -1088,6 +1105,8 @@ public:
         readSettings();
         if (enableDocsMcpServer())
             QTimer::singleShot(0, this, &McpManagerSettings::registerQtDocsServer);
+        if (enableGerritMcpServer())
+            QTimer::singleShot(0, this, &McpManagerSettings::registerQtGerritServer);
     }
 
     static McpManagerSettings &instance()
@@ -1108,6 +1127,18 @@ public:
         QTC_CHECK(McpManager::registerMcpServer(serverInfo));
     }
 
+    void registerQtGerritServer()
+    {
+        const auto serverInfo = McpManager::ServerInfo{
+            QT_GERRIT_MCPSERVER_MANAGER_ID,
+            "Qt Code Review builtin server",
+            McpManager::ConnectionType::Streamable_Http,
+            QUrl("https://codereview.qt-project.org/plugins/mcp-tools/mcp"),
+            {},
+            {}};
+        QTC_CHECK(McpManager::registerMcpServer(serverInfo));
+    }
+
     void addFromRegistry()
     {
         McpRegistryDialog dlg(ICore::dialogParent());
@@ -1123,9 +1154,11 @@ public:
     }
 
     void removeQtDocsServer() { McpManager::removeMcpServer(QT_DOCS_MCPSERVER_MANAGER_ID); }
+    void removeQtGerritServer() { McpManager::removeMcpServer(QT_GERRIT_MCPSERVER_MANAGER_ID); }
 
     AspectList mcpServers{this};
     BoolAspect enableDocsMcpServer{this};
+    BoolAspect enableGerritMcpServer{this};
 };
 
 class McpManagerSettingsPage final : public IOptionsPage
