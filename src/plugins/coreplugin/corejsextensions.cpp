@@ -15,7 +15,6 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
-#include <QFileInfo>
 #include <QLibraryInfo>
 #include <QVersionNumber>
 
@@ -71,20 +70,22 @@ void registerUtilFunctions(JsBind::Registrar &registrar)
     });
 
     // File name conversions:
-    registrar.set("toNativeSeparators", [](QString in) { return QDir::toNativeSeparators(in); });
-    registrar.set("fromNativeSeparators", [](QString in) { return QDir::fromNativeSeparators(in); });
+    registrar.set("toNativeSeparators", [](FilePath in) { return in.toUserOutput(); });
+    registrar.set("fromNativeSeparators", [](FilePath in) { return in.toUrlishString(); });
 
-    registrar.set("baseName", [](QString in) { return QFileInfo(in).baseName(); });
-    registrar.set("completeBaseName", [](QString in) { return QFileInfo(in).completeBaseName(); });
-    registrar.set("suffix", [](QString in) { return QFileInfo(in).suffix(); });
-    registrar.set("completeSuffix", [](QString in) { return QFileInfo(in).completeSuffix(); });
-    registrar.set("path", [](QString in) { return QFileInfo(in).path(); });
-    registrar.set("absoluteFilePath", [](QString in) { return QFileInfo(in).absoluteFilePath(); });
+    registrar.set("baseName", [](FilePath in) { return in.baseName(); });
+    registrar.set("completeBaseName", [](FilePath in) { return in.completeBaseName(); });
+    registrar.set("suffix", [](FilePath in) { return in.suffix(); });
+    registrar.set("completeSuffix", [](FilePath in) { return in.completeSuffix(); });
+    registrar.set("path", [](FilePath in) {
+        const QString parent = in.parentDir().toUrlishString();
+        return parent.isEmpty() ? QStringLiteral(".") : parent;
+    });
+    registrar.set("absoluteFilePath",
+                  [](FilePath in) { return in.absoluteFilePath().toUrlishString(); });
 
-    registrar.set("relativeFilePath", [](QString path, QString base) {
-        const FilePath basePath = FilePath::fromString(base).cleanPath();
-        const FilePath filePath = FilePath::fromString(path).cleanPath();
-        return filePath.relativePathFromDir(basePath);
+    registrar.set("relativeFilePath", [](FilePath filePath, FilePath base) {
+        return filePath.cleanPath().relativePathFromDir(base.cleanPath());
     });
 
     // fileName(path) returns the file name; fileName(path, extension) builds one.
@@ -92,13 +93,13 @@ void registerUtilFunctions(JsBind::Registrar &registrar)
         const QString path = args.value(0).toString();
         if (args.size() >= 2)
             return FilePath::fromStringWithExtension(path, args.at(1).toString()).toUrlishString();
-        return QFileInfo(path).fileName();
+        return FilePath::fromUserInput(path).fileName();
     });
 
     // File checks:
-    registrar.set("exists", [](QString in) { return FilePath::fromUserInput(in).exists(); });
-    registrar.set("isDirectory", [](QString in) { return FilePath::fromUserInput(in).isDir(); });
-    registrar.set("isFile", [](QString in) { return FilePath::fromUserInput(in).isFile(); });
+    registrar.set("exists", [](FilePath in) { return in.exists(); });
+    registrar.set("isDirectory", [](FilePath in) { return in.isDir(); });
+    registrar.set("isFile", [](FilePath in) { return in.isFile(); });
 
     // MimeDB:
     registrar.set("preferredSuffix", [](QString mimetype) -> QString {
