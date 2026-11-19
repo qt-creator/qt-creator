@@ -76,6 +76,7 @@
 #include <utils/url.h>
 #include <utils/utilsicons.h>
 #include <utils/widgets.h>
+#include <utils/winutils.h>
 
 #include <QApplication>
 #include <QDebug>
@@ -3302,6 +3303,15 @@ void DebuggerEngine::handleExecContinue()
 {
     resetLocation();
     continueInferior();
+
+    if (!settings().raiseInferiorOnContinue())
+        return;
+    const DebuggerStartMode mode = runParameters().startMode();
+    if (mode != StartInternal && mode != StartExternal && mode != AttachToLocalProcess)
+        return;
+    if (!runParameters().inferior().command.executable().isLocal() || inferiorPid() <= 0)
+        return;
+    Utils::raiseWindowOfProcess(inferiorPid());
 }
 
 void DebuggerEngine::handleExecInterrupt()

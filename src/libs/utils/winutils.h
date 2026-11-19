@@ -27,6 +27,9 @@ QTCREATOR_UTILS_EXPORT bool is64BitWindowsBinary(const FilePath &binary);
 // Get the path to the executable for a given PID.
 QTCREATOR_UTILS_EXPORT QString imageName(quint32 processId);
 
+// Brings the topmost visible top-level window of a local process to the foreground.
+QTCREATOR_UTILS_EXPORT bool raiseWindowOfProcess(quint32 processId);
+
 //
 // RAII class to temporarily prevent windows crash messages from popping up using the
 // application-global (!) error mode.

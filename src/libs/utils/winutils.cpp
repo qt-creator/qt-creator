@@ -7,6 +7,9 @@
 #include "qtcassert.h"
 
 #ifdef Q_OS_WIN
+#ifdef QTCREATOR_PCH_H
+#define CALLBACK WINAPI
+#endif
 #include <windows.h>
 #endif
 
@@ -166,6 +169,45 @@ QTCREATOR_UTILS_EXPORT QString imageName(quint32 processId)
     Q_UNUSED(processId)
 #endif
     return result;
+}
+
+#ifdef Q_OS_WIN
+struct WindowSearch
+{
+    DWORD processId = 0;
+    HWND window = nullptr;
+};
+
+static BOOL CALLBACK findWindowOfProcess(HWND hwnd, LPARAM lParam)
+{
+    auto search = reinterpret_cast<WindowSearch *>(lParam);
+    DWORD processId = 0;
+    GetWindowThreadProcessId(hwnd, &processId);
+    if (processId != search->processId || !IsWindowVisible(hwnd)
+        || GetWindow(hwnd, GW_OWNER) != nullptr) {
+        return TRUE;
+    }
+    search->window = hwnd;
+    return FALSE;
+}
+#endif
+
+QTCREATOR_UTILS_EXPORT bool raiseWindowOfProcess(quint32 processId)
+{
+#ifdef Q_OS_WIN
+    // EnumWindows walks the top-level windows in z-order, so the first hit is the topmost one.
+    WindowSearch search;
+    search.processId = processId;
+    EnumWindows(findWindowOfProcess, reinterpret_cast<LPARAM>(&search));
+    if (!search.window)
+        return false;
+    if (IsIconic(search.window))
+        ShowWindowAsync(search.window, SW_RESTORE);
+    return SetForegroundWindow(search.window);
+#else
+    Q_UNUSED(processId)
+    return false;
+#endif
 }
 
 WindowsCrashDialogBlocker::WindowsCrashDialogBlocker()

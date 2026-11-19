@@ -51,6 +51,7 @@ public:
     Utils::BoolAspect closeSourceBuffersOnExit{this};
     Utils::BoolAspect closeMemoryBuffersOnExit{this};
     Utils::BoolAspect raiseOnInterrupt{this};
+    Utils::BoolAspect raiseInferiorOnContinue{this};
     Utils::BoolAspect breakpointsFullPathByDefault{this};
     Utils::BoolAspect resolveBreakpointSymlinks{this};
     Utils::BoolAspect lookUpSourcesOnDebuggerDevice{this};

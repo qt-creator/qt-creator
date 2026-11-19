@@ -69,6 +69,7 @@ DebuggerSettings::DebuggerSettings() :
     closeSourceBuffersOnExit{commonSettings().closeSourceBuffersOnExit},
     closeMemoryBuffersOnExit{commonSettings().closeMemoryBuffersOnExit},
     raiseOnInterrupt{commonSettings().raiseOnInterrupt},
+    raiseInferiorOnContinue{commonSettings().raiseInferiorOnContinue},
     breakpointsFullPathByDefault{commonSettings().breakpointsFullPathByDefault},
     resolveBreakpointSymlinks{commonSettings().resolveBreakpointSymlinks},
     lookUpSourcesOnDebuggerDevice{commonSettings().lookUpSourcesOnDebuggerDevice},

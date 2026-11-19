@@ -963,6 +963,8 @@
             used \QC mode when the debugger exits.
         \li Bring \QC to the foreground when the debugged application is
             interrupted.
+        \li On Windows, bring the debugged application to the foreground
+            when you continue its execution.
     \endlist
 
     \sa {Debug}{How to: Debug}, {Debugging}, {Debuggers}

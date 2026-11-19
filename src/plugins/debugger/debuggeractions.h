@@ -32,6 +32,7 @@ public:
     Utils::BoolAspect &closeSourceBuffersOnExit;
     Utils::BoolAspect &closeMemoryBuffersOnExit;
     Utils::BoolAspect &raiseOnInterrupt;
+    Utils::BoolAspect &raiseInferiorOnContinue;
     Utils::BoolAspect &breakpointsFullPathByDefault;
     Utils::BoolAspect &resolveBreakpointSymlinks;
     Utils::BoolAspect &lookUpSourcesOnDebuggerDevice;

@@ -14,6 +14,7 @@
 #include <coreplugin/dialogs/ioptionspage.h>
 
 #include <utils/environment.h>
+#include <utils/hostosinfo.h>
 #include <utils/layoutbuilder.h>
 
 #include <QGuiApplication>
@@ -175,6 +176,15 @@ CommonSettings::CommonSettings()
     raiseOnInterrupt.setLabelText(Tr::tr("Bring %1 to foreground when application interrupts")
                                       .arg(QGuiApplication::applicationDisplayName()));
 
+    raiseInferiorOnContinue.setSettingsKey(debugModeGroup, "RaiseInferiorOnContinue");
+    raiseInferiorOnContinue.setDefaultValue(false);
+    raiseInferiorOnContinue.setLabelText(
+        Tr::tr("Bring application to foreground when continuing"));
+    raiseInferiorOnContinue.setToolTip(
+        Tr::tr("Activates the window of the debugged application when you continue its "
+               "execution. This works only for applications that run on the local machine."));
+    raiseInferiorOnContinue.setVisible(HostOsInfo::isWindowsHost());
+
     useAnnotationsInMainEditor.setSettingsKey(debugModeGroup, "UseAnnotations");
     useAnnotationsInMainEditor.setLabel(Tr::tr("Use annotations in main editor when debugging"), tip);
     useAnnotationsInMainEditor.setToolTip(
@@ -266,6 +276,7 @@ CommonSettings::CommonSettings()
             Column {
                 registerForPostMortem,
                 raiseOnInterrupt,
+                raiseInferiorOnContinue,
                 warnOnReleaseBuilds,
                 breakpointsFullPathByDefault,
                 resolveBreakpointSymlinks,
