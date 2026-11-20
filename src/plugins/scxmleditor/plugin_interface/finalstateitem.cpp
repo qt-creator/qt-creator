@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "finalstateitem.h"
+#include "graphicsscene.h"
+#include "scxmltag.h"
 
 #include <utils/theme/theme.h>
 
@@ -53,7 +55,47 @@ void FinalStateItem::paint(QPainter *painter, const QStyleOptionGraphicsItem *op
     painter->setBrush(Utils::creatorColor(Utils::Theme::PaletteTextDisabled));
     painter->drawEllipse(boundingRect().center(), m_size * 0.8, m_size * 0.8);
 
+    if (m_initial) {
+        painter->setBrush(colorNormal);
+        const qreal offset = m_size * 0.85;
+        painter->drawEllipse(boundingRect().center() - QPointF(offset, offset),
+                             m_size * 0.15, m_size * 0.15);
+    }
+
     painter->restore();
+}
+
+void FinalStateItem::updateAttributes()
+{
+    ConnectableItem::updateAttributes();
+
+    const QString oldId = m_lastId;
+    m_lastId = tagValue("id", true);
+    ScxmlTag *parentTag = tag() ? tag()->parentTag() : nullptr;
+    if (parentTag && !oldId.isEmpty() && parentTag->attribute("initial") == oldId)
+        parentTag->setAttribute("initial", m_lastId);
+}
+
+void FinalStateItem::checkInitial(bool parent)
+{
+    if (!parent)
+        return;
+
+    if (BaseItem *parentItem = parentBaseItem())
+        parentItem->checkInitial(false);
+    else if (auto graphicsScene = static_cast<GraphicsScene *>(scene()))
+        graphicsScene->checkInitialState();
+}
+
+void FinalStateItem::setInitial(bool initial)
+{
+    m_initial = initial;
+    update();
+}
+
+bool FinalStateItem::isInitial() const
+{
+    return m_initial;
 }
 
 bool FinalStateItem::canStartTransition(ItemType type) const

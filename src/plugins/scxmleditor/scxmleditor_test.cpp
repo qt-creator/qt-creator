@@ -3,7 +3,11 @@
 
 #include "scxmleditor_test.h"
 
+#include "finalstateitem.h"
+#include "scutilsprovider.h"
 #include "scxmldocument.h"
+#include "scxmltag.h"
+#include "stateitem.h"
 
 #include <QBuffer>
 #include <QTest>
@@ -19,6 +23,11 @@ class ScxmlEditorTest final : public QObject
 private slots:
     void testKeepTextContent_data();
     void testKeepTextContent();
+    void testImplicitInitial_data();
+    void testImplicitInitial();
+    void testInitialMarker_data();
+    void testInitialMarker();
+    void testInitialFinalRename();
 };
 
 void ScxmlEditorTest::testKeepTextContent_data()
@@ -55,6 +64,109 @@ void ScxmlEditorTest::testKeepTextContent()
 
     const QByteArray saved = document.content();
     QVERIFY2(saved.contains(text), saved.constData());
+}
+
+void ScxmlEditorTest::testImplicitInitial_data()
+{
+    QTest::addColumn<QByteArray>("children");
+    QTest::addColumn<QString>("initial");
+
+    QTest::newRow("state first") << QByteArray("<state id=\"s\"/><final id=\"f\"/>") << "s";
+    QTest::newRow("parallel first") << QByteArray("<parallel id=\"p\"/><state id=\"s\"/>") << "p";
+    QTest::newRow("final first") << QByteArray("<final id=\"f\"/><state id=\"s\"/>") << "";
+    QTest::newRow("explicit") << QByteArray("<initial><transition target=\"s\"/></initial>"
+                                            "<final id=\"f\"/><state id=\"s\"/>")
+                              << "";
+}
+
+void ScxmlEditorTest::testImplicitInitial()
+{
+    QFETCH(QByteArray, children);
+    QFETCH(QString, initial);
+
+    QByteArray data = "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" version=\"1.0\">"
+                      "<state id=\"outer\">" + children + "</state></scxml>";
+    QBuffer buffer(&data);
+    QVERIFY(buffer.open(QIODevice::ReadOnly));
+
+    ScxmlDocument document;
+    QVERIFY(document.load(&buffer));
+
+    ScxmlTag *outer = document.scxmlRootTag()->child(0);
+    QVERIFY(outer);
+    QCOMPARE(outer->attribute("id"), QString("outer"));
+    QCOMPARE(outer->attribute("initial"), initial);
+}
+
+void ScxmlEditorTest::testInitialMarker_data()
+{
+    QTest::addColumn<QByteArray>("outerAttributes");
+    QTest::addColumn<QByteArray>("children");
+    QTest::addColumn<bool>("finalIsInitial");
+
+    QTest::newRow("final first")
+        << QByteArray() << QByteArray("<final id=\"f\"/><state id=\"s\"/>") << true;
+    QTest::newRow("state first")
+        << QByteArray() << QByteArray("<state id=\"s\"/><final id=\"f\"/>") << false;
+    QTest::newRow("explicit final")
+        << QByteArray(" initial=\"f\"") << QByteArray("<state id=\"s\"/><final id=\"f\"/>")
+        << true;
+}
+
+void ScxmlEditorTest::testInitialMarker()
+{
+    QFETCH(QByteArray, outerAttributes);
+    QFETCH(QByteArray, children);
+    QFETCH(bool, finalIsInitial);
+
+    QByteArray data = "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" version=\"1.0\">"
+                      "<state id=\"outer\"" + outerAttributes + ">" + children
+                      + "</state></scxml>";
+    QBuffer buffer(&data);
+    QVERIFY(buffer.open(QIODevice::ReadOnly));
+
+    ScxmlDocument document;
+    QVERIFY(document.load(&buffer));
+
+    ScxmlTag *outer = document.scxmlRootTag()->child(0);
+    QVERIFY(outer);
+    FinalStateItem finalItem;
+    StateItem stateItem;
+    finalItem.setTag(outer->child("final"));
+    stateItem.setTag(outer->child("state"));
+    QVERIFY(finalItem.tag());
+    QVERIFY(stateItem.tag());
+
+    SCUtilsProvider provider;
+    provider.checkInitialState({&finalItem, &stateItem}, outer);
+
+    QCOMPARE(finalItem.isInitial(), finalIsInitial);
+    QCOMPARE(stateItem.isInitial(), !finalIsInitial);
+}
+
+void ScxmlEditorTest::testInitialFinalRename()
+{
+    QByteArray data = "<scxml xmlns=\"http://www.w3.org/2005/07/scxml\" version=\"1.0\">"
+                      "<state id=\"outer\" initial=\"f\"><state id=\"s\"/><final id=\"f\"/>"
+                      "</state></scxml>";
+    QBuffer buffer(&data);
+    QVERIFY(buffer.open(QIODevice::ReadOnly));
+
+    ScxmlDocument document;
+    QVERIFY(document.load(&buffer));
+
+    ScxmlTag *outer = document.scxmlRootTag()->child(0);
+    QVERIFY(outer);
+    ScxmlTag *finalTag = outer->child("final");
+    QVERIFY(finalTag);
+    FinalStateItem finalItem;
+    finalItem.setTag(finalTag);
+    finalItem.updateAttributes();
+
+    finalTag->setAttribute("id", "g");
+    finalItem.updateAttributes();
+
+    QCOMPARE(outer->attribute("initial"), QString("g"));
 }
 
 QObject *createScxmlEditorTest()

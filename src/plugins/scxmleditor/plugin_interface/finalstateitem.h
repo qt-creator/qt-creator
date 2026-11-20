@@ -26,6 +26,12 @@ public:
 
     void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override;
 
+    void updateAttributes() override;
+    void checkInitial(bool parent = false) override;
+
+    void setInitial(bool initial);
+    bool isInitial() const;
+
 protected:
     void updatePolygon() override;
     bool canStartTransition(ItemType type) const override;
@@ -33,6 +39,8 @@ protected:
 private:
     qreal m_size = 1.0;
     QPen m_pen;
+    bool m_initial = false;
+    QString m_lastId;
 };
 
 } // namespace PluginInterface

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "scutilsprovider.h"
+#include "finalstateitem.h"
 #include "mytypes.h"
 #include "scxmltag.h"
 #include "stateitem.h"
@@ -33,7 +34,8 @@ void SCUtilsProvider::checkInitialState(const QList<QGraphicsItem*> &items, Scxm
                 // Find state with id
                 for (int i = 0; i < parentTag->childCount(); ++i) {
                     ScxmlTag *child = parentTag->child(i);
-                    if ((child->tagType() == State || child->tagType() == Parallel)
+                    if ((child->tagType() == State || child->tagType() == Parallel
+                         || child->tagType() == Final)
                         && child->attribute("id", true) == id) {
                         initialStateTag = child;
                         break;
@@ -54,7 +56,8 @@ void SCUtilsProvider::checkInitialState(const QList<QGraphicsItem*> &items, Scxm
                 // Search first state
                 for (int i = 0; i < parentTag->childCount(); ++i) {
                     ScxmlTag *child = parentTag->child(i);
-                    if (child->tagType() == State || child->tagType() == Parallel) {
+                    if (child->tagType() == State || child->tagType() == Parallel
+                        || child->tagType() == Final) {
                         initialStateTag = child;
                         break;
                     }
@@ -66,8 +69,10 @@ void SCUtilsProvider::checkInitialState(const QList<QGraphicsItem*> &items, Scxm
     for (QGraphicsItem *item : items) {
         if (item->type() >= StateType) {
             auto stateItem = static_cast<StateItem*>(item);
-            if (stateItem)
-                stateItem->setInitial(stateItem->tag() == initialStateTag);
+            stateItem->setInitial(stateItem->tag() == initialStateTag);
+        } else if (item->type() == FinalStateType) {
+            auto finalItem = static_cast<FinalStateItem*>(item);
+            finalItem->setInitial(finalItem->tag() == initialStateTag);
         }
     }
 }

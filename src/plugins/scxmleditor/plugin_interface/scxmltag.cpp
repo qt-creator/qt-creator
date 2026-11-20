@@ -643,9 +643,11 @@ void ScxmlTag::readXml(QXmlStreamReader &xml, bool checkCopyId)
                 appendChild(childTag);
                 childTag->readXml(xml, checkCopyId);
                 if (!hasInitial && m_tagType == State
-                    && (childTag->tagType() == State || childTag->tagType() == Parallel)) {
+                    && (childTag->tagType() == State || childTag->tagType() == Parallel
+                        || childTag->tagType() == Final)) {
                     hasInitial = true;
-                    setAttribute("initial", childTag->attribute("id"));
+                    if (childTag->tagType() != Final)
+                        setAttribute("initial", childTag->attribute("id"));
                 }
 
             }
