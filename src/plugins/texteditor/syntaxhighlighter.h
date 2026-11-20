@@ -67,7 +67,7 @@ public:
     bool spellCheckStrings() const;
     // A word that the text cursor is on is being written and is not marked as
     // misspelled. Pass -1 for no such word.
-    void setSpellCheckCursorPosition(int position);
+    void setSpellCheckSuppressionCursorPosition(int position);
     // The blocks that viewer shows, as the ranges of block numbers they span. Asking
     // the dictionary about a block costs a call into the spell checking service of the
     // platform, too much to spend on a block nobody is looking at, so only the prose of

@@ -124,7 +124,8 @@ GitSubmitEditorWidget::GitSubmitEditorWidget() :
     connect(&TextEditor::spellCheckSettings(), &AspectContainer::changed,
             this, applySpellCheckLanguage);
     connect(descriptionEdit(), &QTextEdit::cursorPositionChanged, this, [this] {
-        m_highlighter->setSpellCheckCursorPosition(descriptionEdit()->textCursor().position());
+        m_highlighter->setSpellCheckSuppressionCursorPosition(
+            descriptionEdit()->textCursor().position());
     });
 
     m_emailValidator = new QRegularExpressionValidator(QRegularExpression("[^@ ]+@[^@ ]+\\.[a-zA-Z]+"), this);

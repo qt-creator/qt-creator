@@ -96,10 +96,10 @@ private slots:
         REQUIRE_SPELL_CHECKING();
         const QString text = "This sentence has a mispelled word";
         setUpDocument(text);
-        m_highlighter->setSpellCheckCursorPosition(text.indexOf("mispelled") + 3);
+        m_highlighter->setSpellCheckSuppressionCursorPosition(text.indexOf("mispelled") + 3);
         QCOMPARE(underlinedTexts(), QStringList());
 
-        m_highlighter->setSpellCheckCursorPosition(-1);
+        m_highlighter->setSpellCheckSuppressionCursorPosition(-1);
         QCOMPARE(underlinedTexts(), QStringList{"mispelled"});
     }
 
@@ -384,6 +384,126 @@ private slots:
         QMenu spelledRight;
         addSpellingActions(&spelledRight, highlighter, cursorAt(text.indexOf("comment") + 3));
         QCOMPARE(spelledRight.actions(), QList<QAction *>());
+    }
+
+    // A right click moves the text cursor onto the word before the menu opens, and the
+    // menu is to offer the corrections for it all the same.
+    void testRightClickedWordKeepsItsMark()
+    {
+        REQUIRE_SPELL_CHECKING();
+        const QString text = "# A mispelled comment\n";
+        SyntaxHighlighter *highlighter = setUpEditor(Utils::Constants::CMAKE_MIMETYPE, text);
+        QVERIFY(highlighter);
+        highlighter->setSpellCheckLanguage(m_language);
+        QTRY_COMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        TextEditorWidget *widget = m_editor->editorWidget();
+        const int position = int(text.indexOf("mispelled")) + 3;
+        const QPoint point = widget->cursorRect(cursorAt(position)).center();
+        QTest::mousePress(widget->viewport(), Qt::RightButton, {}, point);
+        QTest::mouseRelease(widget->viewport(), Qt::RightButton, {}, point);
+        QCOMPARE(widget->textCursor().position(), position);
+        QCOMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        QMenu menu;
+        addSpellingActions(&menu, highlighter, widget->textCursor());
+        QVERIFY(Utils::contains(menu.actions(), [](const QAction *action) {
+            return action->text() == Tr::tr("Add \"%1\" to Dictionary").arg("mispelled");
+        }));
+    }
+
+    // A word the cursor rests in keeps its mark through an edit somewhere else, one that
+    // moves the cursor along or one that leaves it where it is.
+    void testEditElsewhereKeepsMarkAtCursor()
+    {
+        REQUIRE_SPELL_CHECKING();
+        const QString text = "# A mispelled comment\n";
+        SyntaxHighlighter *highlighter = setUpEditor(Utils::Constants::CMAKE_MIMETYPE, text);
+        QVERIFY(highlighter);
+        highlighter->setSpellCheckLanguage(m_language);
+        QTRY_COMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        TextEditorWidget *widget = m_editor->editorWidget();
+        QTextCursor cursor = widget->textCursor();
+        cursor.setPosition(int(text.indexOf("mispelled")) + 3);
+        widget->setTextCursor(cursor);
+        QCOMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        QTextCursor elsewhere(m_checkedDocument);
+        elsewhere.movePosition(QTextCursor::End);
+        elsewhere.insertText("# More\n");
+        QCOMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        elsewhere.setPosition(0);
+        elsewhere.insertText("# More\n");
+        QCOMPARE(widget->textCursor().block().text(), QString("# A mispelled comment"));
+        QCOMPARE(underlinedTexts(), QStringList{"mispelled"});
+    }
+
+    void testWordBeingTypedIsNotMarked()
+    {
+        REQUIRE_SPELL_CHECKING();
+        const QString text = "# A mispelled comment\n";
+        SyntaxHighlighter *highlighter = setUpEditor(Utils::Constants::CMAKE_MIMETYPE, text);
+        QVERIFY(highlighter);
+        highlighter->setSpellCheckLanguage(m_language);
+        QTRY_COMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        TextEditorWidget *widget = m_editor->editorWidget();
+        QTextCursor cursor = widget->textCursor();
+        cursor.setPosition(int(text.indexOf("mispelled")) + 3);
+        widget->setTextCursor(cursor);
+        QTest::keyClick(widget, Qt::Key_X);
+        QCOMPARE(m_checkedDocument->firstBlock().text(), QString("# A misxpelled comment"));
+        QCOMPARE(underlinedTexts(), QStringList());
+
+        cursor.movePosition(QTextCursor::EndOfBlock);
+        widget->setTextCursor(cursor);
+        QCOMPARE(underlinedTexts(), QStringList{"misxpelled"});
+    }
+
+    void testWordBeingTypedStaysUnmarkedThroughEditBeforeIt()
+    {
+        REQUIRE_SPELL_CHECKING();
+        const QString text = "# A mispelled comment\n";
+        SyntaxHighlighter *highlighter = setUpEditor(Utils::Constants::CMAKE_MIMETYPE, text);
+        QVERIFY(highlighter);
+        highlighter->setSpellCheckLanguage(m_language);
+        QTRY_COMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        TextEditorWidget *widget = m_editor->editorWidget();
+        QTextCursor cursor = widget->textCursor();
+        cursor.setPosition(int(text.indexOf("mispelled")) + 3);
+        widget->setTextCursor(cursor);
+        QTest::keyClick(widget, Qt::Key_X);
+        QCOMPARE(underlinedTexts(), QStringList());
+
+        QTextCursor elsewhere(m_checkedDocument);
+        elsewhere.insertText("# More\n");
+        QCOMPARE(widget->textCursor().block().text(), QString("# A misxpelled comment"));
+        QCOMPARE(underlinedTexts(), QStringList());
+    }
+
+    void testWordBeingDeletedIsNotMarked()
+    {
+        REQUIRE_SPELL_CHECKING();
+        const QString text = "# A mispelled comment\n";
+        SyntaxHighlighter *highlighter = setUpEditor(Utils::Constants::CMAKE_MIMETYPE, text);
+        QVERIFY(highlighter);
+        highlighter->setSpellCheckLanguage(m_language);
+        QTRY_COMPARE(underlinedTexts(), QStringList{"mispelled"});
+
+        TextEditorWidget *widget = m_editor->editorWidget();
+        QTextCursor cursor = widget->textCursor();
+        cursor.setPosition(int(text.indexOf("mispelled")) + 2);
+        widget->setTextCursor(cursor);
+        QTest::keyClick(widget, Qt::Key_Delete);
+        QCOMPARE(m_checkedDocument->firstBlock().text(), QString("# A mipelled comment"));
+        QCOMPARE(underlinedTexts(), QStringList());
+
+        cursor.movePosition(QTextCursor::EndOfBlock);
+        widget->setTextCursor(cursor);
+        QCOMPARE(underlinedTexts(), QStringList{"mipelled"});
     }
 
     // A color scheme may underline another category the way it underlines a spelling

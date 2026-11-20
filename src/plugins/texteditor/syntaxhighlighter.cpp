@@ -13,6 +13,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
+#include <QTextCursor>
 #include <QTextDocument>
 #include <QThread>
 
@@ -64,6 +65,10 @@ public:
     void rehighlightBlocks(const QTextBlock &first, const QTextBlock &last);
     std::pair<QTextBlock, QTextBlock> nextUncheckedVisibleRun() const;
     void rehighlightUncheckedVisibleBlocks();
+    int spellCheckSuppressionCursorPosition() const
+    {
+        return spellCheckSuppressionCursor.isNull() ? -1 : spellCheckSuppressionCursor.position();
+    }
 
     FontSettingsData fontSettings;
     QList<QTextCharFormat> formatChanges;
@@ -82,7 +87,8 @@ public:
     QHash<QObject *, QList<std::pair<int, int>>> visibleBlocks;
     bool rehighlightUncheckedPending = false;
     bool currentBlockIsVisible = true;
-    int spellCheckCursorPosition = -1;
+    // A cursor rather than a position, which an edit before it moves along.
+    QTextCursor spellCheckSuppressionCursor;
     // The block that holds a mark back for the word the text cursor is on. A block
     // rather than its number, which shifts when a line above it goes in or out.
     QTextBlock spellCheckHeldBackBlock;
@@ -428,6 +434,7 @@ void SyntaxHighlighter::setDocument(QTextDocument *doc)
     }
     QTextDocument *oldDoc = d->doc;
     d->doc = doc;
+    d->spellCheckSuppressionCursor = QTextCursor();
     d->spellCheckHeldBackBlock = QTextBlock();
     documentChanged(oldDoc, d->doc);
     if (d->doc) {
@@ -675,6 +682,7 @@ void SyntaxHighlighter::spellCheck(const QString &text)
         return;
 
     const int blockPosition = d->currentBlock.position();
+    const int cursorPosition = d->spellCheckSuppressionCursorPosition();
     const QList<Utils::SpellChecker::Range> ranges
         = Utils::SpellChecker::instance()->misspelledRanges(text,
                                                             d->proseRanges,
@@ -682,9 +690,9 @@ void SyntaxHighlighter::spellCheck(const QString &text)
 
     for (const Utils::SpellChecker::Range &range : ranges) {
         const int wordEnd = range.start + range.length;
-        if (d->spellCheckCursorPosition >= blockPosition + range.start
-            && d->spellCheckCursorPosition <= blockPosition + wordEnd) {
-            // setSpellCheckCursorPosition() reads this back to tell whether moving the
+        if (cursorPosition >= blockPosition + range.start
+            && cursorPosition <= blockPosition + wordEnd) {
+            // setSpellCheckSuppressionCursorPosition() reads this back to tell whether moving the
             // cursor off this block brings a mark out.
             d->spellCheckHeldBackBlock = d->currentBlock;
             continue;
@@ -1111,14 +1119,19 @@ void SyntaxHighlighter::removeViewer(QObject *viewer)
     d->visibleBlocks.remove(viewer);
 }
 
-void SyntaxHighlighter::setSpellCheckCursorPosition(int position)
+void SyntaxHighlighter::setSpellCheckSuppressionCursorPosition(int position)
 {
-    if (d->spellCheckCursorPosition == position)
+    const int previousPosition = d->spellCheckSuppressionCursorPosition();
+    if (previousPosition == position || !d->doc)
         return;
 
-    const int previousPosition = d->spellCheckCursorPosition;
-    d->spellCheckCursorPosition = position;
-    if (d->spellCheckLanguage.isEmpty() || !d->doc)
+    if (position < 0) {
+        d->spellCheckSuppressionCursor = QTextCursor();
+    } else {
+        d->spellCheckSuppressionCursor = QTextCursor(d->doc);
+        d->spellCheckSuppressionCursor.setPosition(position);
+    }
+    if (d->spellCheckLanguage.isEmpty())
         return;
 
     // Rehighlighting a block runs the dictionary over it again, a call into the spell

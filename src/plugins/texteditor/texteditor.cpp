@@ -1073,6 +1073,7 @@ public:
 
     uint m_optionalActionMask = OptionalActions::None;
     bool m_contentsChanged = false;
+    bool m_contentsChangedAtCursor = false;
     bool m_lastCursorChangeWasInteresting = false;
     std::shared_ptr<void> m_suggestionBlocker;
 
@@ -3182,6 +3183,16 @@ void TextEditorWidgetPrivate::editorContentsChange(int position, int charsRemove
         m_bracketsAnimator->finish();
 
     m_contentsChanged = true;
+    // The word being written is not marked as misspelled while it is half-written. An edit
+    // that does not reach the cursor, made elsewhere or in another split, writes no word
+    // at it.
+    const int cursorPosition = q->textCursor().position();
+    m_contentsChangedAtCursor = cursorPosition >= position
+                                && cursorPosition <= position + charsAdded;
+    if (m_contentsChangedAtCursor) {
+        if (SyntaxHighlighter *highlighter = q->textDocument()->syntaxHighlighter())
+            highlighter->setSpellCheckSuppressionCursorPosition(cursorPosition);
+    }
     QTextDocument *doc = q->document();
     auto documentLayout = static_cast<TextDocumentLayout*>(doc->documentLayout());
     const QTextBlock posBlock = doc->findBlock(position);
@@ -9389,9 +9400,14 @@ void TextEditorWidget::slotCursorPositionChanged()
     d->updateHighlights();
     d->updateSuggestion();
 
-    // The word being written is not marked as misspelled while it is half-written.
-    if (SyntaxHighlighter *highlighter = textDocument()->syntaxHighlighter())
-        highlighter->setSpellCheckCursorPosition(textCursor().position());
+    // A cursor that only moves into a word, as a right click on it does, writes nothing.
+    // Neither does one that an edit elsewhere moves along.
+    if (SyntaxHighlighter *highlighter = textDocument()->syntaxHighlighter()) {
+        if (!d->m_contentsChanged)
+            highlighter->setSpellCheckSuppressionCursorPosition(-1);
+        else if (d->m_contentsChangedAtCursor)
+            highlighter->setSpellCheckSuppressionCursorPosition(textCursor().position());
+    }
 }
 
 void TextEditorWidgetPrivate::updateHighlights()
