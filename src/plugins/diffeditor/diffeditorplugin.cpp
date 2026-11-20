@@ -29,11 +29,12 @@
 #include <extensionsystem/iplugin.h>
 
 #include <texteditor/displaysettings.h>
-#include <texteditor/textdocumentlayout.h>
+#include <texteditor/fontsettings.h>
 #include <texteditor/syntaxhighlighter.h>
 #include <texteditor/textdocument.h>
-#include <texteditor/texteditor.h>
+#include <texteditor/textdocumentlayout.h>
 #include <texteditor/texteditorconstants.h>
+#include <texteditor/texteditor.h>
 #include <texteditor/textmark.h>
 
 #include <utils/algorithm.h>
@@ -679,6 +680,8 @@ private slots:
     void testHighlightChangedCharacters();
     void testHighlightChangedCharactersKeepsPosition();
     void testDuplicateKeepsHighlightChangedCharacters();
+    void testMarkTrailingWhitespace();
+    void testDuplicateKeepsMarkTrailingWhitespace();
     void testOpenPatch_data();
     void testOpenPatch();
     void testFilterPatch_data();
@@ -1249,10 +1252,11 @@ void DiffEditor::Internal::DiffEditorPlugin::testOptionsMenu()
     QMenu *menu = button->menu();
     QVERIFY(menu);
     const QList<QAction *> actions = menu->actions();
-    QCOMPARE(actions.size(), 3);
+    QCOMPARE(actions.size(), 4);
     QCOMPARE(actions.at(0)->text(), QString("Ignore Whitespace"));
     QCOMPARE(actions.at(1)->text(), QString("Show Change Signs"));
     QCOMPARE(actions.at(2)->text(), QString("Highlight Changed Characters"));
+    QCOMPARE(actions.at(3)->text(), QString("Mark Trailing Whitespace"));
     QVERIFY(Utils::allOf(actions, [](QAction *action) { return action->isCheckable(); }));
     QVERIFY(Utils::allOf(actions, [menu](QAction *action) {
         return action->parent() == menu;
@@ -1266,9 +1270,11 @@ void DiffEditor::Internal::DiffEditorPlugin::testHighlightChangedCharacters()
     for (DiffSide side : {LeftSide, RightSide}) {
         const DiffSelection charSelection{&controller.m_charFormat[side], 0, 3};
         const DiffSelection lineSelection{&controller.m_lineFormat[side]};
-        widget.setFormatReplacements(controller.charFormatReplacements(true));
+        controller.m_highlightChangedCharacters = true;
+        widget.setFormatReplacements(controller.formatReplacements());
         QCOMPARE(widget.displayedFormat(charSelection), &controller.m_charFormat[side]);
-        widget.setFormatReplacements(controller.charFormatReplacements(false));
+        controller.m_highlightChangedCharacters = false;
+        widget.setFormatReplacements(controller.formatReplacements());
         QCOMPARE(widget.displayedFormat(charSelection), &controller.m_lineFormat[side]);
         QCOMPARE(widget.displayedFormat(lineSelection), &controller.m_lineFormat[side]);
     }
@@ -1315,6 +1321,86 @@ void DiffEditor::Internal::DiffEditorPlugin::testHighlightChangedCharactersKeeps
     }
 }
 
+void DiffEditor::Internal::DiffEditorPlugin::testMarkTrailingWhitespace()
+{
+    RowData context{TextLineData("same  "), TextLineData("same  ")};
+    context.equal = true;
+    RowData modified{TextLineData("old"), TextLineData("new \t")};
+    RowData removed{TextLineData("gone "), TextLineData(TextLineData::Separator)};
+    RowData added{TextLineData(TextLineData::Separator), TextLineData("added ")};
+    RowData clean{TextLineData(TextLineData::Separator), TextLineData("clean")};
+    RowData crlf{TextLineData(TextLineData::Separator), TextLineData("crlf \r")};
+    RowData plainCrlf{TextLineData(TextLineData::Separator), TextLineData("plain\r")};
+    ChunkData chunk;
+    chunk.rows = {context, modified, removed, added, clean, crlf, plainCrlf};
+
+    using Ranges = QList<std::pair<int, int>>;
+    const auto rangesIn = [](const DiffSelections &selections, const QTextCharFormat *format) {
+        Ranges ranges;
+        for (const QList<DiffSelection> &line : selections) {
+            for (const DiffSelection &selection : line) {
+                if (selection.format == format)
+                    ranges.append({selection.start, selection.end});
+            }
+        }
+        return ranges;
+    };
+
+    // Unified: " same  ", "-old", "-gone ", "+new \t", "+added ", "+clean".
+    DiffEditorWidgetController controller(nullptr);
+    const DiffEditorInput input(&controller);
+    UnifiedDiffData data;
+    DiffSelections selections;
+    int blockNumber = 0;
+    data.setChunk(input, chunk, false, &blockNumber, &selections);
+    QCOMPARE(rangesIn(selections, &controller.m_trailingWhitespaceFormat),
+             Ranges({{4, 6}, {6, 7}, {5, 7}}));
+
+    SelectableTextEditorWidget editor("DiffEditor.Test");
+    const DiffSelection trailing{&controller.m_trailingWhitespaceFormat, 4, 6};
+    editor.setFormatReplacements(controller.formatReplacements());
+    QCOMPARE(editor.displayedFormat(trailing), &controller.m_trailingWhitespaceFormat);
+    controller.m_markTrailingWhitespace = false;
+    editor.setFormatReplacements(controller.formatReplacements());
+    QCOMPARE(editor.displayedFormat(trailing), nullptr);
+
+    FileData file;
+    file.fileInfo[LeftSide].fileName = "left.txt";
+    file.fileInfo[RightSide].fileName = "right.txt";
+    file.chunks = {chunk};
+    SideBySideDiffEditorWidget widget;
+    const auto sideBySideRanges = [&widget] {
+        const QTextCharFormat format = TextEditor::globalFontSettings().data().toTextCharFormat(
+            TextEditor::C_DIFF_SOURCE_CHAR);
+        Ranges ranges;
+        for (const QList<DiffSelection> &line : widget.selections(RightSide)) {
+            for (const DiffSelection &selection : line) {
+                if (selection.format && *selection.format == format)
+                    ranges.append({selection.start, selection.end});
+            }
+        }
+        return ranges;
+    };
+    // Right side: "same  ", "new \t", "", "added ", "clean", "crlf \r", "plain\r".
+    widget.setDiff({file});
+    QTRY_COMPARE(widget.diffData(RightSide).m_fileInfo.size(), 1);
+    QCOMPARE(sideBySideRanges(), Ranges({{3, 5}, {5, 6}, {4, 6}}));
+
+    // The marker must not cut the line background out of its row.
+    const QTextCharFormat lineFormat = TextEditor::globalFontSettings().data().toTextCharFormat(
+        TextEditor::C_DIFF_DEST_LINE);
+    int fullLines = 0;
+    for (const QList<DiffSelection> &line : widget.selections(RightSide)) {
+        for (const DiffSelection &selection : line) {
+            if (selection.format && *selection.format == lineFormat && selection.start == -1
+                && selection.end == -1) {
+                ++fullLines;
+            }
+        }
+    }
+    QCOMPARE(fullLines, 5);
+}
+
 void DiffEditor::Internal::DiffEditorPlugin::testDuplicateKeepsHighlightChangedCharacters()
 {
     IEditor *editor = EditorManager::openEditorWithContents(
@@ -1329,6 +1415,28 @@ void DiffEditor::Internal::DiffEditorPlugin::testDuplicateKeepsHighlightChangedC
     const QScopeGuard restore([action, previous] { action->setChecked(previous); });
     action->setChecked(false);
     ICore::settings()->setValue("DiffEditor/HighlightChangedCharacters", true);
+    IEditor *copy = editor->duplicate();
+    QVERIFY(copy);
+    const QScopeGuard closeCopy([copy] { EditorManager::closeEditors({copy}, false); });
+    QAction *copyAction = copy->toolBar()->findChild<QAction *>(name);
+    QVERIFY(copyAction);
+    QVERIFY(!copyAction->isChecked());
+}
+
+void DiffEditor::Internal::DiffEditorPlugin::testDuplicateKeepsMarkTrailingWhitespace()
+{
+    IEditor *editor = EditorManager::openEditorWithContents(
+        Constants::DIFF_EDITOR_ID, nullptr, QByteArray("--- a/a.txt\n+++ b/a.txt\n"
+                                                     "@@ -1 +1 @@\n-old\n+new \n"));
+    QVERIFY(editor);
+    const QScopeGuard close([editor] { EditorManager::closeEditors({editor}, false); });
+    const char name[] = "DiffEditorTrailingWhitespaceAction";
+    QAction *action = editor->toolBar()->findChild<QAction *>(name);
+    QVERIFY(action);
+    const bool previous = action->isChecked();
+    const QScopeGuard restore([action, previous] { action->setChecked(previous); });
+    action->setChecked(false);
+    ICore::settings()->setValue("DiffEditor/MarkTrailingWhitespace", true);
     IEditor *copy = editor->duplicate();
     QVERIFY(copy);
     const QScopeGuard closeCopy([copy] { EditorManager::closeEditors({copy}, false); });

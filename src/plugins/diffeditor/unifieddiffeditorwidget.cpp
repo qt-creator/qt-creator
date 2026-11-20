@@ -350,6 +350,16 @@ QString UnifiedDiffData::setChunk(const DiffEditorInput &input, const ChunkData 
                             {input.m_charFormat[side], startPos, endPos});
             }
 
+            if (side == RightSide) {
+                // Positions are shifted by the leading '+'.
+                const int start = DiffUtils::trailingWhitespaceStart(lineData.text);
+                if (start < lineData.text.size()) {
+                    (*selections)[*blockNumber + blockCount + 1].append(
+                        {input.m_trailingWhitespaceFormat, start + 1,
+                         int(lineData.text.size()) + 1});
+                }
+            }
+
             if (!line.isEmpty()) {
                 m_diffSigns.insert(*blockNumber + blockCount + 1,
                                    DiffUtils::changeSign(rowData, side));
@@ -477,7 +487,8 @@ static UnifiedDiffOutput diffOutput(QPromise<UnifiedShowResult> &promise, int pr
     }
 
     output.diffText.replace('\r', ' ');
-    output.selections = SelectableTextEditorWidget::polishedSelections(output.selections);
+    output.selections = SelectableTextEditorWidget::polishedSelections(
+        output.selections, input.m_trailingWhitespaceFormat);
     return output;
 }
 

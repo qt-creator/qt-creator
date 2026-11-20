@@ -110,18 +110,25 @@ static QList<DiffSelection> subtractSelection(
     return diffList;
 }
 
-DiffSelections SelectableTextEditorWidget::polishedSelections(const DiffSelections &selections)
+DiffSelections SelectableTextEditorWidget::polishedSelections(
+    const DiffSelections &selections, const QTextCharFormat *overlayFormat)
 {
     DiffSelections polishedSelections;
     for (auto it = selections.cbegin(), end = selections.cend(); it != end; ++it) {
         const QList<DiffSelection> diffSelections = it.value();
         QList<DiffSelection> workingList;
+        QList<DiffSelection> overlays;
         for (const DiffSelection &diffSelection : diffSelections) {
             if (diffSelection.start == -1 && diffSelection.end == 0)
                 continue;
 
             if (diffSelection.start == diffSelection.end && diffSelection.start >= 0)
                 continue;
+
+            if (overlayFormat && diffSelection.format == overlayFormat) {
+                overlays.append(diffSelection);
+                continue;
+            }
 
             int j = 0;
             while (j < workingList.size()) {
@@ -133,7 +140,7 @@ DiffSelections SelectableTextEditorWidget::polishedSelections(const DiffSelectio
             }
             workingList.append(diffSelection);
         }
-        polishedSelections.insert(it.key(), workingList);
+        polishedSelections.insert(it.key(), workingList + overlays);
     }
     return polishedSelections;
 }

@@ -84,7 +84,13 @@ public:
     void setDiff(const QList<FileData> &diffFileList);
     void setHighlightChangedCharacters(bool on)
     {
-        setFormatReplacements(m_controller.charFormatReplacements(on));
+        m_controller.m_highlightChangedCharacters = on;
+        setFormatReplacements(m_controller.formatReplacements());
+    }
+    void setMarkTrailingWhitespace(bool on)
+    {
+        m_controller.m_markTrailingWhitespace = on;
+        setFormatReplacements(m_controller.formatReplacements());
     }
     void setCurrentDiffFileIndex(int diffFileIndex);
 

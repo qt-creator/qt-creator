@@ -64,6 +64,19 @@ bool DiffUtils::isWhitespace(QChar c)
     return c == ' ' || c == '\t';
 }
 
+// The position where the whitespace at the end of the text begins, or its
+// size when there is none. A final carriage return belongs to the line ending.
+int DiffUtils::trailingWhitespaceStart(const QString &text)
+{
+    int end = text.size();
+    if (end > 0 && text.at(end - 1) == '\r')
+        --end;
+    int pos = end;
+    while (pos > 0 && isWhitespace(text.at(pos - 1)))
+        --pos;
+    return pos == end ? int(text.size()) : pos;
+}
+
 static bool equalIgnoringHorizontalWhitespace(const QString &left, const QString &right)
 {
     int leftPos = 0;

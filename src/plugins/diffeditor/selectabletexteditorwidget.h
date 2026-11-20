@@ -28,12 +28,14 @@ public:
     SelectableTextEditorWidget(Utils::Id id, QWidget *parent = nullptr);
     ~SelectableTextEditorWidget() override;
     void setSelections(const DiffSelections &selections);
+    DiffSelections selections() const { return m_diffSelections; }
     void setFormatReplacements(const FormatReplacements &replacements);
     const QTextCharFormat *displayedFormat(const DiffSelection &selection) const;
 
     void setDisplaySettings(const TextEditor::DisplaySettingsData &displaySettings) override;
 
-    static DiffSelections polishedSelections(const DiffSelections &selections);
+    static DiffSelections polishedSelections(
+        const DiffSelections &selections, const QTextCharFormat *overlayFormat = nullptr);
     static void setFoldingIndent(const QTextBlock &block, int indent);
 
 private slots:

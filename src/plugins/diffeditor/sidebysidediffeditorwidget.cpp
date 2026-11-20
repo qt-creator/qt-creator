@@ -296,6 +296,15 @@ static SideBySideDiffOutput diffOutput(QPromise<SideBySideShowResults> &promise,
             output.side[side].selections[blockNumber].append(
                         {input.m_charFormat[side], it.key(), it.value()});
         }
+        if (side == RightSide && !rowData.equal
+            && rowData.line[side].textLineType == TextLineData::TextLine) {
+            const QString &text = rowData.line[side].text;
+            const int start = DiffUtils::trailingWhitespaceStart(text);
+            if (start < text.size()) {
+                output.side[side].selections[blockNumber].append(
+                    {input.m_trailingWhitespaceFormat, start, int(text.size())});
+            }
+        }
         diffText[side] += separator;
     };
 
@@ -376,9 +385,9 @@ static SideBySideDiffOutput diffOutput(QPromise<SideBySideShowResults> &promise,
             return {};
     }
     output.side[LeftSide].selections = SelectableTextEditorWidget::polishedSelections(
-                output.side[LeftSide].selections);
+                output.side[LeftSide].selections, input.m_trailingWhitespaceFormat);
     output.side[RightSide].selections = SelectableTextEditorWidget::polishedSelections(
-                output.side[RightSide].selections);
+                output.side[RightSide].selections, input.m_trailingWhitespaceFormat);
     return output;
 }
 
@@ -833,6 +842,11 @@ SideDiffData SideBySideDiffEditorWidget::diffData(DiffSide side) const
     return m_editor[side]->diffData();
 }
 
+DiffSelections SideBySideDiffEditorWidget::selections(DiffSide side) const
+{
+    return m_editor[side]->selections();
+}
+
 void SideBySideDiffEditorWidget::setDiff(const QList<FileData> &diffFileList)
 {
     const GuardLocker locker(m_controller.m_ignoreChanges);
@@ -876,7 +890,19 @@ void SideBySideDiffEditorWidget::setHorizontalSync(bool sync)
 
 void SideBySideDiffEditorWidget::setHighlightChangedCharacters(bool on)
 {
-    const FormatReplacements replacements = m_controller.charFormatReplacements(on);
+    m_controller.m_highlightChangedCharacters = on;
+    updateFormatReplacements();
+}
+
+void SideBySideDiffEditorWidget::setMarkTrailingWhitespace(bool on)
+{
+    m_controller.m_markTrailingWhitespace = on;
+    updateFormatReplacements();
+}
+
+void SideBySideDiffEditorWidget::updateFormatReplacements()
+{
+    const FormatReplacements replacements = m_controller.formatReplacements();
     for (SideDiffEditorWidget *editor : m_editor)
         editor->setFormatReplacements(replacements);
 }

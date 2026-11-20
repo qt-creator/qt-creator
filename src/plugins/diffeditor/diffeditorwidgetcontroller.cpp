@@ -228,6 +228,7 @@ void DiffEditorWidgetController::setFontSettings(const FontSettingsData &fontSet
     m_charFormat[LeftSide]  = fontSettings.toTextCharFormat(C_DIFF_SOURCE_CHAR);
     m_lineFormat[RightSide] = fontSettings.toTextCharFormat(C_DIFF_DEST_LINE);
     m_charFormat[RightSide] = fontSettings.toTextCharFormat(C_DIFF_DEST_CHAR);
+    m_trailingWhitespaceFormat = fontSettings.toTextCharFormat(C_DIFF_SOURCE_CHAR);
 
 }
 
@@ -266,13 +267,17 @@ ChunkData DiffEditorWidgetController::chunkData(int fileIndex, int chunkIndex) c
 }
 
 QHash<const QTextCharFormat *, const QTextCharFormat *>
-DiffEditorWidgetController::charFormatReplacements(bool highlightChangedCharacters) const
+DiffEditorWidgetController::formatReplacements() const
 {
-    if (highlightChangedCharacters)
-        return {};
-    // Without the highlighting, changed characters look like the rest of their line.
-    return {{&m_charFormat[LeftSide], &m_lineFormat[LeftSide]},
-            {&m_charFormat[RightSide], &m_lineFormat[RightSide]}};
+    QHash<const QTextCharFormat *, const QTextCharFormat *> replacements;
+    if (!m_highlightChangedCharacters) {
+        // Without the highlighting, changed characters look like the rest of their line.
+        replacements.insert(&m_charFormat[LeftSide], &m_lineFormat[LeftSide]);
+        replacements.insert(&m_charFormat[RightSide], &m_lineFormat[RightSide]);
+    }
+    if (!m_markTrailingWhitespace)
+        replacements.insert(&m_trailingWhitespaceFormat, nullptr);
+    return replacements;
 }
 
 bool DiffEditorWidgetController::fileNamesAreDifferent(int fileIndex) const
@@ -408,6 +413,7 @@ DiffEditorInput::DiffEditorInput(DiffEditorWidgetController *controller)
     , m_spanLineFormat(&controller->m_spanLineFormat)
     , m_lineFormat{&controller->m_lineFormat[LeftSide], &controller->m_lineFormat[RightSide]}
     , m_charFormat{&controller->m_charFormat[LeftSide], &controller->m_charFormat[RightSide]}
+    , m_trailingWhitespaceFormat(&controller->m_trailingWhitespaceFormat)
 { }
 
 } // namespace DiffEditor::Internal

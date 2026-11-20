@@ -62,8 +62,7 @@ public:
     int currentDiffFileIndex() const { return m_currentDiffFileIndex; }
 
     ChunkData chunkData(int fileIndex, int chunkIndex) const;
-    QHash<const QTextCharFormat *, const QTextCharFormat *> charFormatReplacements(
-        bool highlightChangedCharacters) const;
+    QHash<const QTextCharFormat *, const QTextCharFormat *> formatReplacements() const;
 
     Utils::Guard m_ignoreChanges;
     QList<FileData> m_contextFileData; // ultimate data to be shown
@@ -73,6 +72,9 @@ public:
     QTextCharFormat m_spanLineFormat;
     std::array<QTextCharFormat, SideCount> m_lineFormat{};
     std::array<QTextCharFormat, SideCount> m_charFormat{};
+    QTextCharFormat m_trailingWhitespaceFormat;
+    bool m_highlightChangedCharacters = true;
+    bool m_markTrailingWhitespace = true;
 
 private:
     bool isInProgress() const;
@@ -117,6 +119,7 @@ public:
     QTextCharFormat *m_spanLineFormat = nullptr;
     std::array<QTextCharFormat *, SideCount> m_lineFormat{};
     std::array<QTextCharFormat *, SideCount> m_charFormat{};
+    QTextCharFormat *m_trailingWhitespaceFormat = nullptr;
 };
 
 } // namespace Internal

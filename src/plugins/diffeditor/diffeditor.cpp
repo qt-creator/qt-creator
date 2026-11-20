@@ -57,6 +57,7 @@ static const char horizontalScrollBarSynchronizationKeyC[] = "HorizontalScrollBa
 static const char contextLineCountKeyC[] = "ContextLineNumbers";
 static const char ignoreWhitespaceKeyC[] = "IgnoreWhitespace";
 static const char highlightChangedCharactersKeyC[] = "HighlightChangedCharacters";
+static const char markTrailingWhitespaceKeyC[] = "MarkTrailingWhitespace";
 
 static const char diffViewKeyC[] = "DiffEditorType";
 
@@ -90,6 +91,7 @@ public:
 
     virtual void setSync(bool) = 0;
     virtual void setHighlightChangedCharacters(bool on) = 0;
+    virtual void setMarkTrailingWhitespace(bool on) = 0;
 
 signals:
     void currentDiffFileIndexChanged(int index);
@@ -201,6 +203,12 @@ public:
     {
         QTC_ASSERT(m_widget, return);
         m_widget->setHighlightChangedCharacters(on);
+    }
+
+    void setMarkTrailingWhitespace(bool on) final
+    {
+        QTC_ASSERT(m_widget, return);
+        m_widget->setMarkTrailingWhitespace(on);
     }
 
 private:
@@ -323,6 +331,7 @@ private:
     void contextLineCountHasChanged(int lines);
     void ignoreWhitespaceHasChanged();
     void highlightChangedCharactersHasChanged();
+    void markTrailingWhitespaceHasChanged();
     void diffAlgorithmHasChanged();
     void prepareForReload();
     void reloadHasFinished(bool success);
@@ -361,6 +370,7 @@ private:
     QAction *m_whitespaceButtonAction = nullptr;
     QAction *m_signsButtonAction = nullptr;
     QAction *m_characterChangesAction = nullptr;
+    QAction *m_trailingWhitespaceAction = nullptr;
     QComboBox *m_diffAlgorithmComboBox = nullptr;
     QAction *m_foldAllAction = nullptr;
     QAction *m_toggleDescriptionAction = nullptr;
@@ -499,6 +509,12 @@ DiffEditor::DiffEditor()
     m_characterChangesAction->setChecked(true);
     m_characterChangesAction->setToolTip(
         Tr::tr("Highlight the changed characters within changed lines."));
+    m_trailingWhitespaceAction = optionsMenu->addAction(Tr::tr("Mark Trailing Whitespace"));
+    m_trailingWhitespaceAction->setObjectName("DiffEditorTrailingWhitespaceAction"); // autotest
+    m_trailingWhitespaceAction->setCheckable(true);
+    m_trailingWhitespaceAction->setChecked(true);
+    m_trailingWhitespaceAction->setToolTip(
+        Tr::tr("Mark the whitespace at the end of added lines."));
     m_diffAlgorithmComboBox = new QComboBox(m_toolBar);
     m_diffAlgorithmComboBox->setObjectName("DiffEditorAlgorithmComboBox"); // autotest
     populateDiffAlgorithms(m_diffAlgorithmComboBox);
@@ -536,6 +552,8 @@ DiffEditor::DiffEditor()
             this, &DiffEditor::ignoreWhitespaceHasChanged);
     connect(m_characterChangesAction, &QAction::toggled,
             this, &DiffEditor::highlightChangedCharactersHasChanged);
+    connect(m_trailingWhitespaceAction, &QAction::toggled,
+            this, &DiffEditor::markTrailingWhitespaceHasChanged);
     connect(m_signsButtonAction, &QAction::triggered, this, [](bool on) {
         TextEditor::displaySettings().markDiffChangeSigns.setValue(on);
         TextEditor::displaySettings().writeSettings();
@@ -615,6 +633,10 @@ IEditor *DiffEditor::duplicate()
     editor->m_characterChangesAction->setChecked(highlight);
     for (IDiffView *v : std::as_const(editor->m_views))
         v->setHighlightChangedCharacters(highlight);
+    const bool markTrailing = m_trailingWhitespaceAction->isChecked();
+    editor->m_trailingWhitespaceAction->setChecked(markTrailing);
+    for (IDiffView *v : std::as_const(editor->m_views))
+        v->setMarkTrailingWhitespace(markTrailing);
 
     Id id = currentView()->id();
     IDiffView *view = Utils::findOr(editor->m_views, editor->m_views.at(0),
@@ -841,6 +863,16 @@ void DiffEditor::highlightChangedCharactersHasChanged()
         view->setHighlightChangedCharacters(on);
 }
 
+void DiffEditor::markTrailingWhitespaceHasChanged()
+{
+    if (m_ignoreChanges.isLocked())
+        return;
+    const bool on = m_trailingWhitespaceAction->isChecked();
+    saveSetting(markTrailingWhitespaceKeyC, on);
+    for (IDiffView *view : std::as_const(m_views))
+        view->setMarkTrailingWhitespace(on);
+}
+
 void DiffEditor::diffAlgorithmHasChanged()
 {
     const auto algorithm = static_cast<Utils::Differ::DiffAlgorithm>(
@@ -964,6 +996,7 @@ IDiffView *DiffEditor::loadSettings()
     m_document->setContextLineCount(s->value(contextLineCountKeyC, 3).toInt());
     const bool highlightChangedCharacters
         = s->value(highlightChangedCharactersKeyC, true).toBool();
+    const bool markTrailingWhitespace = s->value(markTrailingWhitespaceKeyC, true).toBool();
     Id id = Id::fromSetting(s->value(diffViewKeyC));
     s->endGroup();
     const Utils::Differ::DiffAlgorithm algorithm = readDiffAlgorithm();
@@ -973,6 +1006,9 @@ IDiffView *DiffEditor::loadSettings()
     m_characterChangesAction->setChecked(highlightChangedCharacters);
     for (IDiffView *v : std::as_const(m_views))
         v->setHighlightChangedCharacters(highlightChangedCharacters);
+    m_trailingWhitespaceAction->setChecked(markTrailingWhitespace);
+    for (IDiffView *v : std::as_const(m_views))
+        v->setMarkTrailingWhitespace(markTrailingWhitespace);
 
     IDiffView *view = Utils::findOr(m_views, m_views.at(0),
                                     Utils::equal(&IDiffView::id, id));

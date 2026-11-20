@@ -109,9 +109,11 @@ public:
 
     void setDiff(const QList<FileData> &diffFileList);
     void setHighlightChangedCharacters(bool on);
+    void setMarkTrailingWhitespace(bool on);
     void setCurrentDiffFileIndex(int diffFileIndex);
 
     SideDiffData diffData(DiffSide side) const;
+    DiffSelections selections(DiffSide side) const;
 
     void setHorizontalSync(bool sync);
 
@@ -133,6 +135,7 @@ private:
                               const ChunkSelection &selection);
     void verticalSliderChanged(DiffSide side);
     void horizontalSliderChanged(DiffSide side);
+    void updateFormatReplacements();
     void cursorPositionChanged(DiffSide side);
     void syncHorizontalScrollBarPolicy();
     void handlePositionChange(SideDiffEditorWidget *source, SideDiffEditorWidget *dest);

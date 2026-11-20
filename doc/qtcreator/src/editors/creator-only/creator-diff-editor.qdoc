@@ -81,6 +81,9 @@
     To color changed lines evenly, without the other shade for the changed
     text within them, clear \uicontrol {Character Changes}.
 
+    Whitespace at the end of added lines is marked by default. To stop marking
+    it, clear \uicontrol {Mark Trailing Whitespace}.
+
     To expand the context for the changes, set the number of unchanged lines to
     show in \uicontrol {Context lines}.
 
@@ -179,7 +182,8 @@
             removed text.
 
         \li \uicontrol {Diff Source Character} sets the color that indicates
-            removed characters.
+            removed characters and marks whitespace at the end of added
+            lines.
 
         \li \uicontrol {Diff Destination Line} sets the color of lines that
             contain added text.
