@@ -174,7 +174,11 @@ public:
     void resetPreviewZoom() override { m_previewWidget->resetZoom(); }
 
 protected:
-    void renderPreview() override { m_previewWidget->setMarkdown(textDocument()->plainText()); }
+    void renderPreview() override
+    {
+        m_previewWidget->setBasePath(textDocument()->filePath().parentDir());
+        m_previewWidget->setMarkdown(textDocument()->plainText());
+    }
 
 private:
     void triggerFormatingAction(std::function<void(QString *selectedText, int *cursorOffset)> action)
