@@ -48,7 +48,6 @@
 
     \QDS supports:
     \list
-        \li Qt 5
         \li Qt 6.2
         \li Qt 6.3
         \li Qt 6.4
@@ -56,7 +55,14 @@
         \li Qt 6.6
         \li Qt 6.7
         \li Qt 6.8
+        \li Qt 6.9
+        \li Qt 6.10
+        \li Qt 6.11
+        \li Qt 6.12
     \endlist
 
-
+    \warning Since version 4.2, \QDS stopped shipping the Qt 5.15 kit. This
+    means that there is no native Qt 5 runtime anymore. If your project still
+    requires Qt 5, you can install the latest \QDS of the 4.1 LTS series
+    through the online installer.
 */
