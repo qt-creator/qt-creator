@@ -2583,6 +2583,8 @@ private slots:
     void testBranchModelCheckoutSelection();
     void testWorkingDirectoryForShow();
     void testDiffEditorBlameAnnotation();
+    void testShowMergeParents_data();
+    void testShowMergeParents();
     void testFileLinkResolution();
     void testFileLinkContextMenu();
     void testRevisionFilenameCollision();
@@ -4054,6 +4056,116 @@ void GitTest::testRevisionFilenameCollision()
     QVERIFY(!Core::DocumentModel::documentForFilePath(collidingFile));
     QVERIFY(parser.handleVcsLink(repository, filename));
     QVERIFY(!Core::DocumentModel::documentForFilePath(collidingFile));
+}
+
+void GitTest::testShowMergeParents_data()
+{
+    QTest::addColumn<bool>("octopus");
+    QTest::newRow("two-parents") << false;
+    QTest::newRow("three-parents") << true;
+}
+
+void GitTest::testShowMergeParents()
+{
+    QFETCH(bool, octopus);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const FilePath repository = FilePath::fromString(directory.path()).canonicalPath();
+    const auto runGit = [&repository](const QStringList &arguments) {
+        return gitClient().vcsSynchronousExec(repository, arguments).result()
+               == ProcessResult::FinishedWithSuccess;
+    };
+    QVERIFY(runGit({"init", "-b", "main"}));
+    QVERIFY(runGit({"config", "user.name", "Merge Tester"}));
+    QVERIFY(runGit({"config", "user.email", "merge@test"}));
+    QVERIFY(runGit({"config", "commit.gpgsign", "false"}));
+    QVERIFY(runGit({"commit", "--allow-empty", "-m", "Base"}));
+    QVERIFY(runGit({"tag", "-a", "v1", "-m", "Initial release"}));
+    QVERIFY(runGit({"checkout", "-b", "feature"}));
+    QVERIFY((repository / "feature.txt").writeFileContents("feature contribution\n"));
+    QVERIFY(runGit({"add", "feature.txt"}));
+    QVERIFY(runGit({"commit", "-m", "Feature"}));
+    if (octopus) {
+        QVERIFY(runGit({"checkout", "-b", "another", "main"}));
+        QVERIFY((repository / "another.txt").writeFileContents("another contribution\n"));
+        QVERIFY(runGit({"add", "another.txt"}));
+        QVERIFY(runGit({"commit", "-m", "Another feature"}));
+    }
+    QVERIFY(runGit({"checkout", "main"}));
+    QVERIFY((repository / "main.txt").writeFileContents("main contribution\n"));
+    QVERIFY(runGit({"add", "main.txt"}));
+    QVERIFY(runGit({"commit", "-m", "Main"}));
+    QStringList mergeArgs{"merge", "--no-ff", "-m", "Merge feature", "feature"};
+    if (octopus)
+        mergeArgs.append("another");
+    QVERIFY(runGit(mergeArgs));
+
+    const QString revision = gitClient().vcsSynchronousExec(repository, {"rev-parse", "HEAD"})
+                                 .cleanedStdOut().trimmed();
+    QVERIFY(!revision.isEmpty());
+    gitClient().show(repository, revision);
+    IEditor *editor = EditorManager::currentEditor();
+    QVERIFY(editor && editor->document()->displayName().startsWith("Git Show"));
+    const QScopeGuard closeEditor([editor] { EditorManager::closeEditors({editor}, false); });
+
+    QSignalSpy reloadFinished(editor->document(), &IDocument::reloadFinished);
+    QComboBox *selector = nullptr;
+    QTRY_VERIFY((selector = editor->toolBar()->findChild<QComboBox *>("GitShowMergeParent")));
+    QTRY_COMPARE(selector->count(), octopus ? 3 : 2);
+    QCOMPARE(selector->currentIndex(), 0);
+    const auto containsLine = [editor](const QString &line) {
+        for (const auto *widget : editor->widget()->findChildren<TextEditorWidget *>()) {
+            if (widget->toPlainText().contains(line))
+                return true;
+        }
+        return false;
+    };
+    QTRY_VERIFY(containsLine("feature contribution"));
+    QVERIFY(!containsLine("main contribution"));
+    QTRY_COMPARE(reloadFinished.size(), 1);
+    QTRY_VERIFY(containsLine("Follows: v1"));
+    const auto metadataQueryCounts = [] {
+        const QString output = VcsOutputWindow::instance()->outputWindows().constFirst()->toPlainText();
+        return QList<qsizetype>{output.count("--contains"), output.count("--abbrev=0"),
+                                output.count("--parents")};
+    };
+    const auto initialQueryCounts = metadataQueryCounts();
+    QVERIFY(Utils::allOf(initialQueryCounts, [](qsizetype count) { return count > 0; }));
+    QVERIFY(selector->isEnabled());
+    selector->setCurrentIndex(1);
+    QVERIFY(!selector->isEnabled());
+    QTRY_VERIFY(selector->isEnabled());
+    QTRY_VERIFY(containsLine("main contribution"));
+    QVERIFY(!containsLine("feature contribution"));
+    if (octopus) {
+        selector->setCurrentIndex(2);
+        QTRY_VERIFY(selector->isEnabled());
+        QTRY_VERIFY(containsLine("feature contribution"));
+        QVERIFY(!containsLine("another contribution"));
+    }
+    selector->setCurrentIndex(0);
+    QTRY_VERIFY(selector->isEnabled());
+    QTRY_VERIFY(containsLine(octopus ? "another contribution" : "feature contribution"));
+    QVERIFY(!containsLine("main contribution"));
+    QVERIFY(containsLine("Follows: v1"));
+    QCOMPARE(metadataQueryCounts(), initialQueryCounts);
+
+    gitClient().show(repository, "v1");
+    IEditor *tagEditor = EditorManager::currentEditor();
+    QVERIFY(tagEditor && tagEditor != editor);
+    const QScopeGuard closeTagEditor([tagEditor] {
+        EditorManager::closeEditors({tagEditor}, false);
+    });
+    QSignalSpy tagReloadFinished(tagEditor->document(), &IDocument::reloadFinished);
+    QTRY_COMPARE(tagReloadFinished.size(), 1);
+    QVERIFY(tagReloadFinished.first().first().toBool());
+    QVERIFY(Utils::anyOf(tagEditor->widget()->findChildren<TextEditorWidget *>(),
+                         [](const TextEditorWidget *widget) {
+        return widget->toPlainText().contains("Initial release");
+    }));
+    QComboBox *tagSelector = tagEditor->toolBar()->findChild<QComboBox *>("GitShowMergeParent");
+    QVERIFY(tagSelector);
+    QVERIFY(!tagSelector->isVisible());
 }
 
 void GitTest::testDiffEditorBlameAnnotation()

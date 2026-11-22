@@ -17,6 +17,7 @@
 #include <memory>
 
 QT_BEGIN_NAMESPACE
+class QAction;
 class QMenu;
 class QWidget;
 QT_END_NAMESPACE
@@ -72,6 +73,7 @@ public:
     // Provides an optional replacement for the change description editor.
     // The default provider is used when no controller-specific provider is set.
     virtual DescriptionEditorProvider descriptionEditorProvider() const;
+    virtual QAction *createToolBarAction(QObject *parent);
 
 protected:
     bool isReloading() const { return m_taskTreeRunner.isRunning(); }
@@ -90,6 +92,7 @@ protected:
     void setDisplayName(const QString &name) { m_displayName = name; }
     void setAnsiEnabled(bool enabled);
     void setDescription(const QString &description);
+    QString description() const;
     void setStartupFile(const QString &startupFile);
     void forceContextLineCount(int lines);
     void setDiffAlgorithmEnabled(bool enabled);

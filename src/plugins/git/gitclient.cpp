@@ -63,6 +63,7 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -71,8 +72,10 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QToolBar>
+#include <QWidgetAction>
 
 static const char HEAD[] = "HEAD";
 static const char CHERRY_PICK_HEAD[] = "CHERRY_PICK_HEAD";
@@ -511,26 +514,80 @@ FileListDiffController::FileListDiffController(IDocument *document, const QStrin
 
 class ShowController : public GitBaseDiffEditorController
 {
+    Q_OBJECT
+
 public:
     ShowController(IDocument *document, const QString &id);
 
+signals:
+    void parentsChanged();
+    void parentIndexChanged(int index);
+
 private:
+    QAction *createToolBarAction(QObject *parent) override;
+
     QString revisionForSide(DiffSide side) const override
     {
         if (side == RightSide)
-            return m_id;
-        return m_id + '^';
+            return m_revision.isEmpty() ? m_id : m_revision;
+        return m_revision.isEmpty() ? m_id + '^' : m_parents.value(m_parentIndex);
     }
 
     void resolveCurrentLine(const QString &filePath,
                             int originalLineNumber,
                             const std::function<void(const QString &, int)> &callback) override
     {
-        gitClient().resolveLine(workingDirectory(), filePath, originalLineNumber, m_id, callback);
+        gitClient().resolveLine(workingDirectory(), filePath, originalLineNumber,
+                                revisionForSide(RightSide), callback);
     }
 
     QString m_id;
+    QString m_revision;
+    QStringList m_parents;
+    int m_parentIndex = 0;
+    QString m_description;
+    bool m_diffOnlyReload = false;
 };
+
+QAction *ShowController::createToolBarAction(QObject *parent)
+{
+    auto *action = new QWidgetAction(parent);
+    auto *combo = new QComboBox;
+    action->setDefaultWidget(combo);
+    combo->setObjectName("GitShowMergeParent");
+    combo->setToolTip(Tr::tr("Select the merge parent to compare against."));
+    const auto update = [this, combo, action] {
+        const QSignalBlocker blocker(combo);
+        combo->clear();
+        const bool isMerge = m_parents.size() > 1;
+        if (isMerge) {
+            for (int i = 0; i < m_parents.size(); ++i)
+                combo->addItem(Tr::tr("Parent %1 (%2)").arg(i + 1).arg(m_parents.at(i).left(8)));
+            combo->setCurrentIndex(m_parentIndex);
+        }
+        action->setVisible(isMerge);
+    };
+    combo->setEnabled(!isReloading());
+    connect(document(), &IDocument::aboutToReload, combo, [combo] { combo->setEnabled(false); });
+    connect(document(), &IDocument::reloadFinished, combo, [combo](bool success) {
+        combo->setEnabled(success);
+    });
+    connect(this, &ShowController::parentsChanged, combo, update);
+    connect(this, &ShowController::parentIndexChanged, combo, [combo](int index) {
+        const QSignalBlocker blocker(combo);
+        combo->setCurrentIndex(index);
+    });
+    connect(combo, &QComboBox::currentIndexChanged, this, [this, combo](int index) {
+        if (!combo->isEnabled() || index < 0 || index == m_parentIndex)
+            return;
+        m_parentIndex = index;
+        emit parentIndexChanged(index);
+        m_diffOnlyReload = true;
+        requestReload();
+    });
+    update();
+    return action;
+}
 
 ShowController::ShowController(IDocument *document, const QString &id)
     : GitBaseDiffEditorController(document),
@@ -544,14 +601,15 @@ ShowController::ShowController(IDocument *document, const QString &id)
     const QString noColor = AnsiEscapeCodeHandler::noColor();
 
     struct ReloadStorage {
+        bool diffOnly = false;
         bool postProcessDescription = false;
 
+        QString objectId;
         TextEncoding encoding;
         QString header;
         QString body;
         QString branches;
         QString precedes;
-        QStringList parents;
         QStringList follows;
     };
 
@@ -588,7 +646,7 @@ ShowController::ShowController(IDocument *document, const QString &id)
         return DoneResult::Success;
     };
 
-    const auto onDescriptionSetup = [this, storage, id](Process &process) {
+    const auto onDescriptionSetup = [this, storage](Process &process) {
         process.setEncoding(storage.activeStorage()->encoding);
         const ColorNames colors = GitClient::colorNames();
 
@@ -600,7 +658,7 @@ ShowController::ShowController(IDocument *document, const QString &id)
                                     "%n%C(%5)%s%Creset%n%n%b"
                                     ).arg(colors.hash, colors.decoration, colors.author,
                                           colors.date, colors.subject);
-        setupCommand(process, {"show", "-s", colorOption, showFormat, id});
+        setupCommand(process, {"show", "-s", colorOption, showFormat, storage->objectId});
         VcsOutputWindow::appendCommand(process);
     };
     const auto onDescriptionDone = [this, storage, updateDescription](const Process &process) {
@@ -617,18 +675,53 @@ ShowController::ShowController(IDocument *document, const QString &id)
         updateDescription(*data);
     };
 
-    const auto onParentRevsSetup = [this, id](Process &process) {
-        setupCommand(process, {"rev-list", noColorOption, "--parents", "--max-count=1", id});
+    const auto reportLookupFailure = [this](const QString &reason) {
+        m_revision.clear();
+        m_parents.clear();
+        m_parentIndex = 0;
+        emit parentsChanged();
+        VcsOutputWindow::appendError(workingDirectory(), reason);
+    };
+    // Keep the object ID as well as the peeled commit so Git Show can still describe annotated tags.
+    const auto onRevisionSetup = [this, storage, id](Process &process) {
+        if (storage->diffOnly)
+            return SetupResult::StopWithSuccess;
+        setupCommand(process, {"rev-parse", "--verify", "--end-of-options", id});
+        return SetupResult::Continue;
+    };
+    const auto onRevisionDone = [this, storage, reportLookupFailure](const Process &process,
+                                                                    DoneWith result) {
+        storage->objectId = process.cleanedStdOut().trimmed();
+        if (result != DoneWith::Success || storage->objectId.isEmpty()) {
+            if (result != DoneWith::Cancel)
+                reportLookupFailure(Tr::tr("Cannot resolve revision %1.").arg(m_id));
+            return DoneResult::Error;
+        }
+        return DoneResult::Success;
+    };
+    const auto onParentRevsSetup = [this, storage](Process &process) {
+        if (storage->diffOnly)
+            return SetupResult::StopWithSuccess;
+        setupCommand(process, {"rev-list", noColorOption, "--parents", "--max-count=1",
+                               storage->objectId});
         VcsOutputWindow::appendCommand(process);
         return SetupResult::Continue;
     };
-    const auto onParentRevsDone = [storage, id](const Process &process) {
-        const QString outputText = process.cleanedStdOut().trimmed();
-        // Should result in one line of blank-delimited revisions, specifying current first
-        // unless it is top.
-        QStringList parents;
-        if (splitCommitParents(outputText, nullptr, &parents))
-            storage->parents = parents;
+    const auto onParentRevsDone = [this, reportLookupFailure](const Process &process, DoneWith result) {
+        QStringList parents = process.cleanedStdOut().trimmed().split(' ', Qt::SkipEmptyParts);
+        if (result != DoneWith::Success || parents.isEmpty()) {
+            if (result != DoneWith::Cancel)
+                reportLookupFailure(Tr::tr("Cannot read the parents of %1.").arg(m_id));
+            return DoneResult::Error;
+        }
+        m_revision = parents.takeFirst();
+        if (parents != m_parents) {
+            m_parents = parents;
+            if (m_parentIndex >= m_parents.size())
+                m_parentIndex = 0;
+            emit parentsChanged();
+        }
+        return DoneResult::Success;
     };
 
     const auto descriptionDetailsSetup = [storage] {
@@ -637,7 +730,7 @@ ShowController::ShowController(IDocument *document, const QString &id)
         return SetupResult::Continue;
     };
 
-    const auto onBranchesSetup = [this, storage, id](Process &process) {
+    const auto onBranchesSetup = [this, storage](Process &process) {
         storage->branches = busyMessage;
         const QString branchesFormat = QStringLiteral(
                                            "--format="
@@ -648,7 +741,7 @@ ShowController::ShowController(IDocument *document, const QString &id)
                                            "%(end)"
             );
         setupCommand(process, {"branch", noColorOption, "-a", branchesFormat,
-                               "--contains", id});
+                               "--contains", m_revision});
         VcsOutputWindow::appendCommand(process);
     };
     const auto onBranchesDone = [storage, updateDescription, decorateColor, noColor](
@@ -694,9 +787,10 @@ ShowController::ShowController(IDocument *document, const QString &id)
         updateDescription(*data);
     };
 
-    const auto onPrecedesSetup = [this, storage, id](Process &process) {
+    const auto onPrecedesSetup = [this, storage](Process &process) {
         storage->precedes = busyMessage;
-        setupCommand(process, {"describe", "--contains", id});
+        setupCommand(process, {"describe", "--contains", m_revision});
+        VcsOutputWindow::appendCommand(process);
     };
     const auto onPrecedesDone = [storage, updateDescription](const Process &process, DoneWith result) {
         ReloadStorage *data = storage.activeStorage();
@@ -714,13 +808,14 @@ ShowController::ShowController(IDocument *document, const QString &id)
 
     const auto onFollowsSetup = [this, storage, updateDescription](QTaskTree &taskTree) {
         ReloadStorage *data = storage.activeStorage();
-        const QStringList parents = data->parents;
+        const QStringList parents = m_parents;
         data->follows = {busyMessage};
         data->follows.resize(parents.size());
 
         const ListIterator iterator(parents);
         const auto onFollowSetup = [this, iterator](Process &process) {
             setupCommand(process, {"describe", "--tags", "--abbrev=0", *iterator});
+            VcsOutputWindow::appendCommand(process);
         };
         const auto onFollowDone = [data, updateDescription, iterator](const Process &process) {
             data->follows[iterator.iteration()] = process.cleanedStdOut().trimmed();
@@ -741,11 +836,12 @@ ShowController::ShowController(IDocument *document, const QString &id)
         taskTree.setRecipe(recipe);
     };
 
-    const auto onDiffSetup = [this, id](Process &process) {
+    const auto onDiffSetup = [this](Process &process) {
         process.setEncoding(VcsBaseEditor::getEncoding(workingDirectory(), {}));
-        setupCommand(process, addConfigurationArguments(
-                                  {"show", "--format=format:", // omit header, already generated
-                                   noColorOption, decorateOption, id}));
+        const QStringList arguments = m_parents.size() > 1
+            ? QStringList{"diff", noColorOption, m_parents.at(m_parentIndex), m_revision, "--"}
+            : QStringList{"show", "--format=format:", noColorOption, decorateOption, m_revision};
+        setupCommand(process, addConfigurationArguments(arguments));
         VcsOutputWindow::appendCommand(process);
     };
     const Storage<QString> diffInputStorage;
@@ -753,31 +849,50 @@ ShowController::ShowController(IDocument *document, const QString &id)
         *diffInputStorage = process.cleanedStdOut();
     };
 
+    const auto onRootSetup = [this, storage] {
+        setStartupFile(VcsBase::source(this->document()).toUrlishString());
+        // Switching the merge parent changes only the diff, keep the description.
+        storage->diffOnly = std::exchange(m_diffOnlyReload, false) && !m_description.isEmpty();
+        if (storage->diffOnly)
+            setDescription(m_description);
+        else
+            m_description.clear();
+    };
+    const auto onRootDone = [this, storage](DoneWith result) {
+        if (result == DoneWith::Success && !storage->diffOnly)
+            m_description = description();
+    };
+    const auto onDescriptionGroupSetup = [storage] {
+        return storage->diffOnly ? SetupResult::StopWithSuccess : SetupResult::Continue;
+    };
+
     const Group root {
         storage,
-        parallel,
-        continueOnError,
-        onGroupSetup([this] { setStartupFile(VcsBase::source(this->document()).toUrlishString()); }),
+        onGroupSetup(onRootSetup),
+        onGroupDone(onRootDone),
+        ProcessTask(onRevisionSetup, onRevisionDone),
+        ProcessTask(onParentRevsSetup, onParentRevsDone),
         Group {
-            ProcessTask(onEncodingSetup, onEncodingDone),
+            parallel,
+            continueOnError,
             Group {
-                parallel,
+                onGroupSetup(onDescriptionGroupSetup),
+                ProcessTask(onEncodingSetup, onEncodingDone),
                 ProcessTask(onDescriptionSetup, onDescriptionDone, CallDoneFlag::OnSuccess),
-                ProcessTask(onParentRevsSetup, onParentRevsDone, CallDoneFlag::OnSuccess),
+                Group {
+                    parallel,
+                    finishAllAndSuccess,
+                    onGroupSetup(descriptionDetailsSetup),
+                    ProcessTask(onBranchesSetup, onBranchesDone),
+                    ProcessTask(onPrecedesSetup, onPrecedesDone),
+                    QTaskTreeTask(onFollowsSetup)
+                }
             },
             Group {
-                parallel,
-                finishAllAndSuccess,
-                onGroupSetup(descriptionDetailsSetup),
-                ProcessTask(onBranchesSetup, onBranchesDone),
-                ProcessTask(onPrecedesSetup, onPrecedesDone),
-                QTaskTreeTask(onFollowsSetup)
+                diffInputStorage,
+                ProcessTask(onDiffSetup, onDiffDone, CallDoneFlag::OnSuccess),
+                postProcessTask(diffInputStorage)
             }
-        },
-        Group {
-            diffInputStorage,
-            ProcessTask(onDiffSetup, onDiffDone, CallDoneFlag::OnSuccess),
-            postProcessTask(diffInputStorage)
         }
     };
     setReloadRecipe(root);

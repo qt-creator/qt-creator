@@ -40,6 +40,7 @@
 #include <QComboBox>
 #include <QDir>
 #include <QHBoxLayout>
+#include <QWidgetAction>
 #include <QLabel>
 #include <QMenu>
 #include <QPointer>
@@ -324,6 +325,7 @@ private:
 
     void documentHasChanged();
     void updateDescriptionEditor();
+    void updateControllerToolBar();
     void resizeDescription();
     void toggleDescription();
     void updateDescription();
@@ -364,6 +366,8 @@ private:
     QStackedWidget *m_stackedWidget = nullptr;
     QList<IDiffView *> m_views;
     Utils::StyledBar *m_toolBar = nullptr;
+    QAction *m_controllerToolBarAction = nullptr;
+    QHBoxLayout *m_controllerToolBarLayout = nullptr;
     QComboBox *m_entriesComboBox = nullptr;
     QSpinBox *m_contextSpinBox = nullptr;
     QAction *m_toggleSyncAction = nullptr;
@@ -386,6 +390,7 @@ private:
 };
 
 const char ENTRIES_ID[] = "Files";
+const char CONTROLLER_ID[] = "Controller";
 const char CONTEXT_LINES_ID[] = "ContextLines";
 const char OPTIONS_ID[] = "Options";
 const char DIFF_ALGORITHM_ID[] = "DiffAlgorithm";
@@ -437,6 +442,11 @@ DiffEditor::DiffEditor()
 
     // Toolbar:
     m_toolBar = new StyledBar;
+    auto controllerWidget = new QWidget(m_toolBar);
+    m_controllerToolBarLayout = new QHBoxLayout(controllerWidget);
+    m_controllerToolBarLayout->setContentsMargins(0, 0, 0, 0);
+    m_toolBar->addItem(CONTROLLER_ID, Tr::tr("Merge Parent"), controllerWidget);
+    m_toolBar->setItemVisible(CONTROLLER_ID, false);
 
     m_entriesComboBox = new QComboBox;
     m_entriesComboBox->setMinimumContentsLength(20);
@@ -586,6 +596,8 @@ void DiffEditor::setDocument(std::shared_ptr<DiffEditorDocument> doc)
     // virtual dispatch reaches its implementation.
     connect(m_document.get(), &DiffEditorDocument::controllerChanged,
             this, &DiffEditor::updateDescriptionEditor, Qt::QueuedConnection);
+    connect(m_document.get(), &DiffEditorDocument::controllerChanged,
+            this, &DiffEditor::updateControllerToolBar, Qt::QueuedConnection);
     connect(m_document.get(), &DiffEditorDocument::aboutToReload,
             this, &DiffEditor::prepareForReload);
     connect(m_document.get(), &DiffEditorDocument::reloadFinished,
@@ -602,6 +614,7 @@ void DiffEditor::setDocument(std::shared_ptr<DiffEditorDocument> doc)
     m_whitespaceButtonAction->setChecked(m_document->ignoreWhitespace());
 
     updateDescriptionEditor();
+    updateControllerToolBar();
     documentStateChanged();
     documentHasChanged();
 }
@@ -775,6 +788,26 @@ void DiffEditor::updateDescriptionEditor()
     m_usingDefaultDescriptionEditor = usingDefault;
     resizeDescription();
     updateDescription();
+}
+
+void DiffEditor::updateControllerToolBar()
+{
+    delete m_controllerToolBarAction;
+    m_controllerToolBarAction = nullptr;
+    m_toolBar->setItemVisible(CONTROLLER_ID, false);
+    if (DiffEditorController *controller = m_document->controller()) {
+        m_controllerToolBarAction = controller->createToolBarAction(m_toolBar);
+        if (auto action = qobject_cast<QWidgetAction *>(m_controllerToolBarAction)) {
+            if (QWidget *widget = action->defaultWidget()) {
+                m_controllerToolBarLayout->addWidget(widget);
+                const auto updateVisibility = [this, action] {
+                    m_toolBar->setItemVisible(CONTROLLER_ID, action->isVisible());
+                };
+                connect(action, &QAction::changed, this, updateVisibility);
+                updateVisibility();
+            }
+        }
+    }
 }
 
 void DiffEditor::resizeDescription()

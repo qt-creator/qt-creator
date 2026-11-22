@@ -80,6 +80,11 @@ DescriptionEditorProvider DiffEditorController::descriptionEditorProvider() cons
     return {};
 }
 
+QAction *DiffEditorController::createToolBarAction(QObject *)
+{
+    return nullptr;
+}
+
 void DiffEditorController::setDiffFiles(const QList<FileData> &diffFileList)
 {
     m_document->setDiffFiles(diffFileList);
@@ -93,6 +98,11 @@ void DiffEditorController::setAnsiEnabled(bool enabled)
 void DiffEditorController::setDescription(const QString &description)
 {
     m_document->setDescription(description);
+}
+
+QString DiffEditorController::description() const
+{
+    return m_document->description();
 }
 
 /**
