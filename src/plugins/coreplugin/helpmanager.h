@@ -27,6 +27,7 @@ public:
 signals:
     void setupFinished();
     void documentationChanged();
+    void setupReleased();
 };
 
 enum HelpViewerLocation {
@@ -41,6 +42,12 @@ CORE_EXPORT Utils::FilePath documentationPath();
 CORE_EXPORT void registerDocumentation(const Utils::FilePaths &fileNames);
 CORE_EXPORT void setBlockedDocumentation(const Utils::FilePaths &fileNames);
 CORE_EXPORT void unregisterDocumentation(const Utils::FilePaths &fileNames);
+
+// The Help plugin sets up when the kits are loaded, which is too early for a plugin that
+// registers and blocks documentation later: hold the setup until that is done.
+CORE_EXPORT void holdSetup();
+CORE_EXPORT void releaseSetup();
+CORE_EXPORT bool isSetupHeld();
 
 CORE_EXPORT QList<Core::HelpLink> linksForIdentifier(const QString &id);
 CORE_EXPORT QList<Core::HelpLink> linksForKeyword(const QString &id);

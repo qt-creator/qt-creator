@@ -674,12 +674,16 @@ private:
 
     bool delayedInitialize() final
     {
-        if (ProjectExplorer::KitManager::isLoaded()) {
-            HelpManager::setupHelpManager();
-        } else {
-            connect(ProjectExplorer::KitManager::instance(), &ProjectExplorer::KitManager::kitsLoaded,
-                    this, &HelpManager::setupHelpManager);
-        }
+        // Wait for the kits, and for the plugins that register and block documentation.
+        const auto setup = [] {
+            if (ProjectExplorer::KitManager::isLoaded() && !Core::HelpManager::isSetupHeld())
+                HelpManager::setupHelpManager();
+        };
+        connect(ProjectExplorer::KitManager::instance(), &ProjectExplorer::KitManager::kitsLoaded,
+                this, setup);
+        connect(Core::HelpManager::Signals::instance(), &Core::HelpManager::Signals::setupReleased,
+                this, setup);
+        setup();
         return true;
     }
 

@@ -23,6 +23,11 @@ public:
 
     static bool isLoaded();
 
+    // Calls callback once the version info of all local Qt versions is available, without
+    // waiting in the main thread for their qmake queries, which run when they are loaded.
+    static void runWhenVersionInfoIsAvailable(QObject *guard,
+                                              const std::function<void()> &callback);
+
     // This will *always* return at least one (Qt in Path), even if that is
     // unconfigured. The lists here are in load-time order! Use sortVersions(...) if you
     // need a list sorted by Qt Version number.

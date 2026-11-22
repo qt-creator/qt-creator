@@ -67,6 +67,25 @@ void registerDocumentation(const FilePaths &files)
         m_instance->registerDocumentation(files);
 }
 
+static int m_setupHolds = 0;
+
+void holdSetup()
+{
+    ++m_setupHolds;
+}
+
+void releaseSetup()
+{
+    QTC_ASSERT(m_setupHolds > 0, return);
+    if (--m_setupHolds == 0)
+        emit Signals::instance()->setupReleased();
+}
+
+bool isSetupHeld()
+{
+    return m_setupHolds > 0;
+}
+
 void unregisterDocumentation(const FilePaths &fileNames)
 {
     if (checkInstance())

@@ -1647,8 +1647,11 @@ QtVersionData &QtVersionPrivate::data()
 
 void QtVersionPrivate::updateVersionInfoNow()
 {
-    if (m_data || m_dataFuture.isRunning() || m_versionInfoFailed)
+    // A finished query whose result data() has not taken yet is not to be replaced.
+    if (m_data || m_dataFuture.isRunning() || m_dataFuture.resultCount() > 0
+        || m_versionInfoFailed) {
         return;
+    }
 
     // Do not start a (blocking) qmake query for a device that is not reachable.
     if (!qmakeQueryable(m_qtCommand))

@@ -230,8 +230,14 @@ void QtVersionManagerImpl::triggerQtVersionRestore()
         m_configFileWatcher->addFile(configFileName, FileSystemWatcher::WatchModifiedDate);
     } // exists
 
-    const QtVersions vs = QtVersionManager::versions();
-    updateDocumentation(vs, {}, vs, /*updateBlockedDocumentation=*/true);
+    // The documentation is found by the qmake queries, which run in the background now.
+    // The Help plugin sets up after that, to know the documentation that is blocked.
+    Core::HelpManager::holdSetup();
+    QtVersionManager::runWhenVersionInfoIsAvailable(this, [this] {
+        const QtVersions vs = QtVersionManager::versions();
+        updateDocumentation(vs, {}, vs, /*updateBlockedDocumentation=*/true);
+        Core::HelpManager::releaseSetup();
+    });
 
     DeviceManager::addToolDetector(this, Tr::tr("Searching for Qt versions..."),
                                    [this](const ToolDetectionRequest &request,
@@ -245,6 +251,23 @@ void QtVersionManagerImpl::triggerQtVersionRestore()
 bool QtVersionManager::isLoaded()
 {
     return m_writer != nullptr;
+}
+
+void QtVersionManager::runWhenVersionInfoIsAvailable(QObject *guard,
+                                                     const std::function<void()> &callback)
+{
+    for (QtVersion *version : versions()) {
+        if (!version->qtFilePath().isLocal())
+            continue;
+        version->ensureVersionInfoUpdated();
+        if (!version->isVersionInfoAvailable()) {
+            QTimer::singleShot(50, guard, [guard, callback] {
+                runWhenVersionInfoIsAvailable(guard, callback);
+            });
+            return;
+        }
+    }
+    callback();
 }
 
 void QtVersionManager::initialized()

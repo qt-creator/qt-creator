@@ -85,8 +85,12 @@ void QmlFormatSettings::evaluateLatestQmlFormat()
 
 QmlFormatSettings::QmlFormatSettings()
 {
-    connect(QtVersionManager::instance(), &QtVersionManager::qtVersionsLoaded,
-            this, &QmlFormatSettings::evaluateLatestQmlFormat);
+    // The versions of Qt come from the qmake queries that run when the Qt versions are loaded.
+    connect(QtVersionManager::instance(), &QtVersionManager::qtVersionsLoaded, this, [this] {
+        QtVersionManager::runWhenVersionInfoIsAvailable(this, [this] {
+            evaluateLatestQmlFormat();
+        });
+    });
 }
 
 QmlFormatSettings::~QmlFormatSettings() = default;

@@ -205,11 +205,14 @@ QmllsClientSettings::QmllsClientSettings()
             executableSelection.setOptionForIndex(FromLatestQtKit, *option);
         }
     };
-    connect(
-        QtVersionManager::instance(),
-        &QtVersionManager::qtVersionsChanged,
-        this,
-        updateFromLatestQtText);
+    connect(QtVersionManager::instance(),
+            &QtVersionManager::qtVersionsChanged,
+            this,
+            [this, updateFromLatestQtText] {
+                // The versions of Qt come from qmake queries, which the main thread shouldn't
+                // wait for to update this text.
+                QtVersionManager::runWhenVersionInfoIsAvailable(this, updateFromLatestQtText);
+            });
 
     ignoreMinimumQmllsVersion.setLabel(
         Tr::tr("Allow versions below Qt %1")
