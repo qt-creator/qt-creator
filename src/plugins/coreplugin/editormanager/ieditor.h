@@ -24,6 +24,9 @@ public:
     bool duplicateSupported() const;
     void setDuplicateSupported(bool duplicateSupported);
 
+    bool isRestorableFromState() const;
+    void setRestorableFromState(bool restorable);
+
     virtual IDocument *document() const = 0;
 
     virtual IEditor *duplicate() { return nullptr; }
@@ -45,6 +48,7 @@ signals:
 
 private:
     bool m_duplicateSupported;
+    bool m_restorableFromState = false;
 };
 
 } // namespace Core

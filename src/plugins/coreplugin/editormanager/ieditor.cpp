@@ -168,4 +168,31 @@ void IEditor::setDuplicateSupported(bool duplicatesSupported)
     m_duplicateSupported = duplicatesSupported;
 }
 
+/*!
+    Returns whether the editor keeps its place in the editor splits of a
+    session although its document has no file.
+
+    When the session is restored, the editor factory creates such an editor
+    without a file, and restoreState() gets what saveState() returned.
+
+    \sa setRestorableFromState()
+*/
+bool IEditor::isRestorableFromState() const
+{
+    return m_restorableFromState;
+}
+
+/*!
+    Sets whether the editor keeps its place in the editor splits of a session
+    although its document has no file to \a restorable.
+
+    The default is \c false.
+
+    \sa isRestorableFromState()
+*/
+void IEditor::setRestorableFromState(bool restorable)
+{
+    m_restorableFromState = restorable;
+}
+
 } // namespace Core

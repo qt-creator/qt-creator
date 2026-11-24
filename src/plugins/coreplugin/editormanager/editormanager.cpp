@@ -878,6 +878,26 @@ bool EditorManagerPrivate::skipOpeningBigTextFile(const FilePath &filePath)
     return false;
 }
 
+/*
+    Creates an editor with \a editorId that has no file, gives it \a state
+    before it is shown, and opens it in \a view.
+*/
+IEditor *EditorManagerPrivate::openEditorFromState(EditorView *view,
+                                                   Id editorId,
+                                                   const QByteArray &state,
+                                                   EditorManager::OpenEditorFlags flags)
+{
+    const EditorFactories factories = findFactories(editorId, {});
+    if (factories.isEmpty())
+        return nullptr;
+    IEditor *editor = createEditor(factories.first(), {});
+    if (!editor)
+        return nullptr;
+    addEditor(editor);
+    editor->restoreState(state);
+    return activateEditor(view, editor, flags);
+}
+
 IEditor *EditorManagerPrivate::openEditor(EditorView *view, const FilePath &filePath, Id editorId,
                                           EditorManager::OpenEditorFlags flags, bool *newEditor)
 {

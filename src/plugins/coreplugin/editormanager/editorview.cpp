@@ -1713,25 +1713,29 @@ QByteArray SplitterOrView::saveState() const
     } else {
         IEditor* e = editor();
 
-        // don't save state of temporary or ad-hoc editors
-        if (e && (e->document()->isTemporary() || e->document()->filePath().isEmpty())) {
+        // Save the state of editors that show a file, or that their factory can create
+        // again from saveState(), but not of other temporary or ad-hoc editors.
+        const auto isRestorable = [](IEditor *candidate) {
+            return candidate->isRestorableFromState()
+                   || (!candidate->document()->isTemporary()
+                       && !candidate->document()->filePath().isEmpty());
+        };
+        if (e && !isRestorable(e)) {
             // look for another editor that is more suited
-            e = Utils::findOrDefault(editors(), [](IEditor *otherEditor) {
-                return !otherEditor->document()->isTemporary()
-                       && !otherEditor->document()->filePath().isEmpty();
-            });
+            e = Utils::findOrDefault(editors(), isRestorable);
         }
 
         if (!e) {
             stream << QByteArray("empty");
         } else {
-            if (e == EditorManager::currentEditor()) {
-                stream << QByteArray("currenteditor") << e->document()->filePath().toUrlishString()
-                       << e->document()->id().toString() << e->saveState();
-            } else {
-                stream << QByteArray("editor") << e->document()->filePath().toUrlishString()
-                       << e->document()->id().toString() << e->saveState();
-            }
+            // An editor without a file is created again from its state, and gets an empty
+            // file name.
+            const bool fromState = e->document()->filePath().isEmpty();
+            QByteArray mode = fromState ? QByteArray("stateeditor") : QByteArray("editor");
+            if (e == EditorManager::currentEditor())
+                mode.prepend("current");
+            stream << mode << e->document()->filePath().toUrlishString()
+                   << e->document()->id().toString() << e->saveState();
 
             // save edit history
             stream << saveHistory(view()->editorHistory());
@@ -1754,7 +1758,8 @@ void SplitterOrView::restoreState(const QByteArray &state)
         m_splitter->restoreState(splitter);
         static_cast<SplitterOrView*>(m_splitter->widget(0))->restoreState(first);
         static_cast<SplitterOrView*>(m_splitter->widget(1))->restoreState(second);
-    } else if (mode == "editor" || mode == "currenteditor") {
+    } else if (mode == "editor" || mode == "currenteditor" || mode == "stateeditor"
+               || mode == "currentstateeditor") {
         QString fileName;
         QString id;
         QByteArray editorState;
@@ -1765,26 +1770,32 @@ void SplitterOrView::restoreState(const QByteArray &state)
         view()->restoreTabState(&stream);
         view()->m_editorHistory = loadHistory(historyData);
 
-        const FilePath filePath = FilePath::fromString(fileName);
-        if (!filePath.exists())
-            return;
-        IEditor *e = EditorManagerPrivate::openEditor(view(), filePath, Id::fromString(id),
-                                                      EditorManager::IgnoreNavigationHistory
-                                                      | EditorManager::DoNotChangeCurrentEditor);
+        const EditorManager::OpenEditorFlags flags = EditorManager::IgnoreNavigationHistory
+                                                     | EditorManager::DoNotChangeCurrentEditor;
+        IEditor *e = nullptr;
+        if (mode.endsWith("stateeditor")) {
+            e = EditorManagerPrivate::openEditorFromState(view(),
+                                                          Id::fromString(id),
+                                                          editorState,
+                                                          flags);
+        } else {
+            const FilePath filePath = FilePath::fromString(fileName);
+            if (!filePath.exists())
+                return;
+            e = EditorManagerPrivate::openEditor(view(), filePath, Id::fromString(id), flags);
 
-        if (!e) {
-            DocumentModel::Entry *entry = DocumentModelPrivate::firstSuspendedEntry();
-            if (entry) {
-                EditorManagerPrivate::activateEditorForEntry(view(), entry,
-                    EditorManager::IgnoreNavigationHistory | EditorManager::DoNotChangeCurrentEditor);
+            if (!e) {
+                DocumentModel::Entry *entry = DocumentModelPrivate::firstSuspendedEntry();
+                if (entry)
+                    EditorManagerPrivate::activateEditorForEntry(view(), entry, flags);
             }
+
+            if (e)
+                e->restoreState(editorState);
         }
 
-        if (e) {
-            e->restoreState(editorState);
-            if (mode == "currenteditor")
-                EditorManagerPrivate::setCurrentEditor(e);
-        }
+        if (e && mode.startsWith("current"))
+            EditorManagerPrivate::setCurrentEditor(e);
     }
 }
 

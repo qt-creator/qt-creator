@@ -17,7 +17,9 @@
 #include "../outputpanemanager.h"
 #include "documentmodel_p.h"
 #include "editormanager_p.h"
+#include "ieditorfactory.h"
 
+#include <utils/algorithm.h>
 #include <utils/searchresultitem.h>
 #include <utils/temporaryfile.h>
 
@@ -93,6 +95,8 @@ private slots:
     void testRemovingAllSplitsKeepsCurrentView();
     void testNoStaleEntryAfterResolvedPathChange();
     void testOpenSearchResultBelowGroup();
+    void testEditorWithoutFileKeepsItsSplit_data();
+    void testEditorWithoutFileKeepsItsSplit();
 };
 
 QObject *createEditorManagerTest()
@@ -1488,6 +1492,109 @@ void EditorManagerTest::testOpenSearchResultBelowGroup()
     EM::openEditorAtSearchResult(fallback);
     QVERIFY(EM::currentDocument());
     QCOMPARE(EM::currentDocument()->filePath(), withoutFilePath.filePath());
+}
+
+const char stateEditorId[] = "EditorManagerTest.StateEditor";
+
+class StateDocument final : public IDocument
+{
+public:
+    StateDocument()
+    {
+        setId(stateEditorId);
+        setTemporary(true);
+    }
+};
+
+class StateEditor final : public IEditor
+{
+public:
+    explicit StateEditor(bool restorable)
+        : m_widget(new QWidget)
+    {
+        setWidget(m_widget);
+        setRestorableFromState(restorable);
+    }
+    ~StateEditor() final { delete m_widget; }
+
+    IDocument *document() const final { return const_cast<StateDocument *>(&m_document); }
+    QWidget *toolBar() final { return nullptr; }
+
+    QByteArray saveState() const final { return m_state; }
+    void restoreState(const QByteArray &state) final
+    {
+        m_state = state;
+        m_placedWhenRestored << (m_widget->parentWidget() != nullptr);
+    }
+
+    QByteArray m_state;
+    QList<bool> m_placedWhenRestored;
+
+private:
+    StateDocument m_document;
+    QWidget *m_widget;
+};
+
+class StateEditorFactory final : public IEditorFactory
+{
+public:
+    explicit StateEditorFactory(bool restorable)
+    {
+        setId(stateEditorId);
+        setDisplayName("State Editor");
+        setEditorCreator([restorable] { return new StateEditor(restorable); });
+    }
+};
+
+void EditorManagerTest::testEditorWithoutFileKeepsItsSplit_data()
+{
+    QTest::addColumn<bool>("restorable");
+    QTest::newRow("restorable") << true;
+    QTest::newRow("not restorable") << false;
+}
+
+void EditorManagerTest::testEditorWithoutFileKeepsItsSplit()
+{
+    QFETCH(bool, restorable);
+    const StateEditorFactory factory(restorable);
+    const auto closeEditors = qScopeGuard([] { closeAll(); });
+
+    TestFile file;
+    EditorView *first = mainAreaViews().at(0);
+    QVERIFY(EMP::openEditor(first, file.filePath()));
+    first->split(Qt::Vertical);
+    EditorView *second = mainAreaViews().at(1);
+    IEditor *created = EMP::openEditorFromState(second,
+                                                stateEditorId,
+                                                "saved state",
+                                                EditorManager::IgnoreNavigationHistory);
+    QVERIFY(created);
+    QCOMPARE(second->currentEditor(), created);
+
+    const QByteArray state = EM::saveState();
+    closeAll();
+    QVERIFY(DocumentModel::editorsForOpenedDocuments().isEmpty());
+    EM::restoreState(state);
+
+    const QList<EditorView *> views = mainAreaViews();
+    QCOMPARE(views.size(), 2);
+    QVERIFY(views.at(0)->currentEditor());
+    QCOMPARE(views.at(0)->currentEditor()->document()->filePath(), file.filePath());
+    if (!restorable) {
+        const QList<IEditor *> editors = DocumentModel::editorsForOpenedDocuments();
+        QVERIFY(!Utils::anyOf(editors, [](IEditor *editor) {
+            return editor->document()->id() == Id(stateEditorId);
+        }));
+        return;
+    }
+    QVERIFY(views.at(1)->currentEditor());
+    QCOMPARE(views.at(1)->currentEditor()->document()->id(), Id(stateEditorId));
+    auto restored = static_cast<StateEditor *>(views.at(1)->currentEditor());
+    QCOMPARE(restored->m_state, QByteArray("saved state"));
+    // The editor has what it shows before it is shown. Placing it gives it its
+    // own state again.
+    QVERIFY(!restored->m_placedWhenRestored.isEmpty());
+    QVERIFY(!restored->m_placedWhenRestored.first());
 }
 
 } // namespace Core::Internal

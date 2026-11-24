@@ -81,6 +81,10 @@ public:
                                Utils::Id editorId = {},
                                EditorManager::OpenEditorFlags flags = EditorManager::NoFlags,
                                bool *newEditor = nullptr);
+    static IEditor *openEditorFromState(EditorView *view,
+                                        Utils::Id editorId,
+                                        const QByteArray &state,
+                                        EditorManager::OpenEditorFlags flags);
     static IEditor *openEditorAt(EditorView *view,
                                  const Utils::Link &filePath,
                                  Utils::Id editorId = {},
