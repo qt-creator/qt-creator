@@ -56,8 +56,17 @@ void GraphicsScene::unhighlightAll()
 
 void GraphicsScene::highlightItems(const QVector<ScxmlTag*> &lstIds)
 {
+    QList<const ScxmlTag *> shown;
+    for (const ScxmlTag *tag : lstIds) {
+        for (; tag; tag = tag->parentTag()) {
+            const BaseItem *item = findItem(tag);
+            if (item && item->type() >= TransitionType)
+                break;
+        }
+        shown.append(tag);
+    }
     for (BaseItem *it : std::as_const(m_baseItems))
-        it->setHighlight(lstIds.contains(it->tag()));
+        it->setHighlight(shown.contains(it->tag()));
 }
 
 QRectF GraphicsScene::selectedBoundingRect() const
