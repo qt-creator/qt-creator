@@ -17,12 +17,15 @@
 #include "warningitem.h"
 
 #include <utils/qtcassert.h>
+#include <utils/stringutils.h>
 
 #include <QAction>
 #include <QGuiApplication>
 #include <QClipboard>
+#include <QGraphicsSceneHelpEvent>
 #include <QMenu>
 #include <QMimeData>
+#include <QToolTip>
 #include <QUndoStack>
 
 using namespace ScxmlEditor::PluginInterface;
@@ -710,6 +713,67 @@ void GraphicsScene::mousePressEvent(QGraphicsSceneMouseEvent *event)
         }
     }
     QGraphicsScene::mousePressEvent(event);
+}
+
+static QString attributeSummary(const ScxmlTag *tag, const QString &skipped = {})
+{
+    QString summary;
+    for (int i = 0, count = tag->attributeCount(); i < count; ++i) {
+        const QString name = tag->attributeName(i);
+        if (name != skipped)
+            summary += QString(" %1=\"%2\"").arg(name, tag->attribute(i));
+    }
+    return summary.toHtmlEscaped();
+}
+
+static QString tagSummary(const ScxmlTag *tag)
+{
+    return tag->tagName().toHtmlEscaped() + attributeSummary(tag);
+}
+
+static QString stateToolTip(const ScxmlTag *tag)
+{
+    Utils::DescriptionList content;
+    for (int i = 0, count = tag->childCount(); i < count; ++i) {
+        const ScxmlTag *child = tag->child(i);
+        switch (child->tagType()) {
+        case State:
+        case Parallel:
+        case Initial:
+        case Final:
+        case History:
+        case Transition:
+        case InitialTransition:
+            continue;
+        default:
+            break;
+        }
+        QStringList lines;
+        for (int j = 0, contentCount = child->childCount(); j < contentCount; ++j)
+            lines.append(tagSummary(child->child(j)));
+        content.append({tagSummary(child), lines.join("<br>")});
+    }
+    return "<b>" + tag->attribute("id").toHtmlEscaped() + "</b>" + attributeSummary(tag, "id")
+           + Utils::htmlDescriptionList(content);
+}
+
+void GraphicsScene::helpEvent(QGraphicsSceneHelpEvent *event)
+{
+    for (QGraphicsItem *item : items(event->scenePos())) {
+        if (!item->toolTip().isEmpty())
+            break;
+        if (item->type() < TransitionType)
+            continue;
+        if (item->type() == StateType || item->type() == ParallelType) {
+            if (const ScxmlTag *tag = static_cast<BaseItem *>(item)->tag()) {
+                QToolTip::showText(event->screenPos(), stateToolTip(tag), event->widget());
+                event->accept();
+                return;
+            }
+        }
+        break;
+    }
+    QGraphicsScene::helpEvent(event);
 }
 
 BaseItem *GraphicsScene::findItem(const ScxmlTag *tag) const
