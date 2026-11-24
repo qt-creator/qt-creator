@@ -18,6 +18,9 @@
 #include <utils/qtcassert.h>
 
 #include <QPointer>
+#include <QSet>
+
+#include <utility>
 
 using namespace Core;
 using namespace ExtensionSystem;
@@ -43,6 +46,8 @@ const char keyKey[] = "Key";
 const int maxContentRows = 10000;
 
 static QPointer<TerminalPane> s_pane;
+// The terminals the editors of a session took while it was being loaded.
+static QSet<QString> s_takenKeys;
 
 static FilePath sessionsDirectory(const QString &session)
 {
@@ -132,6 +137,15 @@ static QByteArray readContent(const QString &fileName, const FilePaths &folders)
     return {};
 }
 
+// A session that was copied before its folder could be, still names the
+// folder it was saved with.
+static FilePaths contentFolders(const QVariantMap &saved, const QString &session)
+{
+    const FilePath directory = sessionsDirectory(session);
+    return {directory.pathAppended(contentFolderName(session)),
+            directory.pathAppended(saved.value(contentFolderKey).toString())};
+}
+
 static void removeAllSavedOutput()
 {
     for (const QString &session : SessionManager::sessions()) {
@@ -161,50 +175,78 @@ void removeSavedOutput(const QString &key)
         file.removeFile();
 }
 
+static TerminalWidget *createSavedTerminal(const QVariantMap &state, const FilePaths &folders)
+{
+    Utils::Terminal::OpenTerminalParameters parameters;
+    const FilePath shell = FilePath::fromSettings(state.value(shellKey));
+    if (!shell.isEmpty()) {
+        parameters.shellCommand = CommandLine{shell,
+                                              state.value(shellArgumentsKey).toString(),
+                                              CommandLine::Raw};
+    }
+    const FilePath workingDirectory = FilePath::fromSettings(
+        state.value(workingDirectoryKey));
+    // Checking a directory on a device can take long, and a device shell
+    // that cannot change into it still starts.
+    if (!workingDirectory.isEmpty()
+        && (!workingDirectory.isLocal() || workingDirectory.isDir())) {
+        parameters.workingDirectory = workingDirectory;
+    }
+
+    TerminalWidget *terminal = s_pane->createTerminal(parameters);
+    const QByteArray content = readContent(state.value(contentKey).toString(), folders);
+    if (!content.isEmpty())
+        terminal->writeToTerminal(content, true);
+    terminal->setZoomLevel(state.value(zoomLevelKey).toInt());
+    terminal->setSessionKey(state.value(keyKey).toString());
+    return terminal;
+}
+
+/*!
+    \internal
+
+    Returns the terminal with \a key that was in an editor of the session that
+    is being loaded, so that the editor that Core restores in its split shows
+    it. Returns \c nullptr when no session is being loaded or there is no such
+    terminal.
+*/
+TerminalWidget *takeSavedEditorTerminal(const QString &key)
+{
+    QTC_ASSERT(s_pane, return nullptr);
+    if (key.isEmpty() || !SessionManager::isLoadingSession() || s_takenKeys.contains(key))
+        return nullptr;
+    const QVariantMap saved = SessionManager::value(terminalsKey).toMap();
+    for (const QVariant &entry : saved.value(terminalListKey).toList()) {
+        const QVariantMap state = entry.toMap();
+        if (!state.value(inEditorKey).toBool() || state.value(keyKey).toString() != key)
+            continue;
+        s_takenKeys.insert(key);
+        return createSavedTerminal(state,
+                                   contentFolders(saved, SessionManager::activeSession()));
+    }
+    return nullptr;
+}
+
 static void restoreTerminals(const QString &session)
 {
     QTC_ASSERT(s_pane, return);
+    const QSet<QString> takenKeys = std::exchange(s_takenKeys, {});
     for (TerminalWidget *terminal : s_pane->terminals()) {
         if (belongsToSession(terminal))
             delete terminal;
     }
 
     const QVariantMap saved = SessionManager::value(terminalsKey).toMap();
-    // A session that was copied before its folder could be, still names the
-    // folder it was saved with.
-    const FilePath directory = sessionsDirectory(session);
-    const FilePaths folders{directory.pathAppended(contentFolderName(session)),
-                            directory.pathAppended(saved.value(contentFolderKey).toString())};
-
+    const FilePaths folders = contentFolders(saved, session);
     for (const QVariant &entry : saved.value(terminalListKey).toList()) {
         const QVariantMap state = entry.toMap();
-        Utils::Terminal::OpenTerminalParameters parameters;
-        const FilePath shell = FilePath::fromSettings(state.value(shellKey));
-        if (!shell.isEmpty()) {
-            parameters.shellCommand = CommandLine{shell,
-                                                  state.value(shellArgumentsKey).toString(),
-                                                  CommandLine::Raw};
-        }
-        const FilePath workingDirectory = FilePath::fromSettings(
-            state.value(workingDirectoryKey));
-        // Checking a directory on a device can take long, and a device shell
-        // that cannot change into it still starts.
-        if (!workingDirectory.isEmpty()
-            && (!workingDirectory.isLocal() || workingDirectory.isDir())) {
-            parameters.workingDirectory = workingDirectory;
-        }
-
-        TerminalWidget *terminal = s_pane->createTerminal(parameters);
-        const QByteArray content = readContent(state.value(contentKey).toString(), folders);
-        if (!content.isEmpty())
-            terminal->writeToTerminal(content, true);
-        terminal->setZoomLevel(state.value(zoomLevelKey).toInt());
-        terminal->setSessionKey(state.value(keyKey).toString());
-
-        if (state.value(inEditorKey).toBool()
-            && openTerminalInEditor(terminal, EditorActivation::OpenInBackground)) {
+        const bool inEditor = state.value(inEditorKey).toBool();
+        // Core has already put it into the split it was in.
+        if (inEditor && takenKeys.contains(state.value(keyKey).toString()))
             continue;
-        }
+        TerminalWidget *terminal = createSavedTerminal(state, folders);
+        if (inEditor && openTerminalInEditor(terminal, EditorActivation::OpenInBackground))
+            continue;
         s_pane->addTerminalInBackground(terminal,
                                         state.value(titleKey).toString(),
                                         state.value(currentKey).toBool()

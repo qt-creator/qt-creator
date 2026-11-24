@@ -3,20 +3,30 @@
 
 #include "terminalsessions_test.h"
 
+#include "terminalconstants.h"
 #include "terminaleditor.h"
 #include "terminalpane.h"
 #include "terminalsettings.h"
 #include "terminalwidget.h"
 
+#include <coreplugin/editormanager/documentmodel.h>
+#include <coreplugin/editormanager/editormanager.h>
+#include <coreplugin/editormanager/ieditor.h>
+#include <coreplugin/icore.h>
+#include <coreplugin/idocument.h>
 #include <coreplugin/session.h>
 
 #include <solutions/terminal/terminalsurface.h>
 
+#include <utils/algorithm.h>
 #include <utils/hostosinfo.h>
 #include <utils/qtcprocess.h>
 #include <utils/temporarydirectory.h>
 
+#include <QApplication>
+#include <QMainWindow>
 #include <QPointer>
+#include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -38,6 +48,46 @@ static QByteArray contentOf(TerminalWidget *terminal)
 {
     return terminal->surface()->exportContent(1000);
 }
+
+static bool activateMainWindow()
+{
+    ICore::raiseWindow(ICore::mainWindow());
+    return QTest::qWaitFor([] { return QApplication::activeWindow() == ICore::mainWindow(); });
+}
+
+static IEditor *editorFor(TerminalWidget *terminal)
+{
+    for (IEditor *editor : EditorManager::visibleEditors()) {
+        if (editor->widget()->isAncestorOf(terminal))
+            return editor;
+    }
+    return nullptr;
+}
+
+static bool hasTerminalEditor()
+{
+    return Utils::anyOf(DocumentModel::openedDocuments(), [](IDocument *document) {
+        return document->id() == Constants::TERMINAL_EDITOR_ID;
+    });
+}
+
+// Records the terminals that exist while it does.
+class TerminalWatcher final : public QObject
+{
+public:
+    TerminalWatcher() { qApp->installEventFilter(this); }
+    ~TerminalWatcher() final { qApp->removeEventFilter(this); }
+
+    QSet<QObject *> terminals;
+
+private:
+    bool eventFilter(QObject *watched, QEvent *) final
+    {
+        if (qobject_cast<TerminalWidget *>(watched))
+            terminals.insert(watched);
+        return false;
+    }
+};
 
 class TerminalSessionsTest final : public QObject
 {
@@ -144,6 +194,102 @@ private slots:
         QVERIFY(contentFolder(sessionC).exists());
         QVERIFY(SessionManager::deleteSession(sessionC));
         QVERIFY(!contentFolder(sessionC).exists());
+    }
+
+    void testEditorTerminalsKeepTheirSplit()
+    {
+        // Moving to another split follows the focus.
+        if (!activateMainWindow())
+            QSKIP("The main window is not activated in this environment.");
+        const Utils::CommandLine cat{Utils::FilePath::fromString("/bin/cat")};
+        QVERIFY(SessionManager::createSession(sessionA));
+        QVERIFY(SessionManager::createSession(sessionB));
+        QVERIFY(SessionManager::loadSession(sessionA));
+
+        TerminalWidget *first = m_pane->createTerminal({cat});
+        first->writeToTerminal("first terminal\r\n", true);
+        m_pane->addTerminalInBackground(first, {}, TerminalPane::TabSelection::MakeCurrent);
+        QVERIFY(m_pane->moveTerminalToEditor(first));
+        EditorManager::gotoOtherSplit();
+        QVERIFY(EditorManager::hasSplitter());
+        TerminalWidget *second = m_pane->createTerminal({cat});
+        second->writeToTerminal("second terminal\r\n", true);
+        m_pane->addTerminalInBackground(second, {}, TerminalPane::TabSelection::MakeCurrent);
+        QVERIFY(m_pane->moveTerminalToEditor(second));
+        QVERIFY(editorFor(first) && editorFor(second));
+        QVERIFY(EditorManager::viewIdForEditor(editorFor(first))
+                != EditorManager::viewIdForEditor(editorFor(second)));
+
+        QVERIFY(SessionManager::loadSession(sessionB));
+        QVERIFY(SessionManager::loadSession(sessionA));
+
+        const QList<TerminalWidget *> restored = terminalsInEditors();
+        QCOMPARE(restored.size(), 2);
+        TerminalWidget *restoredFirst = nullptr;
+        TerminalWidget *restoredSecond = nullptr;
+        for (TerminalWidget *terminal : restored) {
+            const QByteArray content = contentOf(terminal);
+            if (content.contains("first terminal"))
+                restoredFirst = terminal;
+            else if (content.contains("second terminal"))
+                restoredSecond = terminal;
+        }
+        QVERIFY(restoredFirst && restoredSecond);
+        // Both are shown, each in a split of its own.
+        QVERIFY(editorFor(restoredFirst));
+        QVERIFY(editorFor(restoredSecond));
+        QVERIFY(EditorManager::viewIdForEditor(editorFor(restoredFirst))
+                != EditorManager::viewIdForEditor(editorFor(restoredSecond)));
+        QVERIFY(m_pane->terminals().isEmpty());
+    }
+
+    void testRunTerminalInEditorIsNotRestored()
+    {
+        const Utils::CommandLine cat{Utils::FilePath::fromString("/bin/cat")};
+        QVERIFY(SessionManager::createSession(sessionA));
+        QVERIFY(SessionManager::createSession(sessionB));
+        QVERIFY(SessionManager::loadSession(sessionA));
+
+        Utils::Terminal::OpenTerminalParameters runParameters{cat};
+        runParameters.identifier = Utils::Id("TerminalSessionsTest.Run");
+        TerminalWidget *run = m_pane->createTerminal(runParameters);
+        m_pane->addTerminalInBackground(run, "run", TerminalPane::TabSelection::MakeCurrent);
+        QVERIFY(m_pane->moveTerminalToEditor(run));
+        QCOMPARE(terminalsInEditors(), {run});
+
+        QVERIFY(SessionManager::loadSession(sessionB));
+        QVERIFY(SessionManager::loadSession(sessionA));
+
+        // No editor shows a terminal that the session did not have.
+        QTRY_VERIFY(terminalsInEditors().isEmpty());
+        QVERIFY(m_pane->terminals().isEmpty());
+    }
+
+    void testEditorWithoutSavedTerminalIsClosed()
+    {
+        const Utils::CommandLine cat{Utils::FilePath::fromString("/bin/cat")};
+        QVERIFY(SessionManager::createSession(sessionA));
+        QVERIFY(SessionManager::createSession(sessionB));
+        QVERIFY(SessionManager::loadSession(sessionA));
+
+        TerminalWidget *terminal = m_pane->createTerminal({cat});
+        m_pane->addTerminalInBackground(terminal, {}, TerminalPane::TabSelection::MakeCurrent);
+        QVERIFY(m_pane->moveTerminalToEditor(terminal));
+        // The editor layout of the session names the terminal, but the
+        // session does not save it.
+        const QMetaObject::Connection forgetTerminals
+            = connect(SessionManager::instance(), &SessionManager::aboutToSaveSession, this, [] {
+                  SessionManager::setValue("Terminal.Terminals", {});
+              });
+        QVERIFY(SessionManager::loadSession(sessionB));
+        disconnect(forgetTerminals);
+
+        TerminalWatcher watcher;
+        QVERIFY(SessionManager::loadSession(sessionA));
+        // Core restores the editor, which is closed without ever having a terminal.
+        QVERIFY(watcher.terminals.isEmpty());
+        QTRY_VERIFY(!hasTerminalEditor());
+        QVERIFY(m_pane->terminals().isEmpty());
     }
 
     void testCopiedSessionKeepsItsOwnContent()

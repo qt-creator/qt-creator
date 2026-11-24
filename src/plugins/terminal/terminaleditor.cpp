@@ -4,6 +4,7 @@
 #include "terminaleditor.h"
 
 #include "terminalconstants.h"
+#include "terminalsessions.h"
 #include "terminalsettings.h"
 #include "terminaltr.h"
 #include "terminalwidget.h"
@@ -42,8 +43,9 @@ public:
     TerminalDocument()
     {
         setId(Constants::TERMINAL_EDITOR_ID);
-        // The shell does not survive the session, so restoring the editor
-        // would only bring back a different one.
+        // There is no file: the document stays out of the recent files, and
+        // new terminals do not start in its directory. The session restores
+        // the editor from its state.
         setTemporary(true);
     }
 
@@ -92,14 +94,10 @@ public:
         : m_document(std::make_unique<TerminalDocument>())
         , m_container(new TerminalEditorWidget)
         , m_toolBar(new QWidget)
-        , m_terminal(terminal)
     {
         auto containerLayout = new QVBoxLayout(m_container);
         containerLayout->setContentsMargins(0, 0, 0, 0);
         containerLayout->setSpacing(0);
-        containerLayout->addWidget(terminal);
-        terminal->show();
-        m_container->setTerminal(terminal);
 
         setWidget(m_container);
         setContext(Context(Constants::TERMINAL_EDITOR_ID));
@@ -122,17 +120,10 @@ public:
                 Qt::QueuedConnection);
         toolBarLayout->addWidget(moveButton);
 
-        connect(terminal, &TerminalWidget::started, this, &TerminalEditor::updateTitle);
-        connect(terminal, &TerminalWidget::cwdChanged, this, &TerminalEditor::updateTitle);
-        connect(terminal, &TerminalWidget::commandChanged, this, &TerminalEditor::updateTitle);
-        connect(terminal, &TerminalWidget::titleChanged, this, &TerminalEditor::updateTitle);
-        // The terminal deletes itself when its shell exits or it is closed.
-        // Closing the editor from within that deletion would delete the
-        // terminal's parent while the terminal is still being destroyed.
-        connect(terminal, &QObject::destroyed, this, [this] {
-            EditorManager::closeEditors({this}, false);
-        }, Qt::QueuedConnection);
-        updateTitle();
+        if (terminal)
+            setTerminal(terminal);
+        else
+            updateTitle();
     }
 
     ~TerminalEditor() final
@@ -146,7 +137,50 @@ public:
     IDocument *document() const final { return m_document.get(); }
     QWidget *toolBar() final { return m_toolBar; }
 
+    QByteArray saveState() const final
+    {
+        return m_terminal ? m_terminal->sessionKey().toUtf8() : QByteArray();
+    }
+
+    // Placing the editor in a split gives it its own state again.
+    void restoreState(const QByteArray &state) final
+    {
+        if (m_terminal)
+            return;
+        if (TerminalWidget *terminal = takeSavedEditorTerminal(QString::fromUtf8(state))) {
+            setTerminal(terminal);
+            return;
+        }
+        // Queued: Core still activates the editor after restoring it.
+        QMetaObject::invokeMethod(
+            this,
+            [this] { EditorManager::closeEditors({this}, false); },
+            Qt::QueuedConnection);
+    }
+
 private:
+    void setTerminal(TerminalWidget *terminal)
+    {
+        m_terminal = terminal;
+        // Only a terminal that the session saves can be found again by its key.
+        setRestorableFromState(!terminal->identifier());
+        m_container->layout()->addWidget(terminal);
+        terminal->show();
+        m_container->setTerminal(terminal);
+
+        connect(terminal, &TerminalWidget::started, this, &TerminalEditor::updateTitle);
+        connect(terminal, &TerminalWidget::cwdChanged, this, &TerminalEditor::updateTitle);
+        connect(terminal, &TerminalWidget::commandChanged, this, &TerminalEditor::updateTitle);
+        connect(terminal, &TerminalWidget::titleChanged, this, &TerminalEditor::updateTitle);
+        // The terminal deletes itself when its shell exits or it is closed.
+        // Closing the editor from within that deletion would delete the
+        // terminal's parent while the terminal is still being destroyed.
+        connect(terminal, &QObject::destroyed, this, [this] {
+            EditorManager::closeEditors({this}, false);
+        }, Qt::QueuedConnection);
+        updateTitle();
+    }
+
     void updateTitle()
     {
         const QString title = m_terminal ? m_terminal->title() : QString();
@@ -184,11 +218,10 @@ public:
     {
         setId(Constants::TERMINAL_EDITOR_ID);
         setDisplayName(Tr::tr("Terminal"));
+        // Without a pending terminal, Core restores the editor from its
+        // state, which names the terminal to take.
         setEditorCreator([] {
-            TerminalWidget *terminal = std::exchange(s_pendingTerminal, nullptr);
-            if (!terminal)
-                terminal = new TerminalWidget;
-            return new TerminalEditor(terminal);
+            return new TerminalEditor(std::exchange(s_pendingTerminal, nullptr));
         });
     }
 };

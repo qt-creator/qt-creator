@@ -13,6 +13,7 @@ class TerminalWidget;
 namespace Internal {
 
 void setupTerminalSessions(TerminalPane *pane);
+TerminalWidget *takeSavedEditorTerminal(const QString &key);
 void removeSavedOutput(const QString &key);
 
 } // namespace Internal
