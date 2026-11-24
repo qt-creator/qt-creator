@@ -1118,6 +1118,28 @@ def qform__QHash():
     return [DisplayFormat.CompactMap]
 
 
+def qdump__QGlobalStatic(d, value):
+    # Qt 6.3 keeps the object in a function-local static of instance(),
+    # the variable itself is empty.
+    if not d.qtVersionAtLeast(0x060300):
+        d.putEmptyValue()
+        d.putPlainChildren(value)
+        return
+    holderType = value.type[0]
+    holderAddress = d.symbolAddress(value.type.name + '::instance()::holder')
+    guardAddress = d.symbolAddress(holderType.name + '::guard')
+    if not holderAddress or not guardAddress:
+        d.putSpecialValue('notaccessible')
+        return
+    guard = d.value_extract_something(guardAddress, 1, signed=True)
+    if guard == 0:
+        d.putSpecialValue('uninitialized')
+    elif guard != -1:
+        d.putSpecialValue('notaccessible')
+    else:
+        d.putItem(d.createValue(holderAddress, holderType)['storage'])
+
+
 def qdump__QHash(d, value):
     qdumpHelper_QHash(d, value, value.type[0], value.type[1])
 

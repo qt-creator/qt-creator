@@ -2572,6 +2572,26 @@ void tst_Dumpers::dumper_data()
                + Check("f", "78976/64 = 1234.0", "@QFixed");
 
 
+    QTest::newRow("QGlobalStatic")
+            << Data("#include <QStringList>\n"
+                    "Q_GLOBAL_STATIC(QStringList, g_list)\n"
+                    "Q_GLOBAL_STATIC(QStringList, g_unused)\n"
+                    "QStringList *later() { return g_unused; }\n",
+
+                    "g_list->append(\"a\");\n"
+                    "g_list->append(\"b\");\n"
+                    "auto &gl = g_list;\n"
+                    "auto &gu = g_unused;",
+
+                    "&gl, &gu")
+               + QtVersion(0x60300, 0x6ffff)
+               + GdbEngine
+               + CoreProfile()
+               + Check("gl", "<2 items>", TypePattern(".*QGlobalStatic<.*"))
+               + Check("gl.1", "[1]", "\"b\"", "@QString")
+               + Check("gu", "<uninitialized>", TypePattern(".*QGlobalStatic<.*"));
+
+
     QTest::newRow("QHash")
             << Data("#include <QHash>\n"
                     "#include <QByteArray>\n"
