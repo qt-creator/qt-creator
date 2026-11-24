@@ -38,6 +38,8 @@ public:
     Utils::BoolAspect allowClipboardWrite{this};
     Utils::BoolAspect confirmUnsafePaste{this};
 
+    Utils::BoolAspect saveOutputInSessions{this};
+
     // Windows only, see consolehost.h
     Utils::FilePathAspect consoleHostDirectory{this};
 };

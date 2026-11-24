@@ -113,6 +113,102 @@ private slots:
 
     void resizeTo(QSize size) { m_surface->resize(size); }
 
+    static QString cellDescription(const TerminalSurface &surface, int x, int y)
+    {
+        const TerminalCell cell = surface.fetchCell(x, y);
+        const auto color = [](const std::variant<int, QColor> &c) {
+            return std::holds_alternative<int>(c) ? QString::number(std::get<int>(c))
+                                                  : std::get<QColor>(c).name();
+        };
+        const std::optional<Hyperlink> link = surface.hyperlinkAt({x, y});
+        return QString("%1|%2|%3|%4|%5|%6|%7|%8")
+            .arg(cell.text)
+            .arg(cell.width)
+            .arg(cell.bold)
+            .arg(int(cell.underlineStyle))
+            .arg(cell.strikeOut)
+            .arg(color(cell.foregroundColor), color(cell.backgroundColor))
+            .arg(link ? link->url : QString());
+    }
+
+    static QString rowOf(const TerminalSurface &surface, int y)
+    {
+        QString row;
+        for (int x = 0; x < surface.fullSize().width(); ++x)
+            row += surface.fetchCell(x, y).text;
+        return row;
+    }
+
+    void exportedContentRecreatesTheCells()
+    {
+        initSurface({20, 5});
+        m_surface->dataFromPty("plain\r\n"
+                               "\x1b[1;31mbold red\x1b[0m \x1b[4:3;38;5;200mcurly\x1b[0m\r\n"
+                               "\x1b[7;9;38;2;1;2;3;48;2;4;5;6mrgb\x1b[0m \x1b[93;104mbright\x1b[0m\r\n");
+        m_surface->dataFromPty(QString::fromUcs4(U"wide \u4f60\u597d done\r\n").toUtf8());
+        m_surface->dataFromPty("\x1b]8;;https://qt.io\x1b\\link\x1b]8;;\x1b\\ after\r\n");
+        m_surface->dataFromPty("a line that is longer than the twenty columns\r\n");
+        m_surface->dataFromPty(QString::fromUcs4(U"123456789012345678\u4f60x\r\n").toUtf8());
+        m_surface->dataFromPty("last");
+        QVERIFY(m_surface->fullSize().height() > m_surface->liveSize().height());
+
+        const QByteArray content = m_surface->exportContent(1000);
+        TerminalSurface restored({20, 5});
+        restored.dataFromPty(content);
+
+        const int rows = m_surface->fullSize().height();
+        QCOMPARE(restored.fullSize().height(), rows + 1);
+        for (int y = 0; y < rows; ++y) {
+            for (int x = 0; x < 20; ++x) {
+                QCOMPARE(cellDescription(restored, x, y), cellDescription(*m_surface, x, y));
+            }
+        }
+        QCOMPARE(rowOf(restored, rows).trimmed(), QString());
+        QCOMPARE(restored.cursor().position, QPoint(0, rows));
+    }
+
+    void exportedContentKeepsWholeLinesWithinTheLimit()
+    {
+        initSurface({20, 5});
+        for (int i = 0; i < 10; ++i)
+            m_surface->dataFromPty(QByteArray(30, char('a' + i)) + "\r\n");
+
+        TerminalSurface restored({20, 5});
+        restored.dataFromPty(m_surface->exportContent(5));
+
+        QCOMPARE(rowOf(restored, 0), QString(20, 'i'));
+        QCOMPARE(rowOf(restored, 1).trimmed(), QString(10, 'i'));
+        QCOMPARE(rowOf(restored, 2), QString(20, 'j'));
+        QCOMPARE(rowOf(restored, 3).trimmed(), QString(10, 'j'));
+        QCOMPARE(rowOf(restored, 4).trimmed(), QString());
+    }
+
+    void exportedLinesWrapAgainAtAnotherWidth()
+    {
+        initSurface({20, 5});
+        m_surface->dataFromPty("a line that is longer than the twenty columns\r\nnext\r\n");
+
+        TerminalSurface restored({60, 5});
+        restored.dataFromPty(m_surface->exportContent(1000));
+
+        QCOMPARE(rowOf(restored, 0).trimmed(),
+                 QString("a line that is longer than the twenty columns"));
+        QCOMPARE(rowOf(restored, 1).trimmed(), QString("next"));
+    }
+
+    void exportedContentLeavesOutTheAlternateScreen()
+    {
+        initSurface({20, 5});
+        for (int i = 0; i < 8; ++i)
+            m_surface->dataFromPty("line " + QByteArray::number(i) + "\r\n");
+        m_surface->dataFromPty("\x1b[?1049hfull screen app");
+
+        const QByteArray content = m_surface->exportContent(1000);
+
+        QVERIFY(content.contains("line 0"));
+        QVERIFY(!content.contains("full screen app"));
+    }
+
     void aCharacterSplitAcrossTwoWritesIsStillOneCharacter()
     {
         const QByteArray text = QString::fromUcs4(U"ab你好cd", 6).toUtf8();

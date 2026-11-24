@@ -691,6 +691,155 @@ struct TerminalSurfacePrivate
         emitInvalidated(QRect{{0, 0}, q->fullSize()});
     }
 
+    static void appendColor(QByteArray &sgr, const VTermColor &color, bool foreground)
+    {
+        if (VTERM_COLOR_IS_DEFAULT_FG(&color) || VTERM_COLOR_IS_DEFAULT_BG(&color))
+            return;
+        if (VTERM_COLOR_IS_INDEXED(&color)) {
+            const int index = color.indexed.idx;
+            if (index < 8)
+                sgr += ';' + QByteArray::number((foreground ? 30 : 40) + index);
+            else if (index < 16)
+                sgr += ';' + QByteArray::number((foreground ? 90 : 100) + index - 8);
+            else
+                sgr += (foreground ? ";38;5;" : ";48;5;") + QByteArray::number(index);
+            return;
+        }
+        sgr += (foreground ? ";38;2;" : ";48;2;") + QByteArray::number(color.rgb.red) + ';'
+               + QByteArray::number(color.rgb.green) + ';' + QByteArray::number(color.rgb.blue);
+    }
+
+    static QByteArray selectGraphicRendition(const VTermScreenCell &cell)
+    {
+        QByteArray sgr = "\x1b[0";
+        if (cell.attrs.bold)
+            sgr += ";1";
+        if (cell.attrs.italic)
+            sgr += ";3";
+        if (cell.attrs.underline)
+            sgr += ";4:" + QByteArray::number(cell.attrs.underline);
+        if (cell.attrs.blink)
+            sgr += ";5";
+        if (cell.attrs.reverse)
+            sgr += ";7";
+        if (cell.attrs.conceal)
+            sgr += ";8";
+        if (cell.attrs.strike)
+            sgr += ";9";
+        appendColor(sgr, cell.fg, true);
+        appendColor(sgr, cell.bg, false);
+        return sgr + 'm';
+    }
+
+    static bool hasSameRendition(const VTermScreenCell &a, const VTermScreenCell &b)
+    {
+        return a.attrs.bold == b.attrs.bold && a.attrs.italic == b.attrs.italic
+               && a.attrs.underline == b.attrs.underline && a.attrs.blink == b.attrs.blink
+               && a.attrs.reverse == b.attrs.reverse && a.attrs.conceal == b.attrs.conceal
+               && a.attrs.strike == b.attrs.strike && vterm_color_is_equal(&a.fg, &b.fg)
+               && vterm_color_is_equal(&a.bg, &b.bg);
+    }
+
+    QByteArray exportContent(int maxRows)
+    {
+        // The scrollback pads its rows with the blank, which is set up on first use.
+        blankCell();
+        const int cols = liveSize().width();
+        const int scrollbackRows = m_scrollback->size();
+        int screenRows = 0;
+        if (!m_altscreen) {
+            VTermPos cursor;
+            vterm_state_get_cursorpos(vterm_obtain_state(m_vterm.get()), &cursor);
+            screenRows = lastUsedScreenRow(cursor.row) + 1;
+        }
+        int rows = scrollbackRows + screenRows;
+
+        const auto isContinuation = [&](int row) {
+            return row < scrollbackRows ? m_scrollback->rowIsContinuation(row)
+                                        : screenRowIsContinuation(row - scrollbackRows);
+        };
+        std::vector<VTermScreenCell> cells(static_cast<size_t>(cols));
+        const auto fetchRow = [&](int row) {
+            if (row < scrollbackRows) {
+                const VTermScreenCell *source = m_scrollback->row(row);
+                const int width = std::min(cols, m_scrollback->width());
+                for (int x = 0; x < cols; ++x)
+                    cells[size_t(x)] = source && x < width ? source[x] : blankCell();
+                return;
+            }
+            for (int x = 0; x < cols; ++x) {
+                const VTermPos pos{row - scrollbackRows, x};
+                if (!vterm_screen_get_cell(m_vtermScreen, pos, &cells[size_t(x)]))
+                    cells[size_t(x)] = blankCell();
+            }
+        };
+
+        const auto rowIsBlank = [&](int row) {
+            fetchRow(row);
+            return std::all_of(cells.begin(), cells.end(), [](const VTermScreenCell &cell) {
+                return cell.chars[0] == 0 && VTERM_COLOR_IS_DEFAULT_BG(&cell.bg);
+            });
+        };
+        while (rows > 0 && !isContinuation(rows - 1) && rowIsBlank(rows - 1))
+            --rows;
+
+        // A line that starts above the rows that are kept is left out as a whole.
+        int first = std::max(0, rows - std::max(0, maxRows));
+        while (first < rows && isContinuation(first))
+            ++first;
+
+        QByteArray result;
+        std::optional<VTermScreenCell> rendition;
+        int uri = 0;
+        for (int row = first; row < rows; ++row) {
+            if (row > first && !isContinuation(row))
+                result += "\r\n";
+            fetchRow(row);
+
+            int take = cols;
+            const bool wrapsIntoNext = row + 1 < rows && isContinuation(row + 1);
+            if (!wrapsIntoNext) {
+                while (take > 0 && cells[size_t(take - 1)].chars[0] == 0
+                       && VTERM_COLOR_IS_DEFAULT_BG(&cells[size_t(take - 1)].bg)) {
+                    --take;
+                }
+            } else if (take > 0 && cells[size_t(take - 1)].chars[0] == 0) {
+                // The row ends early because a wide character did not fit.
+                --take;
+            }
+
+            for (int x = 0; x < take; ++x) {
+                const VTermScreenCell &cell = cells[size_t(x)];
+                if (isSpacer(cell))
+                    continue;
+                if (!rendition || !hasSameRendition(*rendition, cell)) {
+                    result += selectGraphicRendition(cell);
+                    rendition = cell;
+                }
+                if (cell.uri != uri) {
+                    uri = cell.uri;
+                    result += "\x1b]8;;";
+                    if (uri > 0 && uri <= m_uris.size())
+                        result += m_uris.at(uri - 1).toUtf8();
+                    result += "\x1b\\";
+                }
+                if (cell.chars[0] == 0 || cell.image) {
+                    result += ' ';
+                    continue;
+                }
+                const auto *chars = reinterpret_cast<const char32_t *>(cell.chars);
+                const auto *end = std::find(chars, chars + VTERM_MAX_CHARS_PER_CELL, char32_t(0));
+                result += QString::fromUcs4(chars, end - chars).toUtf8();
+            }
+        }
+
+        if (uri != 0)
+            result += "\x1b]8;;\x1b\\";
+        if (rows > first)
+            result += "\x1b[0m\r\n";
+        return result;
+    }
+
     int uriIdAt(QPoint gridPos)
     {
         if (gridPos.x() < 0 || gridPos.y() < 0 || gridPos.x() >= liveSize().width()
@@ -1321,6 +1470,18 @@ QPoint TerminalSurface::posToGrid(int pos) const
 int TerminalSurface::gridToPos(QPoint gridPos) const
 {
     return gridPos.y() * d->liveSize().width() + gridPos.x();
+}
+
+/*!
+    Returns the content of the scrollback and the screen as text and escape
+    sequences that recreate it when written to a terminal, at most its last
+    \a maxRows rows. Lines that wrapped are written as one, so that a terminal
+    of another width wraps them anew. Images are written as blanks, and the
+    alternate screen of an application is left out.
+*/
+QByteArray TerminalSurface::exportContent(int maxRows) const
+{
+    return d->exportContent(maxRows);
 }
 
 void TerminalSurface::dataFromPty(const QByteArray &data)

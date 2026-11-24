@@ -211,16 +211,39 @@ void setupTerminalEditor(const std::function<void(TerminalWidget *)> &moveToPane
     Opens an editor that takes over \a terminal. Returns \c false if no editor
     was created, in which case the caller still owns \a terminal.
 */
-bool openTerminalInEditor(TerminalWidget *terminal)
+bool openTerminalInEditor(TerminalWidget *terminal, EditorActivation activation)
 {
     QTC_ASSERT(terminal, return false);
     s_pendingTerminal = terminal;
-    IEditor *editor = EditorManager::openEditorWithContents(Constants::TERMINAL_EDITOR_ID);
+    const EditorManager::OpenEditorFlags flags
+        = activation == EditorActivation::Activate ? EditorManager::NoFlags
+                   : EditorManager::DoNotChangeCurrentEditor | EditorManager::DoNotSwitchToEditMode
+                         | EditorManager::DoNotRaise;
+    IEditor *editor
+        = EditorManager::openEditorWithContents(Constants::TERMINAL_EDITOR_ID, nullptr, {}, {}, flags);
     if (std::exchange(s_pendingTerminal, nullptr))
         return false;
     QTC_CHECK(editor);
-    terminal->setFocus();
+    if (activation == EditorActivation::Activate)
+        terminal->setFocus();
     return true;
+}
+
+/*!
+    \internal
+
+    Returns the terminals that are shown in editors.
+*/
+QList<TerminalWidget *> terminalsInEditors()
+{
+    QList<TerminalWidget *> result;
+    for (IEditor *editor : DocumentModel::editorsForOpenedDocuments()) {
+        if (editor->document()->id() != Constants::TERMINAL_EDITOR_ID)
+            continue;
+        if (auto terminal = editor->widget()->findChild<TerminalWidget *>())
+            result << terminal;
+    }
+    return result;
 }
 
 /*!

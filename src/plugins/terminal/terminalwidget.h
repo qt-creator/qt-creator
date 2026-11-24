@@ -27,9 +27,17 @@ class TerminalWidget : public Core::SearchableTerminal
 public:
     TerminalWidget(QWidget *parent = nullptr,
                    const Utils::Terminal::OpenTerminalParameters &openParameters = {});
+    ~TerminalWidget() override;
 
     void closeTerminal();
     void resetZoom();
+    int zoomLevel() const;
+    void setZoomLevel(int level);
+
+    const Utils::Terminal::OpenTerminalParameters &openParameters() const;
+
+    QString sessionKey() const;
+    void setSessionKey(const QString &key);
 
     void setShellName(const QString &shellName);
     QString shellName() const;
@@ -126,6 +134,8 @@ private:
     RegisteredAction m_zoomIn;
     RegisteredAction m_zoomOut;
     RegisteredAction m_zoomReset;
+
+    mutable QString m_sessionKey;
 
     Internal::ShortcutMap m_shortcutMap;
 

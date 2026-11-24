@@ -143,6 +143,28 @@
 
     Closing the editor closes the terminal and ends its shell.
 
+    \section1 Keep terminals in sessions
+
+    The terminals belong to the current \l{Manage sessions}{session}. When you
+    switch to another session, \QC closes the terminals and ends their shells,
+    and opens the terminals of the other session. When you return to a
+    session, or restore it when you start \QC, its terminals open again with
+    the same shell, working directory, font size, and the last 10,000 lines of
+    their output. The terminals that you moved to the editor area open there.
+
+    \QC starts new shells for the restored terminals. It does not restore the
+    programs that were running in them, the environment of the shells, or
+    images that they showed. The terminals that \QC opens for
+    \uicontrol {Run in Terminal} do not belong to sessions.
+
+    \QC saves the output of the terminals in files next to the session file.
+    The output can contain passwords and other secrets that were shown in a
+    terminal. When you close a terminal, \QC deletes its saved output. To
+    restore terminals without their output, go to \preferences >
+    \uicontrol Terminal, and clear
+    \uicontrol {Save terminal output in sessions}. This also deletes the output
+    that was saved for all sessions.
+
     \section1 Run terminal in a separate window
 
     To open the terminal in a separate window, go to \preferences >

@@ -522,6 +522,15 @@ TerminalSettings::TerminalSettings()
                "the text only appears to contain."));
     confirmUnsafePaste.setDefaultValue(true);
 
+    saveOutputInSessions.setSettingsKey("SaveOutputInSessions");
+    saveOutputInSessions.setLabelText(Tr::tr("Save terminal output in sessions"));
+    saveOutputInSessions.setToolTip(
+        Tr::tr("Saves the output of the terminals with the session, so that it is shown "
+               "again when the session is restored. The output is stored in files next to "
+               "the session, and can contain passwords and other secrets that were shown "
+               "in a terminal. Turning this off deletes the output that was saved."));
+    saveOutputInSessions.setDefaultValue(true);
+
     consoleHostDirectory.setSettingsKey("ConsoleHostDirectory");
     consoleHostDirectory.setLabelText(Tr::tr("Console host:"));
     consoleHostDirectory.setExpectedKind(PathChooserKind::ExistingDirectory);
@@ -699,6 +708,7 @@ TerminalSettings::TerminalSettings()
                     enableMouseTracking, st,
                     allowClipboardWrite, st,
                     confirmUnsafePaste, st,
+                    saveOutputInSessions, st,
                 },
             },
             Group {

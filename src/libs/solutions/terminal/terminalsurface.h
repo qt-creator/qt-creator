@@ -137,6 +137,8 @@ public:
     QPoint posToGrid(int pos) const;
     int gridToPos(QPoint gridPos) const;
 
+    QByteArray exportContent(int maxRows) const;
+
     void dataFromPty(const QByteArray &data);
     void flush();
 

@@ -5,6 +5,7 @@
 #include "terminaleditor.h"
 #include "terminalpane.h"
 #include "terminalprocessimpl.h"
+#include "terminalsessions.h"
 #include "terminalsettings.h"
 #include "terminaltr.h"
 #include "terminalwidget.h"
@@ -12,6 +13,7 @@
 #ifdef WITH_TESTS
 #include "shellprofilesaspect_test.h"
 #include "terminaleditor_test.h"
+#include "terminalsessions_test.h"
 #endif
 
 #include <coreplugin/dialogs/ioptionspage.h>
@@ -40,6 +42,7 @@ public:
 #ifdef WITH_TESTS
         addTestCreator(createShellProfilesAspectTest);
         addTestCreator([this] { return createTerminalEditorTest(m_terminalPane); });
+        addTestCreator([this] { return createTerminalSessionsTest(m_terminalPane); });
 #endif
     }
 
@@ -49,6 +52,7 @@ public:
         setupTerminalEditor([this](TerminalWidget *terminal) {
             m_terminalPane->addTerminal(terminal, terminal->title());
         });
+        setupTerminalSessions(m_terminalPane);
 
         ConsoleHost::apply();
 

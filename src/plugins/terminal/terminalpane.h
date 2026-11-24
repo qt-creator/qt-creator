@@ -51,6 +51,14 @@ public:
     void openTerminal(const Utils::Terminal::OpenTerminalParameters &parameters);
     void addTerminal(TerminalWidget *terminal, const QString &title);
 
+    TerminalWidget *createTerminal(const Utils::Terminal::OpenTerminalParameters &parameters);
+    enum class TabSelection { MakeCurrent, KeepCurrent };
+    void addTerminalInBackground(TerminalWidget *terminal,
+                                 const QString &title,
+                                 TabSelection selection);
+    QList<TerminalWidget *> terminals() const;
+    TerminalWidget *currentTerminal() const;
+
     TerminalWidget *stoppedTerminalWithId(Utils::Id identifier) const;
 
     void ensureVisible(TerminalWidget *terminal);
@@ -58,8 +66,6 @@ public:
     bool moveTerminalToEditor(TerminalWidget *terminal);
 
 private:
-    TerminalWidget *currentTerminal() const;
-
     void removeTab(int index);
     TerminalWidget *takeTerminal(int index);
     void setupTerminalWidget(TerminalWidget *terminal);

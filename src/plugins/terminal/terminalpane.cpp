@@ -169,7 +169,40 @@ static FilePath defaultWorkingDirectory()
     return {};
 }
 
+static QIcon tabIcon(const TerminalWidget *terminal)
+{
+    if (!HostOsInfo::isWindowsHost())
+        return {};
+    const OpenTerminalParameters &parameters = terminal->openParameters();
+    if (!parameters.icon.isNull())
+        return parameters.icon;
+    QFileIconProvider iconProvider;
+    const FilePath command = parameters.shellCommand
+                                 ? parameters.shellCommand->executable()
+                                 : settings().shellProfiles.defaultProfile().executable;
+    return iconProvider.icon(command.toFileInfo());
+}
+
 void TerminalPane::openTerminal(const OpenTerminalParameters &parameters)
+{
+    TerminalWidget *terminalWidget = createTerminal(parameters);
+    m_tabWidget.setCurrentIndex(
+        m_tabWidget.addTab(terminalWidget, tabIcon(terminalWidget), Tr::tr("Terminal")));
+    setupTerminalWidget(terminalWidget);
+
+    if (!m_isVisible)
+        emit showPage(IOutputPane::ModeSwitch);
+
+    m_tabWidget.currentWidget()->setFocus();
+
+    emit navigateStateUpdate();
+}
+
+/*!
+    Creates a terminal for \a parameters, completed as for a new terminal of the
+    pane, without adding it anywhere.
+*/
+TerminalWidget *TerminalPane::createTerminal(const OpenTerminalParameters &parameters)
 {
     OpenTerminalParameters parametersCopy = Internal::withDefaultShell(
         parameters,
@@ -189,34 +222,41 @@ void TerminalPane::openTerminal(const OpenTerminalParameters &parameters)
             parametersCopy.shellCommand = CommandLine{shell};
     }
 
-    const auto terminalWidget = new TerminalWidget(&m_tabWidget, parametersCopy);
+    const auto terminalWidget = new TerminalWidget(nullptr, parametersCopy);
 
     using namespace Constants;
     terminalWidget->unlockGlobalAction("Coreplugin.OutputPane.minmax");
     terminalWidget->unlockGlobalAction(NEWTERMINAL);
     terminalWidget->unlockGlobalAction(NEXTTERMINAL);
     terminalWidget->unlockGlobalAction(PREVTERMINAL);
+    return terminalWidget;
+}
 
-    QIcon icon;
-    if (HostOsInfo::isWindowsHost()) {
-        icon = parametersCopy.icon;
-        if (icon.isNull()) {
-            QFileIconProvider iconProvider;
-            const FilePath command = parametersCopy.shellCommand
-                                         ? parametersCopy.shellCommand->executable()
-                                         : settings().shellProfiles.defaultProfile().executable;
-            icon = iconProvider.icon(command.toFileInfo());
-        }
-    }
-    m_tabWidget.setCurrentIndex(m_tabWidget.addTab(terminalWidget, icon, Tr::tr("Terminal")));
-    setupTerminalWidget(terminalWidget);
-
-    if (!m_isVisible)
-        emit showPage(IOutputPane::ModeSwitch);
-
-    m_tabWidget.currentWidget()->setFocus();
-
+/*!
+    Adds \a terminal as a tab with \a title without showing the pane or moving
+    the focus.
+*/
+void TerminalPane::addTerminalInBackground(TerminalWidget *terminal,
+                                           const QString &title,
+                                           TabSelection selection)
+{
+    const int index = m_tabWidget.addTab(terminal,
+                                         tabIcon(terminal),
+                                         title.isEmpty() ? Tr::tr("Terminal") : title);
+    if (selection == TabSelection::MakeCurrent)
+        m_tabWidget.setCurrentIndex(index);
+    setupTerminalWidget(terminal);
     emit navigateStateUpdate();
+}
+
+QList<TerminalWidget *> TerminalPane::terminals() const
+{
+    QList<TerminalWidget *> result;
+    for (int i = 0; i < m_tabWidget.count(); ++i) {
+        if (auto terminal = qobject_cast<TerminalWidget *>(m_tabWidget.widget(i)))
+            result << terminal;
+    }
+    return result;
 }
 
 void TerminalPane::addTerminal(TerminalWidget *terminal, const QString &title)

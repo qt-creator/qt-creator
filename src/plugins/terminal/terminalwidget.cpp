@@ -3,6 +3,7 @@
 
 #include "terminalwidget.h"
 #include "terminalconstants.h"
+#include "terminalsessions.h"
 #include "terminalsettings.h"
 #include "terminaltr.h"
 
@@ -43,6 +44,7 @@
 #include <QTextItem>
 #include <QTextLayout>
 #include <QToolTip>
+#include <QUuid>
 
 #include <algorithm>
 
@@ -481,6 +483,48 @@ void TerminalWidget::closeTerminal()
 void TerminalWidget::resetZoom()
 {
     setupFont();
+}
+
+/*!
+    Returns how many points the font is larger than the one set in the
+    preferences.
+*/
+int TerminalWidget::zoomLevel() const
+{
+    return font().pointSize() - settings().fontSize();
+}
+
+void TerminalWidget::setZoomLevel(int level)
+{
+    QFont f = font();
+    f.setPointSize(qMax(settings().fontSize() + level, 1));
+    setFont(f);
+}
+
+const OpenTerminalParameters &TerminalWidget::openParameters() const
+{
+    return m_openParameters;
+}
+
+/*!
+    Returns the key that names the terminal in the session it is saved with.
+*/
+TerminalWidget::~TerminalWidget()
+{
+    if (!m_sessionKey.isEmpty())
+        Internal::removeSavedOutput(m_sessionKey);
+}
+
+QString TerminalWidget::sessionKey() const
+{
+    if (m_sessionKey.isEmpty())
+        m_sessionKey = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    return m_sessionKey;
+}
+
+void TerminalWidget::setSessionKey(const QString &key)
+{
+    m_sessionKey = key;
 }
 
 qint64 TerminalWidget::writeToPty(const QByteArray &data)

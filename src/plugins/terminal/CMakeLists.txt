@@ -15,6 +15,7 @@ add_qtc_plugin(Terminal
     terminalpane.cpp terminalpane.h
     terminalplugin.cpp
     terminalprocessimpl.cpp terminalprocessimpl.h
+    terminalsessions.cpp terminalsessions.h
     terminalsettings.cpp terminalsettings.h
     terminaltr.h
     terminalwidget.cpp terminalwidget.h
@@ -35,6 +36,8 @@ extend_qtc_plugin(Terminal
     shellprofilesaspect_test.h
     terminaleditor_test.cpp
     terminaleditor_test.h
+    terminalsessions_test.cpp
+    terminalsessions_test.h
 )
 
 qtc_add_resources(Terminal "images"

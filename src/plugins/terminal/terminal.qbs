@@ -33,6 +33,8 @@ QtcPlugin {
         "terminalplugin.cpp",
         "terminalprocessimpl.cpp",
         "terminalprocessimpl.h",
+        "terminalsessions.cpp",
+        "terminalsessions.h",
         "terminalsettings.cpp",
         "terminalsettings.h",
         "terminaltr.h",
@@ -46,6 +48,8 @@ QtcPlugin {
             "shellprofilesaspect_test.h",
             "terminaleditor_test.cpp",
             "terminaleditor_test.h",
+            "terminalsessions_test.cpp",
+            "terminalsessions_test.h",
         ]
     }
 

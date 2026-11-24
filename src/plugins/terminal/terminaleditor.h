@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <QList>
+
 #include <functional>
 
 namespace Terminal {
@@ -12,7 +14,11 @@ class TerminalWidget;
 namespace Internal {
 
 void setupTerminalEditor(const std::function<void(TerminalWidget *)> &moveToPane);
-bool openTerminalInEditor(TerminalWidget *terminal);
+enum class EditorActivation { Activate, OpenInBackground };
+
+bool openTerminalInEditor(TerminalWidget *terminal,
+                          EditorActivation activation = EditorActivation::Activate);
+QList<TerminalWidget *> terminalsInEditors();
 void closeAllTerminalEditors();
 
 } // namespace Internal
