@@ -131,5 +131,168 @@
         "text": "In Preferences > Text Editor > Display, enable line numbers and whitespace visualization to inspect indentation.",
         "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-preferences-text-editor-display.html",
         "settingsPageId": "D.DisplaySettings"
+    },
+    {
+        "title": "Jump to a line and column",
+        "text": "Press {locator} to open the Locator. Enter a file name followed by a line and column, such as main.cpp:41:2.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-editor-locator.html",
+        "shortcuts": {
+            "locator": {
+                "command": "QtCreator.Locate",
+                "default": "Ctrl+K"
+            }
+        }
+    },
+    {
+        "title": "Create a file from the Locator",
+        "text": "Press {locator} to open the Locator. Enter f followed by a space and a file path, then select Create and Open File.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-editor-locator.html",
+        "shortcuts": {
+            "locator": {
+                "command": "QtCreator.Locate",
+                "default": "Ctrl+K"
+            }
+        }
+    },
+    {
+        "title": "Create reusable code snippets",
+        "text": "Add snippets in Preferences > Text Editor > Snippets. Use Tab to move between variables when inserting a snippet.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-preferences-text-editor-shippets.html",
+        "settingsPageId": "F.SnippetsSettings"
+    },
+    {
+        "title": "Rename a symbol across a project",
+        "text": "Place the cursor on a C++ symbol and choose Tools > C++ > Rename Symbol Under Cursor to find and rename its uses.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-rename-symbols.html"
+    },
+    {
+        "title": "Filter build and application output",
+        "text": "Enter text in an output pane's Filter field to narrow the displayed lines. The filtering options also support regular expressions.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-view-output.html"
+    },
+    {
+        "title": "Save output for later",
+        "text": "Use Save Contents in an output pane's context menu to save its text to a file.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-view-output.html"
+    },
+    {
+        "title": "Find a commit by its contents",
+        "text": "In Git Log, open Filter and enter text in Filter by content to find commits that added or removed it.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-git-log.html"
+    },
+    {
+        "title": "Follow the main line of Git history",
+        "text": "Select First Parent in Git Log to follow the first parent of merge commits.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-git-log.html"
+    },
+    {
+        "title": "Switch between work sessions",
+        "text": "Use File > Sessions to switch between sets of open projects. Sessions are also listed on the Welcome page.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-project-managing-sessions.html"
+    },
+    {
+        "title": "Try another diff algorithm",
+        "text": "Choose Histogram, Patience, or Myers in the diff editor to change how differences are grouped.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-git-diff.html"
+    },
+    {
+        "title": "Stop only when a condition holds",
+        "text": "Edit a breakpoint and set Condition to stop only when an expression evaluates to true.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-add-breakpoints.html"
+    },
+    {
+        "title": "Skip initial breakpoint hits",
+        "text": "Set a breakpoint's Ignore count to let it be hit several times before the debugger stops.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-add-breakpoints.html"
+    },
+    {
+        "title": "Pause when data changes",
+        "text": "In the Locals or Expressions view, use Add Data Breakpoint at Object's Address to stop on data access.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-set-data-breakpoints.html"
+    },
+    {
+        "title": "Keep an expression in view",
+        "text": "Drag an expression from the editor to the debugger's Expressions view to evaluate it as you move between stack frames.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-expressions-view.html"
+    },
+    {
+        "title": "Temporarily change a QML property",
+        "text": "While debugging a Qt Quick application, double-click a property in Locals and enter a value to see its effect in the running application.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-debugging-qml.html"
+    },
+    {
+        "title": "Evaluate JavaScript while debugging",
+        "text": "When stopped at a QML breakpoint, open View > Output > Debugger Console and select QML / JavaScript mode to evaluate expressions.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-debugging-qml.html"
+    },
+    {
+        "title": "Run the test under the cursor",
+        "text": "Right-click a test in the code editor and select Run Test Under Cursor. The context menu also offers Debug Test Under Cursor.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-build-and-run-tests.html"
+    },
+    {
+        "title": "Select tests to run",
+        "text": "In the Tests view, select the test cases you want to run and use the text filter to find them.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-build-and-run-tests.html"
+    },
+    {
+        "title": "Filter test results",
+        "text": "In Test Results, use Filter Test Results to choose message types or enter text to narrow the results.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-test-results.html"
+    },
+    {
+        "title": "Look up a CMake command",
+        "text": "Place the cursor on a CMake command, variable, or property and press F1 to open its documentation.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-read-cmake-documentation.html"
+    },
+    {
+        "title": "Format a CMake file",
+        "text": "Choose Tools > CMakeFormatter > Format Current File to apply the configured CMake formatter.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-format-cmake-files.html"
+    },
+    {
+        "title": "Find slow CMake configuration steps",
+        "text": "Choose Analyze > CMake Profiler to inspect CMake configuration timings. CMake 3.18 or later is required.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-profile-cmake-code.html"
+    },
+    {
+        "title": "Debug CMake project files",
+        "text": "Set breakpoints in a CMake file, then choose Debug > Start Debugging > Start CMake Debugging. CMake 3.27 or later is required.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-debug-cmake-files.html"
+    },
+    {
+        "title": "Choose a run target",
+        "text": "Use the kit selector to choose which executable or test target to run when a project has several targets.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-running-targets.html"
+    },
+    {
+        "title": "Run without deployment",
+        "text": "Choose Build > Run Without Deployment to launch an executable without running the deployment step.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-running-targets.html"
+    },
+    {
+        "title": "Search selected file types",
+        "text": "In Advanced Find, enter patterns such as *.cpp,*.h in File pattern to limit a project search.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-advanced-search.html"
+    },
+    {
+        "title": "Search a Git revision",
+        "text": "In Advanced Find, choose Files in File System and Git Grep, then enter a branch, tag, or commit in the reference field.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-advanced-search.html"
+    },
+    {
+        "title": "Fold comment blocks",
+        "text": "Choose Tools > C++ > Fold All Comment Blocks to collapse comments. Use Unfold All Comment Blocks to expand them again.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-use-code-blocks.html"
+    },
+    {
+        "title": "Compare Git branches",
+        "text": "In the Git Branches view, use Diff in a branch's context menu to compare it with the current branch.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-git-branch.html"
+    },
+    {
+        "title": "Inspect local reference history",
+        "text": "Choose Git > Local Repository > Reflog to see when branch and other reference tips were updated locally.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-git-reflog.html"
     }
 ]
