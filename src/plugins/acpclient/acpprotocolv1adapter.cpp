@@ -394,6 +394,7 @@ void AcpProtocolV1Adapter::prompt(const QString &sessionId, const QJsonArray &co
     // Bumped again when the turn ends, so chunks that arrive between turns get
     // a messageId of their own instead of upserting into the finished message.
     ++m_turnCounter;
+    m_newPlan = true;
     QJsonObject params;
     params["sessionId"] = sessionId;
     params["prompt"] = content;
@@ -507,9 +508,15 @@ void AcpProtocolV1Adapter::handleNotification(const QString &method, const QJson
         update = convertToolCallUpdate(update);
         update["sessionUpdate"] = QStringLiteral("tool_call_update");
     } else if (kind == QLatin1String("plan")) {
+        // A v1 plan replaces the previous one only within a turn. A plan in a
+        // later turn, live or replayed, gets an ID and a card of its own.
+        if (m_newPlan) {
+            ++m_planCounter;
+            m_newPlan = false;
+        }
         QJsonObject plan;
         plan["type"] = QStringLiteral("items");
-        plan["planId"] = QStringLiteral("v1");
+        plan["planId"] = QStringLiteral("v1-%1").arg(m_planCounter);
         plan["entries"] = update.value("entries");
         update = QJsonObject{{"sessionUpdate", QStringLiteral("plan_update")}, {"plan", plan}};
     } else if (kind == QLatin1String("available_commands_update")) {
@@ -528,6 +535,8 @@ void AcpProtocolV1Adapter::handleNotification(const QString &method, const QJson
         // v1 has no message ids: a new turn, a change of the chunk kind or any
         // other update in between starts a new message, so replayed history
         // keeps its messages apart.
+        if (kind == QLatin1String("user_message_chunk"))
+            m_newPlan = true;
         if (kind != m_lastChunkKind || m_turnCounter != m_lastChunkTurn) {
             ++m_messageCounter;
             m_lastChunkKind = kind;

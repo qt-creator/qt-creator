@@ -36,6 +36,7 @@ class AgentMessageWidget;
 class AuthenticationWidget;
 class CompactionWidget;
 class ElicitationWidget;
+class PlanWidget;
 class SessionPickerWidget;
 class TerminalDisplayWidget;
 class ThoughtWidget;
@@ -88,7 +89,8 @@ public:
     void updateTerminal(const Acp::V2::TerminalUpdate &update);
     void placeUnreferencedTerminals();
     void appendTerminalOutput(const Acp::V2::TerminalOutputChunk &chunk);
-    void addPlan(const Acp::V2::PlanUpdate &plan);
+    void updatePlan(const Acp::V2::PlanUpdate &plan);
+    void removePlan(const Acp::V2::PlanRemoved &removal);
     void addStatusMessage(const QString &text);
     void addErrorMessage(const QString &text);
     void addNotice(const Acp::V2::Notice &notice);
@@ -173,6 +175,7 @@ private:
     QHash<QString, TerminalDisplayWidget *> m_terminalWidgets;
     QList<TerminalDisplayWidget *> m_unplacedTerminals;
     QHash<QString, CompactionWidget *> m_compactionWidgets;
+    QHash<QString, PlanWidget *> m_planWidgets;
     QSet<QString> m_backgroundToolCalls;
     QHash<QString, QString> m_terminalToolCalls; // terminalId -> toolCallId showing it
     QHash<QString, UserMessageWidget *> m_userMessages;

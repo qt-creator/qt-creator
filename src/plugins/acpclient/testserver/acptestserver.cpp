@@ -187,6 +187,8 @@ void Server::handleInitialize(const QJsonValue &id, const QJsonObject &params)
         return;
     }
 
+    m_clientCapabilities = params.value("clientCapabilities").toObject();
+
     InitializeResponse response;
     // A v1-only agent answers with its own latest version when the client
     // requests a newer one.
@@ -302,10 +304,25 @@ void Server::handleLoadSession(const QJsonValue &id, const QJsonObject &params)
         return;
     }
 
+    const auto sendPlan = [&](const QString &content) {
+        if (!m_scenario.allUpdateKinds)
+            return;
+        SessionUpdate plan;
+        plan._value = Plan().addEntry(
+            PlanEntry().content(content).priority(PlanEntryPriority::medium).status(
+                PlanEntryStatus::pending));
+        plan._kind = "plan";
+        sendNotification("session/update",
+                         toJson(SessionNotification().sessionId(request->sessionId()).update(plan)));
+    };
+
     sendAgentMessageChunk(request->sessionId(), "replayed history");
     sendUserMessageChunk(request->sessionId(), "first prompt");
+    sendPlan("first plan");
     sendAgentMessageChunk(request->sessionId(), "first answer");
     sendUserMessageChunk(request->sessionId(), "second prompt");
+    sendPlan("second plan");
+    sendPlan("second plan, updated");
     SessionUpdate toolCall;
     toolCall._value = ToolCall()
                           .toolCallId("tool-replayed")
@@ -567,6 +584,9 @@ void Server::handlePrompt(const QJsonValue &id, const QJsonObject &params)
         sendResult(id, toJson(PromptResponse().stopReason(StopReason::cancelled)));
         return;
     }
+
+    if (m_scenario.plans && m_clientCapabilities.value("plan").isObject())
+        sendPlans(sessionId);
 
     for (int i = 2; i <= m_scenario.chunks; ++i)
         sendAgentMessageChunk(sessionId, QString("chunk-%1:%2").arg(i).arg(promptText));
@@ -940,6 +960,8 @@ void Server::handlePromptV2(const QJsonValue &id, const QJsonObject &params)
                                                               {"content", "first step"},
                                                               {"priority", "high"},
                                                               {"status", "pending"}}}}}}});
+    if (m_scenario.plans)
+        sendPlans(sessionId);
     if (m_scenario.emitUnknownUpdate)
         sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "_test_future_kind"},
                                                    {"x", 1}});
@@ -1009,6 +1031,32 @@ void Server::sendFinalStateUpdate(const QString &sessionId)
         }
     }
     sendStateUpdate(sessionId, "idle", m_scenario.stopReason, background);
+}
+
+// Plan updates have the same shape in v1 and v2.
+void Server::sendPlans(const QString &sessionId)
+{
+    const auto items = [](const QJsonArray &entries) {
+        return QJsonObject{{"sessionUpdate", "plan_update"},
+                           {"plan", QJsonObject{{"type", "items"},
+                                                {"planId", "plan-a"},
+                                                {"entries", entries}}}};
+    };
+    const auto entry = [](const QString &content, const QString &status) {
+        return QJsonObject{{"content", content}, {"priority", "medium"}, {"status", status}};
+    };
+    sendSessionUpdateV2(sessionId, items({entry("step one", "in_progress")}));
+    sendSessionUpdateV2(sessionId, items({entry("step one", "completed"),
+                                          entry("step two", "pending")}));
+    sendSessionUpdateV2(sessionId,
+                        QJsonObject{{"sessionUpdate", "plan_update"},
+                                    {"plan", QJsonObject{{"type", "markdown"},
+                                                         {"planId", "plan-b"},
+                                                         {"content", "# Steps\n\n1. Build"},
+                                                         {"path", QDir::temp().absoluteFilePath(
+                                                                      "acptestserver-plan.md")}}}});
+    sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "plan_removed"},
+                                               {"planId", "plan-a"}});
 }
 
 // Returns false if stdin was closed.

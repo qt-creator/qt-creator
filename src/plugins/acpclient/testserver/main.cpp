@@ -81,6 +81,9 @@ int main(int argc, char *argv[])
                       "prompt in each prompt's answer."});
     parser.addOption({"available-commands",
                       "Report available commands in the v2 session/new response."});
+    parser.addOption({"plans",
+                      "Update, replace and remove plans by ID during prompts. In v1 only "
+                      "if the client advertised the plan capability."});
     parser.process(app);
 
     AcpTestServer::ServerScenario scenario;
@@ -120,6 +123,7 @@ int main(int argc, char *argv[])
         scenario.stopReason = parser.value("stop-reason");
     scenario.systemPrompt = parser.isSet("system-prompt");
     scenario.availableCommands = parser.isSet("available-commands");
+    scenario.plans = parser.isSet("plans");
 
     AcpTestServer::Server server(scenario);
     return server.run();

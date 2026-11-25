@@ -595,7 +595,10 @@ AcpChatTab::AcpChatTab(QWidget *parent)
                 m_chatPanel->appendTerminalOutput(*chunk);
         } else if (kind == QLatin1String("plan_update")) {
             if (const auto *p = update.get<PlanUpdate>())
-                m_chatPanel->addPlan(*p);
+                m_chatPanel->updatePlan(*p);
+        } else if (kind == QLatin1String("plan_removed")) {
+            if (const auto *removal = update.get<PlanRemoved>())
+                m_chatPanel->removePlan(*removal);
         } else if (kind == QLatin1String("config_option_update")) {
             if (const auto *cu = update.get<ConfigOptionUpdate>())
                 m_chatPanel->setConfigOptions(cu->configOptions());

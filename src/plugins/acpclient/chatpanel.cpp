@@ -1249,9 +1249,14 @@ void ChatPanel::appendTerminalOutput(const TerminalOutputChunk &chunk)
     m_messageView->appendTerminalOutput(chunk);
 }
 
-void ChatPanel::addPlan(const PlanUpdate &plan)
+void ChatPanel::updatePlan(const PlanUpdate &plan)
 {
-    m_messageView->addPlan(plan);
+    m_messageView->updatePlan(plan);
+}
+
+void ChatPanel::removePlan(const PlanRemoved &removal)
+{
+    m_messageView->removePlan(removal);
 }
 
 void ChatPanel::addErrorMessage(const QString &text)

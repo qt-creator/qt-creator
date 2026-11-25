@@ -403,6 +403,25 @@ private:
     QLabel *m_label = nullptr;
 };
 
+// A browser that grows with its document instead of scrolling.
+static void setupAutoHeightBrowser(Utils::MarkdownBrowser *browser)
+{
+    browser->setFrameShape(QFrame::NoFrame);
+    browser->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    browser->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    browser->setMargins({0, 0, 0, 0});
+    browser->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    setupChatBrowser(browser);
+    QObject::connect(browser->document()->documentLayout(),
+                     &QAbstractTextDocumentLayout::documentSizeChanged,
+                     browser, [browser] {
+        const int h = qCeil(browser->document()->size().height())
+                      + browser->contentsMargins().top()
+                      + browser->contentsMargins().bottom();
+        browser->setFixedHeight(qMax(h, browser->fontMetrics().height()));
+    });
+}
+
 // ---------------------------------------------------------------------------
 // TerminalDisplayWidget — read-only view of an agent-owned display terminal
 // ---------------------------------------------------------------------------
@@ -431,20 +450,7 @@ public:
         });
 
         m_browser = new Utils::MarkdownBrowser(this);
-        m_browser->setFrameShape(QFrame::NoFrame);
-        m_browser->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        m_browser->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        m_browser->setMargins({0, 0, 0, 0});
-        m_browser->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setupChatBrowser(m_browser);
-        connect(m_browser->document()->documentLayout(),
-                &QAbstractTextDocumentLayout::documentSizeChanged,
-                m_browser, [browser = m_browser] {
-            const int h = qCeil(browser->document()->size().height())
-                          + browser->contentsMargins().top()
-                          + browser->contentsMargins().bottom();
-            browser->setFixedHeight(qMax(h, browser->fontMetrics().height()));
-        });
+        setupAutoHeightBrowser(m_browser);
         m_bodyLayout->addWidget(m_browser);
     }
 
@@ -547,20 +553,7 @@ public:
         m_headerLayout->addWidget(m_titleLabel, 1);
 
         m_browser = new Utils::MarkdownBrowser(this);
-        m_browser->setFrameShape(QFrame::NoFrame);
-        m_browser->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        m_browser->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        m_browser->setMargins({0, 0, 0, 0});
-        m_browser->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setupChatBrowser(m_browser);
-        connect(m_browser->document()->documentLayout(),
-                &QAbstractTextDocumentLayout::documentSizeChanged,
-                m_browser, [browser = m_browser] {
-            const int h = qCeil(browser->document()->size().height())
-                          + browser->contentsMargins().top()
-                          + browser->contentsMargins().bottom();
-            browser->setFixedHeight(qMax(h, browser->fontMetrics().height()));
-        });
+        setupAutoHeightBrowser(m_browser);
         m_bodyLayout->addWidget(m_browser);
 
         setStatus(CompactionStatus::in_progress);
@@ -918,7 +911,7 @@ protected:
 class PlanWidget : public CollapsibleFrame
 {
 public:
-    explicit PlanWidget(const QList<PlanEntry> &entries, QWidget *parent = nullptr)
+    explicit PlanWidget(QWidget *parent = nullptr)
         : CollapsibleFrame(parent)
     {
         setFrameShape(QFrame::NoFrame);
@@ -926,6 +919,43 @@ public:
         auto *header = new QLabel(QStringLiteral("<b>Approach</b>"), this);
         m_headerLayout->addWidget(header, 1);
 
+        m_openButton = new Utils::QtcButton(Tr::tr("Open"), Utils::QtcButton::SmallTertiary,
+                                            this);
+        m_openButton->setToolTip(Tr::tr("Open the file that holds this plan."));
+        m_openButton->hide();
+        m_headerLayout->addWidget(m_openButton);
+        connect(m_openButton, &QAbstractButton::clicked, this, [this] {
+            if (m_path.exists())
+                Core::EditorManager::openEditor(m_path);
+        });
+    }
+
+    void setPlan(const PlanUpdateContent &plan)
+    {
+        delete m_content;
+        m_content = nullptr;
+        m_path = {};
+        if (const auto *items = std::get_if<PlanItems>(&plan)) {
+            m_content = createItemList(items->entries());
+        } else if (const auto *markdown = std::get_if<PlanMarkdown>(&plan)) {
+            auto *browser = new Utils::MarkdownBrowser(this);
+            setupAutoHeightBrowser(browser);
+            browser->setMarkdown(markdown->content());
+            m_content = browser;
+            // The agent's working directory is not known here.
+            const Utils::FilePath path = Utils::FilePath::fromUserInput(
+                markdown->path().asOptional().value_or(QString()));
+            if (path.isAbsolutePath())
+                m_path = path;
+        }
+        if (m_content)
+            m_bodyLayout->addWidget(m_content);
+        m_openButton->setVisible(!m_path.isEmpty());
+    }
+
+private:
+    QWidget *createItemList(const QList<PlanEntry> &entries)
+    {
         QString listHtml = QStringLiteral(
             "<ul style='margin-top:2px; margin-bottom:2px; list-style-type:none; padding-left:4px;'>");
         for (const PlanEntry &entry : entries) {
@@ -952,8 +982,12 @@ public:
         auto *list = new QLabel(listHtml, this);
         list->setTextFormat(Qt::RichText);
         list->setWordWrap(true);
-        m_bodyLayout->addWidget(list);
+        return list;
     }
+
+    Utils::QtcButton *m_openButton = nullptr;
+    QWidget *m_content = nullptr;
+    Utils::FilePath m_path;
 
 protected:
     void paintEvent(QPaintEvent *) override
@@ -2201,6 +2235,7 @@ void AcpMessageView::clear()
     m_toolCallGroups.clear();
     m_terminalWidgets.clear();
     m_compactionWidgets.clear();
+    m_planWidgets.clear();
     m_backgroundToolCalls.clear();
     m_terminalToolCalls.clear();
     qDeleteAll(m_unplacedTerminals);
@@ -2452,14 +2487,37 @@ void AcpMessageView::appendTerminalOutput(const TerminalOutputChunk &chunk)
         ->appendOutput(QByteArray::fromBase64(chunk.data().toLatin1()));
 }
 
-void AcpMessageView::addPlan(const PlanUpdate &plan)
+static QString planId(const PlanUpdateContent &plan)
 {
-    const auto *items = std::get_if<PlanItems>(&plan.plan());
-    if (!items)
+    if (const auto *items = std::get_if<PlanItems>(&plan))
+        return items->planId();
+    if (const auto *markdown = std::get_if<PlanMarkdown>(&plan))
+        return markdown->planId();
+    return {};
+}
+
+// An update replaces the plan with the same ID in place, so the plan keeps its
+// position in the transcript while the agent works through it.
+void AcpMessageView::updatePlan(const PlanUpdate &plan)
+{
+    if (std::holds_alternative<QJsonObject>(plan.plan()))
         return;
-    finishAgentMessage();
-    finishToolCallGroup();
-    addWidget(new PlanWidget(items->entries(), m_container));
+    const QString id = planId(plan.plan());
+    PlanWidget *widget = m_planWidgets.value(id);
+    if (!widget) {
+        finishAgentMessage();
+        finishToolCallGroup();
+        widget = new PlanWidget(m_container);
+        widget->setObjectName("plan");
+        m_planWidgets.insert(id, widget);
+        addWidget(widget);
+    }
+    widget->setPlan(plan.plan());
+}
+
+void AcpMessageView::removePlan(const PlanRemoved &removal)
+{
+    delete m_planWidgets.take(removal.planId());
 }
 
 void AcpMessageView::addPermissionRequest(const QJsonValue &id,

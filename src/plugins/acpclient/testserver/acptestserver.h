@@ -48,6 +48,7 @@ public:
     QString stopReason = "end_turn"; // --stop-reason <reason>
     bool systemPrompt = false;     // --system-prompt
     bool availableCommands = false; // --available-commands
+    bool plans = false;            // --plans
 
 };
 
@@ -97,6 +98,7 @@ private:
                          const QString &stopReason = {},
                          const std::optional<QJsonArray> &background = {});
     void sendFinalStateUpdate(const QString &sessionId);
+    void sendPlans(const QString &sessionId);
     bool runCancellableToolCall(const QString &sessionId);
     bool runCancellableTerminal(const QString &sessionId);
     void writeLine(const QJsonObject &message);
@@ -117,6 +119,7 @@ private:
     QString m_model = "small";
     QString m_currentModeId = "ask";
     QJsonObject m_systemPrompt;
+    QJsonObject m_clientCapabilities;
     bool m_backgroundStarted = false;
     bool m_backgroundRunning = false;
     QStringList m_sessions;

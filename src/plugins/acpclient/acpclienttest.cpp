@@ -608,6 +608,9 @@ private slots:
     void testV2UnknownSessionUpdateIgnored();
     void testV2Elicitation();
     void testV2NoticeAndCompaction();
+    void testV1Plans();
+    void testV1LegacyPlans();
+    void testV2Plans();
     void testV2CancelToolCall();
     void testV2CancelTerminal();
     void testV2BackgroundWork();
@@ -667,6 +670,7 @@ private slots:
     void testMessageViewTerminalInToolCall();
     void testMessageViewNotice();
     void testMessageViewCompaction();
+    void testMessageViewPlans();
     void testMessageViewBackgroundToolCall();
     void testChatPanelBackgroundWork();
     void testMessageViewCancelButtons();
@@ -6128,6 +6132,85 @@ void AcpClientTest::testV2NoticeAndCompaction()
     QVERIFY(fixture.errors.isEmpty());
 }
 
+static QStringList planEvents(const QList<V2::SessionUpdate> &updates)
+{
+    QStringList events;
+    for (const V2::SessionUpdate &update : updates) {
+        if (const auto *plan = update.get<V2::PlanUpdate>()) {
+            QString id;
+            if (const auto *items = std::get_if<V2::PlanItems>(&plan->plan()))
+                id = items->planId();
+            else if (const auto *markdown = std::get_if<V2::PlanMarkdown>(&plan->plan()))
+                id = markdown->planId();
+            events << V2::dispatchValue(plan->plan()) + ':' + id;
+        } else if (const auto *removal = update.get<V2::PlanRemoved>()) {
+            events << "removed:" + removal->planId();
+        }
+    }
+    return events;
+}
+
+// The v1 agent sends plans by ID only to a client that advertised them.
+void AcpClientTest::testV1Plans()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--plans"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+
+    QCOMPARE(planEvents(fixture.updates),
+             QStringList({"items:plan-a", "items:plan-a", "markdown:plan-b", "removed:plan-a"}));
+    QVERIFY(fixture.errors.isEmpty());
+}
+
+// A plan without ID replaces the previous one only within a turn, live or
+// replayed, so each turn shows its own plan.
+void AcpClientTest::testV1LegacyPlans()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--sessions", "1", "--updates-all"});
+
+    fixture.controller.loadSession("session-1",
+                                   Utils::FilePath::fromUserInput(QDir::currentPath()));
+    QTRY_COMPARE(fixture.loadedSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+    fixture.controller.sendPrompt("again", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 2);
+
+    QCOMPARE(planEvents(fixture.updates),
+             QStringList({"items:v1-1", "items:v1-2", "items:v1-2", "items:v1-3",
+                          "items:v1-4"}));
+    QVERIFY(fixture.errors.isEmpty());
+}
+
+void AcpClientTest::testV2Plans()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--protocol-version", "2", "--plans"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+
+    QCOMPARE(planEvents(fixture.updates),
+             QStringList({"items:plan-1", "items:plan-a", "items:plan-a", "markdown:plan-b",
+                          "removed:plan-a"}));
+    const V2::SessionUpdate *markdown = findUpdate(fixture.updates, [](const auto &update) {
+        const auto *plan = update.template get<V2::PlanUpdate>();
+        return plan && std::holds_alternative<V2::PlanMarkdown>(plan->plan());
+    });
+    QVERIFY(markdown);
+    const auto &plan = std::get<V2::PlanMarkdown>(markdown->get<V2::PlanUpdate>()->plan());
+    QVERIFY(plan.path().has_value());
+    QVERIFY(Utils::FilePath::fromUserInput(*plan.path()).isAbsolutePath());
+    QVERIFY(fixture.errors.isEmpty());
+}
+
 // The agent waits for tool_call/cancel, so the turn only ends if the request
 // was sent and accepted.
 void AcpClientTest::testV2CancelToolCall()
@@ -6361,6 +6444,79 @@ void AcpClientTest::testMessageViewCompaction()
                               .compactionId("c-1")
                               .status(std::nullopt));
     QCOMPARE(title(), "Compacting context...");
+}
+
+static QString planText(const QWidget *plan)
+{
+    QString text;
+    for (const QLabel *label : plan->findChildren<QLabel *>())
+        text += label->text();
+    for (const Utils::MarkdownBrowser *browser : plan->findChildren<Utils::MarkdownBrowser *>())
+        text += browser->toPlainText();
+    return text;
+}
+
+void AcpClientTest::testMessageViewPlans()
+{
+    AcpMessageView view;
+    const auto plans = [&view] { return view.findChildren<QWidget *>("plan"); };
+    const auto items = [](const QString &id, const QString &content) {
+        return V2::PlanUpdate().plan(V2::PlanItems().planId(id).addEntry(
+            V2::PlanEntry().content(content).status(V2::PlanEntryStatus::pending)));
+    };
+
+    view.updatePlan(items("a", "first entry"));
+    QCOMPARE(plans().size(), 1);
+    const QPointer<QWidget> planA = plans().first();
+    QVERIFY(planText(planA).contains("first entry"));
+
+    // An update with the same ID replaces the plan in place.
+    view.updatePlan(items("a", "second entry"));
+    QCOMPARE(plans().size(), 1);
+    QCOMPARE(plans().first(), planA.data());
+    QVERIFY(planText(planA).contains("second entry"));
+    QVERIFY(!planText(planA).contains("first entry"));
+
+    // A plan of a type this client does not know is ignored.
+    const auto unknown = [](const QString &id) {
+        return V2::PlanUpdate().plan(QJsonObject{{"type", "_vendor"}, {"planId", id}});
+    };
+    view.updatePlan(unknown("a"));
+    view.updatePlan(unknown("c"));
+    QCOMPARE(plans(), QList<QWidget *>{planA});
+    QVERIFY(planText(planA).contains("second entry"));
+
+    view.updatePlan(V2::PlanUpdate().plan(V2::PlanMarkdown()
+                                              .planId("b")
+                                              .content("Markdown plan")
+                                              .path(QString("/plans/b.md"))));
+    QCOMPARE(plans().size(), 2);
+    QWidget *planB = plans().last();
+    QVERIFY(planText(planB).contains("Markdown plan"));
+    QAbstractButton *openB = buttonWithText(planB, Tr::tr("Open"));
+    QVERIFY(openB);
+    QVERIFY(!openB->isHidden());
+
+    // The type of a plan can change. A plan without a file cannot be opened.
+    view.updatePlan(V2::PlanUpdate().plan(V2::PlanMarkdown().planId("a").content("Now text")));
+    QCOMPARE(plans().size(), 2);
+    QCOMPARE(plans().first(), planA.data());
+    QVERIFY(planText(planA).contains("Now text"));
+    QVERIFY(!planText(planA).contains("second entry"));
+    QVERIFY(buttonWithText(planA, Tr::tr("Open"))->isHidden());
+
+    // Neither can a plan with a relative path.
+    view.updatePlan(V2::PlanUpdate().plan(
+        V2::PlanMarkdown().planId("a").content("Now text").path(QString("plans/a.md"))));
+    QVERIFY(buttonWithText(planA, Tr::tr("Open"))->isHidden());
+
+    view.removePlan(V2::PlanRemoved().planId("a"));
+    QVERIFY(!planA);
+    QCOMPARE(plans(), QList<QWidget *>{planB});
+
+    // A removal for an unknown ID is ignored.
+    view.removePlan(V2::PlanRemoved().planId("unknown"));
+    QCOMPARE(plans(), QList<QWidget *>{planB});
 }
 
 // The end of a turn fails tool calls that are still running, unless the agent

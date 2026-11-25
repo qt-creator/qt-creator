@@ -198,6 +198,7 @@ QJsonObject AcpChatController::buildInitializeParams()
     sessionCaps.compaction(CompactionCapabilities());
     sessionCaps.notices(NoticeCapabilities());
     caps.session(sessionCaps);
+    caps.plan(PlanCapabilities());
 
     ElicitationCapabilities elicitationCaps;
     elicitationCaps.form(ElicitationFormCapabilities());

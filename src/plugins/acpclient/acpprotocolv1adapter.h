@@ -65,6 +65,8 @@ private:
     int m_messageCounter = 0;
     int m_lastChunkTurn = -1;
     QString m_lastChunkKind;
+    int m_planCounter = 0;
+    bool m_newPlan = true;
 };
 
 } // namespace AcpClient::Internal

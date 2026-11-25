@@ -109,7 +109,8 @@ public:
     void updateToolCall(const Acp::V2::ToolCallUpdate &update);
     void updateTerminal(const Acp::V2::TerminalUpdate &update);
     void appendTerminalOutput(const Acp::V2::TerminalOutputChunk &chunk);
-    void addPlan(const Acp::V2::PlanUpdate &plan);
+    void updatePlan(const Acp::V2::PlanUpdate &plan);
+    void removePlan(const Acp::V2::PlanRemoved &removal);
     void addErrorMessage(const QString &text);
     void addNotice(const Acp::V2::Notice &notice);
     void addStopReason(const QString &stopReason);
