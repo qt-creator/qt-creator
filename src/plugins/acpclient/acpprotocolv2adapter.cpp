@@ -170,12 +170,17 @@ void AcpProtocolV2Adapter::resumeSession(const QString &sessionId, const QString
     if (systemPrompt)
         params["systemPrompt"] = toJson(*systemPrompt);
     params["replayFrom"] = QJsonObject{{"type", QStringLiteral("start")}};
+    m_replayedUpdates.insert(sessionId, 0);
     m_client->sendRequest(QStringLiteral("session/resume"), params,
                           [this, sessionId](const QJsonObject &result,
                                             const std::optional<Acp::Error> &error) {
+        // Without a replay_complete, a replay is complete only if the resume succeeds.
+        const int replayedUpdates = m_replayedUpdates.take(sessionId);
         if (error) {
             emit errorOccurred(
                 Tr::tr("Failed to resume session: %1").arg(sessionErrorMessage(*error)));
+            if (replayedUpdates > 0)
+                emit errorOccurred(Tr::tr("The session history could not be fully restored."));
             return;
         }
         emit sessionResumed(sessionId);
@@ -378,6 +383,15 @@ void AcpProtocolV2Adapter::handleNotification(const QString &method, const QJson
     // The state, including the work that continues in the background, is
     // known before the turn ends.
     emit sessionUpdate(sessionId, *update);
+
+    if (const auto replay = m_replayedUpdates.find(sessionId); replay != m_replayedUpdates.end()) {
+        if (update->kind() == QLatin1String("replay_complete")) {
+            m_replayedUpdates.erase(replay);
+            emit replayFinished(sessionId);
+            return;
+        }
+        ++*replay;
+    }
 
     if (update->kind() == QLatin1String("state_update")) {
         if (const StateUpdate *state = update->get<StateUpdate>()) {

@@ -58,6 +58,7 @@ public:
 signals:
     void sessionCreated(const QString &sessionId);
     void sessionResumed(const QString &sessionId);
+    void replayFinished(const QString &sessionId);
     void sessionsListed(const QList<Acp::V2::SessionInfo> &sessions,
                         const std::optional<QString> &nextCursor);
     void sessionDeleted(const QString &sessionId);

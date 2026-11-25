@@ -84,6 +84,9 @@ int main(int argc, char *argv[])
     parser.addOption({"plans",
                       "Update, replace and remove plans by ID during prompts. In v1 only "
                       "if the client advertised the plan capability."});
+    parser.addOption({"truncated-replay",
+                      "Fail a v2 session/resume after replaying part of the history, "
+                      "without marking the end of the replay."});
     parser.process(app);
 
     AcpTestServer::ServerScenario scenario;
@@ -124,6 +127,7 @@ int main(int argc, char *argv[])
     scenario.systemPrompt = parser.isSet("system-prompt");
     scenario.availableCommands = parser.isSet("available-commands");
     scenario.plans = parser.isSet("plans");
+    scenario.truncatedReplay = parser.isSet("truncated-replay");
 
     AcpTestServer::Server server(scenario);
     return server.run();

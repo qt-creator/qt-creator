@@ -686,6 +686,12 @@ AcpChatTab::AcpChatTab(QWidget *parent)
         setSessionTitle({});
         emit titleChanged();
     });
+    // Terminals that no replayed tool call showed are placed once the history
+    // is complete. A v1 agent, or a v2 agent that does not mark the end of a
+    // replay, completes it with the response.
+    connect(m_controller, &AcpChatController::replayFinished, this, [this] {
+        m_chatPanel->messageView()->placeUnreferencedTerminals();
+    });
     connect(m_controller, &AcpChatController::sessionLoaded, this, [this](const QString &sessionId) {
         m_sessionPending = false;
         m_chatPanel->setSessionId(sessionId);

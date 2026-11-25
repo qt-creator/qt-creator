@@ -346,6 +346,11 @@ public:
                          [this](const QString &sessionId) { createdSessions.append(sessionId); });
         QObject::connect(&controller, &AcpChatController::sessionLoaded, &controller,
                          [this](const QString &sessionId) { loadedSessions.append(sessionId); });
+        QObject::connect(&controller, &AcpChatController::replayFinished, &controller,
+                         [this](const QString &sessionId) {
+                             replayedSessions.append(sessionId);
+                             replayFinishedBeforeLoad = loadedSessions.isEmpty();
+                         });
         QObject::connect(&controller, &AcpChatController::sessionsListed, &controller,
                          [this](const QList<V2::SessionInfo> &sessions,
                                 const std::optional<QString> &nextCursor) {
@@ -483,6 +488,8 @@ public:
     int sessionSelectionRequiredCount = 0;
     QStringList createdSessions;
     QStringList loadedSessions;
+    QStringList replayedSessions;
+    bool replayFinishedBeforeLoad = false;
     QList<V2::SessionInfo> listedSessions;
     std::optional<QString> lastCursor;
     int listCount = 0;
@@ -605,6 +612,7 @@ private slots:
     void testV2PermissionRequest();
     void testV2SessionResume();
     void testV2SessionResumeUnknown();
+    void testV2SessionResumeTruncated();
     void testV2UnknownSessionUpdateIgnored();
     void testV2Elicitation();
     void testV2NoticeAndCompaction();
@@ -2544,7 +2552,28 @@ void AcpClientTest::testV2SessionResume()
     QVERIFY(Utils::anyOf(fixture.updates, [](const V2::SessionUpdate &update) {
         return update.kind() == QLatin1String("agent_message_chunk");
     }));
+    // The agent marked the end of the replay before the response.
+    QCOMPARE(fixture.replayedSessions, QStringList("session-1"));
+    QVERIFY(fixture.replayFinishedBeforeLoad);
     QVERIFY(fixture.errors.isEmpty());
+}
+
+// A resume that fails after part of the history was replayed, without marking
+// the end of the replay, reports the history as incomplete.
+void AcpClientTest::testV2SessionResumeTruncated()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--protocol-version", "2", "--sessions", "1",
+                                 "--truncated-replay"});
+
+    fixture.controller.loadSession("session-1",
+                                   Utils::FilePath::fromUserInput(QDir::currentPath()));
+    QTRY_COMPARE(fixture.errors.size(), 2);
+    QVERIFY2(fixture.errors.first().contains("Replay interrupted"),
+             qPrintable(fixture.errors.first()));
+    QCOMPARE(fixture.errors.last(), Tr::tr("The session history could not be fully restored."));
+    QVERIFY(fixture.replayedSessions.isEmpty());
+    QVERIFY(fixture.loadedSessions.isEmpty());
 }
 
 // Resuming a session the agent does not know names the session from the

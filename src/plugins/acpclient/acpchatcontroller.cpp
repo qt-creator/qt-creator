@@ -577,6 +577,8 @@ void AcpChatController::connectAdapter()
         m_sessionId = sessionId;
         emit sessionLoaded(sessionId);
     });
+    connect(m_adapter, &AcpProtocolAdapter::replayFinished,
+            this, &AcpChatController::replayFinished);
     connect(m_adapter, &AcpProtocolAdapter::sessionsListed,
             this, &AcpChatController::sessionsListed);
     connect(m_adapter, &AcpProtocolAdapter::sessionDeleted,

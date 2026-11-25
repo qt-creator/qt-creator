@@ -49,6 +49,7 @@ public:
     bool systemPrompt = false;     // --system-prompt
     bool availableCommands = false; // --available-commands
     bool plans = false;            // --plans
+    bool truncatedReplay = false;  // --truncated-replay
 
 };
 

@@ -751,7 +751,7 @@ void Server::handleResumeSession(const QJsonValue &id, const QJsonObject &params
     m_systemPrompt = params.value("systemPrompt").toObject();
 
     // With a replay cursor, history is replayed as ordinary session updates
-    // before the response.
+    // and marked complete before the response.
     if (request->replayFrom().has_value()) {
         sendSessionUpdateV2(request->sessionId(),
                             QJsonObject{{"sessionUpdate", "user_message"},
@@ -759,7 +759,13 @@ void Server::handleResumeSession(const QJsonValue &id, const QJsonObject &params
                                         {"content",
                                          QJsonArray{QJsonObject{{"type", "text"},
                                                                 {"text", "replayed prompt"}}}}});
+        if (m_scenario.truncatedReplay) {
+            sendError(id, ErrorCode::Internal_error, "Replay interrupted");
+            return;
+        }
         sendAgentMessageChunkV2(request->sessionId(), "replay-agent-1", "replayed history");
+        sendSessionUpdateV2(request->sessionId(),
+                            QJsonObject{{"sessionUpdate", "replay_complete"}});
     }
 
     QJsonObject result;

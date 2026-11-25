@@ -5,6 +5,8 @@
 
 #include "acpprotocoladapter.h"
 
+#include <QHash>
+
 namespace AcpClient::Internal {
 
 // Speaks the ACP v2 wire protocol. Mostly a thin passthrough; the turn is
@@ -54,6 +56,7 @@ private:
 
     Acp::V2::InitializeResponse m_initializeResponse;
     bool m_turnActive = false;
+    QHash<QString, int> m_replayedUpdates; // Sessions being resumed with a replay
 };
 
 } // namespace AcpClient::Internal
