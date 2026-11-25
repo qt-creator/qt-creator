@@ -9,11 +9,10 @@
 
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/devicesupport/idevicefactory.h>
+#include <projectexplorer/devicesupport/pathmapping.h>
 
 #include <utils/aspectlist.h>
 #include <utils/synchronizedvalue.h>
-
-#include <utility>
 
 namespace Docker {
 namespace Internal {
@@ -32,33 +31,9 @@ public:
     QSet<int> usedPorts() const;
 };
 
-struct MountPair
-{
-    Utils::FilePath path;
-    Utils::FilePath containerPath;
-};
-
-// Splits "<host>" or "<host>:<container>" without interpreting either side as a
-// path, which is what makes it checkable on any host OS.
-std::pair<QString, QString> splitMountEntry(const QString &entry);
-
-MountPair parseMount(const QString &entry);
-QList<MountPair> parseMounts(const QStringList &entries);
-
-// The same for entries as the user wrote them. The default entry is
-// "%{Config:DefaultProjectDirectory:NativeFilePath}", so the macros are
-// expanded before the split, or one containing a colon would look like a
-// separator.
-QList<MountPair> parseMounts(const QStringList &entries, Utils::MacroExpander *expander);
-
 // Why a mount is left off the docker command line, if it is. Docker would
 // refuse to create the container for those, so they are dropped instead.
-Utils::Result<> validateMount(const MountPair &mount);
-
-// Where a host path shows up inside the container, for a mount that names its
-// container path. Empty when no such mount covers it, leaving the caller with
-// the plain path. The way back is DockerDevicePrivate::localSource().
-Utils::FilePath mapToContainerPath(const QList<MountPair> &mounts, const Utils::FilePath &hostPath);
+Utils::Result<> validateMount(const ProjectExplorer::PathMapping &mount);
 
 // Where a Windows path ends up inside the container when mounted one to one:
 // C:/dev/src -> /C/dev/src. Expects canonical capitalization.
@@ -75,15 +50,17 @@ QString mountPathFor(Utils::OsType hostOs, const Utils::FilePath &hostPath);
 QString invertedDriveLetterPath(Utils::OsType hostOs, const Utils::FilePath &devicePath);
 
 // Where a path inside the container comes from on the host, the way back from
-// mapToContainerPath(). The mounts are tried before the inversion above, so a
+// containerPathFor(). The mounts are tried before the inversion above, so a
 // mount naming "/w" wins over reading it as drive W.
 Utils::Result<Utils::FilePath> hostPathFor(
-    const QList<MountPair> &mounts, Utils::OsType hostOs, const Utils::FilePath &devicePath);
+    const ProjectExplorer::PathMappings &mounts,
+    Utils::OsType hostOs,
+    const Utils::FilePath &devicePath);
 
 // The whole host-to-container translation: the mounts above, and failing those
 // the drive letter a Windows host gets. Pure, so it needs no running container.
 QString containerPathFor(
-    const QList<MountPair> &mounts, Utils::OsType hostOs, const QString &hostPath);
+    const ProjectExplorer::PathMappings &mounts, Utils::OsType hostOs, const QString &hostPath);
 
 } // namespace Internal
 

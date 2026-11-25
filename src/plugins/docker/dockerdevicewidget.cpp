@@ -79,8 +79,8 @@ DockerDeviceWidget::DockerDeviceWidget(const IDevice::Ptr &device)
         if (entries.isEmpty()) {
             warnings.append(Tr::tr("Source directory list should not be empty."));
         } else {
-            const QList<MountPair> mounts
-                = parseMounts(entries, dockerDevice->mounts.macroExpander());
+            const PathMappings mounts
+                = parsePathMappings(entries, dockerDevice->mounts.macroExpander());
             for (int i = 0; i < entries.size(); ++i) {
                 const Result<> res = validateMount(mounts.at(i));
                 if (!res) {

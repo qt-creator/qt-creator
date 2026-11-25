@@ -590,6 +590,11 @@ DeviceManager::DeviceManager()
         return device->localSource(file);
     };
 
+    deviceHooks.configuredDevicePath = [](const FilePath &deviceRoot, const FilePath &localPath) {
+        const IDevice::ConstPtr device = DeviceManager::deviceForPath(deviceRoot);
+        return device ? device->configuredDevicePath(localPath) : FilePath();
+    };
+
     deviceHooks.fileAccess = [](const FilePath &filePath) -> Result<DeviceFileAccessPtr> {
         if (filePath.isLocal())
             return DesktopDeviceFileAccess::instance()->shared_from_this();

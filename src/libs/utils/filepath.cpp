@@ -2441,8 +2441,16 @@ QString FilePath::relativeNativePathFromDir(const FilePath &anchorDir) const
 */
 FilePath FilePath::withNewMappedPath(const FilePath &newPath) const
 {
-    Result<DeviceFileAccessPtr> access = fileAccess();
-    const QString path = access ? (*access)->mapToDevicePath(newPath) : newPath.path();
+    QString path = newPath.path();
+    if (Result<DeviceFileAccessPtr> access = fileAccess()) {
+        path = (*access)->mapToDevicePath(newPath);
+    } else if (deviceFileHooks().configuredDevicePath) {
+        // A device without file access, such as one that is not connected,
+        // can still tell from its configuration where the path goes.
+        const FilePath mapped = deviceFileHooks().configuredDevicePath(*this, newPath);
+        if (!mapped.isEmpty())
+            path = mapped.path();
+    }
 
     FilePath res;
     res.setParts(scheme(), host(), path);

@@ -34,7 +34,6 @@
 #include <utils/infolabel.h>
 #include <utils/itemviews.h>
 #include <utils/layoutbuilder.h>
-#include <utils/macroexpander.h>
 #include <utils/pathlisteditor.h>
 #include <utils/port.h>
 #include <utils/processinfo.h>
@@ -178,7 +177,7 @@ public:
 
     bool prepareForBuild(const Target *target);
     Tasks validateMounts() const;
-    QList<MountPair> mountPairs(const QStringList &entries) const;
+    PathMappings mountPairs(const QStringList &entries) const;
 
     void stopCurrentContainer();
     Result<Environment> fetchEnvironment() const;
@@ -195,7 +194,7 @@ public:
         bool enableLldbFlags = false;
         QString network;
         QList<int> publishedPorts;
-        QList<MountPair> mounts;
+        PathMappings mounts;
         QString extraArgs;
         QString repoTag;
     };
@@ -399,61 +398,6 @@ static WrappedProcessInterface *makeProcessInterface(
     return processInterface;
 }
 
-// An entry is "<host path>" to mount at the same place inside the container, or
-// "<host path>:<container path>" as the docker command line spells it. Splitting
-// at the last colon that starts an absolute path keeps "C:\src:/work" working,
-// as well as a plain "C:\src".
-std::pair<QString, QString> splitMountEntry(const QString &entry)
-{
-    for (int i = entry.size() - 1; i > 0; --i) {
-        if (entry.at(i) != ':')
-            continue;
-        // A drive letter's colon is not a separator: "C:/src" is one path, not
-        // host "C" mounted at "/src". Only "C:\src" is safe without this.
-        if (i == 1 && entry.at(0).isLetter())
-            break;
-        const QStringView containerPath = QStringView(entry).mid(i + 1);
-        if (containerPath.startsWith('/'))
-            return {entry.left(i), containerPath.toString()};
-        break;
-    }
-    return {entry, entry};
-}
-
-MountPair parseMount(const QString &entry)
-{
-    const auto [path, containerPath] = splitMountEntry(entry);
-    return {FilePath::fromUserInput(path), FilePath::fromUserInput(containerPath)};
-}
-
-QList<MountPair> parseMounts(const QStringList &entries)
-{
-    return Utils::transform(entries, &parseMount);
-}
-
-QList<MountPair> parseMounts(const QStringList &entries, MacroExpander *expander)
-{
-    if (!expander)
-        return parseMounts(entries);
-    return parseMounts(
-        Utils::transform(entries, [expander](const QString &e) { return expander->expand(e); }));
-}
-
-FilePath mapToContainerPath(const QList<MountPair> &mounts, const FilePath &hostPath)
-{
-    for (const MountPair &mount : mounts) {
-        if (mount.path == mount.containerPath)
-            continue; // Mounted where it already is, nothing to translate.
-        if (hostPath == mount.path)
-            return mount.containerPath;
-        if (hostPath.isChildOf(mount.path)) {
-            const FilePath relativePath = hostPath.relativeChildPath(mount.path);
-            return mount.containerPath.pathAppended(relativePath.path());
-        }
-    }
-    return {};
-}
-
 QString driveLetterContainerPath(const FilePath &normalizedHostPath)
 {
     const QString path = normalizedHostPath.path();
@@ -488,7 +432,7 @@ QString invertedDriveLetterPath(OsType hostOs, const FilePath &devicePath)
 }
 
 Result<FilePath> hostPathFor(
-    const QList<MountPair> &mounts, OsType hostOs, const FilePath &devicePath)
+    const PathMappings &mounts, OsType hostOs, const FilePath &devicePath)
 {
     // The inversion undoes the implicit C:/dev/src -> /c/dev/src mapping a
     // Windows host gets (see mapToDevicePath), which only applies as long as the
@@ -500,14 +444,9 @@ Result<FilePath> hostPathFor(
         candidates << inverted;
 
     for (const QString &candidate : candidates) {
-        const FilePath containerPath = FilePath::fromString(candidate);
-        for (const MountPair &mount : mounts) {
-            if (containerPath == mount.containerPath)
-                return mount.path;
-            if (containerPath.isChildOf(mount.containerPath)) {
-                const FilePath relativePath = containerPath.relativeChildPath(mount.containerPath);
-                return mount.path.pathAppended(relativePath.path());
-            }
+        if (const FilePath hostPath = mappedHostPath(mounts, FilePath::fromString(candidate));
+            !hostPath.isEmpty()) {
+            return hostPath;
         }
     }
 
@@ -516,16 +455,16 @@ Result<FilePath> hostPathFor(
 }
 
 // The aspect's own operator()() expands macros, mounts.value() does not.
-QList<MountPair> DockerDevicePrivate::mountPairs(const QStringList &entries) const
+PathMappings DockerDevicePrivate::mountPairs(const QStringList &entries) const
 {
-    return parseMounts(entries, q->mounts.macroExpander());
+    return parsePathMappings(entries, q->mounts.macroExpander());
 }
 
 Tasks DockerDevicePrivate::validateMounts() const
 {
     Tasks result;
 
-    for (const MountPair &mount : mountPairs(q->mounts.value())) {
+    for (const PathMapping &mount : mountPairs(q->mounts.value())) {
         if (const Result<> res = validateMount(mount); !res)
             result.append(Task(Task::Error, res.error(), {}, -1, {}));
     }
@@ -575,7 +514,7 @@ QString DockerDeviceFileAccess::mapToDevicePath(const FilePath &filePath) const
         m_dev->mountPairs(m_dev->q->mounts.value()), HostOsInfo::hostOs(), filePath.path());
 }
 
-QString containerPathFor(const QList<MountPair> &mounts, OsType hostOs, const QString &hostPath)
+QString containerPathFor(const PathMappings &mounts, OsType hostOs, const QString &hostPath)
 {
     // make sure to convert windows style paths to unix style paths with the file system case:
     // C:/dev/src -> /C/dev/src
@@ -583,7 +522,7 @@ QString containerPathFor(const QList<MountPair> &mounts, OsType hostOs, const QS
 
     // A mount that names its container path decides where the file is, so it
     // takes precedence over the drive-letter conversion below.
-    const FilePath mapped = mapToContainerPath(mounts, normalized);
+    const FilePath mapped = mappedDevicePath(mounts, normalized);
     if (!mapped.isEmpty())
         return mapped.path();
 
@@ -720,13 +659,13 @@ static QString escapeMountPath(const FilePath &fp)
     return mountPathFor(HostOsInfo::hostOs(), fp).replace('\"', "\"\"");
 }
 
-static QStringList toMountArg(const MountPair &mi)
+static QStringList toMountArg(const PathMapping &mi)
 {
     QString escapedPath;
     QString escapedContainerPath;
 
-    escapedPath = escapeMountPath(mi.path);
-    escapedContainerPath = escapeMountPath(mi.containerPath);
+    escapedPath = escapeMountPath(mi.hostPath);
+    escapedContainerPath = escapeMountPath(mi.devicePath);
 
     const QString mountArg = QString(R"(type=bind,"source=%1","destination=%2")")
                                  .arg(escapedPath)
@@ -735,37 +674,39 @@ static QStringList toMountArg(const MountPair &mi)
     return QStringList{"--mount", mountArg};
 }
 
-Result<> validateMount(const MountPair &mi)
+Result<> validateMount(const PathMapping &mi)
 {
-    if (!mi.path.isLocal())
-        return make_unexpected(Tr::tr("The path \"%1\" is not local.").arg(mi.path.toUserOutput()));
+    if (!mi.hostPath.isLocal()) {
+        return make_unexpected(
+            Tr::tr("The path \"%1\" is not local.").arg(mi.hostPath.toUserOutput()));
+    }
 
-    if (mi.path.isEmpty() && mi.containerPath.isEmpty())
+    if (mi.hostPath.isEmpty() && mi.devicePath.isEmpty())
         return make_unexpected(Tr::tr("Both paths are empty."));
 
-    if (mi.path.isEmpty()) {
+    if (mi.hostPath.isEmpty()) {
         return make_unexpected(Tr::tr("The local path is empty, the container path is \"%1\".")
-                                   .arg(mi.containerPath.toUserOutput()));
+                                   .arg(mi.devicePath.toUserOutput()));
     }
 
-    if (mi.containerPath.isEmpty()) {
+    if (mi.devicePath.isEmpty()) {
         return make_unexpected(Tr::tr("The container path is empty, the local path is \"%1\".")
-                                   .arg(mi.path.toUserOutput()));
+                                   .arg(mi.hostPath.toUserOutput()));
     }
 
-    if (!mi.path.isAbsolutePath() || !mi.containerPath.isAbsolutePath()) {
+    if (!mi.hostPath.isAbsolutePath() || !mi.devicePath.isAbsolutePath()) {
         return make_unexpected(Tr::tr("The path \"%1\" or \"%2\" is not absolute.")
-                                   .arg(mi.path.toUserOutput(), mi.containerPath.toUserOutput()));
+                                   .arg(mi.hostPath.toUserOutput(), mi.devicePath.toUserOutput()));
     }
 
-    if (mi.containerPath.isRootPath()) {
+    if (mi.devicePath.isRootPath()) {
         return make_unexpected(
-            Tr::tr("The path \"%1\" is the root directory.").arg(mi.containerPath.toUserOutput()));
+            Tr::tr("The path \"%1\" is the root directory.").arg(mi.devicePath.toUserOutput()));
     }
 
-    if (!mi.path.exists()) {
+    if (!mi.hostPath.exists()) {
         return make_unexpected(
-            Tr::tr("The path \"%1\" does not exist.").arg(mi.path.toUserOutput()));
+            Tr::tr("The path \"%1\" does not exist.").arg(mi.hostPath.toUserOutput()));
     }
 
     return {};
@@ -822,7 +763,7 @@ DockerDevicePrivate::CreateCommandLineParams DockerDevicePrivate::volatileParams
 QStringList DockerDevicePrivate::createMountArgs(const CreateCommandLineParams &p) const
 {
     QStringList cmds;
-    QList<MountPair> mounts = p.mounts;
+    PathMappings mounts = p.mounts;
 
     if (p.mountCmdBridge) {
         const Result<FilePath> cmdBridgePath = getCmdBridgePath();
@@ -832,7 +773,7 @@ QStringList DockerDevicePrivate::createMountArgs(const CreateCommandLineParams &
             mounts.append({*cmdBridgePath, FilePath("/tmp/_qtc_cmdbridge")});
     }
 
-    for (const MountPair &mi : mounts) {
+    for (const PathMapping &mi : mounts) {
         if (validateMount(mi))
             cmds += toMountArg(mi);
     }
@@ -1311,13 +1252,8 @@ Result<> DockerDevicePrivate::ensureReachable(const FilePath &other)
             Tr::tr("Cannot reach \"%1\" from \"%2\".").arg(other.toUserOutput()).arg(q->displayName()));
     }
 
-    for (const MountPair &mount : mountPairs(q->mounts.value())) {
-        if (other.isChildOf(mount.path))
-            return ResultOk;
-
-        if (mount.path == other)
-            return ResultOk;
-    }
+    if (isMappedHostPath(mountPairs(q->mounts.value()), other))
+        return ResultOk;
 
     return ResultError(
         Tr::tr("The path \"%1\" is not mounted in the Docker device \"%2\".")

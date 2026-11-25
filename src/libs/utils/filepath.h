@@ -424,6 +424,8 @@ public:
     std::function<Result<Environment>(const FilePath &)> sourcedEnvironment;
     std::function<bool(const FilePath &left, const FilePath &right)> isSameDevice;
     std::function<Result<FilePath>(const FilePath &)> localSource;
+    std::function<FilePath(const FilePath &deviceRoot, const FilePath &localPath)>
+        configuredDevicePath;
     std::function<void(const FilePath &, const Environment &)> openTerminal;
     std::function<OsType(const FilePath &)> osType;
 

@@ -14,53 +14,16 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+using namespace ProjectExplorer;
 using namespace Utils;
 
 namespace Docker::Internal {
 
-// splitMountEntry() decides where a mount entry is cut, without interpreting
-// either half as a path. That keeps these cases meaningful on any host: a
-// Windows entry can be checked from Linux and the other way round.
 class DockerMountTest : public QObject
 {
     Q_OBJECT
 
 private slots:
-    void testSplitMountEntry_data()
-    {
-        QTest::addColumn<QString>("entry");
-        QTest::addColumn<QString>("path");
-        QTest::addColumn<QString>("containerPath");
-
-        QTest::newRow("plain unix path")
-            << "/home/user/src" << "/home/user/src" << "/home/user/src";
-        QTest::newRow("mapped unix path") << "/home/user/src:/work" << "/home/user/src" << "/work";
-        QTest::newRow("plain windows path") << "C:\\src" << "C:\\src" << "C:\\src";
-        QTest::newRow("mapped windows path") << "C:\\src:/work" << "C:\\src" << "/work";
-        QTest::newRow("windows forward slashes") << "C:/src:/work" << "C:/src" << "/work";
-        // A drive letter's colon is not a separator, whichever slash follows it.
-        QTest::newRow("windows forward slashes, unmapped") << "C:/src" << "C:/src" << "C:/src";
-        QTest::newRow("drive root") << "D:/" << "D:/" << "D:/";
-        // A relative container path is not one, so the whole entry is the host side.
-        QTest::newRow("relative right side") << "/home/user:work" << "/home/user:work"
-                                             << "/home/user:work";
-        QTest::newRow("trailing colon") << "/home/user:" << "/home/user:" << "/home/user:";
-        // Only the last colon that opens an absolute path splits.
-        QTest::newRow("colon in host path") << "/odd:name:/work" << "/odd:name" << "/work";
-        QTest::newRow("empty") << "" << "" << "";
-    }
-
-    void testSplitMountEntry()
-    {
-        QFETCH(QString, entry);
-        QFETCH(QString, path);
-        QFETCH(QString, containerPath);
-
-        const auto [actualPath, actualContainerPath] = splitMountEntry(entry);
-        QCOMPARE(actualPath, path);
-        QCOMPARE(actualContainerPath, containerPath);
-    }
-
     // Maps a path inside the container back to the host through a mount that
     // names its container path.
     void testLocalSourceOfMappedMount_data()
@@ -128,7 +91,7 @@ private slots:
     {
         const DockerDevice::Ptr device = DockerDevice::create(&dockerSettings());
         const FilePath devicePath = device->rootPath().withNewPath("/w/a");
-        const QList<MountPair> mounts = parseMounts({"/home/user/src:/w"});
+        const PathMappings mounts = parsePathMappings({"/home/user/src:/w"});
 
         const Result<FilePath> onWindows = hostPathFor(mounts, OsTypeWindows, devicePath);
         if (!onWindows)
@@ -138,7 +101,7 @@ private slots:
         // Without such a mount the drive letter is all there is to go by, and
         // "W:/a" is not mounted either, so the lookup fails rather than
         // inventing a host path.
-        const QList<MountPair> other = parseMounts({"/home/user/src:/work"});
+        const PathMappings other = parsePathMappings({"/home/user/src:/work"});
         QVERIFY(!hostPathFor(other, OsTypeWindows, devicePath));
     }
 
@@ -179,7 +142,7 @@ private slots:
         QFETCH(QString, hostPath);
 
         QCOMPARE(mountPathFor(OsType(hostOs), FilePath::fromUserInput(hostPath)),
-                 containerPathFor(parseMounts({hostPath}), OsType(hostOs), hostPath));
+                 containerPathFor(parsePathMappings({hostPath}), OsType(hostOs), hostPath));
     }
 
     // The entries are macro-expanded before they are split. The default entry is
@@ -228,7 +191,7 @@ private slots:
         QFETCH(QString, entry);
         QFETCH(bool, isValid);
 
-        const Result<> res = validateMount(parseMount(entry));
+        const Result<> res = validateMount(parsePathMapping(entry));
         QCOMPARE(bool(res), isValid);
         // The label shows the reason, so a silent rejection is of no use.
         if (!isValid)
@@ -247,33 +210,6 @@ private slots:
         // never reaches the command line.
         device->mounts.setValue({m_existingDir.path() + ":/"});
         QCOMPARE(device->validate().size(), 1);
-    }
-
-    // The way in has to agree with the way out, or a file handed to a process in
-    // the container and a file read back from it end up at different places.
-    void testMapToContainerPath_data()
-    {
-        QTest::addColumn<QString>("mount");
-        QTest::addColumn<QString>("hostPath");
-        QTest::addColumn<QString>("containerPath");
-
-        QTest::newRow("mount root") << "/home/user/src:/work" << "/home/user/src" << "/work";
-        QTest::newRow("below mount")
-            << "/home/user/src:/work" << "/home/user/src/a/b" << "/work/a/b";
-        // One-to-one mounts are left to the caller, which keeps the path as is.
-        QTest::newRow("one to one") << "/home/user/src" << "/home/user/src/a" << "";
-        QTest::newRow("outside any mount") << "/home/user/src:/work" << "/elsewhere/a" << "";
-    }
-
-    void testMapToContainerPath()
-    {
-        QFETCH(QString, mount);
-        QFETCH(QString, hostPath);
-        QFETCH(QString, containerPath);
-
-        const FilePath mapped
-            = mapToContainerPath(parseMounts({mount}), FilePath::fromString(hostPath));
-        QCOMPARE(mapped.path(), containerPath);
     }
 
     // configuredDevicePath() has to answer from the mount settings alone. A

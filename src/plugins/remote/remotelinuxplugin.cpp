@@ -32,6 +32,7 @@
 #ifdef WITH_TESTS
 #include "filesystemaccess_test.h"
 #include "flatpakapi_test.h"
+#include "linuxdevice_test.h"
 #include "remoterun_test.h"
 #include "windowsdevicedetection_test.h"
 #endif
@@ -98,6 +99,7 @@ public:
         addTest<AccessViaTest>();
         addTest<FileSystemAccessTest>();
         addTest<FlatpakApiTest>();
+        addTest<LinuxDevicePathMappingTest>();
         addTest<RemoteRunTest>();
         addTest<WindowsDeviceDetectionTest>();
 #endif

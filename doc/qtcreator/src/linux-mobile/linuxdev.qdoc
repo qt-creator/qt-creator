@@ -160,8 +160,26 @@
 
     To build applications on a connected remote Linux device, the source code
     must be accessible on the device. You can copy or mount the source code on
-    the device if it does not already reside there. To open the files on the
-    connected device, go to \uicontrol File > \uicontrol {Open From Device}.
+    the device if it does not already reside there.
+
+    If the source code is on the computer and the device can access it, for
+    example over a network file system, list the directories that the device
+    can access in \uicontrol {Accessible host paths} in the device preferences,
+    one per line. Then open projects in those directories as local projects
+    from the computer. In addition to the kits for the computer, kits that
+    build on the device are available for these projects. When you build and
+    run the application with such a kit, \QC maps the paths on the computer
+    to the paths on the device.
+
+    A plain path, such as \c {/home/user/src}, is accessible under the same
+    absolute location on the device. If the device accesses a directory
+    elsewhere, append a colon and the absolute path on the device, such as
+    \c {/home/user/src:/mnt/src} or \c {C:\src:/mnt/src}.
+
+    If no accessible host path covers the project, open it from the device
+    instead. Go to \uicontrol File > \uicontrol {Open From Device}, and select
+    the project file on the device. The project then resides only on the
+    device, and you can build it only with kits that build on the device.
 
     \include creator-how-to-build-on-remote-devices.qdocinc {build on remote devices} {remote Linux device}
 

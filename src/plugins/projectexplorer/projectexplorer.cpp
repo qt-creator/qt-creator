@@ -31,6 +31,7 @@
 #include "devicesupport/devicekitaspects.h"
 #include "devicesupport/devicemanager.h"
 #include "devicesupport/devicesettingspage.h"
+#include "devicesupport/pathmapping.h"
 #include "editorconfiguration.h"
 #include "editorsettingspropertiespage.h"
 #include "environmentaspect.h"
@@ -955,6 +956,7 @@ Result<> ProjectExplorerPlugin::initialize(const QStringList &arguments)
     addTestCreator(createLinuxIccParserTest);
     addTestCreator(createMsvcParserTest);
     addTestCreator(createOutputParserTest);
+    addTestCreator(createPathMappingTest);
     addTestCreator(createProjectImporterTest);
     addTestCreator(createProjectModelTest);
     addTestCreator(createProjectTest);

@@ -414,9 +414,13 @@ FilePaths Environment::path() const
     return pathListValue("PATH");
 }
 
+// The entries are paths on the device of \a anchor already, not host paths
+// to be mapped there, so they only get its scheme and host.
 FilePaths Environment::mappedPath(const FilePath &anchor) const
 {
-    return transform(path(), [&anchor](const FilePath &fp) { return anchor.withNewMappedPath(fp); });
+    return transform(path(), [&anchor](const FilePath &fp) {
+        return anchor.withNewPath(fp.path());
+    });
 }
 
 FilePaths Environment::pathListValue(const QString &varName) const

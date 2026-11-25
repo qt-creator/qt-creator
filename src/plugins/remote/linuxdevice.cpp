@@ -22,6 +22,7 @@
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/devicesupport/idevicewidget.h>
+#include <projectexplorer/devicesupport/pathmapping.h>
 #include <projectexplorer/devicesupport/sshparameters.h>
 #include <projectexplorer/devicesupport/sshsettings.h>
 #include <projectexplorer/kitmanager.h>
@@ -179,9 +180,26 @@ public:
 
     Result<Environment> deviceEnvironment() const final;
 
+    QString mapToDevicePath(const FilePath &filePath) const final;
+
 private:
     LinuxDevicePrivate *m_devicePrivate = nullptr;
     FilePath m_rootPath;
+};
+
+class LinuxBridgedFileAccess final : public CmdBridge::FileAccess
+{
+public:
+    LinuxBridgedFileAccess(
+        LinuxDevicePrivate *devicePrivate, const std::function<void()> &errorExitHandler)
+        : CmdBridge::FileAccess(errorExitHandler)
+        , m_devicePrivate(devicePrivate)
+    {}
+
+    QString mapToDevicePath(const FilePath &filePath) const final;
+
+private:
+    LinuxDevicePrivate *m_devicePrivate = nullptr;
 };
 
 class LinuxDevicePrivate
@@ -215,6 +233,12 @@ public:
 
     Result<Environment> getEnvironment();
     void invalidateEnvironmentCache();
+
+    PathMappings pathMappings() const
+    {
+        return parsePathMappings(q->mounts.value(), q->mounts.macroExpander());
+    }
+    QString mapToDevicePath(const FilePath &filePath) const;
 
     void closeConnection(bool announce)
     {
@@ -282,6 +306,24 @@ Result<Environment> LinuxDeviceAccess::deviceEnvironment() const
         return ResultError(Tr::tr("Device is not connected."));
 
     return m_devicePrivate->getEnvironment();
+}
+
+QString LinuxDeviceAccess::mapToDevicePath(const FilePath &filePath) const
+{
+    return m_devicePrivate->mapToDevicePath(filePath);
+}
+
+QString LinuxBridgedFileAccess::mapToDevicePath(const FilePath &filePath) const
+{
+    return m_devicePrivate->mapToDevicePath(filePath);
+}
+
+QString LinuxDevicePrivate::mapToDevicePath(const FilePath &filePath) const
+{
+    if (!filePath.isLocal())
+        return filePath.path();
+    const FilePath mapped = mappedDevicePath(pathMappings(), filePath);
+    return mapped.isEmpty() ? filePath.path() : mapped.path();
 }
 
 // SshProcessImpl
@@ -764,9 +806,11 @@ LinuxDevice::LinuxDevice()
     mounts.setSettingsKey("AccessibleHostPaths");
     mounts.setLabelText(Tr::tr("Accessible host paths:"));
     mounts.setToolTip(
-        Tr::tr(
-            "Defines paths on the host that are accessible from the remote machine under the same "
-            "name."));
+        Tr::tr("Host directories that are accessible from the remote machine, one per line. A "
+               "plain path is accessible under the same name. If it is accessible elsewhere, "
+               "append the path on the remote machine, as in \"%1\".")
+            .arg(HostOsInfo::isWindowsHost() ? QString("C:\\src:/work")
+                                             : QString("/home/user/src:/work")));
     mounts.setPlaceHolderText(
         Tr::tr("Host directories that are accessible from the remote device."));
     mounts.addOnChanged(DeviceManager::instance(), [this] {
@@ -921,12 +965,20 @@ QString LinuxDevice::userAtHostAndPort() const
 
 Result<FilePath> LinuxDevice::localSource(const FilePath &other) const
 {
-    const FilePath localVersion = FilePath::fromPathPart(other.path());
-    for (const FilePath &mount : mounts()) {
-        if (mount == localVersion || localVersion.isChildOf(mount))
-            return localVersion;
-    }
+    if (const FilePath hostPath = mappedHostPath(d->pathMappings(), other); !hostPath.isEmpty())
+        return hostPath;
     return IDevice::localSource(other);
+}
+
+FilePath LinuxDevice::configuredDevicePath(const FilePath &localPath) const
+{
+    if (!localPath.isLocal())
+        return {};
+    const PathMappings mappings = d->pathMappings();
+    if (!isMappedHostPath(mappings, localPath))
+        return {};
+    const FilePath mapped = mappedDevicePath(mappings, localPath);
+    return rootPath().withNewPath(mapped.isEmpty() ? localPath.path() : mapped.path());
 }
 
 Result<Environment> LinuxDevice::sourcedEnvironment(const FilePath &script) const
@@ -948,14 +1000,8 @@ Result<> LinuxDevice::handlesFile(const FilePath &filePath) const
 
 Result<> LinuxDevice::ensureReachable(const FilePath &other) const
 {
-    if (other.isLocal()) {
-        for (const FilePath &mount : mounts()) {
-            if (mount == other)
-                return ResultOk;
-            if (other.isChildOf(mount))
-                return ResultOk;
-        }
-    }
+    if (other.isLocal() && isMappedHostPath(d->pathMappings(), other))
+        return ResultOk;
     return IDevice::ensureReachable(other);
 }
 
@@ -1060,7 +1106,7 @@ void LinuxDevicePrivate::setupFileAccess(const Continuation<> &cont)
     QFuture<CmdBridgeDeployResult> future = Utils::asyncRun(
         [this, rootPath = q->rootPath()]() -> CmdBridgeDeployResult {
             setOsTypeFromUnameResult(runUnameCommand(rootPath));
-            auto fileAccess = std::make_unique<CmdBridge::FileAccess>([&] {
+            auto fileAccess = std::make_unique<LinuxBridgedFileAccess>(this, [&] {
                 QMetaObject::invokeMethod(
                     this->q, [this] { announceConnectionLoss(); }, Qt::QueuedConnection);
             });

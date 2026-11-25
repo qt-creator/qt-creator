@@ -217,6 +217,7 @@ QtcPlugin {
             "idevicefactory.cpp", "idevicefactory.h",
             "idevicefwd.h",
             "idevicewidget.h",
+            "pathmapping.cpp", "pathmapping.h",
             "processlist.cpp", "processlist.h",
             "sshparameters.cpp", "sshparameters.h",
             "sshsettings.cpp", "sshsettings.h",

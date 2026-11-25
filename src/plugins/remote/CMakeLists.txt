@@ -51,6 +51,8 @@ extend_qtc_plugin(Remote
     filesystemaccess_test.h
     flatpakapi_test.cpp
     flatpakapi_test.h
+    linuxdevice_test.cpp
+    linuxdevice_test.h
     remoterun_test.cpp
     remoterun_test.h
     windowsdevicedetection_test.cpp
