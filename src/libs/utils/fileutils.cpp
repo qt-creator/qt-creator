@@ -328,6 +328,7 @@ static FilePaths getFilePaths(
         if (!filter.isEmpty())
             dialog.setNameFilters({filter});
         dialog.setAcceptMode(acceptMode);
+        dialog.setOptions(options);
         if (dialog.exec() == QDialog::Accepted) {
             if (selectedFilter)
                 *selectedFilter = dialog.selectedNameFilter();

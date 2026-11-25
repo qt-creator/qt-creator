@@ -46,6 +46,7 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QPainter>
@@ -1623,6 +1624,7 @@ public:
     QPersistentModelIndex m_rightClicked;
     QFileDialog::FileMode m_fileMode = QFileDialog::ExistingFile;
     QFileDialog::AcceptMode m_acceptMode = QFileDialog::AcceptOpen;
+    QFileDialog::Options m_options;
     // True while navigating via back/forward, so setDirectory() does not record
     // the move as a fresh history entry.
     bool m_navigatingHistory = false;
@@ -2754,6 +2756,45 @@ void FileDialog::setAcceptMode(QFileDialog::AcceptMode mode)
                  : Layouting::standardButtonText(QDialogButtonBox::Open));
     d->updateLayoutVisibility();
     d->updateAcceptButtonState();
+}
+
+void FileDialog::setOptions(QFileDialog::Options options)
+{
+    d->m_options = options;
+}
+
+QFileDialog::Options FileDialog::options() const
+{
+    return d->m_options;
+}
+
+void FileDialog::accept()
+{
+    if (d->m_acceptMode == QFileDialog::AcceptSave
+        && !d->m_options.testFlag(QFileDialog::DontConfirmOverwrite)) {
+        const FilePaths files = selectedFiles();
+        if (!files.isEmpty() && files.first().isFile()) {
+            auto box = new QMessageBox(
+                QMessageBox::Warning,
+                windowTitle(),
+                QCoreApplication::translate(
+                    "QFileDialog", "%1 already exists.\nDo you want to replace it?")
+                    .arg(files.first().fileName()),
+                QMessageBox::Cancel,
+                this);
+            box->addButton(Tr::tr("Replace"), QMessageBox::AcceptRole);
+            // A native message box on macOS centers on the main window instead
+            // of staying on top of this dialog.
+            box->setOptions(QMessageBox::Option::DontUseNativeDialog);
+            box->setDefaultButton(QMessageBox::Cancel);
+            box->setWindowModality(Qt::WindowModal);
+            box->setAttribute(Qt::WA_DeleteOnClose);
+            connect(box, &QMessageBox::accepted, this, [this] { QDialog::accept(); });
+            box->show();
+            return;
+        }
+    }
+    QDialog::accept();
 }
 
 FilePath FileDialog::selectedFile() const

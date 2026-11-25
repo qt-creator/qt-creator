@@ -12,6 +12,7 @@ Project {
         "elfreader/elfreader.qbs",
         "expander/expander.qbs",
         "expected/expected.qbs",
+        "filedialog/filedialog.qbs",
         "filepath/filepath.qbs",
         "fileinprojectfinder/fileinprojectfinder.qbs",
         "filesystemmodel/filesystemmodel.qbs",
