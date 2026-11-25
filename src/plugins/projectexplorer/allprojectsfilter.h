@@ -7,13 +7,15 @@
 
 namespace ProjectExplorer::Internal {
 
+Core::LocatorFileCache::ResultDecorator projectTopicDecorator();
+
 class AllProjectsFilter final : public Core::ILocatorFilter
 {
 public:
     AllProjectsFilter();
 
 private:
-    Core::LocatorMatcherTasks matchers() final { return {m_cache.matcher()}; }
+    Core::LocatorMatcherTasks matchers() final;
     Core::LocatorFileCache m_cache;
 };
 

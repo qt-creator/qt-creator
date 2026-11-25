@@ -7,13 +7,16 @@
 #include "project.h"
 #include "projectexplorertr.h"
 #include "projectmanager.h"
+#include "projectnodes.h"
 #include "projecttree.h"
 
 #include <utils/algorithm.h>
 #include <utils/shutdownguard.h>
+#include <utils/stringutils.h>
 #include <utils/treemodel.h>
 
 #include <coreplugin/session.h>
+#include <coreplugin/vcsmanager.h>
 
 #include <QComboBox>
 #include <QGridLayout>
@@ -28,15 +31,19 @@ using namespace Utils;
 
 namespace ProjectExplorer::Internal {
 namespace {
+constexpr int ProjectNameRole = Qt::UserRole + 1;
+
 class ProjectItem : public TreeItem
 {
 public:
-    ProjectItem(const Project *project, BaseTreeModel *m) : m_project(project)
+    explicit ProjectItem(const Project *project) : m_project(project) {}
+
+    void updateTopic(const FilePath &repository)
     {
-        QObject::connect(project, &Project::displayNameChanged, m, [this] {
-            const QModelIndex idx = index();
-            emit model()->dataChanged(idx, idx);
-        });
+        FilePath topLevel;
+        VcsManager::findVersionControlForDirectory(m_project->projectDirectory(), &topLevel);
+        if (topLevel == repository)
+            updateColumn(0);
     }
 
     bool isForProject(const Project *p) const { return m_project == p; }
@@ -47,6 +54,8 @@ private:
         if (column != 0)
             return {};
         if (role == Qt::DisplayRole)
+            return m_project->containerNode()->displayName();
+        if (role == ProjectNameRole)
             return m_project->displayName();
         if (role == Qt::UserRole)
             return QVariant::fromValue(m_project);
@@ -62,9 +71,20 @@ public:
     ProjectsModel(QObject *parent) : BaseTreeModel(parent)
     {
         for (const Project * const p : ProjectManager::projects())
-            rootItem()->appendChild(new ProjectItem(p, this));
+            rootItem()->appendChild(new ProjectItem(p));
+        connect(VcsManager::instance(), &VcsManager::topicChanged, this,
+                [this](const FilePath &repository) {
+            for (int i = 0; i < rootItem()->childCount(); ++i)
+                static_cast<ProjectItem *>(rootItem()->childAt(i))->updateTopic(repository);
+        });
+        connect(ProjectManager::instance(), &ProjectManager::projectDisplayNameChanged, this,
+                [this](Project *project) {
+            const QModelIndex idx = indexForProject(project);
+            if (idx.isValid())
+                emit dataChanged(idx, idx);
+        });
         connect(ProjectManager::instance(), &ProjectManager::projectAdded, this, [this](Project *p) {
-            rootItem()->appendChild(new ProjectItem(p, this));
+            rootItem()->appendChild(new ProjectItem(p));
         });
         connect(ProjectManager::instance(), &ProjectManager::aboutToRemoveProject,
                          this, [this](Project *p) {
@@ -162,7 +182,9 @@ QString CurrentProjectFind::toolTip() const
 
 QString CurrentProjectFind::label() const
 {
-    return Tr::tr("Project \"%1\":").arg(m_projectsComboBox->currentText());
+    const Project *project = selectedProject();
+    const QString name = project ? project->containerNode()->displayName() : QString();
+    return Tr::tr("Project \"%1\":").arg(name);
 }
 
 QWidget *CurrentProjectFind::createConfigWidget()
@@ -177,6 +199,10 @@ QWidget *CurrentProjectFind::createConfigWidget()
         const auto projectsModel = new ProjectsModel(this);
         const auto sortModel = new SortModel(this);
         sortModel->setSourceModel(projectsModel);
+        sortModel->setLessThan([](const QModelIndex &left, const QModelIndex &right) {
+            return caseFriendlyCompare(left.data(ProjectNameRole).toString(),
+                                       right.data(ProjectNameRole).toString()) < 0;
+        });
         const auto sort = [sortModel] { sortModel->sort(0); };
         sort();
         connect(ProjectManager::instance(), &ProjectManager::projectDisplayNameChanged,
@@ -252,6 +278,16 @@ void CurrentProjectFind::selectProject(Project *project)
 
 void CurrentProjectFind::setupSearch(Core::SearchResult *search)
 {
+    connect(search, &SearchResult::searchAgainRequested, this,
+            [search, projectFilePath = selectedProjectPath()] {
+        for (const Project *project : ProjectManager::projects()) {
+            if (project->projectFilePath() == projectFilePath) {
+                search->setLabel(
+                    Tr::tr("Project \"%1\":").arg(project->containerNode()->displayName()));
+                break;
+            }
+        }
+    });
     connect(this, &IFindFilter::enabledChanged, search,
             [search, projectFilePath = selectedProjectPath()] {
         for (Project * const p : ProjectManager::projects()) {

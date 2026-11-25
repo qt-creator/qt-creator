@@ -54,6 +54,7 @@ public:
     bool supportsReplace() const;
     QString textToReplace() const;
     int count() const;
+    void setLabel(const QString &label);
     void setSearchAgainSupported(bool supported);
     QWidget *additionalReplaceWidget() const;
     void setAdditionalReplaceWidget(QWidget *widget);
@@ -83,6 +84,7 @@ signals:
     void visibilityChanged(bool visible);
     void countChanged(int count);
     void searchAgainRequested();
+    void labelChanged(const QString &label);
 
 private:
     SearchResult(Internal::SearchResultWidget *widget);

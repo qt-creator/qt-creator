@@ -521,6 +521,12 @@ SearchResult *SearchResultWindow::startNewSearch(const QString &label,
     widget->setInfo(label, toolTip, shownTerm);
     auto result = new SearchResult(widget);
     d->m_searchResults.prepend(result);
+    connect(result, &SearchResult::labelChanged, this,
+            [this, widget, shownTerm](const QString &label) {
+        const int index = d->m_searchResultWidgets.indexOf(widget);
+        if (index >= 0)
+            d->m_recentSearchesBox->setItemText(index + 1, Tr::tr("%1 %2").arg(label, shownTerm));
+    });
     if (d->m_currentIndex > 0)
         ++d->m_currentIndex; // so setCurrentIndex still knows about the right "currentIndex" and its widget
     d->setCurrentIndexWithFocus(1);
@@ -940,8 +946,25 @@ void SearchResult::setReplaceEnabled(bool enabled)
 }
 
 /*!
- * Removes all search results.
- */
+    Sets the label displayed before the search term to \a label and updates
+    the search history entry.
+
+    \sa labelChanged()
+*/
+void SearchResult::setLabel(const QString &label)
+{
+    m_widget->setLabel(label);
+    emit labelChanged(label);
+}
+
+/*!
+    \fn void Core::SearchResult::labelChanged(const QString &label)
+
+    Emitted when the search label changes to \a label.
+*/
+/*!
+    Removes all search results.
+*/
 void SearchResult::restart()
 {
     m_widget->restart();

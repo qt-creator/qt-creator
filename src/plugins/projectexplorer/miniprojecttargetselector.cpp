@@ -15,6 +15,7 @@
 #include "projectexplorericons.h"
 #include "projectexplorertr.h"
 #include "projectmanager.h"
+#include "projectnodes.h"
 #include "runconfiguration.h"
 #include "target.h"
 
@@ -31,6 +32,7 @@
 #include <coreplugin/coreconstants.h>
 #include <coreplugin/icore.h>
 #include <coreplugin/modemanager.h>
+#include <coreplugin/vcsmanager.h>
 
 #include <QAction>
 #include <QGuiApplication>
@@ -104,7 +106,7 @@ public:
                 return ti != this
                         && static_cast<GenericItem *>(ti)->rawDisplayName() == rawDisplayName();
             };
-            QString displayName = p->displayName();
+            QString displayName = p->containerNode()->displayName();
             if (parent()->findAnyChild(hasSameProjectName)) {
                 displayName.append(" (").append(p->projectFilePath().toUserOutput())
                         .append(')');
@@ -117,8 +119,8 @@ public:
 private:
     QVariant toolTip() const
     {
-        if (qobject_cast<Project *>(object()))
-            return {};
+        if (const auto project = qobject_cast<Project *>(object()))
+            return project->containerNode()->displayName();
         if (const auto t = qobject_cast<Target *>(object()))
             return t->toolTip();
         return static_cast<ProjectConfiguration *>(object())->toolTip();
@@ -302,6 +304,19 @@ public:
             model->cachingSort();
             invalidateOptimalWidth();
             restoreCurrentIndex();
+        });
+        connect(Core::VcsManager::instance(), &Core::VcsManager::topicChanged, this,
+                [this, model](const FilePath &repository) {
+            for (const Project *project : ProjectManager::projects()) {
+                FilePath topLevel;
+                Core::VcsManager::findVersionControlForDirectory(project->projectDirectory(),
+                                                                 &topLevel);
+                if (topLevel == repository) {
+                    if (GenericItem *item = model->itemForObject(project))
+                        item->updateColumn(0);
+                    invalidateOptimalWidth();
+                }
+            }
         });
         setModel(model);
         connect(selectionModel(), &QItemSelectionModel::currentChanged,
@@ -773,6 +788,16 @@ MiniProjectTargetSelector::MiniProjectTargetSelector(QAction *targetSelectorActi
             this, &MiniProjectTargetSelector::switchToProjectsMode);
 
     ProjectManager *sessionManager = ProjectManager::instance();
+    connect(Core::VcsManager::instance(), &Core::VcsManager::topicChanged, this,
+            [this](const FilePath &repository) {
+        if (const Project *project = ProjectManager::startupProject()) {
+            FilePath topLevel;
+            Core::VcsManager::findVersionControlForDirectory(project->projectDirectory(),
+                                                             &topLevel);
+            if (topLevel == repository)
+                updateActionAndSummary();
+        }
+    });
     connect(sessionManager, &ProjectManager::startupProjectChanged,
             this, &MiniProjectTargetSelector::changeStartupProject);
 
@@ -1544,6 +1569,8 @@ void MiniProjectTargetSelector::updateActionAndSummary()
             }
         }
 
+        projectName = project->containerNode()->displayName();
+
         if (Target *target = project->activeTarget()) {
             targetName = project->activeTarget()->displayName();
 
@@ -1567,7 +1594,7 @@ void MiniProjectTargetSelector::updateActionAndSummary()
         m_projectAction->setProperty("subtitle", buildConfig);
     m_projectAction->setIcon(targetIcon);
     QStringList lines;
-    lines << Tr::tr("<b>Project:</b> %1").arg(projectName);
+    lines << Tr::tr("<b>Project:</b> %1").arg(projectName.toHtmlEscaped());
     if (!fileName.isEmpty())
         lines << Tr::tr("<b>Path:</b> %1").arg(fileName);
     if (!targetName.isEmpty())
@@ -1595,9 +1622,10 @@ void MiniProjectTargetSelector::updateSummary()
 {
     QString summary;
     if (Project *startupProject = ProjectManager::startupProject()) {
-        if (!m_projectListWidget->isVisibleTo(this))
-            summary.append(Tr::tr("Project: %1")
-                .arg("<b>" + startupProject->displayName() + "</b><br/>"));
+        if (!m_projectListWidget->isVisibleTo(this)) {
+            const QString name = startupProject->containerNode()->displayName().toHtmlEscaped();
+            summary.append(Tr::tr("Project: %1").arg("<b>" + name + "</b><br/>"));
+        }
         if (Target *activeTarget = startupProject->activeTarget()) {
             if (!m_listWidgets[TARGET]->isVisibleTo(this))
                 summary.append(Tr::tr("Kit: %1")

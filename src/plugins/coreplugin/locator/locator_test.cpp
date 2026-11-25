@@ -38,6 +38,7 @@ class LocatorTest final : public QObject
 
 private slots:
     void test_basefilefilter();
+    void testResultDecorator();
     void test_basefilefilter_data();
 };
 
@@ -54,6 +55,33 @@ void LocatorTest::test_basefilefilter()
             tasks, reference.searchText);
         const ResultDataList results = ResultData::fromFilterEntryList(filterEntries);
         QCOMPARE(results, reference.results);
+    }
+}
+
+void LocatorTest::testResultDecorator()
+{
+    LocatorFileCache cache;
+    cache.setFilePaths({FilePath::fromString("/first/main.cpp"),
+                        FilePath::fromString("/second/main.cpp")});
+    const LocatorFilterEntries original = LocatorMatcher::runBlocking({cache.matcher()}, "main");
+
+    QString topic = "main";
+    const LocatorMatcherTasks tasks = {cache.matcher([&topic] {
+        return [topic](LocatorFilterEntries &entries) {
+            for (LocatorFilterEntry &entry : entries)
+                entry.extraInfo += " [" + topic + ']';
+        };
+    })};
+
+    for (const QString &nextTopic : {QString("main"), QString("feature")}) {
+        topic = nextTopic;
+        const LocatorFilterEntries decorated = LocatorMatcher::runBlocking(tasks, "main");
+        QCOMPARE(decorated.size(), 2);
+        QCOMPARE(decorated.size(), original.size());
+        for (qsizetype i = 0; i < original.size(); ++i) {
+            QCOMPARE(decorated.at(i).filePath, original.at(i).filePath);
+            QCOMPARE(decorated.at(i).extraInfo, original.at(i).extraInfo + " [" + topic + ']');
+        }
     }
 }
 

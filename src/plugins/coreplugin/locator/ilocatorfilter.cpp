@@ -1373,16 +1373,21 @@ FilePaths LocatorFileCache::processFilePaths(const QFuture<void> &future,
 }
 
 static void filter(QPromise<LocatorFileCachePrivate> &promise, const LocatorStorage &storage,
-                   const LocatorFileCachePrivate &cache)
+                   const LocatorFileCachePrivate &cache,
+                   const LocatorFileCache::ResultDecorator &decorate)
 {
     QTC_ASSERT(cache.isValid(), return);
     auto newCache = cache;
-    const LocatorFilterEntries output = newCache.generate(QFuture<void>(promise.future()),
-                                                          storage.input());
+    LocatorFilterEntries output = newCache.generate(QFuture<void>(promise.future()),
+                                                    storage.input());
     if (promise.isCanceled())
         return;
-    storage.reportOutput(output);
-    promise.addResult(newCache);
+    if (decorate)
+        decorate(output);
+    if (!promise.isCanceled()) {
+        storage.reportOutput(output);
+        promise.addResult(newCache);
+    }
 }
 
 /*!
@@ -1403,11 +1408,11 @@ static void filter(QPromise<LocatorFileCachePrivate> &promise, const LocatorStor
     When this cache started a new search in meantime, the cache was invalidated or even deleted,
     the update of the cache after a successful run of the task is ignored.
 */
-ExecutableItem LocatorFileCache::matcher() const
+ExecutableItem LocatorFileCache::matcher(const ResultDecoratorProvider &decoratorProvider) const
 {
     std::weak_ptr<LocatorFileCachePrivate> weak = d;
 
-    const auto onSetup = [weak](Async<LocatorFileCachePrivate> &async) {
+    const auto onSetup = [weak, decoratorProvider](Async<LocatorFileCachePrivate> &async) {
         auto that = weak.lock();
         if (!that) // LocatorMatcher is running after *this LocatorFileCache was destructed.
             return SetupResult::StopWithSuccess;
@@ -1417,7 +1422,8 @@ ExecutableItem LocatorFileCache::matcher() const
                                              // no provider is set or it returned empty generator
         that->bumpExecutionId();
 
-        async.setConcurrentCallData(&filter, *LocatorStorage::storage(), *that);
+        async.setConcurrentCallData(&filter, *LocatorStorage::storage(), *that,
+                                    decoratorProvider ? decoratorProvider() : ResultDecorator{});
         return SetupResult::Continue;
     };
     const auto onDone = [weak](const Async<LocatorFileCachePrivate> &async) {

@@ -24,8 +24,14 @@ protected:
     void saveState(QJsonObject &object) const override;
     void restoreState(const QJsonObject &object) override;
 
+    QtTaskTree::ExecutableItem fileMatcher(
+        const LocatorFileCache::ResultDecoratorProvider &decoratorProvider) const
+    {
+        return m_cache.matcher(decoratorProvider);
+    }
+
 private:
-    LocatorMatcherTasks matchers() final { return {m_cache.matcher()}; }
+    LocatorMatcherTasks matchers() override { return {m_cache.matcher()}; }
     void setDirectories(const Utils::FilePaths &directories);
     void handleAddDirectory();
     void handleEditDirectory();

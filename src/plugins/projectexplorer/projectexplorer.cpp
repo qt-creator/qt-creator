@@ -469,6 +469,9 @@ public:
 protected:
     void saveState(QJsonObject &object) const override;
     void restoreState(const QJsonObject &object) override;
+
+private:
+    LocatorMatcherTasks matchers() final { return {fileMatcher(projectTopicDecorator)}; }
 };
 
 class RunConfigurationStartFilter final : public ILocatorFilter
@@ -5034,6 +5037,8 @@ LocatorMatcherTasks ProjectSwitchFilter::matchers()
             };
             entries.append(entry);
         }
+        if (const auto decorate = projectTopicDecorator())
+            decorate(entries);
         storage.reportOutput(entries);
     };
     return {QSyncTask(onSetup)};

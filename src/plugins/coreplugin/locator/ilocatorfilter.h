@@ -315,7 +315,10 @@ public:
     std::optional<Utils::FilePaths> filePaths() const;
 
     static FilePathsGenerator filePathsGenerator(const Utils::FilePaths &filePaths);
-    QtTaskTree::ExecutableItem matcher() const;
+    // Called on the main thread to snapshot data for a worker-side result decorator.
+    using ResultDecorator = std::function<void(LocatorFilterEntries &)>;
+    using ResultDecoratorProvider = std::function<ResultDecorator()>;
+    QtTaskTree::ExecutableItem matcher(const ResultDecoratorProvider &decoratorProvider = {}) const;
 
     using MatchedEntries = std::array<LocatorFilterEntries, int(ILocatorFilter::MatchLevel::Count)>;
     static Utils::FilePaths processFilePaths(const QFuture<void> &future,

@@ -16,6 +16,8 @@
 #include <QStackedWidget>
 #include <QTest>
 
+#include <algorithm>
+
 using namespace Utils;
 
 namespace Core::Internal {
@@ -77,7 +79,7 @@ void SearchResultWidgetTest::testMultiLineTermIsShownOnOneLine()
     SearchResultWindow *window = SearchResultWindow::instance();
     const auto cleanup = qScopeGuard([window] { window->clearContents(); });
 
-    window->startNewSearch("Label:", {}, term);
+    SearchResult *result = window->startNewSearch("Label:", {}, term);
 
     QComboBox *history = nullptr;
     for (QWidget *widget : window->toolBarWidgets()) {
@@ -95,6 +97,14 @@ void SearchResultWidgetTest::testMultiLineTermIsShownOnOneLine()
     for (const QLabel *label : widget->findChildren<QLabel *>())
         labels << label->text();
     QVERIFY2(labels.contains(shown), qPrintable(labels.join(" | ")));
+
+    const QString updatedLabel = "Project [topic]:";
+    result->setLabel(updatedLabel);
+    QCOMPARE(history->itemText(1), updatedLabel + ' ' + shown);
+    const auto updatedLabels = widget->findChildren<QLabel *>();
+    QVERIFY(std::any_of(updatedLabels.begin(), updatedLabels.end(), [&](const QLabel *label) {
+        return label->text() == updatedLabel && label->textFormat() == Qt::PlainText;
+    }));
 }
 
 QObject *createSearchResultWidgetTest()

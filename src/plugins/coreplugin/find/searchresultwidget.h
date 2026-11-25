@@ -33,6 +33,7 @@ public:
     explicit SearchResultWidget(QWidget *parent = nullptr);
     ~SearchResultWidget() override;
 
+    void setLabel(const QString &label);
     void setInfo(const QString &label, const QString &toolTip, const QString &term);
     QWidget *additionalReplaceWidget() const;
     void setAdditionalReplaceWidget(QWidget *widget);

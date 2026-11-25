@@ -62,6 +62,7 @@ using namespace Utils;
 const int PATH_ROLE = Qt::UserRole;
 const int ID_ROLE = Qt::UserRole + 1;
 const int SORT_ROLE = Qt::UserRole + 2;
+const int ROOT_NAME_ROLE = Qt::UserRole + 3;
 
 const char PROJECTSDIRECTORYROOT_ID[] = "A.Projects";
 const char C_FOLDERNAVIGATIONWIDGET[] = "ProjectExplorer.FolderNavigationWidget";
@@ -405,9 +406,20 @@ FolderNavigationWidget::FolderNavigationWidget(QWidget *parent) : QWidget(parent
             &FolderNavigationWidget::toggleAutoSynchronization);
     connect(m_toggleRootSync, &QAbstractButton::clicked,
             this, [this] { setRootAutoSynchronization(!m_rootAutoSync); });
+    connect(VcsManager::instance(), &VcsManager::topicChanged, this,
+            [this](const FilePath &repository) {
+        for (int i = 0; i < m_rootSelector->count(); ++i) {
+            FilePath topLevel;
+            VcsManager::findVersionControlForDirectory(
+                m_rootSelector->itemData(i, PATH_ROLE).value<FilePath>(), &topLevel);
+            if (topLevel == repository) {
+                updateRootTopic();
+                return;
+            }
+        }
+    });
     connect(m_rootSelector, &QComboBox::currentIndexChanged, this, [this](int index) {
         const auto directory = m_rootSelector->itemData(index, PATH_ROLE).value<FilePath>();
-        m_rootSelector->setToolTip(directory.toUserOutput());
         setRootDirectory(directory);
         const QModelIndex rootIndex = m_sortProxyModel->mapToSource(m_listView->rootIndex());
         const QModelIndex fileIndex = m_sortProxyModel->mapToSource(m_listView->currentIndex());
@@ -443,7 +455,7 @@ static bool itemLessThan(QComboBox *combo,
 {
     return combo->itemData(index, SORT_ROLE).toInt() < directory.sortValue
            || (combo->itemData(index, SORT_ROLE).toInt() == directory.sortValue
-               && combo->itemData(index, Qt::DisplayRole).toString() < directory.displayName);
+               && combo->itemData(index, ROOT_NAME_ROLE).toString() < directory.displayName);
 }
 
 void FolderNavigationWidget::insertRootDirectory(
@@ -466,10 +478,15 @@ void FolderNavigationWidget::insertRootDirectory(
     m_rootSelector->setItemData(index, directory.sortValue, SORT_ROLE);
     m_rootSelector->setItemData(index, directory.path.toUserOutput(), Qt::ToolTipRole);
     m_rootSelector->setItemIcon(index, directory.icon);
+    m_rootSelector->setItemData(index, directory.displayName, ROOT_NAME_ROLE);
+    delete m_rootTopicOwners.take(directory.id);
+    if (m_rootSelector->currentIndex() == index)
+        setRootDirectory(directory.path);
     if (m_rootSelector->currentIndex() == previousIndex)
         m_rootSelector->setCurrentIndex(index);
     if (previousIndex < m_rootSelector->count())
         m_rootSelector->removeItem(previousIndex);
+    updateRootTopic();
     if (EditorManager::currentEditor()) {
         if (m_autoSync) // we might find a better root for current selection now
             handleCurrentEditorChanged(EditorManager::currentEditor());
@@ -483,6 +500,7 @@ void FolderNavigationWidget::removeRootDirectory(const QString &id)
 {
     for (int i = 0; i < m_rootSelector->count(); ++i) {
         if (m_rootSelector->itemData(i, ID_ROLE).toString() == id) {
+            delete m_rootTopicOwners.take(id);
             m_rootSelector->removeItem(i);
             break;
         }
@@ -687,6 +705,38 @@ void FolderNavigationWidget::selectFile(const FilePath &filePath)
     }
 }
 
+void FolderNavigationWidget::updateRootTopic()
+{
+    const int current = m_rootSelector->currentIndex();
+
+    for (int i = 0; i < m_rootSelector->count(); ++i) {
+        QString name = m_rootSelector->itemData(i, ROOT_NAME_ROLE).toString();
+        if (name.isEmpty())
+            continue;
+        const FilePath directory = m_rootSelector->itemData(i, PATH_ROLE).value<FilePath>();
+        FilePath repository;
+        IVersionControl *vcs = VcsManager::findVersionControlForDirectory(directory, &repository);
+        const QString topic = vcs ? vcs->vcsTopic(repository).topic : QString();
+        if (vcs) {
+            const QString id = m_rootSelector->itemData(i, ID_ROLE).toString();
+            QObject *&owner = m_rootTopicOwners[id];
+            if (!owner)
+                owner = new QObject(this);
+            vcs->monitorTopic(repository, owner);
+        }
+        if (!topic.isEmpty())
+            name += " [" + topic + ']';
+        if (m_rootSelector->itemText(i) != name)
+            m_rootSelector->setItemText(i, name);
+        QString tooltip = directory.toUserOutput();
+        if (!topic.isEmpty())
+            tooltip += " [" + topic + ']';
+        m_rootSelector->setItemData(i, tooltip, Qt::ToolTipRole);
+    }
+
+    m_rootSelector->setToolTip(m_rootSelector->itemData(current, Qt::ToolTipRole).toString());
+}
+
 void FolderNavigationWidget::setRootDirectory(const FilePath &directory)
 {
     m_fileSystemModel->setRootPath(directory);
@@ -694,6 +744,8 @@ void FolderNavigationWidget::setRootDirectory(const FilePath &directory)
                                                        : m_fileSystemModel->index(directory);
     m_listView->setRootIndex(m_sortProxyModel->mapFromSource(rootSource));
     m_fileSystemModel->setRootDir(directory);
+
+    updateRootTopic();
 }
 
 int FolderNavigationWidget::bestRootForFile(const FilePath &filePath)

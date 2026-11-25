@@ -9,9 +9,12 @@
 #include <utils/filepath.h>
 
 #include <QIcon>
+#include <QHash>
 #include <QWidget>
 
-namespace Core { class IEditor; }
+namespace Core {
+class IEditor;
+}
 
 namespace Utils {
 class QtcSettings;
@@ -127,6 +130,7 @@ private:
     void setHiddenFilesFilter(bool filter);
     void selectBestRootForFile(const Utils::FilePath &filePath);
     void handleCurrentEditorChanged(Core::IEditor *editor);    void selectFile(const Utils::FilePath &filePath);
+    void updateRootTopic();
     void setRootDirectory(const Utils::FilePath &directory);
     int bestRootForFile(const Utils::FilePath &filePath);
     void openItem(const QModelIndex &index);
@@ -144,6 +148,7 @@ private:
     QToolButton *m_toggleSync = nullptr;
     QToolButton *m_toggleRootSync = nullptr;
     QComboBox *m_rootSelector = nullptr;
+    QHash<QString, QObject *> m_rootTopicOwners;
     QWidget *m_crumbContainer = nullptr;
     Internal::DelayedFileCrumbLabel *m_crumbLabel = nullptr;
 

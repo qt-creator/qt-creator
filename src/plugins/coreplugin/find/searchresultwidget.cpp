@@ -125,6 +125,7 @@ SearchResultWidget::SearchResultWidget(QWidget *parent) :
     m_descriptionContainer->setMinimumWidth(200);
     m_descriptionContainer->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     m_label = new QLabel(m_descriptionContainer);
+    m_label->setTextFormat(Qt::PlainText);
     m_label->setVisible(false);
     m_searchTerm = new QLabel(m_descriptionContainer);
     m_searchTerm->setTextFormat(Qt::PlainText);
@@ -197,10 +198,15 @@ SearchResultWidget::~SearchResultWidget()
         cancelAfterSizeWarning();
 }
 
-void SearchResultWidget::setInfo(const QString &label, const QString &toolTip, const QString &term)
+void SearchResultWidget::setLabel(const QString &label)
 {
     m_label->setText(label);
     m_label->setVisible(!label.isEmpty());
+}
+
+void SearchResultWidget::setInfo(const QString &label, const QString &toolTip, const QString &term)
+{
+    setLabel(label);
     m_descriptionContainer->setToolTip(toolTip);
     m_searchTerm->setText(term);
     m_searchTerm->setVisible(!term.isEmpty());
