@@ -341,7 +341,7 @@ function(finalize_test_setup test_name)
     set(timeout_arg)
   endif()
   # Never translate tests:
-  set_tests_properties(${name}
+  set_tests_properties(${test_name}
     PROPERTIES
       QT_SKIP_TRANSLATION ON
       ${timeout_arg}
