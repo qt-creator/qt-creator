@@ -8,6 +8,7 @@
 
 #include <coreplugin/helplink.h>
 #include <coreplugin/icore.h>
+#include <coreplugin/progressmanager/futureprogress.h>
 #include <coreplugin/progressmanager/progressmanager.h>
 
 #include <utils/algorithm.h>
@@ -20,6 +21,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
+#include <QFutureInterface>
 #include <QPromise>
 #include <QStringList>
 #include <QUrl>
@@ -27,6 +29,7 @@
 #include <QtTaskTree/QSequentialTaskTreeRunner>
 
 #include <QHelpEngineCore>
+#include <QHelpSearchEngineCore>
 
 #include <QtHelp/QHelpLink>
 
@@ -83,9 +86,13 @@ struct HelpManagerPrivate
     void readSettings();
     void writeSettings();
     void cleanUpDocumentation();
+    void setupSearchIndexer();
 
     bool m_needsSetup = true;
     QHelpEngineCore *m_helpEngine = nullptr;
+    QHelpSearchEngineCore *m_searchIndexer = nullptr;
+    bool m_indexing = false;
+    QFutureInterface<void> m_indexingProgress;
     Utils::FileSystemWatcher *m_collectionWatcher = nullptr;
 
     // data for delayed initialization
@@ -412,7 +419,50 @@ void HelpManager::setupHelpManager()
         d->m_filesToRegister.clear();
     }
 
+    d->setupSearchIndexer();
+
     emit Core::HelpManager::Signals::instance()->setupFinished();
+}
+
+bool HelpManager::isSearchIndexReady()
+{
+    return d->m_searchIndexer && !d->m_indexing;
+}
+
+void HelpManager::reindexDocumentation()
+{
+    if (d->m_searchIndexer)
+        d->m_searchIndexer->reindexDocumentation();
+}
+
+void HelpManagerPrivate::setupSearchIndexer()
+{
+    // Reindexes whenever m_helpEngine emits setupFinished().
+    m_searchIndexer = new QHelpSearchEngineCore(m_helpEngine);
+
+    QObject::connect(m_searchIndexer, &QHelpSearchEngineCore::indexingStarted,
+                     m_instance, [this] {
+        m_indexing = true;
+        m_indexingProgress.reportFinished();
+        m_indexingProgress = QFutureInterface<void>();
+        FutureProgress *progress = ProgressManager::addTask(m_indexingProgress.future(),
+                                                            Tr::tr("Indexing Documentation"),
+                                                            "Help.Indexer");
+        QObject::connect(progress, &FutureProgress::canceled,
+                         m_searchIndexer, &QHelpSearchEngineCore::cancelIndexing);
+        m_indexingProgress.reportStarted();
+        emit m_instance->indexingStarted();
+    });
+    QObject::connect(m_searchIndexer, &QHelpSearchEngineCore::indexingFinished,
+                     m_instance, [this] {
+        m_indexing = false;
+        m_indexingProgress.reportFinished();
+        emit m_instance->indexingFinished();
+    });
+
+    // The engine was set up before the indexer existed, so trigger the first run.
+    QMetaObject::invokeMethod(m_helpEngine, &QHelpEngineCore::setupFinished,
+                              Qt::QueuedConnection);
 }
 
 void HelpManagerPrivate::cleanUpDocumentation()
@@ -434,6 +484,7 @@ void HelpManagerPrivate::cleanUpDocumentation()
 HelpManagerPrivate::~HelpManagerPrivate()
 {
     writeSettings();
+    delete m_searchIndexer;
     delete m_helpEngine;
     m_helpEngine = nullptr;
 }

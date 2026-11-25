@@ -5,7 +5,6 @@
 
 #include <coreplugin/sidebar.h>
 
-#include <QFutureInterface>
 #include <QWidget>
 
 QT_BEGIN_NAMESPACE
@@ -60,8 +59,6 @@ private:
     bool eventFilter(QObject* o, QEvent *e) override;
     void contextMenuEvent(QContextMenuEvent *contextMenuEvent) override;
     QStringList currentSearchTerms() const;
-
-    QFutureInterface<void> m_progress;
 
     QHelpSearchEngine *searchEngine = nullptr;
     QHelpSearchResultWidget *resultWidget = nullptr;

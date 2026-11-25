@@ -56,8 +56,13 @@ public:
 
     static void setupHelpManager();
 
+    static bool isSearchIndexReady();
+    static void reindexDocumentation();
+
 signals:
     void helpRequested(const QUrl &url, Core::HelpManager::HelpViewerLocation location);
+    void indexingStarted();
+    void indexingFinished();
 };
 
 } // Internal

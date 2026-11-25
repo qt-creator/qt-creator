@@ -4,12 +4,12 @@
 #include "searchwidget.h"
 
 #include "helpconstants.h"
+#include "helpmanager.h"
 #include "helptr.h"
 #include "localhelpmanager.h"
 
+#include <coreplugin/helpmanager.h>
 #include <coreplugin/icore.h>
-#include <coreplugin/progressmanager/futureprogress.h>
-#include <coreplugin/progressmanager/progressmanager.h>
 
 #include <utils/progressindicator.h>
 #include <utils/stringutils.h>
@@ -17,7 +17,8 @@
 #include <utils/widgets.h>
 
 #include <QApplication>
-#include <QHelpEngine>
+#include <QHelpEngineCore>
+#include <QHelpFilterEngine>
 #include <QHelpSearchEngine>
 #include <QHelpSearchQueryWidget>
 #include <QHelpSearchResultWidget>
@@ -43,8 +44,7 @@ SearchWidget::~SearchWidget() = default;
 
 void SearchWidget::reindexDocumentation()
 {
-    if (searchEngine)
-        searchEngine->reindexDocumentation();
+    HelpManager::reindexDocumentation();
 }
 
 void SearchWidget::showEvent(QShowEvent *event)
@@ -54,7 +54,22 @@ void SearchWidget::showEvent(QShowEvent *event)
         vLayout->setContentsMargins(0, 0, 0, 0);
         vLayout->setSpacing(0);
 
-        searchEngine = new QHelpSearchEngine(&LocalHelpManager::helpEngine(), this);
+        // The HelpManager already indexes, so the private engine must not start an indexer of
+        // its own when its setup finishes.
+        auto searchHelpEngine = new QHelpEngineCore(HelpManager::collectionFilePath(), this);
+        searchHelpEngine->setUsesFilterEngine(true);
+        searchEngine = new QHelpSearchEngine(searchHelpEngine, this);
+        QObject::disconnect(searchHelpEngine, &QHelpEngineCore::setupFinished, nullptr, nullptr);
+        connect(Core::HelpManager::Signals::instance(), &Core::HelpManager::Signals::setupFinished,
+                searchHelpEngine, &QHelpEngineCore::setupData);
+        connect(Core::HelpManager::Signals::instance(),
+                &Core::HelpManager::Signals::documentationChanged,
+                searchHelpEngine, &QHelpEngineCore::setupData);
+
+        QHelpFilterEngine *searchFilterEngine = searchHelpEngine->filterEngine();
+        searchFilterEngine->setActiveFilter(LocalHelpManager::filterEngine()->activeFilter());
+        connect(LocalHelpManager::filterEngine(), &QHelpFilterEngine::filterActivated,
+                searchFilterEngine, &QHelpFilterEngine::setActiveFilter);
 
         auto toolbar = new Utils::StyledBar(this);
         toolbar->setSingleRow(false);
@@ -120,13 +135,13 @@ void SearchWidget::showEvent(QShowEvent *event)
         auto browser = resultWidget->findChild<const QTextBrowser*>();
         browser->viewport()->installEventFilter(this);
 
-        connect(searchEngine, &QHelpSearchEngine::indexingStarted, this,
-            &SearchWidget::indexingStarted);
-        connect(searchEngine, &QHelpSearchEngine::indexingFinished, this,
-            &SearchWidget::indexingFinished);
+        connect(HelpManager::instance(), &HelpManager::indexingStarted,
+                this, &SearchWidget::indexingStarted);
+        connect(HelpManager::instance(), &HelpManager::indexingFinished,
+                this, &SearchWidget::indexingFinished);
 
-        QMetaObject::invokeMethod(&LocalHelpManager::helpEngine(), &QHelpEngine::setupFinished,
-            Qt::QueuedConnection);
+        if (!HelpManager::isSearchIndexReady())
+            indexingStarted();
     }
 }
 
@@ -148,17 +163,6 @@ void SearchWidget::searchingFinished(int hits)
 
 void SearchWidget::indexingStarted()
 {
-    m_progress = QFutureInterface<void>();
-    FutureProgress *progress = ProgressManager::addTask(m_progress.future(),
-                                                        Tr::tr("Indexing Documentation"),
-                                                        "Help.Indexer");
-    connect(progress, &FutureProgress::canceled,
-            searchEngine, &QHelpSearchEngine::cancelIndexing);
-
-    m_progress.setProgressRange(0, 2);
-    m_progress.setProgressValueAndText(1, Tr::tr("Indexing Documentation"));
-    m_progress.reportStarted();
-
     m_queryWidget->hide();
     m_indexingDocumentationLabel->show();
     m_indexingIndicator->show();
@@ -166,7 +170,6 @@ void SearchWidget::indexingStarted()
 
 void SearchWidget::indexingFinished()
 {
-    m_progress.reportFinished();
     m_queryWidget->show();
     m_indexingDocumentationLabel->hide();
     m_indexingIndicator->hide();
