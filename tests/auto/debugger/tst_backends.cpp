@@ -2466,6 +2466,8 @@ private slots:
     void reloadsAnExtraDumperFile();
     void pipesTheDumpersToADebuggerThatCannotReadThem_data() { addBackendRows(); }
     void pipesTheDumpersToADebuggerThatCannotReadThem();
+    void reportsAPipedBridgeThatFailsToLoad_data() { addBackendRows(); }
+    void reportsAPipedBridgeThatFailsToLoad();
     void addsThePythonPathOfAnUninstalledDebugger_data() { addBackendRows(); }
     void addsThePythonPathOfAnUninstalledDebugger();
     void acceptsBreakpointFollowsRules_data() { addBackendRows(); }
@@ -15489,6 +15491,43 @@ void tst_backends::pipesTheDumpersToADebuggerThatCannotReadThem()
     const QString reloaded = dumpers.toString();
     QVERIFY2(reloaded.contains("\"QString\""),
              qPrintable("the piped Qt dumpers were not reloaded: " + reloaded.left(200)));
+}
+
+void tst_backends::reportsAPipedBridgeThatFailsToLoad()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Lldb)
+        QSKIP("Only lldb takes the dumpers as source.");
+
+    TemporaryDirectory scratch("lldb-broken-bridge-XXXXXX");
+    const FilePath dumpers = scratch.filePath("dumpers");
+    QVERIFY(dumpers.ensureWritableDir());
+    QVERIFY((dumpers / "loadorder_lldbbridge.txt").writeFileContents("***bridge***\n"));
+    QVERIFY((dumpers / "lldbbridge.py").writeFileContents("raise ImportError('no such helper')\n"));
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<LldbImpl>(LldbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = ProcessRunData{{inferiorTestData(backend).executable, {}}, {},
+                                                Environment::systemEnvironment()},
+            .dumperScriptsDir = dumpers,
+            .pipeDumperScripts = true}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineSetupFailed)
+                                 || debuggerBackend->contains(InferiorEvent::EngineSetupOk),
+                             s_timeout);
+    QVERIFY2(debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+             "a bridge that failed to load was not reported");
+    QVERIFY2(!explanations.isEmpty() && explanations.constFirst().contains("no such helper"),
+             qPrintable(explanations.join('|')));
 }
 
 void tst_backends::addsThePythonPathOfAnUninstalledDebugger()

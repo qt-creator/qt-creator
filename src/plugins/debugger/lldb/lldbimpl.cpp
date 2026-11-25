@@ -128,6 +128,17 @@ static QString locationAddress(const GdbMi &lldbLocation)
     return "0x" + QString::number(address, 16);
 }
 
+// A native command gets no reply, so the import reports its own failure.
+static const char importBridgeCommand[]
+    = "script exec(\"try:\\n from lldbbridge import *\\nexcept Exception:\\n"
+      " import traceback\\n"
+      " print('@\\\\nbridgeerror=\\\"%s\\\"@' % traceback.format_exc().encode().hex())\")";
+
+static const char guardedBridgeExecCommand[]
+    = "script exec(\"try:\\n exec(code, module.__dict__)\\nexcept Exception:\\n"
+      " import traceback\\n"
+      " print('@\\\\nbridgeerror=\\\"%s\\\"@' % traceback.format_exc().encode().hex())\")";
+
 static GdbMi translateLldbBreakpoint(const GdbMi &lldbBkpt)
 {
     GdbMi bkpt;
@@ -360,7 +371,7 @@ LldbImpl::LldbImpl(const LldbImplStartData &startData)
                 reportEngineSetupFailed();
                 return;
             }
-            runCommand({"script from lldbbridge import *", DebuggerCommand::NativeCommand});
+            runCommand({importBridgeCommand, DebuggerCommand::NativeCommand});
             // The bridge looks for them beside itself, and there is no file there.
             runCommand({"script theDumper.dumpermodules = [" + typeModules->join(',') + "]",
                         DebuggerCommand::NativeCommand});
@@ -368,7 +379,7 @@ LldbImpl::LldbImpl(const LldbImplStartData &startData)
             runCommand({"script sys.path.insert(1, '" + m_startData.dumperScriptsDir.path()
                             + "')",
                         DebuggerCommand::NativeCommand});
-            runCommand({"script from lldbbridge import *", DebuggerCommand::NativeCommand});
+            runCommand({importBridgeCommand, DebuggerCommand::NativeCommand});
         }
 
         // lldb's own counterpart to gdb's "set print elements": without it a value
@@ -1345,8 +1356,12 @@ Result<QStringList> LldbImpl::pipeDumperScripts(DumperPipe mode)
     QStringList typeModules;
     for (const PipedDumperModule &module : scripts->modules) {
         emit message("Reading " + module.file.toUserOutput(), LogInput);
-        for (const QString &statement : pipedDumperStatements(module, "lldbbridge", mode))
-            runCommand({"script " + statement, DebuggerCommand::NativeCommand});
+        for (const QString &statement : pipedDumperStatements(module, "lldbbridge", mode)) {
+            const bool guarded = module.name == "lldbbridge"
+                                 && statement == "exec(code, module.__dict__)";
+            runCommand({guarded ? QString(guardedBridgeExecCommand) : "script " + statement,
+                        DebuggerCommand::NativeCommand});
+        }
         if (module.isTypes)
             typeModules.append(pythonStringLiteral(module.name));
     }
@@ -1626,6 +1641,19 @@ void LldbImpl::handleLldbOutput(const QString &output)
             if (text.startsWith("Downloading"))
                 m_debuginfodDownloadInProgress = true;
             emit progressMessage(text);
+        } else if (name == "bridgeerror") {
+            const QString trace = fromHex(item.data()).trimmed();
+            emit message(trace, LogError);
+            if (!m_engineSetupReported) {
+                emit startFailed(Tr::tr("Cannot Load Debugger Helpers"),
+                                 Tr::tr("The Python interpreter of LLDB failed to load the "
+                                        "debugging helpers:\n\n%1\n\nThis usually means that "
+                                        "it picked up modules of another Python installation, "
+                                        "for example through PYTHONPATH.")
+                                     .arg(trace.section('\n', -1)),
+                                 Key("LldbBridgeImportFailed"));
+                reportEngineSetupFailed();
+            }
         } else if (name == "stopreason") {
             emit stopReasonReported(item.data());
         } else if (name == "breakpointmodified") {
