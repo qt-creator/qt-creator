@@ -10,6 +10,7 @@
 #include <utils/qtcassert.h>
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QHash>
 #include <QStack>
 #include <QString>
