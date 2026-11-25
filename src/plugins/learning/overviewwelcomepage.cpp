@@ -16,6 +16,7 @@
 #include <utils/utilsicons.h>
 
 #include <coreplugin/actionmanager/actionmanager.h>
+#include <coreplugin/actionmanager/command.h>
 #include <coreplugin/coreconstants.h>
 #include <coreplugin/dialogs/ioptionspage.h>
 #include <coreplugin/helpmanager.h>
@@ -483,7 +484,24 @@ struct TipOfTheDay
     QString text;
     QUrl helpUrl;
     Utils::Id settingsPageId;
+    QJsonObject shortcuts;
 };
+
+static std::optional<QString> tipText(const TipOfTheDay &tip)
+{
+    QString text = tip.text;
+    for (auto it = tip.shortcuts.constBegin(); it != tip.shortcuts.constEnd(); ++it) {
+        const QJsonObject shortcut = it.value().toObject();
+        const Id id = Id::fromString(shortcut.value("command").toString());
+        const Command *command = ActionManager::command(id);
+        const QKeySequence key = command ? command->keySequence()
+            : QKeySequence::fromString(shortcut.value("default").toString(), QKeySequence::PortableText);
+        if (key.isEmpty())
+            return {};
+        text.replace("{" + it.key() + "}", key.toString(QKeySequence::NativeText));
+    }
+    return text;
+}
 
 static bool isTipReference(const QUrl &url)
 {
@@ -520,7 +538,8 @@ static QList<TipOfTheDay> tipOfTheDayEntries(const FilePath &tipsFile)
                           object.value("text").toString().trimmed(),
                           QUrl(object.value("helpUrl").toString().trimmed(), QUrl::StrictMode),
                           Utils::Id::fromString(
-                              object.value("settingsPageId").toString().trimmed())};
+                              object.value("settingsPageId").toString().trimmed()),
+                          object.value("shortcuts").toObject()};
         if (entry.title.isEmpty() || entry.text.isEmpty()
             || !isTipReference(entry.helpUrl)) {
             qCWarning(qtWelcomeOverviewLog).noquote()
@@ -573,9 +592,17 @@ public:
             ICore::showSettings(m_entries.at(m_currentIndex).settingsPageId);
         });
         connect(nextTipButton, &QtcButton::clicked, this, [this] {
-            if (m_entries.size() > 1)
-                showTip((m_currentIndex + 1) % m_entries.size());
+            showTip((m_currentIndex + 1) % m_entries.size());
         });
+        for (const TipOfTheDay &tip : m_entries) {
+            for (const QJsonValue &value : tip.shortcuts) {
+                if (Command *command = ActionManager::command(
+                        Id::fromString(value.toObject().value("command").toString()))) {
+                    connect(command, &Command::keySequenceChanged, this,
+                            [this] { showTip(m_currentIndex); });
+                }
+            }
+        }
 
         QWidget *panel = QtDesignWidgets::Rectangle {
             radius(SpacingTokens::RadiusS), fillBrush(rectFill()), strokePen(rectStroke()),
@@ -601,10 +628,23 @@ public:
 private:
     void showTip(qsizetype index)
     {
-        m_currentIndex = index;
-        const TipOfTheDay &tip = m_entries.at(index);
+        for (qsizetype count = 0; count < m_entries.size(); ++count) {
+            const qsizetype candidate = (index + count) % m_entries.size();
+            if (tipText(m_entries.at(candidate))) {
+                m_currentIndex = candidate;
+                break;
+            }
+        }
+        const TipOfTheDay &tip = m_entries.at(m_currentIndex);
+        const auto text = tipText(tip);
+        if (!text) {
+            hide();
+            return;
+        }
+        if (isHidden() && parentWidget())
+            show();
         m_tipTitle->setText(tip.title);
-        m_tipText->setText(tip.text);
+        m_tipText->setText(*text);
         const bool settingsPageExists = Utils::contains(IOptionsPage::allOptionsPages(),
                                                          [&tip](const IOptionsPage *page) {
             return page->id() == tip.settingsPageId;
@@ -1117,6 +1157,10 @@ void LearningTest::testTipOfTheDayContent()
     const QList<TipOfTheDay> entries = tipOfTheDayEntries();
     QVERIFY(entries.size() >= 10);
 
+    // Layouting reparents the tip widget after construction.
+    TipOfTheDayWidget widget({entries.first()});
+    QVERIFY(!widget.isVisible());
+
     QSet<QString> titles;
     for (const TipOfTheDay &entry : entries) {
         QVERIFY(!entry.title.isEmpty());
@@ -1167,6 +1211,25 @@ void LearningTest::testTipOfTheDayReferences()
     QCOMPARE(entries.size(), 2);
     QCOMPARE(entries.at(0).helpUrl.fragment(), "one");
     QCOMPARE(entries.at(1).helpUrl, QUrl("https://doc.qt.io/qtcreator/a.html"));
+
+    QAction action(nullptr);
+    Command *command = ActionManager::registerAction(&action, "Learning.TestTipShortcut");
+    const auto cleanup = qScopeGuard([&] {
+        ActionManager::unregisterAction(&action, "Learning.TestTipShortcut");
+    });
+    TipOfTheDay tip;
+    tip.text = "Press {key}";
+    tip.shortcuts = {{"key", QJsonObject{{"command", "Learning.TestTipShortcut"},
+                                         {"default", "Ctrl+K"}}}};
+    command->setKeySequences({QKeySequence("Ctrl+J")});
+    QCOMPARE(tipText(tip).value_or(QString()),
+             "Press " + QKeySequence("Ctrl+J").toString(QKeySequence::NativeText));
+    command->setKeySequences({});
+    QVERIFY(!tipText(tip));
+    tip.shortcuts = {{"key", QJsonObject{{"command", "Learning.MissingCommand"},
+                                         {"default", "Ctrl+K"}}}};
+    QCOMPARE(tipText(tip).value_or(QString()),
+             "Press " + QKeySequence("Ctrl+K").toString(QKeySequence::NativeText));
 }
 #endif // WITH_TESTS
 

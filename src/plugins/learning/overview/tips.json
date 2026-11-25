@@ -6,18 +6,44 @@
     },
     {
         "title": "Add cursors to selected lines",
-        "text": "Select several lines and press Alt+Shift+I to place a cursor at the end of each line.",
-        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-insert-multiple-cursors.html"
+        "text": "Select several lines and press {cursor} to place a cursor at the end of each line.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-insert-multiple-cursors.html",
+        "shortcuts": {
+            "cursor": {
+                "command": "TextEditor.AddCursorsAtLineEnd",
+                "default": "Alt+Shift+I"
+            }
+        }
     },
     {
         "title": "Bookmark a line",
-        "text": "Press Ctrl+M to toggle a bookmark on the current line. Use Ctrl+, and Ctrl+. to move between bookmarks.",
-        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-use-bookmarks.html"
+        "text": "Press {toggle} to toggle a bookmark on the current line. Use {previous} and {next} to move between bookmarks.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-use-bookmarks.html",
+        "shortcuts": {
+            "toggle": {
+                "command": "Bookmarks.Toggle",
+                "default": "Ctrl+M"
+            },
+            "previous": {
+                "command": "Bookmarks.Previous",
+                "default": "Ctrl+,"
+            },
+            "next": {
+                "command": "Bookmarks.Next",
+                "default": "Ctrl+."
+            }
+        }
     },
     {
         "title": "Find a bookmark with the Locator",
-        "text": "Open the Locator with Ctrl+K, enter b and a space, then type a line number or text to filter bookmarks.",
-        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-use-bookmarks.html"
+        "text": "Open the Locator with {locator}, enter b and a space, then type a line number or text to filter bookmarks.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-use-bookmarks.html",
+        "shortcuts": {
+            "locator": {
+                "command": "QtCreator.Locate",
+                "default": "Ctrl+K"
+            }
+        }
     },
     {
         "title": "Customize keyboard shortcuts",
@@ -27,18 +53,40 @@
     },
     {
         "title": "Follow a symbol into another split",
-        "text": "Press Ctrl+E, then F2 to open the symbol definition in the next editor split.",
-        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-coding-navigating.html"
+        "text": "Press {follow} to open the symbol definition in the next editor split.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-coding-navigating.html",
+        "shortcuts": {
+            "follow": {
+                "command": "TextEditor.FollowSymbolUnderCursorInNextSplit",
+                "default": "Ctrl+E, F2"
+            }
+        }
     },
     {
         "title": "Compare files side by side",
-        "text": "Press Ctrl+E, then 3 to split the editor side by side. Press Ctrl+E, then O to move between splits.",
-        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-split-editor-views.html"
+        "text": "Press {split} to split the editor side by side. Press {next} to move between splits.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-how-to-split-editor-views.html",
+        "shortcuts": {
+            "split": {
+                "command": "QtCreator.SplitSideBySide",
+                "default": "Ctrl+E, 3"
+            },
+            "next": {
+                "command": "QtCreator.GoToNextSplit",
+                "default": "Ctrl+E, O"
+            }
+        }
     },
     {
         "title": "Open a C++ header or source file",
-        "text": "With a C++ file open, press F4 to switch between its header and source file.",
-        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-coding-navigating.html"
+        "text": "With a C++ file open, press {switch} to switch between its header and source file.",
+        "helpUrl": "qthelp://org.qt-project.qtcreator/doc/creator-coding-navigating.html",
+        "shortcuts": {
+            "switch": {
+                "command": "CppTools.SwitchHeaderSource",
+                "default": "F4"
+            }
+        }
     },
     {
         "title": "Stage only part of a change",
