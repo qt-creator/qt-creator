@@ -67,7 +67,10 @@ public:
                                 {[this](const Utils::Terminal::OpenTerminalParameters &p) {
                                      m_terminalPane->openTerminal(p);
                                  },
-                                 [this] { return new TerminalProcessImpl(m_terminalPane); }});
+                                 [this] { return new TerminalProcessImpl(m_terminalPane); },
+                                 [this](Utils::Id identifier, const QString &input) {
+                                     return m_terminalPane->sendInput(identifier, input);
+                                 }});
         };
 
         auto disable = [] { Utils::Terminal::Hooks::instance().removeCallbackSet("Internal"); };

@@ -60,6 +60,7 @@ public:
     TerminalWidget *currentTerminal() const;
 
     TerminalWidget *stoppedTerminalWithId(Utils::Id identifier) const;
+    bool sendInput(Utils::Id identifier, const QString &input);
 
     void ensureVisible(TerminalWidget *terminal);
 

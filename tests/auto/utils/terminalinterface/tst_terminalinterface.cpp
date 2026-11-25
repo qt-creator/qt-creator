@@ -72,6 +72,7 @@ class tst_TerminalInterface : public QObject
 private slots:
     void reportsSpecificError_data();
     void reportsSpecificError();
+    void sendInputDispatchesToTheCallbackSet();
     void killReachesTheInferiorsChildren();
     void exitHangsUpTheInferiorsChildren();
     void closingTheTerminalHangsUpTheInferiorsChildren();
@@ -131,6 +132,32 @@ void tst_TerminalInterface::reportsSpecificError()
                             .arg(process.errorString(), expectedFragment)));
 
     Terminal::Hooks::instance().removeCallbackSet("test");
+}
+
+void tst_TerminalInterface::sendInputDispatchesToTheCallbackSet()
+{
+    Terminal::Hooks &hooks = Terminal::Hooks::instance();
+    QVERIFY(!hooks.canSendInput());
+    QVERIFY(!hooks.sendInput(Id("A"), "x"));
+
+    Id seenId;
+    QString seenInput;
+    hooks.addCallbackSet("test",
+                         {[](const Terminal::OpenTerminalParameters &) {},
+                          [] { return nullptr; },
+                          [&](Id identifier, const QString &input) {
+                              seenId = identifier;
+                              seenInput = input;
+                              return input == "accepted";
+                          }});
+    QVERIFY(hooks.canSendInput());
+    QVERIFY(hooks.sendInput(Id("A"), "accepted"));
+    QCOMPARE(seenId, Id("A"));
+    QCOMPARE(seenInput, QString("accepted"));
+    QVERIFY(!hooks.sendInput(Id("B"), "refused"));
+
+    hooks.removeCallbackSet("test");
+    QVERIFY(!hooks.canSendInput());
 }
 
 #ifdef Q_OS_UNIX

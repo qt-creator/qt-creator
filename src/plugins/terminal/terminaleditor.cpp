@@ -282,6 +282,26 @@ QList<TerminalWidget *> terminalsInEditors()
 /*!
     \internal
 
+    Sends \a input to a running terminal with \a identifier that an editor
+    holds and activates that editor. Returns \c false if there is none.
+*/
+bool sendInputToTerminalEditor(const Utils::Id &identifier, const QByteArray &input)
+{
+    for (IEditor *editor : DocumentModel::editorsForOpenedDocuments()) {
+        if (editor->document()->id() != Constants::TERMINAL_EDITOR_ID)
+            continue;
+        auto terminal = editor->widget()->findChild<TerminalWidget *>();
+        if (!terminal || terminal->identifier() != identifier || !terminal->sendInput(input))
+            continue;
+        EditorManager::activateEditor(editor);
+        return true;
+    }
+    return false;
+}
+
+/*!
+    \internal
+
     Closes the terminal editors, which ends their shells.
 */
 void closeAllTerminalEditors()

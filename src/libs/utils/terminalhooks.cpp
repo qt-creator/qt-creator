@@ -54,6 +54,7 @@ public:
         m_createTerminalProcessInterface
             = m_callbackSets.back().second.createTerminalProcessInterface;
         m_openTerminal = m_callbackSets.back().second.openTerminal;
+        m_sendInput = m_callbackSets.back().second.sendInput;
     }
 
     void removeCallbackSet(const QString &name)
@@ -67,6 +68,7 @@ public:
         m_createTerminalProcessInterface
             = m_callbackSets.back().second.createTerminalProcessInterface;
         m_openTerminal = m_callbackSets.back().second.openTerminal;
+        m_sendInput = m_callbackSets.back().second.sendInput;
     }
 
     Hooks::CreateTerminalProcessInterface createTerminalProcessInterface()
@@ -81,8 +83,15 @@ public:
         return m_openTerminal;
     }
 
+    Hooks::SendInput sendInput()
+    {
+        QMutexLocker lk(&m_mutex);
+        return m_sendInput;
+    }
+
 private:
     Hooks::OpenTerminal m_openTerminal;
+    Hooks::SendInput m_sendInput;
     Hooks::CreateTerminalProcessInterface m_createTerminalProcessInterface;
 
     QMutex m_mutex;
@@ -109,6 +118,28 @@ void Hooks::openTerminal(const OpenTerminalParameters &parameters) const
 ProcessInterface *Hooks::createTerminalProcessInterface() const
 {
     return d->createTerminalProcessInterface()();
+}
+
+/*!
+    Returns whether the current terminal implementation can write input into a
+    terminal it opened.
+*/
+bool Hooks::canSendInput() const
+{
+    return bool(d->sendInput());
+}
+
+/*!
+    Writes \a input into the running terminal that was opened with the
+    identifier \a identifier, as if it had been typed there.
+
+    Returns \c false if there is no such terminal, or if the current terminal
+    implementation cannot write input.
+*/
+bool Hooks::sendInput(Id identifier, const QString &input) const
+{
+    const SendInput send = d->sendInput();
+    return send && send(identifier, input);
 }
 
 void Hooks::addCallbackSet(const QString &name, const CallbackSet &callbackSet)

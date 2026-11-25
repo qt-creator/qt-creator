@@ -78,11 +78,13 @@ class QTCREATOR_UTILS_EXPORT Hooks
 public:
     using OpenTerminal = std::function<void(const OpenTerminalParameters &)>;
     using CreateTerminalProcessInterface = std::function<ProcessInterface *()>;
+    using SendInput = std::function<bool(Id identifier, const QString &input)>;
 
     struct CallbackSet
     {
         OpenTerminal openTerminal;
         CreateTerminalProcessInterface createTerminalProcessInterface;
+        SendInput sendInput = {};
     };
 
 public:
@@ -91,6 +93,8 @@ public:
 
     void openTerminal(const OpenTerminalParameters &parameters) const;
     ProcessInterface *createTerminalProcessInterface() const;
+    bool canSendInput() const;
+    bool sendInput(Id identifier, const QString &input) const;
 
     void addCallbackSet(const QString &name, const CallbackSet &callbackSet);
     void removeCallbackSet(const QString &name);

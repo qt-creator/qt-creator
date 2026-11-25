@@ -193,6 +193,7 @@ void TerminalWidget::setupPty()
             writeToTerminal(("\r\n\033[31m"
                              + Tr::tr("Failed to start shell: %1").arg(result.error()) + "\r\n")
                                 .toUtf8(), true);
+            m_pendingInput.clear();
             return DoneResult::Error;
         };
         const auto onTreeDone = [this] { restart(m_openParameters); };
@@ -275,6 +276,7 @@ void TerminalWidget::setupPty()
     });
 
     connect(m_process.get(), &Process::done, this, [this] {
+        m_pendingInput.clear();
         QString errorMessage;
 
         const int exitCode = QTC_GUARD(m_process) ? m_process->exitCode() : -1;
@@ -324,6 +326,8 @@ void TerminalWidget::setupPty()
             m_shellName.chop(QStringLiteral(QTC_WIN_EXE_SUFFIX).size());
 
         applySizeChange();
+        if (!m_pendingInput.isEmpty())
+            m_process->writeRaw(std::exchange(m_pendingInput, {}));
         emit started(m_process->processId());
     });
 
@@ -813,6 +817,30 @@ ProcessState TerminalWidget::processState() const
         return m_process->state();
 
     return ProcessState::NotRunning;
+}
+
+bool TerminalWidget::sendInput(const QByteArray &input)
+{
+    // The process starts when the terminal is first shown.
+    if (!m_process) {
+        m_pendingInput += input;
+        return true;
+    }
+    switch (m_process->state()) {
+    case ProcessState::NotRunning:
+        // The shell is still being looked up, restart() creates the process afterwards.
+        if (!m_taskTreeRunner.isRunning())
+            return false;
+        m_pendingInput += input;
+        return true;
+    case ProcessState::Starting:
+        m_pendingInput += input;
+        return true;
+    case ProcessState::Running:
+        m_process->writeRaw(input);
+        return true;
+    }
+    return false;
 }
 
 void TerminalWidget::restart(const OpenTerminalParameters &openParameters)

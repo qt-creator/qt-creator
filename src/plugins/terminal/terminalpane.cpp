@@ -292,6 +292,22 @@ TerminalWidget *TerminalPane::stoppedTerminalWithId(Id identifier) const
     return nullptr;
 }
 
+bool TerminalPane::sendInput(Id identifier, const QString &input)
+{
+    for (int i = 0; i < m_tabWidget.count(); ++i) {
+        const auto terminal = qobject_cast<TerminalWidget *>(m_tabWidget.widget(i));
+        if (!terminal || terminal->identifier() != identifier)
+            continue;
+        if (!terminal->sendInput(input.toUtf8()))
+            continue;
+        m_tabWidget.setCurrentWidget(terminal);
+        if (!m_isVisible)
+            emit showPage(IOutputPane::ModeSwitch);
+        return true;
+    }
+    return Internal::sendInputToTerminalEditor(identifier, input.toUtf8());
+}
+
 QWidget *TerminalPane::outputWidget(QWidget *parent)
 {
     Q_UNUSED(parent)

@@ -24,6 +24,7 @@
 #include <QMainWindow>
 #include <QPointer>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QTest>
 #include <QToolButton>
 
@@ -216,7 +217,93 @@ private slots:
         terminal->closeTerminal();
     }
 
+    void testSendInputQueuedUntilStarted()
+    {
+        TerminalWidget *terminal = readingTerminal(Utils::Id("queued"));
+        const QPointer<TerminalWidget> guard(terminal);
+        QSignalSpy finished(terminal, &TerminalWidget::finished);
+        QVERIFY(terminal->sendInput("hello\n"));
+        m_pane->addTerminal(terminal, "sh");
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished.first().first().toInt(), 0);
+        QVERIFY(guard);
+        terminal->closeTerminal();
+        QTRY_VERIFY(!guard);
+    }
+
+    void testSendInputToRunningTerminal()
+    {
+        TerminalWidget *terminal = readingTerminal(Utils::Id("running"));
+        const QPointer<TerminalWidget> guard(terminal);
+        QSignalSpy finished(terminal, &TerminalWidget::finished);
+        m_pane->addTerminal(terminal, "sh");
+        QTRY_COMPARE(terminal->processState(), Utils::ProcessState::Running);
+        QVERIFY(m_pane->sendInput(Utils::Id("running"), "hello\n"));
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished.first().first().toInt(), 0);
+        QVERIFY(guard);
+        terminal->closeTerminal();
+        QTRY_VERIFY(!guard);
+    }
+
+    void testSendInputToTerminalInEditor()
+    {
+        TerminalWidget *terminal = readingTerminal(Utils::Id("editor"));
+        const QPointer<TerminalWidget> guard(terminal);
+        QSignalSpy finished(terminal, &TerminalWidget::finished);
+        m_pane->addTerminal(terminal, "sh");
+        QTRY_COMPARE(terminal->processState(), Utils::ProcessState::Running);
+        QVERIFY(m_pane->moveTerminalToEditor(terminal));
+        QVERIFY(m_pane->sendInput(Utils::Id("editor"), "hello\n"));
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished.first().first().toInt(), 0);
+        QVERIFY(guard);
+        terminal->closeTerminal();
+        QTRY_VERIFY(!guard);
+    }
+
+    void testSendInputSkipsStoppedTerminal()
+    {
+        const Utils::Id id("shared");
+        TerminalWidget *stopped = readingTerminal(id);
+        const QPointer<TerminalWidget> stoppedGuard(stopped);
+        QSignalSpy stoppedFinished(stopped, &TerminalWidget::finished);
+        m_pane->addTerminal(stopped, "stopped");
+        QTRY_COMPARE(stopped->processState(), Utils::ProcessState::Running);
+        QVERIFY(stopped->sendInput("hello\n"));
+        QTRY_COMPARE(stoppedFinished.size(), 1);
+        QTRY_COMPARE(stopped->processState(), Utils::ProcessState::NotRunning);
+        QVERIFY(!stopped->sendInput("late\n"));
+        QVERIFY(!m_pane->sendInput(id, "late\n"));
+
+        TerminalWidget *running = readingTerminal(id);
+        const QPointer<TerminalWidget> runningGuard(running);
+        QSignalSpy runningFinished(running, &TerminalWidget::finished);
+        m_pane->addTerminal(running, "running");
+        QTRY_COMPARE(running->processState(), Utils::ProcessState::Running);
+        QVERIFY(m_pane->sendInput(id, "hello\n"));
+        QTRY_COMPARE(runningFinished.size(), 1);
+        QCOMPARE(runningFinished.first().first().toInt(), 0);
+        QVERIFY(stoppedGuard);
+        QVERIFY(runningGuard);
+        stopped->closeTerminal();
+        running->closeTerminal();
+        QTRY_VERIFY(!stoppedGuard);
+        QTRY_VERIFY(!runningGuard);
+    }
+
 private:
+    // Exits with 0 once it has read the line "hello".
+    static TerminalWidget *readingTerminal(const Utils::Id &identifier)
+    {
+        Utils::Terminal::OpenTerminalParameters parameters(
+            Utils::CommandLine{Utils::FilePath::fromString("/bin/sh"),
+                               {"-c", "read line; test \"$line\" = hello"}});
+        parameters.m_exitBehavior = Utils::Terminal::ExitBehavior::Keep;
+        parameters.identifier = identifier;
+        return new TerminalWidget(nullptr, parameters);
+    }
+
     static void pressShortcut(QWidget *widget, Utils::Id command)
     {
         const QKeySequence sequence = Core::ActionManager::command(command)->keySequence();

@@ -49,6 +49,7 @@ public:
     Utils::ProcessState processState() const;
 
     void restart(const Utils::Terminal::OpenTerminalParameters &openParameters);
+    bool sendInput(const QByteArray &input);
 
     static void initActions(QObject *parent);
 
@@ -108,6 +109,7 @@ private:
     Utils::Id m_identifier;
 
     Utils::Terminal::OpenTerminalParameters m_openParameters;
+    QByteArray m_pendingInput;
 
     Utils::FilePath m_cwd;
     Utils::CommandLine m_currentCommand;
