@@ -49,10 +49,12 @@ const char FlatpakHostDeviceOfferedKey[] = "Flatpak/HostDeviceOffered";
 
 // Nothing to report an unreachable path to here. It fails on the host
 // instead.
-static QString mappedToHost(const QString &sandboxPath)
+static QString mappedToHost(const FilePath &sandboxPath)
 {
-    const QString onHost = sandboxPathToHostPath(sandboxPath);
-    return onHost.isEmpty() ? sandboxPath : onHost;
+    if (!sandboxPath.isLocal())
+        return sandboxPath.path();
+    const QString onHost = sandboxPathToHostPath(sandboxPath.path());
+    return onHost.isEmpty() ? sandboxPath.path() : onHost;
 }
 
 class FlatpakDeviceFileAccess final : public CmdBridge::FileAccess
@@ -60,7 +62,7 @@ class FlatpakDeviceFileAccess final : public CmdBridge::FileAccess
 public:
     using CmdBridge::FileAccess::FileAccess;
 
-    QString mapToDevicePath(const QString &sandboxPath) const final
+    QString mapToDevicePath(const FilePath &sandboxPath) const final
     {
         return mappedToHost(sandboxPath);
     }
@@ -71,7 +73,7 @@ class FlatpakFallbackFileAccess final : public BridgeFallbackFileAccess
 public:
     using BridgeFallbackFileAccess::BridgeFallbackFileAccess;
 
-    QString mapToDevicePath(const QString &sandboxPath) const final
+    QString mapToDevicePath(const FilePath &sandboxPath) const final
     {
         return mappedToHost(sandboxPath);
     }

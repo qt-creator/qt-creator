@@ -2442,8 +2442,7 @@ QString FilePath::relativeNativePathFromDir(const FilePath &anchorDir) const
 FilePath FilePath::withNewMappedPath(const FilePath &newPath) const
 {
     Result<DeviceFileAccessPtr> access = fileAccess();
-    const QString path = access ? (*access)->mapToDevicePath(newPath.path())
-                                : newPath.path();
+    const QString path = access ? (*access)->mapToDevicePath(newPath) : newPath.path();
 
     FilePath res;
     res.setParts(scheme(), host(), path);

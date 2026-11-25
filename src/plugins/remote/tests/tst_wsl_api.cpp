@@ -211,29 +211,30 @@ private slots:
 
     void testMappedHostPathToWslPath_data()
     {
-        QTest::addColumn<QString>("hostPath");
+        QTest::addColumn<FilePath>("filePath");
         QTest::addColumn<QString>("wslPath");
 
-        QTest::newRow("drive") << "C:/src/app" << "/mnt/c/src/app";
-        // FilePath::withNewMappedPath() hands the mapping the path without the
-        // UNC host, so the distribution's own share arrives as the
-        // distribution followed by the path inside it.
-        QTest::newRow("decomposed share") << "/Ubuntu/home/user/proj" << "/home/user/proj";
-        QTest::newRow("decomposed share root") << "/Ubuntu" << "/";
-        // Another distribution's share is nothing this one can map, and
-        // "Ubuntu-24.04" must not match the prefix of "Ubuntu".
-        QTest::newRow("another distribution") << "/Debian/home/user" << "/Debian/home/user";
-        QTest::newRow("distribution is a prefix") << "/Ubuntu-24.04/home" << "/Ubuntu-24.04/home";
-        QTest::newRow("path in the distribution") << "/home/user" << "/home/user";
-        QTest::newRow("empty") << QString() << QString();
+        QTest::newRow("drive") << FilePath::fromUserInput("C:/src/app") << "/mnt/c/src/app";
+        QTest::newRow("share")
+            << FilePath::fromUserInput("//wsl.localhost/Ubuntu/home/user/proj")
+            << "/home/user/proj";
+        QTest::newRow("path in the distribution")
+            << FilePath::fromParts(u"wsl", u"Ubuntu", u"/home/user") << "/home/user";
+        // A path on the device stays as it is, even when its first directory
+        // is named after the distribution.
+        QTest::newRow("device path named like the distribution")
+            << FilePath::fromParts(u"wsl", u"Ubuntu", u"/Ubuntu/home") << "/Ubuntu/home";
+        QTest::newRow("local path named like the distribution")
+            << FilePath::fromUserInput("/Ubuntu/home") << "/Ubuntu/home";
+        QTest::newRow("empty") << FilePath() << QString();
     }
 
     void testMappedHostPathToWslPath()
     {
-        QFETCH(QString, hostPath);
+        QFETCH(FilePath, filePath);
         QFETCH(QString, wslPath);
 
-        QCOMPARE(mappedHostPathToWslPath("/mnt", "Ubuntu", hostPath), wslPath);
+        QCOMPARE(mappedHostPathToWslPath("/mnt", "Ubuntu", filePath), wslPath);
     }
 
     void testWslPathToHostPath_data()

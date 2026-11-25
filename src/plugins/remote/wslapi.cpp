@@ -343,22 +343,6 @@ QString hostDrivePathToWslPath(const QString &mountRoot, const QString &hostPath
     return mountRootPrefix(mountRoot) + hostPath.at(0).toLower() + rest;
 }
 
-QString mappedHostPathToWslPath(const QString &mountRoot,
-                                const QString &distribution,
-                                const QString &hostPath)
-{
-    // FilePath::withNewMappedPath() drops the UNC host before the mapping
-    // sees it, so a path on the distribution's own share arrives decomposed.
-    // A path in the distribution that opens with a directory named after the
-    // distribution is indistinguishable from it, and loses: that share is
-    // what localSource() hands out for every path outside the automount root.
-    const QString inShare = pathInDistributionShare(distribution, hostPath);
-    if (!inShare.isEmpty())
-        return inShare;
-
-    return hostDrivePathToWslPath(mountRoot, hostPath);
-}
-
 QString hostPathToWslPath(const QString &mountRoot,
                           const QString &distribution,
                           const FilePath &hostPath)
@@ -375,6 +359,16 @@ QString hostPathToWslPath(const QString &mountRoot,
         return {};
 
     return hostDrivePathToWslPath(mountRoot, path);
+}
+
+// A path that is on no host location the distribution sees keeps its path,
+// whether it is on the device already or not reachable at all.
+QString mappedHostPathToWslPath(const QString &mountRoot,
+                                const QString &distribution,
+                                const FilePath &filePath)
+{
+    const QString wslPath = hostPathToWslPath(mountRoot, distribution, filePath);
+    return wslPath.isEmpty() ? filePath.path() : wslPath;
 }
 
 QString wslPathToHostPath(const QString &mountRoot,

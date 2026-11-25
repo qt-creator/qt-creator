@@ -118,7 +118,7 @@ public:
         : m_dev(dev)
     {}
 
-    QString mapToDevicePath(const QString &hostPath) const final;
+    QString mapToDevicePath(const FilePath &filePath) const final;
 
     DockerDevicePrivate *m_dev = nullptr;
 };
@@ -567,10 +567,12 @@ Result<Environment> DockerDevicePrivate::fetchEnvironment() const
     return Environment(NameValueDictionary(filteredLines, osType));
 }
 
-QString DockerDeviceFileAccess::mapToDevicePath(const QString &hostPath) const
+QString DockerDeviceFileAccess::mapToDevicePath(const FilePath &filePath) const
 {
+    if (!filePath.isLocal())
+        return filePath.path();
     return containerPathFor(
-        m_dev->mountPairs(m_dev->q->mounts.value()), HostOsInfo::hostOs(), hostPath);
+        m_dev->mountPairs(m_dev->q->mounts.value()), HostOsInfo::hostOs(), filePath.path());
 }
 
 QString containerPathFor(const QList<MountPair> &mounts, OsType hostOs, const QString &hostPath)

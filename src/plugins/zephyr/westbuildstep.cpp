@@ -1037,6 +1037,7 @@ private slots:
     void testSdkInstallUrl_data();
     void testSdkInstallUrl();
     void testBuildDevice();
+    void testMappedPathStaysOnDevice();
 };
 
 void WestBuildStepTest::testReconfigureArgs_data()
@@ -1193,7 +1194,10 @@ public:
     {}
 
 private:
-    QString mapToDevicePath(const QString &hostPath) const final { return m_root + hostPath; }
+    QString mapToDevicePath(const FilePath &filePath) const final
+    {
+        return filePath.isLocal() ? m_root + filePath.path() : filePath.path();
+    }
 
     Result<Environment> deviceEnvironment() const final
     {
@@ -1296,6 +1300,22 @@ void WestBuildStepTest::testBuildDevice()
     QCOMPARE(westExecutable(deviceDir, {}), device->filePath(hostBinWest.path()));
     DeviceManager::announceDeviceUpdate(deviceId);
     QCOMPARE(westExecutable(deviceDir, {}), device->filePath("west"));
+}
+
+// A path on the device already is not mapped onto the device a second time.
+void WestBuildStepTest::testMappedPathStaysOnDevice()
+{
+    // A settings save queued by an earlier test would persist the device.
+    QCoreApplication::sendPostedEvents();
+    const Id deviceId("Zephyr.TestDevice.Mapped");
+    const IDevicePtr device = createWestTestDevice(deviceId, {}, "/device");
+    DeviceManager::addDevice(device);
+    const auto removeDevice = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
+
+    const FilePath deviceDir
+        = device->rootPath().withNewMappedPath(FilePath::fromUserInput("/home/me/ws"));
+    QCOMPARE(deviceDir, device->filePath("/device/home/me/ws"));
+    QCOMPARE(device->rootPath().withNewMappedPath(deviceDir), deviceDir);
 }
 
 #endif // WITH_TESTS

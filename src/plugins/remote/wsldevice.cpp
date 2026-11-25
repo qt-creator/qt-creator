@@ -73,7 +73,7 @@ public:
         , m_dev(dev)
     {}
 
-    QString mapToDevicePath(const QString &hostPath) const final;
+    QString mapToDevicePath(const FilePath &filePath) const final;
 
     WslDevicePrivate *m_dev = nullptr;
 };
@@ -147,9 +147,9 @@ public:
     BridgedDeviceAccess m_access{&wslDeviceLog, accessHooks()};
 };
 
-QString WslDeviceFileAccess::mapToDevicePath(const QString &hostPath) const
+QString WslDeviceFileAccess::mapToDevicePath(const FilePath &filePath) const
 {
-    return mappedHostPathToWslPath(m_dev->mountRoot(), m_dev->distribution(), hostPath);
+    return mappedHostPathToWslPath(m_dev->mountRoot(), m_dev->distribution(), filePath);
 }
 
 Result<Environment> WslFallbackFileAccess::deviceEnvironment() const

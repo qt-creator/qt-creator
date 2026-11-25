@@ -50,7 +50,7 @@ QString hostPathToWslPath(const QString &mountRoot,
 
 QString mappedHostPathToWslPath(const QString &mountRoot,
                                 const QString &distribution,
-                                const QString &hostPath);
+                                const Utils::FilePath &filePath);
 
 QString wslPathToHostPath(const QString &mountRoot,
                           const QString &distribution,

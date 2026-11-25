@@ -135,9 +135,10 @@ public:
         , m_workspaceFolderMountPoint(workspaceFolderMountPoint)
     {}
 
-    QString mapToDevicePath(const QString &hostPath) const override
+    QString mapToDevicePath(const FilePath &filePath) const override
     {
-        if (hostPath.startsWith(m_workspaceFolder.path())) {
+        const QString hostPath = filePath.path();
+        if (filePath.isLocal() && hostPath.startsWith(m_workspaceFolder.path())) {
             return (m_workspaceFolderMountPoint / hostPath.mid(m_workspaceFolder.path().size()))
                 .path();
         }

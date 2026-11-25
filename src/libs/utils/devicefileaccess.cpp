@@ -88,12 +88,12 @@ DeviceFileAccess::DeviceFileAccess() = default;
 
 DeviceFileAccess::~DeviceFileAccess() = default;
 
-// This takes a \a hostPath, typically the same as used with QFileInfo
+// This takes a \a filePath, typically a local one as used with QFileInfo,
 // and returns the path component of a universal FilePath. Host and scheme
 // of the latter are added by a higher level to form a FilePath.
-QString DeviceFileAccess::mapToDevicePath(const QString &hostPath) const
+QString DeviceFileAccess::mapToDevicePath(const FilePath &filePath) const
 {
-    return hostPath;
+    return filePath.path();
 }
 
 // Home directory of \a user on the device (empty \a user means the current

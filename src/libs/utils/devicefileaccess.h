@@ -30,7 +30,7 @@ protected:
     friend class FilePath;
     friend class ::tst_unixdevicefileaccess; // For testing.
 
-    virtual QString mapToDevicePath(const QString &hostPath) const;
+    virtual QString mapToDevicePath(const FilePath &filePath) const;
 
     virtual Result<bool> isExecutableFile(const FilePath &filePath) const;
     virtual Result<bool> isReadableFile(const FilePath &filePath) const;
