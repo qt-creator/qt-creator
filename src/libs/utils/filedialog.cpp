@@ -264,13 +264,52 @@ protected:
         return !(hiddenByFlag || hiddenByDot);
     }
 
+    // Sorts by the clicked column like QFileSystemModel, with the name as the
+    // tie-breaker.
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override
     {
-        return left.data(FileSystemModel::FileSortRole).toString()
-               < right.data(FileSystemModel::FileSortRole).toString();
+        const auto nameLess = [&left, &right] {
+            return left.data(FileSystemModel::FileSortRole).toString()
+                   < right.data(FileSystemModel::FileSortRole).toString();
+        };
+        switch (left.column()) {
+        case FileSystemModel::SizeColumn: {
+            const bool leftIsDir = isDir(left);
+            if (leftIsDir != isDir(right))
+                return leftIsDir;
+            if (!leftIsDir) {
+                const qint64 leftSize = left.data(FileSystemModel::FileSizeRole).toLongLong();
+                const qint64 rightSize = right.data(FileSystemModel::FileSizeRole).toLongLong();
+                if (leftSize != rightSize)
+                    return leftSize < rightSize;
+            }
+            return nameLess();
+        }
+        case FileSystemModel::TypeColumn: {
+            const int result = QString::compare(
+                left.data().toString(), right.data().toString(), Qt::CaseInsensitive);
+            if (result != 0)
+                return result < 0;
+            return nameLess();
+        }
+        case FileSystemModel::DateModifiedColumn: {
+            const QDateTime leftTime = left.data(FileSystemModel::LastModifiedRole).toDateTime();
+            const QDateTime rightTime = right.data(FileSystemModel::LastModifiedRole).toDateTime();
+            if (leftTime != rightTime)
+                return leftTime < rightTime;
+            return nameLess();
+        }
+        }
+        return nameLess();
     }
 
 private:
+    static bool isDir(const QModelIndex &index)
+    {
+        return index.data(FileSystemModel::FileFlagsRole).value<FilePathInfo::FileFlags>()
+               & FilePathInfo::DirectoryType;
+    }
+
     QList<QRegularExpression> m_patterns;
     bool m_showHidden = false;
     bool m_hideFiltered = !HostOsInfo::isMacHost();
@@ -1310,6 +1349,10 @@ public:
             return QVariant::fromValue(hit.info.fileFlags);
         case FileSystemModel::FileSortRole:
             return hit.sortKey;
+        case FileSystemModel::FileSizeRole:
+            return hit.info.fileSize;
+        case FileSystemModel::LastModifiedRole:
+            return hit.info.lastModified;
         }
         return {};
     }
