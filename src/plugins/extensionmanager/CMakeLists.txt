@@ -25,15 +25,14 @@ qtc_add_resources(ExtensionManager "images"
   FILES ${images}
 )
 
-if (WITH_TESTS)
-  qt_add_resources(ExtensionManager extensionmanager_test_qrc
-    PREFIX "/extensionmanager"
-    FILES
-      testdata/defaultdata/registry/3dlights.vale/extension.json
-      testdata/defaultdata/registry/cristianadam.dracula/extension.json
-      testdata/defaultdata/registry/theqtcompany.cpp/pack.json
-  )
-endif()
+qtc_add_resources(ExtensionManager extensionmanager_test_qrc
+  CONDITION WITH_TESTS
+  PREFIX "/extensionmanager"
+  FILES
+    testdata/defaultdata/registry/3dlights.vale/extension.json
+    testdata/defaultdata/registry/cristianadam.dracula/extension.json
+    testdata/defaultdata/registry/theqtcompany.cpp/pack.json
+)
 
 extend_qtc_plugin(ExtensionManager
   CONDITION WITH_TESTS

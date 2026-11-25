@@ -58,7 +58,7 @@ if (TARGET qtprofiler AND TARGET Qt6::InsightTracker AND QTPROFILER_INSIGHT_SERV
   # Without a ":/qtinsight.conf" of our own the tracker reads whichever one it
   # finds next, such as the one installed with Qt, which carries its own token
   # and event list. An empty one leaves the configuration to the code.
-  qt_add_resources(qtprofiler "insight" PREFIX "/" FILES qtinsight.conf)
+  qtc_add_resources(qtprofiler "insight" PREFIX "/" FILES qtinsight.conf)
   target_compile_definitions(qtprofiler PRIVATE
     QTPROFILER_WITH_INSIGHT
     QTPROFILER_INSIGHT_URL="${QTPROFILER_INSIGHT_SERVER}"
@@ -91,7 +91,7 @@ if (APPLE AND TARGET qtprofiler)
   )
 
   # Copy translations to build dir. Themes are compiled into the app with
-  # qt_add_resources below
+  # qtc_add_resources below
   qtc_output_binary_dir(_output_binary_dir)
   qtc_copy_to_builddir(copy_qtprofiler_resources
     DIRECTORIES "${_output_binary_dir}/${IDE_DATA_PATH}/translations"
@@ -124,7 +124,7 @@ qtc_add_resources(qtprofiler "schema"
 # file, so they must live next to it under the same resource prefix.
 if (TARGET qtprofiler)
   set(qtprofiler_themes_dir "${PROJECT_SOURCE_DIR}/share/qtcreator/themes")
-  qt_add_resources(qtprofiler "themes"
+  qtc_add_resources(qtprofiler "themes"
     PREFIX "/qtprofiler/themes"
     BASE "${qtprofiler_themes_dir}"
     FILES
@@ -183,7 +183,7 @@ if (EMSCRIPTEN AND TARGET qtprofiler)
           VERBATIM)
         list(APPEND subset_files "${subset_dir}/${font}.ttf")
       endforeach()
-      qt_add_resources(qtprofiler wasmfonts
+      qtc_add_resources(qtprofiler wasmfonts
         PREFIX "/fonts"
         BASE "${subset_dir}"
         FILES ${subset_files}

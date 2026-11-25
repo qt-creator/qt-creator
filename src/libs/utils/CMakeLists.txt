@@ -249,7 +249,7 @@ else()
 endif()
 set_source_files_properties("${utils_mime_database}"
   PROPERTIES QT_RESOURCE_ALIAS tika-mimetypes.xml)
-qt_add_resources(Utils utils_mimetypes
+qtc_add_resources(Utils utils_mimetypes
   PREFIX "/utils/mimetypes"
   FILES "${utils_mime_database}"
 )

@@ -43,7 +43,7 @@ extend_qtc_plugin(LanguageClient
     requiresprojectorfile_test.cpp requiresprojectorfile_test.h
 )
 
-qt_add_resources(LanguageClient lc_images_rcc
+qtc_add_resources(LanguageClient lc_images_rcc
   PREFIX "/languageclient"
   FILES
     images/languageclient.png

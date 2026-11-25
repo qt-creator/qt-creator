@@ -50,14 +50,14 @@ add_qtc_plugin(Lua
 
 if(TARGET Lua)
 
-    qt_add_resources(Lua lua_images_rcc
+    qtc_add_resources(Lua lua_images_rcc
       PREFIX "/lua"
       FILES
         images/settingscategory_lua.png
         images/settingscategory_lua@2x.png
     )
 
-    qt_add_resources(Lua lua_script_rcc
+    qtc_add_resources(Lua lua_script_rcc
       PREFIX "/lua"
       FILES
         scripts/async.lua
@@ -65,7 +65,7 @@ if(TARGET Lua)
         scripts/inspect.lua
     )
 
-    qt_add_resources(Lua lua_wizards_rcc
+    qtc_add_resources(Lua lua_wizards_rcc
       PREFIX "/lua/wizards"
       BASE "wizards"
       FILES

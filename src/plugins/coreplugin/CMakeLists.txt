@@ -372,7 +372,7 @@ extend_qtc_plugin(Core
 )
 
 set(FONTS_BASE "${QtCreator_SOURCE_DIR}/src/share/3rdparty/studiofonts/")
-qt_add_resources(Core
+qtc_add_resources(Core
   CoreWelcomeScreenFonts_rcc
   BASE ${FONTS_BASE}
   PREFIX "studiofonts"
