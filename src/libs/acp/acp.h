@@ -604,7 +604,7 @@ struct ElicitationSchema {
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     std::optional<QString> _title{};
-    std::optional<QMap<QString, ElicitationPropertySchema>> _properties{};  //!< Property definitions (must be primitive types).
+    std::optional<QMap<QString, ElicitationPropertySchema>> _properties{};  //!< Property definitions (MUST be primitive types).
     /**
      * List of required property names.
      *
@@ -1390,9 +1390,43 @@ ACPLIB_EXPORT Utils::Result<Diff> fromJson<Diff>(const QJsonValue &val);
 ACPLIB_EXPORT QJsonObject toJson(const Diff &data);
 
 /**
+ * A display-only reference to another session that this tool call operates on,
+ * such as a subagent it created, delegated to, or is waiting on.
+ *
+ * The referenced session must already be known to the Client through ordinary
+ * session setup or a `subagent_update` announcement. The reference does not
+ * establish ownership, grant any Client-initiated controls, or report that the
+ * referenced session received or finished any work.
+ */
+struct SessionReference {
+    SessionId _sessionId{};  //!< The referenced session.
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SessionReference& sessionId(const SessionId & v) { _sessionId = v; return *this; }
+    SessionReference& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const SessionId& sessionId() const { return _sessionId; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionReference &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionReference> fromJson<SessionReference>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionReference &data);
+
+/**
  * Embed a terminal created with `terminal/create` by its id.
  *
- * The terminal must be added before calling `terminal/release`.
+ * The terminal MUST be added before calling `terminal/release`.
  *
  * See protocol docs: [Terminal](https://agentclientprotocol.com/protocol/v1/terminals)
  */
@@ -1429,7 +1463,7 @@ ACPLIB_EXPORT QJsonObject toJson(const Terminal &data);
  *
  * See protocol docs: [Content](https://agentclientprotocol.com/protocol/v1/tool-calls#content)
  */
-using ToolCallContent = std::variant<Content, Diff, Terminal>;
+using ToolCallContent = std::variant<Content, Diff, Terminal, SessionReference>;
 
 template<>
 ACPLIB_EXPORT Utils::Result<ToolCallContent> fromJson<ToolCallContent>(const QJsonValue &val);
@@ -1841,12 +1875,12 @@ namespace ErrorCode {
 struct Error {
     /**
      * A number indicating the error type that occurred.
-     * This must be an integer as defined in the JSON-RPC specification.
+     * This MUST be an integer as defined in the JSON-RPC specification.
      */
     int _code{};
     /**
      * A string providing a short description of the error.
-     * The message should be limited to a concise single sentence.
+     * The message SHOULD be limited to a concise single sentence.
      */
     QString _message{};
     /**
@@ -2515,7 +2549,7 @@ struct Implementation {
      * Intended for UI and end-user contexts and optimized to be human-readable
      * and easily understood.
      *
-     * If not provided, the name should be used for display.
+     * If not provided, the name SHOULD be used for display.
      */
     std::optional<QString> _title{};
     /**
@@ -2566,7 +2600,7 @@ struct InitializeResponse {
      * The protocol version the client specified if supported by the agent,
      * or the latest protocol version supported by the agent.
      *
-     * The client should disconnect, if it doesn't support this version.
+     * The client SHOULD disconnect, if it doesn't support this version.
      */
     ProtocolVersion _protocolVersion{};
     std::optional<AgentCapabilities> _agentCapabilities{};  //!< Capabilities supported by the agent.
@@ -2612,7 +2646,7 @@ struct SessionInfo {
     SessionId _sessionId{};  //!< Unique identifier for the session
     QString _cwd{};  //!< The working directory for this session. Must be an absolute path.
     /**
-     * Additional workspace roots reported for this session. Each path must be absolute.
+     * Additional workspace roots reported for this session. Each path MUST be absolute.
      *
      * When present, this is the complete ordered additional-root list reported
      * by the Agent. Omitted and empty values are equivalent: the response
@@ -3622,11 +3656,7 @@ ACPLIB_EXPORT Utils::Result<PlanEntry> fromJson<PlanEntry>(const QJsonValue &val
 ACPLIB_EXPORT QJsonObject toJson(const PlanEntry &data);
 
 /**
- * An execution plan for accomplishing complex tasks.
- *
- * Plans consist of multiple entries representing individual tasks or goals.
- * Agents report plans to clients to provide visibility into their execution strategy.
- * Plans can evolve during execution as the agent discovers new requirements or completes tasks.
+ * A checklist sent with the `plan` session update.
  *
  * See protocol docs: [Agent Plan](https://agentclientprotocol.com/protocol/v1/agent-plan)
  */
@@ -3634,8 +3664,8 @@ struct Plan {
     /**
      * The list of tasks to be accomplished.
      *
-     * When updating a plan, the agent must send a complete list of all entries
-     * with their current status. The client replaces the entire plan with each update.
+     * The Agent MUST send all entries with their current status.
+     * The Client MUST replace the entire checklist with each update.
      */
     QList<PlanEntry> _entries{};
     /**
@@ -3661,6 +3691,148 @@ template<>
 ACPLIB_EXPORT Utils::Result<Plan> fromJson<Plan>(const QJsonValue &val);
 
 ACPLIB_EXPORT QJsonObject toJson(const Plan &data);
+
+using PlanId = QString;
+
+/** Removal notice for a plan identified by ID. */
+struct PlanRemoved {
+    PlanId _planId{};  //!< The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    PlanRemoved& planId(const PlanId & v) { _planId = v; return *this; }
+    PlanRemoved& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const PlanId& planId() const { return _planId; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanRemoved &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanRemoved> fromJson<PlanRemoved>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanRemoved &data);
+
+/** A plan represented as structured entries. */
+struct PlanItems {
+    PlanId _planId{};  //!< The plan ID to update.
+    /**
+     * The list of tasks to be accomplished.
+     *
+     * The Agent MUST send all entries with their current status.
+     * The Client MUST replace the checklist with this `planId` on each update.
+     */
+    QList<PlanEntry> _entries{};
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    PlanItems& planId(const PlanId & v) { _planId = v; return *this; }
+    PlanItems& entries(const QList<PlanEntry> & v) { _entries = v; return *this; }
+    PlanItems& addEntry(const PlanEntry & v) { _entries.append(v); return *this; }
+    PlanItems& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const PlanId& planId() const { return _planId; }
+    const QList<PlanEntry>& entries() const { return _entries; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanItems &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanItems> fromJson<PlanItems>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanItems &data);
+
+/** A plan represented as Markdown. */
+struct PlanMarkdown {
+    PlanId _planId{};  //!< The plan ID to update.
+    QString _content{};  //!< The complete plan as Markdown, not just the text that changed.
+    /**
+     * The absolute path of the file that holds this plan.
+     *
+     * Omitted and `null` both mean the plan has no file. A supplied path MUST
+     * be absolute. `content` is the plan to display whether or not `path` is set.
+     * Clients can use `path` to open the file.
+     */
+    std::optional<QString> _path{};
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    PlanMarkdown& planId(const PlanId & v) { _planId = v; return *this; }
+    PlanMarkdown& content(const QString & v) { _content = v; return *this; }
+    PlanMarkdown& path(const std::optional<QString> & v) { _path = v; return *this; }
+    PlanMarkdown& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const PlanId& planId() const { return _planId; }
+    const QString& content() const { return _content; }
+    const std::optional<QString>& path() const { return _path; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanMarkdown &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanMarkdown> fromJson<PlanMarkdown>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanMarkdown &data);
+
+/** Updated content for a plan. */
+using PlanUpdateContent = std::variant<PlanItems, PlanMarkdown>;
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanUpdateContent> fromJson<PlanUpdateContent>(const QJsonValue &val);
+
+/** Returns the 'type' dispatch field value for the active variant. */
+ACPLIB_EXPORT QString dispatchValue(const PlanUpdateContent &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanUpdateContent &val);
+
+ACPLIB_EXPORT QJsonValue toJsonValue(const PlanUpdateContent &val);
+
+/** A content update for a plan identified by ID. */
+struct PlanUpdate {
+    PlanUpdateContent _plan{};  //!< Replaces the whole plan with this `planId`, even if its `type` changes.
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    PlanUpdate& plan(const PlanUpdateContent & v) { _plan = v; return *this; }
+    PlanUpdate& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const PlanUpdateContent& plan() const { return _plan; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanUpdate> fromJson<PlanUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanUpdate &data);
 
 /**
  * Update to session metadata. All fields are optional to support partial updates.
@@ -3695,6 +3867,435 @@ template<>
 ACPLIB_EXPORT Utils::Result<SessionInfoUpdate> fromJson<SessionInfoUpdate>(const QJsonValue &val);
 
 ACPLIB_EXPORT QJsonObject toJson(const SessionInfoUpdate &data);
+
+/** An upsert for an inter-session message. */
+struct SessionMessage {
+    MessageId _messageId{};  //!< Identifier of this message within the enclosing session's transcript.
+    /**
+     * The sending session.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it.
+     */
+    std::optional<SessionId> _senderSessionId{};
+    /**
+     * The receiving session.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it.
+     */
+    std::optional<SessionId> _recipientSessionId{};
+    /**
+     * On an incoming view, the `messageId` of the same message's outgoing view in the
+     * sender's transcript.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive
+     * after the message starts streaming.
+     */
+    std::optional<MessageId> _senderMessageId{};
+    /**
+     * On an outgoing view, the `messageId` of the same message's incoming view in the
+     * recipient's transcript.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive
+     * after the message starts streaming.
+     */
+    std::optional<MessageId> _recipientMessageId{};
+    /**
+     * Omitted leaves content unchanged. `null` or `[]` clears it.
+     * A non-empty array replaces all content.
+     */
+    std::optional<QJsonArray> _content{};
+    /**
+     * Omitted leaves metadata unchanged. `null` removes it.
+     *
+     * Implementations MUST NOT make assumptions about values in `_meta`.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SessionMessage& messageId(const MessageId & v) { _messageId = v; return *this; }
+    SessionMessage& senderSessionId(const std::optional<SessionId> & v) { _senderSessionId = v; return *this; }
+    SessionMessage& recipientSessionId(const std::optional<SessionId> & v) { _recipientSessionId = v; return *this; }
+    SessionMessage& senderMessageId(const std::optional<MessageId> & v) { _senderMessageId = v; return *this; }
+    SessionMessage& recipientMessageId(const std::optional<MessageId> & v) { _recipientMessageId = v; return *this; }
+    SessionMessage& content(const std::optional<QJsonArray> & v) { _content = v; return *this; }
+    SessionMessage& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const MessageId& messageId() const { return _messageId; }
+    const std::optional<SessionId>& senderSessionId() const { return _senderSessionId; }
+    const std::optional<SessionId>& recipientSessionId() const { return _recipientSessionId; }
+    const std::optional<MessageId>& senderMessageId() const { return _senderMessageId; }
+    const std::optional<MessageId>& recipientMessageId() const { return _recipientMessageId; }
+    const std::optional<QJsonArray>& content() const { return _content; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionMessage &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionMessage> fromJson<SessionMessage>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionMessage &data);
+
+/**
+ * A streamed content block of an inter-session message.
+ *
+ * A chunk carries only content. The message's participants and references come from
+ * `session_message` upserts, which can arrive before, between, or after its chunks.
+ */
+struct SessionMessageChunk {
+    MessageId _messageId{};  //!< Identifier of this message within the enclosing session's transcript.
+    ContentBlock _content{};  //!< A single content block appended to the message.
+    /**
+     * Optional and nullable chunk-scoped metadata. Omitted or `null` means none.
+     *
+     * Implementations MUST NOT make assumptions about values in `_meta`.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SessionMessageChunk& messageId(const MessageId & v) { _messageId = v; return *this; }
+    SessionMessageChunk& content(const ContentBlock & v) { _content = v; return *this; }
+    SessionMessageChunk& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const MessageId& messageId() const { return _messageId; }
+    const ContentBlock& content() const { return _content; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionMessageChunk &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionMessageChunk> fromJson<SessionMessageChunk>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionMessageChunk &data);
+
+/** Details of a failure that ended a child's foreground work. */
+struct ErrorStopReason {
+    /**
+     * The failure, as a JSON-RPC error object.
+     *
+     * Optional. Omitted or `null` both mean the agent is not reporting failure details.
+     * Agents SHOULD include it.
+     */
+    std::optional<Error> _error{};
+
+    ErrorStopReason& error(const std::optional<Error> & v) { _error = v; return *this; }
+
+    const std::optional<Error>& error() const { return _error; }
+
+    bool operator==(const ErrorStopReason &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<ErrorStopReason> fromJson<ErrorStopReason>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const ErrorStopReason &data);
+
+/**
+ * Foreground work is not in progress. The parent can give the child more work.
+ *
+ * An omitted or `null` `stopReason` means not reported.
+ */
+struct IdleStateUpdate {
+    /**
+     * The _meta property is reserved by ACP for additional metadata.
+     * Implementations MUST NOT make assumptions about values at these keys.
+     * Optional. Omitted and `null` mean no metadata for this state snapshot.
+     */
+    std::optional<QJsonObject> __meta{};
+    /**
+     * Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
+     *
+     * Optional. Omitted or `null` both mean the agent is not reporting a stop reason.
+     *
+     * See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/subagents#work-state)
+     */
+    std::optional<QString> _stopReason{};
+    QJsonObject _additionalProperties;  //!< additional properties
+
+    IdleStateUpdate& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+    IdleStateUpdate& stopReason(const std::optional<QString> & v) { _stopReason = v; return *this; }
+    IdleStateUpdate& additionalProperties(const QString &key, const QJsonValue &v) { _additionalProperties.insert(key, v); return *this; }
+    IdleStateUpdate& additionalProperties(const QJsonObject &obj) { for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) _additionalProperties.insert(it.key(), it.value()); return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+    const std::optional<QString>& stopReason() const { return _stopReason; }
+    const QJsonObject& additionalProperties() const { return _additionalProperties; }
+
+    bool operator==(const IdleStateUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<IdleStateUpdate> fromJson<IdleStateUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const IdleStateUpdate &data);
+
+/** Foreground work is blocked on user action. */
+struct RequiresActionStateUpdate {
+    /**
+     * The _meta property is reserved by ACP for additional metadata.
+     * Implementations MUST NOT make assumptions about values at these keys.
+     * Optional. Omitted and `null` mean no metadata for this state snapshot.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    RequiresActionStateUpdate& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const RequiresActionStateUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<RequiresActionStateUpdate> fromJson<RequiresActionStateUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const RequiresActionStateUpdate &data);
+
+/** Foreground work is in progress. */
+struct RunningStateUpdate {
+    /**
+     * The _meta property is reserved by ACP for additional metadata.
+     * Implementations MUST NOT make assumptions about values at these keys.
+     * Optional. Omitted and `null` mean no metadata for this state snapshot.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    RunningStateUpdate& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const RunningStateUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<RunningStateUpdate> fromJson<RunningStateUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const RunningStateUpdate &data);
+
+/**
+ * The Agent cannot currently determine foreground activity.
+ *
+ * Report this when activity becomes unobservable, not merely because the child
+ * has been quiet. The Client MUST stop presenting the previous state as confirmed
+ * current activity, but may retain it as last known. A later state replaces this
+ * snapshot normally.
+ *
+ * This is not a task outcome or session closure. It does not cancel work, resolve
+ * pending requests, or revoke capabilities. If a control is no longer available,
+ * the Agent updates the capabilities explicitly. Unfinished tool calls and
+ * terminals stay as last reported. The Agent does not invent a final status
+ * for them, and Clients do not present them as confirmed live activity.
+ */
+struct UnknownStateUpdate {
+    /**
+     * The _meta property is reserved by ACP for additional metadata.
+     * Implementations MUST NOT make assumptions about values at these keys.
+     * Optional. Omitted and `null` mean no metadata for this state snapshot.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    UnknownStateUpdate& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const UnknownStateUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<UnknownStateUpdate> fromJson<UnknownStateUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const UnknownStateUpdate &data);
+
+/**
+ * Current foreground-work state of a reusable child session.
+ *
+ * Each update is a whole-object snapshot. Idle does not terminate the child.
+ * The parent can message it again, transitioning it back to running.
+ * Background activity may still emit other session updates while idle.
+ */
+using StateUpdate = std::variant<RunningStateUpdate, IdleStateUpdate, RequiresActionStateUpdate, UnknownStateUpdate, QJsonObject>;
+
+template<>
+ACPLIB_EXPORT Utils::Result<StateUpdate> fromJson<StateUpdate>(const QJsonValue &val);
+
+/** Returns the 'state' dispatch field value for the active variant. */
+ACPLIB_EXPORT QString dispatchValue(const StateUpdate &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const StateUpdate &val);
+
+ACPLIB_EXPORT QJsonValue toJsonValue(const StateUpdate &val);
+
+/**
+ * Capability to cancel work in a subagent session without ending that session.
+ *
+ * Supplying `{}` advertises support. An omitted or `null` `cancel` does not.
+ */
+struct SessionCancelCapabilities {
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SessionCancelCapabilities& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionCancelCapabilities &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionCancelCapabilities> fromJson<SessionCancelCapabilities>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionCancelCapabilities &data);
+
+/**
+ * Client-initiated session mutations permitted for a specific subagent session.
+ *
+ * A mutation requires an explicit per-child capability. Support for the method
+ * on ordinary sessions does not grant support on a child.
+ */
+struct SubagentSessionCapabilities {
+    /**
+     * Permits the client to cancel this child's current work without ending
+     * the session. Omitted or `null` means unsupported. An object (including
+     * `{}`) means supported.
+     */
+    std::optional<SessionCancelCapabilities> _cancel{};
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SubagentSessionCapabilities& cancel(const std::optional<SessionCancelCapabilities> & v) { _cancel = v; return *this; }
+    SubagentSessionCapabilities& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<SessionCancelCapabilities>& cancel() const { return _cancel; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SubagentSessionCapabilities &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SubagentSessionCapabilities> fromJson<SubagentSessionCapabilities>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SubagentSessionCapabilities &data);
+
+/**
+ * Notification that the enclosing parent session created and owns a child session.
+ *
+ * Later updates modify the existing association's metadata, not its ownership.
+ *
+ * Sent on the immediate parent session. The first update for an unknown
+ * `sessionId` announces the child and MUST be sent
+ * before any live child traffic or live message naming the child as sender
+ * or recipient. Parents may message and reuse an announced child across
+ * multiple operations.
+ * Child events are delivered automatically on the same connection. No child
+ * load, resume, or subscription is needed.
+ *
+ * Only the subagent session ID is required. Omitted patch fields keep their
+ * previous values. `null` clears them. Clearing capabilities disables child
+ * mutations. Clearing state leaves current activity unset/unconfirmed: it does
+ * not imply idle, stop work, or create an `unknown` state snapshot. A concrete
+ * state replaces the entire previous state object, not the session.
+ * The title and description provide the parent's display metadata for the
+ * child. They do not replace the content of individual messages or operations.
+ * `cwd` and `additionalDirectories` report where the Agent placed the child.
+ * While unset, each inherits the immediate parent's effective value.
+ */
+struct SubagentUpdate {
+    SessionId _sessionId{};  //!< The opaque session ID identifying the child in all ACP messages.
+    /**
+     * The parent's human-readable display title for this child. It need not be unique.
+     *
+     * Omitted means unchanged. `null` clears it. If unset, the Client chooses
+     * a fallback presentation.
+     */
+    std::optional<QString> _title{};
+    /**
+     * The parent's human-readable description of the child's role or purpose.
+     *
+     * Omitted means unchanged. `null` clears it. If unset, the Client chooses
+     * a fallback presentation. This is current display metadata, not the
+     * history of instructions sent to the child.
+     */
+    std::optional<QString> _description{};
+    /**
+     * Client-initiated session mutations permitted for this subagent session.
+     *
+     * Omitted means unchanged. `null` clears the capability set and disables
+     * child mutations. If never supplied, no session mutations are permitted.
+     * Read-only operations retain their normal protocol semantics and capability
+     * requirements. A concrete object replaces the whole capability set.
+     */
+    std::optional<SubagentSessionCapabilities> _capabilities{};
+    /**
+     * Current state snapshot for the child session.
+     *
+     * Omitted means unchanged. `null` clears the current activity without
+     * asserting idle or sending an `unknown` snapshot. A concrete state
+     * replaces the previous state object wholesale. If never supplied, the
+     * current activity is unset/unconfirmed.
+     */
+    std::optional<StateUpdate> _state{};
+    /**
+     * The child's working directory. Must be an absolute path.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` clears the
+     * reported value. While unset, the child inherits its immediate parent's
+     * effective working directory. Clients use this value for the child's
+     * root set and as the default terminal working directory.
+     */
+    std::optional<QString> _cwd{};
+    /**
+     * Additional workspace roots for the child. Each path MUST be absolute.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` clears the
+     * reported value. While unset, the child inherits its immediate parent's
+     * effective additional directories, independently of `cwd`. A concrete
+     * array replaces the whole list. `[]` reports no additional directories.
+     * Clients use these values for the child's root set.
+     */
+    std::optional<QJsonArray> _additionalDirectories{};
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     * Omitted means unchanged. `null` removes the metadata.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SubagentUpdate& sessionId(const SessionId & v) { _sessionId = v; return *this; }
+    SubagentUpdate& title(const std::optional<QString> & v) { _title = v; return *this; }
+    SubagentUpdate& description(const std::optional<QString> & v) { _description = v; return *this; }
+    SubagentUpdate& capabilities(const std::optional<SubagentSessionCapabilities> & v) { _capabilities = v; return *this; }
+    SubagentUpdate& state(const std::optional<StateUpdate> & v) { _state = v; return *this; }
+    SubagentUpdate& cwd(const std::optional<QString> & v) { _cwd = v; return *this; }
+    SubagentUpdate& additionalDirectories(const std::optional<QJsonArray> & v) { _additionalDirectories = v; return *this; }
+    SubagentUpdate& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const SessionId& sessionId() const { return _sessionId; }
+    const std::optional<QString>& title() const { return _title; }
+    const std::optional<QString>& description() const { return _description; }
+    const std::optional<SubagentSessionCapabilities>& capabilities() const { return _capabilities; }
+    const std::optional<StateUpdate>& state() const { return _state; }
+    const std::optional<QString>& cwd() const { return _cwd; }
+    const std::optional<QJsonArray>& additionalDirectories() const { return _additionalDirectories; }
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SubagentUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SubagentUpdate> fromJson<SubagentUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SubagentUpdate &data);
 
 /**
  * Represents a tool call that the language model has requested.
@@ -3842,7 +4443,7 @@ ACPLIB_EXPORT QJsonObject toJson(const UsageUpdate &data);
  * See protocol docs: [Agent Reports Output](https://agentclientprotocol.com/protocol/v1/prompt-turn#3-agent-reports-output)
  */
 struct SessionUpdate {
-    using Variant = std::variant<ContentChunk, ToolCall, ToolCallUpdate, Plan, AvailableCommandsUpdate, CurrentModeUpdate, ConfigOptionUpdate, SessionInfoUpdate, UsageUpdate, Notice, CompactionUpdate, CompactionSummaryChunk>;
+    using Variant = std::variant<ContentChunk, ToolCall, ToolCallUpdate, Plan, PlanUpdate, PlanRemoved, AvailableCommandsUpdate, CurrentModeUpdate, ConfigOptionUpdate, SessionInfoUpdate, UsageUpdate, Notice, CompactionUpdate, CompactionSummaryChunk, SubagentUpdate, SessionMessage, SessionMessageChunk>;
     Variant _value;
     QString _kind;  //!< discriminator value (sessionUpdate)
 
@@ -4022,9 +4623,9 @@ struct AuthCapabilities {
     /**
      * Whether the client supports `terminal` authentication methods.
      *
-     * The client should set this to `true` only when it can reproduce the
+     * The client SHOULD set this to `true` only when it can reproduce the
      * configured agent invocation in an interactive terminal. When `true`, the
-     * agent may include `terminal` entries in its authentication methods.
+     * agent MAY include `terminal` entries in its authentication methods.
      */
     std::optional<bool> _terminal{};
     /**
@@ -4297,6 +4898,57 @@ ACPLIB_EXPORT Utils::Result<FileSystemCapabilities> fromJson<FileSystemCapabilit
 
 ACPLIB_EXPORT QJsonObject toJson(const FileSystemCapabilities &data);
 
+/** Capabilities for receiving `plan_update` and `plan_removed` session updates. */
+struct PlanCapabilities {
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
+     */
+    std::optional<QJsonObject> __meta{};
+
+    PlanCapabilities& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanCapabilities &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanCapabilities> fromJson<PlanCapabilities>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanCapabilities &data);
+
+/**
+ * Capability marker for exposing reusable child sessions as restricted ACP sessions.
+ *
+ * Supplying `{}` advertises support for child association and state updates,
+ * session-directed messages, and restricted-session semantics. The client
+ * must advertise this capability before the agent sends subagent updates or
+ * session-directed messages.
+ */
+struct SubagentCapabilities {
+    /**
+     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * metadata to their interactions. Implementations MUST NOT make assumptions about values at
+     * these keys.
+     */
+    std::optional<QJsonObject> __meta{};
+
+    SubagentCapabilities& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
+
+    const std::optional<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SubagentCapabilities &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SubagentCapabilities> fromJson<SubagentCapabilities>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SubagentCapabilities &data);
+
 /**
  * Capabilities supported by the client.
  *
@@ -4319,6 +4971,24 @@ struct ClientCapabilities {
      * session-related extensions.
      */
     std::optional<ClientSessionCapabilities> _session{};
+    /**
+     * Whether the client understands exposed subagent sessions.
+     *
+     * Optional and nullable. Omitted or `null` both mean the client does not
+     * advertise support.
+     * Supplying `{}` means the client understands child associations, work-state
+     * snapshots, session-directed messages, and restricted-session semantics.
+     *
+     * See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/subagents)
+     */
+    std::optional<SubagentCapabilities> _subagents{};
+    /**
+     * Whether the Client supports `plan_update` and `plan_removed` session updates.
+     *
+     * Optional. Omitted or `null` both mean the Client does not advertise support.
+     * Supplying `{}` means the Client can receive both update types.
+     */
+    std::optional<PlanCapabilities> _plan{};
     /**
      * Authentication capabilities supported by the client.
      * Determines which authentication method types the agent may include
@@ -4345,6 +5015,8 @@ struct ClientCapabilities {
     ClientCapabilities& fs(const std::optional<FileSystemCapabilities> & v) { _fs = v; return *this; }
     ClientCapabilities& terminal(std::optional<bool> v) { _terminal = v; return *this; }
     ClientCapabilities& session(const std::optional<ClientSessionCapabilities> & v) { _session = v; return *this; }
+    ClientCapabilities& subagents(const std::optional<SubagentCapabilities> & v) { _subagents = v; return *this; }
+    ClientCapabilities& plan(const std::optional<PlanCapabilities> & v) { _plan = v; return *this; }
     ClientCapabilities& auth(const std::optional<AuthCapabilities> & v) { _auth = v; return *this; }
     ClientCapabilities& elicitation(const std::optional<ElicitationCapabilities> & v) { _elicitation = v; return *this; }
     ClientCapabilities& _meta(const std::optional<QJsonObject> & v) { __meta = v; return *this; }
@@ -4352,6 +5024,8 @@ struct ClientCapabilities {
     const std::optional<FileSystemCapabilities>& fs() const { return _fs; }
     const std::optional<bool>& terminal() const { return _terminal; }
     const std::optional<ClientSessionCapabilities>& session() const { return _session; }
+    const std::optional<SubagentCapabilities>& subagents() const { return _subagents; }
+    const std::optional<PlanCapabilities>& plan() const { return _plan; }
     const std::optional<AuthCapabilities>& auth() const { return _auth; }
     const std::optional<ElicitationCapabilities>& elicitation() const { return _elicitation; }
     const std::optional<QJsonObject>& _meta() const { return __meta; }
@@ -4679,11 +5353,11 @@ struct LoadSessionRequest {
     QList<McpServer> _mcpServers{};  //!< List of MCP servers to connect to for this session.
     QString _cwd{};  //!< The working directory for this session. Must be an absolute path.
     /**
-     * Additional workspace roots to activate for this session. Each path must be absolute.
+     * Additional workspace roots to activate for this session. Each path MUST be absolute.
      *
      * When omitted or empty, no additional roots are activated. When non-empty,
      * this is the complete resulting additional-root list for the loaded
-     * session. It may differ from any previously used or reported list as long as
+     * session. It MAY differ from any previously used or reported list as long as
      * the request `cwd` matches the session's `cwd`.
      */
     std::optional<QStringList> _additionalDirectories{};
@@ -4691,7 +5365,7 @@ struct LoadSessionRequest {
     /**
      * System-level instructions for the loaded session.
      *
-     * Optional. Omitted and `null` are equivalent. The Agent may then keep a
+     * Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
      * system prompt it stored with the session or use its default instructions.
      * Clients MUST only send this when the Agent advertises
      * `sessionCapabilities.systemPrompt`, and SHOULD send the same value they used
@@ -4766,7 +5440,7 @@ ACPLIB_EXPORT QJsonObject toJson(const LogoutRequest &data);
 struct NewSessionRequest {
     QString _cwd{};  //!< The working directory for this session. Must be an absolute path.
     /**
-     * Additional workspace roots for this session. Each path must be absolute.
+     * Additional workspace roots for this session. Each path MUST be absolute.
      *
      * These expand the session's filesystem scope without changing `cwd`, which
      * remains the base for relative paths. When omitted or empty, no
@@ -4876,11 +5550,11 @@ struct ResumeSessionRequest {
     SessionId _sessionId{};  //!< The ID of the session to resume.
     QString _cwd{};  //!< The working directory for this session. Must be an absolute path.
     /**
-     * Additional workspace roots to activate for this session. Each path must be absolute.
+     * Additional workspace roots to activate for this session. Each path MUST be absolute.
      *
      * When omitted or empty, no additional roots are activated. When non-empty,
      * this is the complete resulting additional-root list for the resumed
-     * session. It may differ from any previously used or reported list as long as
+     * session. It MAY differ from any previously used or reported list as long as
      * the request `cwd` matches the session's `cwd`.
      */
     std::optional<QStringList> _additionalDirectories{};
@@ -4888,7 +5562,7 @@ struct ResumeSessionRequest {
     /**
      * System-level instructions for the resumed session.
      *
-     * Optional. Omitted and `null` are equivalent. The Agent may then keep a
+     * Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
      * system prompt it stored with the session or use its default instructions.
      * Clients MUST only send this when the Agent advertises
      * `sessionCapabilities.systemPrompt`, and SHOULD send the same value they used
@@ -5402,7 +6076,7 @@ ACPLIB_EXPORT QJsonObject toJson(const ClientNotification &data);
 /**
  * Notification to cancel an ongoing request.
  *
- * See protocol docs: [Cancellation](https://agentclientprotocol.com/protocol/v1/cancellation)
+ * See protocol docs: [Request Cancellation](https://agentclientprotocol.com/protocol/v1/cancellation)
  */
 struct CancelRequestNotification {
     RequestId _requestId{};  //!< The ID of the request to cancel.

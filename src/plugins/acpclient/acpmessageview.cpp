@@ -2722,7 +2722,10 @@ void AcpMessageView::updateCompaction(const CompactionUpdate &update)
     CompactionWidget *widget = ensureCompactionWidget(update.compactionId());
     if (!update.error().isAbsent())
         widget->setError(update.error().asOptional().value_or(QString()));
-    widget->setStatus(update.status());
+    if (update.status().has_value())
+        widget->setStatus(*update.status());
+    else if (update.status().isNull())
+        widget->setStatus(CompactionStatus::in_progress);
     if (update.summary().has_value()) {
         QString summary;
         for (const ContentBlock &block : *update.summary())

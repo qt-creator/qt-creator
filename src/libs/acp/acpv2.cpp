@@ -605,13 +605,6 @@ Utils::Result<StringPropertySchema> fromJson<StringPropertySchema>(const QJsonVa
             result._maxLength = std::nullopt;
         }
     }
-    if (obj.contains("pattern")) {
-        if (!obj["pattern"].isNull()) {
-            result._pattern = obj.value("pattern").toString();
-        } else {
-            result._pattern = std::nullopt;
-        }
-    }
     if (obj.contains("format") && !obj["format"].isNull()) {
         const auto res0 = fromJson<StringFormat>("format", obj["format"]);
         if (!res0)
@@ -676,10 +669,6 @@ QJsonObject toJson(const StringPropertySchema &data)
         obj.insert("maxLength", *data._maxLength);
     else if (data._maxLength.isNull())
         obj.insert("maxLength", QJsonValue::Null);
-    if (data._pattern.has_value())
-        obj.insert("pattern", *data._pattern);
-    else if (data._pattern.isNull())
-        obj.insert("pattern", QJsonValue::Null);
     if (data._format.has_value())
         obj.insert("format", toJsonValue(*data._format));
     else if (data._format.isNull())
@@ -2360,6 +2349,41 @@ QJsonObject toJson(const Diff &data)
 }
 
 template<>
+Utils::Result<SessionReference> fromJson<SessionReference>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for SessionReference");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("sessionId"))
+        return Utils::ResultError("Missing required field: sessionId");
+    if (!obj["sessionId"].isString())
+        return Utils::ResultError("Invalid type for field: sessionId");
+    SessionReference result;
+    const auto res0 = fromJson<SessionId>("sessionId", obj["sessionId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._sessionId = *res0;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const SessionReference &data)
+{
+    QJsonObject obj{{"sessionId", data._sessionId}};
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
 Utils::Result<Terminal> fromJson<Terminal>(const QJsonValue &val)
 {
     if (!val.isObject())
@@ -2418,6 +2442,12 @@ Utils::Result<ToolCallContent> fromJson<ToolCallContent>(const QJsonValue &val)
             return Utils::ResultError(res2.error());
         return ToolCallContent(*res2);
     }
+    else if (dispatchValue == "session") {
+        const auto res3 = fromJson<SessionReference>(val);
+        if (!res3)
+            return Utils::ResultError(res3.error());
+        return ToolCallContent(*res3);
+    }
     if (dispatchValue.isEmpty())
         return Utils::ResultError("Invalid ToolCallContent: missing type");
     return ToolCallContent(val.toObject());  // open union: preserve unknown variants raw
@@ -2430,6 +2460,7 @@ QString dispatchValue(const ToolCallContent &val)
         if constexpr (std::is_same_v<T, Content>) return "content";
         else if constexpr (std::is_same_v<T, Diff>) return "diff";
         else if constexpr (std::is_same_v<T, Terminal>) return "terminal";
+        else if constexpr (std::is_same_v<T, SessionReference>) return "session";
         else if constexpr (std::is_same_v<T, QJsonObject>) return v.value("type").toString();
         return {};
     }, val);
@@ -5386,17 +5417,23 @@ Utils::Result<CompactionUpdate> fromJson<CompactionUpdate>(const QJsonValue &val
         return Utils::ResultError("Missing required field: compactionId");
     if (!obj["compactionId"].isString())
         return Utils::ResultError("Invalid type for field: compactionId");
-    if (!obj.contains("status"))
-        return Utils::ResultError("Missing required field: status");
     CompactionUpdate result;
     const auto res0 = fromJson<CompactionId>("compactionId", obj["compactionId"]);
     if (!res0)
         return Utils::ResultError(res0.error());
     result._compactionId = *res0;
-    const auto res1 = fromJson<CompactionStatus>("status", obj["status"]);
-    if (!res1)
-        return Utils::ResultError(res1.error());
-    result._status = *res1;
+    // "status": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("status") && !obj["status"].isNull()) {
+            const auto statusRes0 = fromJson<CompactionStatus>("status", obj["status"]);
+            if (!statusRes0)
+                return Utils::ResultError(statusRes0.error());
+            result._status = *statusRes0;
+        }
+        else if (obj.contains("status"))
+            result._status = std::nullopt;
+        return {};
+    }();
     if (obj.contains("summary") && obj["summary"].isArray()) {
         const QJsonArray arr = obj["summary"].toArray();
         QList<ContentBlock> list_summary;
@@ -5429,10 +5466,11 @@ Utils::Result<CompactionUpdate> fromJson<CompactionUpdate>(const QJsonValue &val
 
 QJsonObject toJson(const CompactionUpdate &data)
 {
-    QJsonObject obj{
-        {"compactionId", data._compactionId},
-        {"status", toJsonValue(data._status)}
-    };
+    QJsonObject obj{{"compactionId", data._compactionId}};
+    if (data._status.has_value())
+        obj.insert("status", toJsonValue(*data._status));
+    else if (data._status.isNull())
+        obj.insert("status", QJsonValue::Null);
     if (data._summary.has_value()) {
         QJsonArray arr_summary;
         for (const auto &v : *data._summary) arr_summary.append(toJsonValue(v));
@@ -5617,6 +5655,41 @@ QJsonObject toJson(const Notice &data)
     return obj;
 }
 
+template<>
+Utils::Result<PlanRemoved> fromJson<PlanRemoved>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for PlanRemoved");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("planId"))
+        return Utils::ResultError("Missing required field: planId");
+    if (!obj["planId"].isString())
+        return Utils::ResultError("Invalid type for field: planId");
+    PlanRemoved result;
+    const auto res0 = fromJson<PlanId>("planId", obj["planId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._planId = *res0;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const PlanRemoved &data)
+{
+    QJsonObject obj{{"planId", data._planId}};
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
 QString toString(PlanEntryPriority v)
 {
     switch(v) {
@@ -5773,6 +5846,65 @@ QJsonObject toJson(const PlanItems &data)
 }
 
 template<>
+Utils::Result<PlanMarkdown> fromJson<PlanMarkdown>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for PlanMarkdown");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("planId"))
+        return Utils::ResultError("Missing required field: planId");
+    if (!obj["planId"].isString())
+        return Utils::ResultError("Invalid type for field: planId");
+    if (!obj.contains("content"))
+        return Utils::ResultError("Missing required field: content");
+    if (!obj["content"].isString())
+        return Utils::ResultError("Invalid type for field: content");
+    PlanMarkdown result;
+    const auto res0 = fromJson<PlanId>("planId", obj["planId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._planId = *res0;
+    result._content = obj.value("content").toString();
+    // "path": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("path") && !obj["path"].isNull()) {
+            const auto pathRes0 = fromJson<AbsolutePath>("path", obj["path"]);
+            if (!pathRes0)
+                return Utils::ResultError(pathRes0.error());
+            result._path = *pathRes0;
+        }
+        else if (obj.contains("path"))
+            result._path = std::nullopt;
+        return {};
+    }();
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const PlanMarkdown &data)
+{
+    QJsonObject obj{
+        {"planId", data._planId},
+        {"content", data._content}
+    };
+    if (data._path.has_value())
+        obj.insert("path", *data._path);
+    else if (data._path.isNull())
+        obj.insert("path", QJsonValue::Null);
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
 Utils::Result<PlanUpdateContent> fromJson<PlanUpdateContent>(const QJsonValue &val)
 {
     if (!val.isObject())
@@ -5784,6 +5916,12 @@ Utils::Result<PlanUpdateContent> fromJson<PlanUpdateContent>(const QJsonValue &v
             return Utils::ResultError(res0.error());
         return PlanUpdateContent(*res0);
     }
+    else if (dispatchValue == "markdown") {
+        const auto res1 = fromJson<PlanMarkdown>(val);
+        if (!res1)
+            return Utils::ResultError(res1.error());
+        return PlanUpdateContent(*res1);
+    }
     if (dispatchValue.isEmpty())
         return Utils::ResultError("Invalid PlanUpdateContent: missing type");
     return PlanUpdateContent(val.toObject());  // open union: preserve unknown variants raw
@@ -5794,6 +5932,7 @@ QString dispatchValue(const PlanUpdateContent &val)
     return std::visit([](const auto &v) -> QString {
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, PlanItems>) return "items";
+        else if constexpr (std::is_same_v<T, PlanMarkdown>) return "markdown";
         else if constexpr (std::is_same_v<T, QJsonObject>) return v.value("type").toString();
         return {};
     }, val);
@@ -5852,6 +5991,33 @@ QJsonObject toJson(const PlanUpdate &data)
 }
 
 template<>
+Utils::Result<ReplayComplete> fromJson<ReplayComplete>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for ReplayComplete");
+    const QJsonObject obj = val.toObject();
+    ReplayComplete result;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const ReplayComplete &data)
+{
+    QJsonObject obj;
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
 Utils::Result<SessionInfoUpdate> fromJson<SessionInfoUpdate>(const QJsonValue &val)
 {
     if (!val.isObject())
@@ -5893,6 +6059,204 @@ QJsonObject toJson(const SessionInfoUpdate &data)
         obj.insert("updatedAt", *data._updatedAt);
     else if (data._updatedAt.isNull())
         obj.insert("updatedAt", QJsonValue::Null);
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
+Utils::Result<SessionMessage> fromJson<SessionMessage>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for SessionMessage");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("messageId"))
+        return Utils::ResultError("Missing required field: messageId");
+    if (!obj["messageId"].isString())
+        return Utils::ResultError("Invalid type for field: messageId");
+    SessionMessage result;
+    const auto res0 = fromJson<MessageId>("messageId", obj["messageId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._messageId = *res0;
+    // "senderSessionId": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("senderSessionId") && !obj["senderSessionId"].isNull()) {
+            const auto senderSessionIdRes0 = fromJson<SessionId>("senderSessionId", obj["senderSessionId"]);
+            if (!senderSessionIdRes0)
+                return Utils::ResultError(senderSessionIdRes0.error());
+            result._senderSessionId = *senderSessionIdRes0;
+        }
+        else if (obj.contains("senderSessionId"))
+            result._senderSessionId = std::nullopt;
+        return {};
+    }();
+    // "recipientSessionId": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("recipientSessionId") && !obj["recipientSessionId"].isNull()) {
+            const auto recipientSessionIdRes0 = fromJson<SessionId>("recipientSessionId", obj["recipientSessionId"]);
+            if (!recipientSessionIdRes0)
+                return Utils::ResultError(recipientSessionIdRes0.error());
+            result._recipientSessionId = *recipientSessionIdRes0;
+        }
+        else if (obj.contains("recipientSessionId"))
+            result._recipientSessionId = std::nullopt;
+        return {};
+    }();
+    // "senderMessageId": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("senderMessageId") && !obj["senderMessageId"].isNull()) {
+            const auto senderMessageIdRes0 = fromJson<MessageId>("senderMessageId", obj["senderMessageId"]);
+            if (!senderMessageIdRes0)
+                return Utils::ResultError(senderMessageIdRes0.error());
+            result._senderMessageId = *senderMessageIdRes0;
+        }
+        else if (obj.contains("senderMessageId"))
+            result._senderMessageId = std::nullopt;
+        return {};
+    }();
+    // "recipientMessageId": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("recipientMessageId") && !obj["recipientMessageId"].isNull()) {
+            const auto recipientMessageIdRes0 = fromJson<MessageId>("recipientMessageId", obj["recipientMessageId"]);
+            if (!recipientMessageIdRes0)
+                return Utils::ResultError(recipientMessageIdRes0.error());
+            result._recipientMessageId = *recipientMessageIdRes0;
+        }
+        else if (obj.contains("recipientMessageId"))
+            result._recipientMessageId = std::nullopt;
+        return {};
+    }();
+    if (obj.contains("content") && obj["content"].isArray()) {
+        const QJsonArray arr = obj["content"].toArray();
+        QList<ContentBlock> list_content;
+        for (const QJsonValue &v : arr) {
+            const auto contentItem = fromJson<ContentBlock>("content", v);
+            if (!contentItem)
+                continue;
+            list_content.append(*contentItem);
+        }
+        result._content = list_content;
+    }
+    else if (obj.contains("content") && obj["content"].isNull())
+        result._content = std::nullopt;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const SessionMessage &data)
+{
+    QJsonObject obj{{"messageId", data._messageId}};
+    if (data._senderSessionId.has_value())
+        obj.insert("senderSessionId", *data._senderSessionId);
+    else if (data._senderSessionId.isNull())
+        obj.insert("senderSessionId", QJsonValue::Null);
+    if (data._recipientSessionId.has_value())
+        obj.insert("recipientSessionId", *data._recipientSessionId);
+    else if (data._recipientSessionId.isNull())
+        obj.insert("recipientSessionId", QJsonValue::Null);
+    if (data._senderMessageId.has_value())
+        obj.insert("senderMessageId", *data._senderMessageId);
+    else if (data._senderMessageId.isNull())
+        obj.insert("senderMessageId", QJsonValue::Null);
+    if (data._recipientMessageId.has_value())
+        obj.insert("recipientMessageId", *data._recipientMessageId);
+    else if (data._recipientMessageId.isNull())
+        obj.insert("recipientMessageId", QJsonValue::Null);
+    if (data._content.has_value()) {
+        QJsonArray arr_content;
+        for (const auto &v : *data._content) arr_content.append(toJsonValue(v));
+        obj.insert("content", arr_content);
+    }
+    else if (data._content.isNull())
+        obj.insert("content", QJsonValue::Null);
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
+Utils::Result<SessionMessageChunk> fromJson<SessionMessageChunk>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for SessionMessageChunk");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("messageId"))
+        return Utils::ResultError("Missing required field: messageId");
+    if (!obj["messageId"].isString())
+        return Utils::ResultError("Invalid type for field: messageId");
+    if (!obj.contains("content"))
+        return Utils::ResultError("Missing required field: content");
+    SessionMessageChunk result;
+    const auto res0 = fromJson<MessageId>("messageId", obj["messageId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._messageId = *res0;
+    const auto res1 = fromJson<ContentBlock>("content", obj["content"]);
+    if (!res1)
+        return Utils::ResultError(res1.error());
+    result._content = *res1;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const SessionMessageChunk &data)
+{
+    QJsonObject obj{
+        {"messageId", data._messageId},
+        {"content", toJsonValue(data._content)}
+    };
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
+Utils::Result<BackgroundSubagent> fromJson<BackgroundSubagent>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for BackgroundSubagent");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("sessionId"))
+        return Utils::ResultError("Missing required field: sessionId");
+    if (!obj["sessionId"].isString())
+        return Utils::ResultError("Invalid type for field: sessionId");
+    BackgroundSubagent result;
+    const auto res0 = fromJson<SessionId>("sessionId", obj["sessionId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._sessionId = *res0;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const BackgroundSubagent &data)
+{
+    QJsonObject obj{{"sessionId", data._sessionId}};
     if (data.__meta.has_value())
         obj.insert("_meta", *data.__meta);
     else if (data.__meta.isNull())
@@ -5988,6 +6352,12 @@ Utils::Result<BackgroundWork> fromJson<BackgroundWork>(const QJsonValue &val)
             return Utils::ResultError(res1.error());
         return BackgroundWork(*res1);
     }
+    else if (dispatchValue == "subagent") {
+        const auto res2 = fromJson<BackgroundSubagent>(val);
+        if (!res2)
+            return Utils::ResultError(res2.error());
+        return BackgroundWork(*res2);
+    }
     if (dispatchValue.isEmpty())
         return Utils::ResultError("Invalid BackgroundWork: missing type");
     return BackgroundWork(val.toObject());  // open union: preserve unknown variants raw
@@ -5999,6 +6369,7 @@ QString dispatchValue(const BackgroundWork &val)
         using T = std::decay_t<decltype(v)>;
         if constexpr (std::is_same_v<T, BackgroundTerminal>) return "terminal";
         else if constexpr (std::is_same_v<T, BackgroundToolCall>) return "tool_call";
+        else if constexpr (std::is_same_v<T, BackgroundSubagent>) return "subagent";
         else if constexpr (std::is_same_v<T, QJsonObject>) return v.value("type").toString();
         return {};
     }, val);
@@ -6229,6 +6600,57 @@ QJsonObject toJson(const RunningStateUpdate &data)
 }
 
 template<>
+Utils::Result<UnknownStateUpdate> fromJson<UnknownStateUpdate>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for UnknownStateUpdate");
+    const QJsonObject obj = val.toObject();
+    UnknownStateUpdate result;
+    // "background": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("background") && obj["background"].isArray()) {
+            const QJsonArray arr = obj["background"].toArray();
+            QList<BackgroundWork> list_background;
+            for (const QJsonValue &v : arr) {
+                const auto backgroundRes0 = fromJson<BackgroundWork>("background", v);
+                if (!backgroundRes0)
+                    return Utils::ResultError(backgroundRes0.error());
+                list_background.append(*backgroundRes0);
+            }
+            result._background = list_background;
+        }
+        else if (obj.contains("background") && obj["background"].isNull())
+            result._background = std::nullopt;
+        return {};
+    }();
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const UnknownStateUpdate &data)
+{
+    QJsonObject obj;
+    if (data._background.has_value()) {
+        QJsonArray arr_background;
+        for (const auto &v : *data._background) arr_background.append(toJsonValue(v));
+        obj.insert("background", arr_background);
+    }
+    else if (data._background.isNull())
+        obj.insert("background", QJsonValue::Null);
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
 Utils::Result<StateUpdate> fromJson<StateUpdate>(const QJsonValue &val)
 {
     if (!val.isObject())
@@ -6252,6 +6674,12 @@ Utils::Result<StateUpdate> fromJson<StateUpdate>(const QJsonValue &val)
             return Utils::ResultError(res2.error());
         return StateUpdate(*res2);
     }
+    else if (dispatchValue == "unknown") {
+        const auto res3 = fromJson<UnknownStateUpdate>(val);
+        if (!res3)
+            return Utils::ResultError(res3.error());
+        return StateUpdate(*res3);
+    }
     if (dispatchValue.isEmpty())
         return Utils::ResultError("Invalid StateUpdate: missing state");
     return StateUpdate(val.toObject());  // open union: preserve unknown variants raw
@@ -6264,6 +6692,7 @@ QString dispatchValue(const StateUpdate &val)
         if constexpr (std::is_same_v<T, RunningStateUpdate>) return "running";
         else if constexpr (std::is_same_v<T, IdleStateUpdate>) return "idle";
         else if constexpr (std::is_same_v<T, RequiresActionStateUpdate>) return "requires_action";
+        else if constexpr (std::is_same_v<T, UnknownStateUpdate>) return "unknown";
         else if constexpr (std::is_same_v<T, QJsonObject>) return v.value("state").toString();
         return {};
     }, val);
@@ -6286,6 +6715,197 @@ QJsonObject toJson(const StateUpdate &val)
 QJsonValue toJsonValue(const StateUpdate &val)
 {
     return toJson(val);
+}
+
+template<>
+Utils::Result<SessionCancelCapabilities> fromJson<SessionCancelCapabilities>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for SessionCancelCapabilities");
+    const QJsonObject obj = val.toObject();
+    SessionCancelCapabilities result;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const SessionCancelCapabilities &data)
+{
+    QJsonObject obj;
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
+Utils::Result<SubagentSessionCapabilities> fromJson<SubagentSessionCapabilities>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for SubagentSessionCapabilities");
+    const QJsonObject obj = val.toObject();
+    SubagentSessionCapabilities result;
+    // "cancel": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("cancel") && !obj["cancel"].isNull()) {
+            const auto cancelRes0 = fromJson<SessionCancelCapabilities>("cancel", obj["cancel"]);
+            if (!cancelRes0)
+                return Utils::ResultError(cancelRes0.error());
+            result._cancel = *cancelRes0;
+        }
+        else if (obj.contains("cancel"))
+            result._cancel = std::nullopt;
+        return {};
+    }();
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const SubagentSessionCapabilities &data)
+{
+    QJsonObject obj;
+    if (data._cancel.has_value())
+        obj.insert("cancel", toJson(*data._cancel));
+    else if (data._cancel.isNull())
+        obj.insert("cancel", QJsonValue::Null);
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
+}
+
+template<>
+Utils::Result<SubagentUpdate> fromJson<SubagentUpdate>(const QJsonValue &val)
+{
+    if (!val.isObject())
+        return Utils::ResultError("Expected JSON object for SubagentUpdate");
+    const QJsonObject obj = val.toObject();
+    if (!obj.contains("sessionId"))
+        return Utils::ResultError("Missing required field: sessionId");
+    if (!obj["sessionId"].isString())
+        return Utils::ResultError("Invalid type for field: sessionId");
+    SubagentUpdate result;
+    const auto res0 = fromJson<SessionId>("sessionId", obj["sessionId"]);
+    if (!res0)
+        return Utils::ResultError(res0.error());
+    result._sessionId = *res0;
+    if (obj.contains("title")) {
+        if (!obj["title"].isNull()) {
+            result._title = obj.value("title").toString();
+        } else {
+            result._title = std::nullopt;
+        }
+    }
+    if (obj.contains("description")) {
+        if (!obj["description"].isNull()) {
+            result._description = obj.value("description").toString();
+        } else {
+            result._description = std::nullopt;
+        }
+    }
+    // "capabilities": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("capabilities") && !obj["capabilities"].isNull()) {
+            const auto capabilitiesRes0 = fromJson<SubagentSessionCapabilities>("capabilities", obj["capabilities"]);
+            if (!capabilitiesRes0)
+                return Utils::ResultError(capabilitiesRes0.error());
+            result._capabilities = *capabilitiesRes0;
+        }
+        else if (obj.contains("capabilities"))
+            result._capabilities = std::nullopt;
+        return {};
+    }();
+    // "state": a parse failure leaves the field at its default.
+    (void) [&]() -> Utils::Result<> {
+        if (obj.contains("state") && !obj["state"].isNull()) {
+            const auto stateRes0 = fromJson<StateUpdate>("state", obj["state"]);
+            if (!stateRes0)
+                return Utils::ResultError(stateRes0.error());
+            result._state = *stateRes0;
+        }
+        else if (obj.contains("state"))
+            result._state = std::nullopt;
+        return {};
+    }();
+    if (obj.contains("cwd") && !obj["cwd"].isNull()) {
+        const auto res1 = fromJson<AbsolutePath>("cwd", obj["cwd"]);
+        if (!res1)
+            return Utils::ResultError(res1.error());
+        result._cwd = *res1;
+    }
+    else if (obj.contains("cwd"))
+        result._cwd = std::nullopt;
+    if (obj.contains("additionalDirectories") && obj["additionalDirectories"].isArray()) {
+        const QJsonArray arr = obj["additionalDirectories"].toArray();
+        QList<AbsolutePath> list_additionalDirectories;
+        for (const QJsonValue &v : arr) {
+            const auto res2 = fromJson<AbsolutePath>("additionalDirectories", v);
+            if (!res2)
+                return Utils::ResultError(res2.error());
+            list_additionalDirectories.append(*res2);
+        }
+        result._additionalDirectories = list_additionalDirectories;
+    }
+    else if (obj.contains("additionalDirectories") && obj["additionalDirectories"].isNull())
+        result._additionalDirectories = std::nullopt;
+    if (obj.contains("_meta")) {
+        if (!obj["_meta"].isNull()) {
+            result.__meta = obj.value("_meta").toObject();
+        } else {
+            result.__meta = std::nullopt;
+        }
+    }
+    return result;
+}
+
+QJsonObject toJson(const SubagentUpdate &data)
+{
+    QJsonObject obj{{"sessionId", data._sessionId}};
+    if (data._title.has_value())
+        obj.insert("title", *data._title);
+    else if (data._title.isNull())
+        obj.insert("title", QJsonValue::Null);
+    if (data._description.has_value())
+        obj.insert("description", *data._description);
+    else if (data._description.isNull())
+        obj.insert("description", QJsonValue::Null);
+    if (data._capabilities.has_value())
+        obj.insert("capabilities", toJson(*data._capabilities));
+    else if (data._capabilities.isNull())
+        obj.insert("capabilities", QJsonValue::Null);
+    if (data._state.has_value())
+        obj.insert("state", toJsonValue(*data._state));
+    else if (data._state.isNull())
+        obj.insert("state", QJsonValue::Null);
+    if (data._cwd.has_value())
+        obj.insert("cwd", *data._cwd);
+    else if (data._cwd.isNull())
+        obj.insert("cwd", QJsonValue::Null);
+    if (data._additionalDirectories.has_value()) {
+        QJsonArray arr_additionalDirectories;
+        for (const auto &v : *data._additionalDirectories) arr_additionalDirectories.append(v);
+        obj.insert("additionalDirectories", arr_additionalDirectories);
+    }
+    else if (data._additionalDirectories.isNull())
+        obj.insert("additionalDirectories", QJsonValue::Null);
+    if (data.__meta.has_value())
+        obj.insert("_meta", *data.__meta);
+    else if (data.__meta.isNull())
+        obj.insert("_meta", QJsonValue::Null);
+    return obj;
 }
 
 template<>
@@ -6924,47 +7544,77 @@ Utils::Result<SessionUpdate> fromJson<SessionUpdate>(const QJsonValue &val)
             return Utils::ResultError(res11.error());
         result._value = *res11;
     }
-    else if (kind == "available_commands_update") {
-        const auto res12 = fromJson<AvailableCommandsUpdate>(val);
+    else if (kind == "plan_removed") {
+        const auto res12 = fromJson<PlanRemoved>(val);
         if (!res12)
             return Utils::ResultError(res12.error());
         result._value = *res12;
     }
-    else if (kind == "config_option_update") {
-        const auto res13 = fromJson<ConfigOptionUpdate>(val);
+    else if (kind == "available_commands_update") {
+        const auto res13 = fromJson<AvailableCommandsUpdate>(val);
         if (!res13)
             return Utils::ResultError(res13.error());
         result._value = *res13;
     }
-    else if (kind == "session_info_update") {
-        const auto res14 = fromJson<SessionInfoUpdate>(val);
+    else if (kind == "config_option_update") {
+        const auto res14 = fromJson<ConfigOptionUpdate>(val);
         if (!res14)
             return Utils::ResultError(res14.error());
         result._value = *res14;
     }
-    else if (kind == "usage_update") {
-        const auto res15 = fromJson<UsageUpdate>(val);
+    else if (kind == "session_info_update") {
+        const auto res15 = fromJson<SessionInfoUpdate>(val);
         if (!res15)
             return Utils::ResultError(res15.error());
         result._value = *res15;
     }
-    else if (kind == "notice") {
-        const auto res16 = fromJson<Notice>(val);
+    else if (kind == "usage_update") {
+        const auto res16 = fromJson<UsageUpdate>(val);
         if (!res16)
             return Utils::ResultError(res16.error());
         result._value = *res16;
     }
-    else if (kind == "compaction_update") {
-        const auto res17 = fromJson<CompactionUpdate>(val);
+    else if (kind == "notice") {
+        const auto res17 = fromJson<Notice>(val);
         if (!res17)
             return Utils::ResultError(res17.error());
         result._value = *res17;
     }
-    else if (kind == "compaction_summary_chunk") {
-        const auto res18 = fromJson<CompactionSummaryChunk>(val);
+    else if (kind == "compaction_update") {
+        const auto res18 = fromJson<CompactionUpdate>(val);
         if (!res18)
             return Utils::ResultError(res18.error());
         result._value = *res18;
+    }
+    else if (kind == "compaction_summary_chunk") {
+        const auto res19 = fromJson<CompactionSummaryChunk>(val);
+        if (!res19)
+            return Utils::ResultError(res19.error());
+        result._value = *res19;
+    }
+    else if (kind == "replay_complete") {
+        const auto res20 = fromJson<ReplayComplete>(val);
+        if (!res20)
+            return Utils::ResultError(res20.error());
+        result._value = *res20;
+    }
+    else if (kind == "subagent_update") {
+        const auto res21 = fromJson<SubagentUpdate>(val);
+        if (!res21)
+            return Utils::ResultError(res21.error());
+        result._value = *res21;
+    }
+    else if (kind == "session_message") {
+        const auto res22 = fromJson<SessionMessage>(val);
+        if (!res22)
+            return Utils::ResultError(res22.error());
+        result._value = *res22;
+    }
+    else if (kind == "session_message_chunk") {
+        const auto res23 = fromJson<SessionMessageChunk>(val);
+        if (!res23)
+            return Utils::ResultError(res23.error());
+        result._value = *res23;
     }
     else if (kind.isEmpty())
         return Utils::ResultError("Invalid SessionUpdate: missing sessionUpdate");
@@ -8035,6 +8685,14 @@ Utils::Result<PromptRequest> fromJson<PromptRequest>(const QJsonValue &val)
             result._prompt.append(*res1);
         }
     }
+    if (obj.contains("idempotencyKey") && !obj["idempotencyKey"].isNull()) {
+        const auto res2 = fromJson<IdempotencyKey>("idempotencyKey", obj["idempotencyKey"]);
+        if (!res2)
+            return Utils::ResultError(res2.error());
+        result._idempotencyKey = *res2;
+    }
+    else if (obj.contains("idempotencyKey"))
+        result._idempotencyKey = std::nullopt;
     if (obj.contains("_meta")) {
         if (!obj["_meta"].isNull()) {
             result.__meta = obj.value("_meta").toObject();
@@ -8051,6 +8709,10 @@ QJsonObject toJson(const PromptRequest &data)
     QJsonArray arr_prompt;
     for (const auto &v : data._prompt) arr_prompt.append(toJsonValue(v));
     obj.insert("prompt", arr_prompt);
+    if (data._idempotencyKey.has_value())
+        obj.insert("idempotencyKey", *data._idempotencyKey);
+    else if (data._idempotencyKey.isNull())
+        obj.insert("idempotencyKey", QJsonValue::Null);
     if (data.__meta.has_value())
         obj.insert("_meta", *data.__meta);
     else if (data.__meta.isNull())

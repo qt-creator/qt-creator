@@ -6348,6 +6348,19 @@ void AcpClientTest::testMessageViewCompaction()
                               .status(V2::CompactionStatus::failed)
                               .error(std::nullopt));
     QCOMPARE(title(), "Context compaction failed");
+
+    // An omitted status leaves it alone.
+    view.updateCompaction(V2::CompactionUpdate()
+                              .compactionId("c-1")
+                              .summary({V2::TextContent().text("Final summary.")}));
+    QCOMPARE(title(), "Context compaction failed");
+    QCOMPARE(summary(), "Final summary.");
+
+    // A null status resets it to in progress.
+    view.updateCompaction(V2::CompactionUpdate()
+                              .compactionId("c-1")
+                              .status(std::nullopt));
+    QCOMPARE(title(), "Compacting context...");
 }
 
 // The end of a turn fails tool calls that are still running, unless the agent

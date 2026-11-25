@@ -113,13 +113,13 @@ ACPLIB_EXPORT QJsonObject toJson(const ElicitationRequestScope &data);
 /** Schema for boolean properties in an elicitation form. */
 struct BooleanPropertySchema {
     /**
-     * Optional title for the property.
+     * Optional plain-text label for this field in the form.
      *
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
     /**
-     * Human-readable description.
+     * Plain-text help for the user filling out this field.
      *
      * Optional. Omitted and `null` are equivalent and mean no description is provided.
      */
@@ -131,7 +131,7 @@ struct BooleanPropertySchema {
      */
     Patch<bool> _default_{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -164,13 +164,13 @@ ACPLIB_EXPORT QJsonObject toJson(const BooleanPropertySchema &data);
 /** Schema for integer properties in an elicitation form. */
 struct IntegerPropertySchema {
     /**
-     * Optional title for the property.
+     * Optional plain-text label for this field in the form.
      *
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
     /**
-     * Human-readable description.
+     * Plain-text help for the user filling out this field.
      *
      * Optional. Omitted and `null` are equivalent and mean no description is provided.
      */
@@ -194,7 +194,7 @@ struct IntegerPropertySchema {
      */
     Patch<int> _default_{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -234,7 +234,7 @@ ACPLIB_EXPORT QJsonObject toJson(const IntegerPropertySchema &data);
 struct StringMultiSelectItems {
     QStringList _enum_{};  //!< Allowed enum values. Must contain at least one value.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -261,15 +261,15 @@ ACPLIB_EXPORT QJsonObject toJson(const StringMultiSelectItems &data);
 /** A titled enum option with a const value, human-readable title, and optional description. */
 struct EnumOption {
     QString _const_{};  //!< The constant value for this option.
-    QString _title{};  //!< Human-readable title for this option.
+    QString _title{};  //!< Human-readable title for this choice, in plain text. `const` holds the corresponding value.
     /**
-     * Human-readable description.
+     * Plain-text description to help the user choose between options.
      *
      * Optional. Omitted and `null` are equivalent and mean no description is provided.
      */
     Patch<QString> _description{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -297,11 +297,11 @@ ACPLIB_EXPORT Utils::Result<EnumOption> fromJson<EnumOption>(const QJsonValue &v
 
 ACPLIB_EXPORT QJsonObject toJson(const EnumOption &data);
 
-/** Items definition for titled multi-select enum properties. */
+/** Titled multi-select items use `anyOf` and omit `type`. */
 struct TitledMultiSelectItems {
     QList<EnumOption> _anyOf{};  //!< Titled enum options. Must contain at least one option.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -341,13 +341,13 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const MultiSelectItems &val);
 /** Schema for multi-select (array) properties in an elicitation form. */
 struct MultiSelectPropertySchema {
     /**
-     * Optional title for the property.
+     * Optional plain-text label for this field in the form.
      *
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
     /**
-     * Human-readable description.
+     * Plain-text help for the user filling out this field.
      *
      * Optional. Omitted and `null` are equivalent and mean no description is provided.
      */
@@ -372,7 +372,7 @@ struct MultiSelectPropertySchema {
      */
     Patch<QJsonArray> _default_{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -413,13 +413,13 @@ ACPLIB_EXPORT QJsonObject toJson(const MultiSelectPropertySchema &data);
 /** Schema for number (floating-point) properties in an elicitation form. */
 struct NumberPropertySchema {
     /**
-     * Optional title for the property.
+     * Optional plain-text label for this field in the form.
      *
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
     /**
-     * Human-readable description.
+     * Plain-text help for the user filling out this field.
      *
      * Optional. Omitted and `null` are equivalent and mean no description is provided.
      */
@@ -443,7 +443,7 @@ struct NumberPropertySchema {
      */
     Patch<double> _default_{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -502,13 +502,13 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const StringFormat &v);
  */
 struct StringPropertySchema {
     /**
-     * Optional title for the property.
+     * Optional plain-text label for this field in the form.
      *
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
     /**
-     * Human-readable description.
+     * Plain-text help for the user filling out this field.
      *
      * Optional. Omitted and `null` are equivalent and mean no description is provided.
      */
@@ -525,12 +525,6 @@ struct StringPropertySchema {
      * Optional. Omitted and `null` are equivalent and mean there is no maximum length constraint.
      */
     Patch<int> _maxLength{};
-    /**
-     * Pattern the string must match, in ECMA-262 regular expression syntax.
-     *
-     * Optional. Omitted and `null` are equivalent and mean there is no pattern constraint.
-     */
-    Patch<QString> _pattern{};
     /**
      * String format.
      *
@@ -558,7 +552,7 @@ struct StringPropertySchema {
      */
     Patch<QList<EnumOption>> _oneOf{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -574,8 +568,6 @@ struct StringPropertySchema {
     StringPropertySchema& minLength(int v) { _minLength = v; return *this; }
     StringPropertySchema& maxLength(const Patch<int> & v) { _maxLength = v; return *this; }
     StringPropertySchema& maxLength(int v) { _maxLength = v; return *this; }
-    StringPropertySchema& pattern(const Patch<QString> & v) { _pattern = v; return *this; }
-    StringPropertySchema& pattern(const QString & v) { _pattern = v; return *this; }
     StringPropertySchema& format(const Patch<StringFormat> & v) { _format = v; return *this; }
     StringPropertySchema& format(const StringFormat & v) { _format = v; return *this; }
     StringPropertySchema& default_(const Patch<QString> & v) { _default_ = v; return *this; }
@@ -591,7 +583,6 @@ struct StringPropertySchema {
     const Patch<QString>& description() const { return _description; }
     const Patch<int>& minLength() const { return _minLength; }
     const Patch<int>& maxLength() const { return _maxLength; }
-    const Patch<QString>& pattern() const { return _pattern; }
     const Patch<StringFormat>& format() const { return _format; }
     const Patch<QString>& default_() const { return _default_; }
     const Patch<QJsonArray>& enum_() const { return _enum_; }
@@ -646,12 +637,12 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ElicitationSchemaType &v);
 struct ElicitationSchema {
     ElicitationSchemaType _type{};  //!< Type discriminator. Always `"object"`. Any other value is rejected.
     /**
-     * Optional title for the schema.
+     * Optional plain-text title for the form as a whole.
      *
      * Optional. Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
-    QMap<QString, ElicitationPropertySchema> _properties{};  //!< Property definitions (must be primitive types).
+    QMap<QString, ElicitationPropertySchema> _properties{};  //!< Property definitions (MUST be primitive types).
     /**
      * List of required property names.
      *
@@ -659,13 +650,13 @@ struct ElicitationSchema {
      */
     Patch<QJsonArray> _required{};
     /**
-     * Optional description of what this schema represents.
+     * Optional plain-text description of what the form asks the user to provide.
      *
      * Optional. Omitted and `null` are equivalent and mean no schema description is provided.
      */
     Patch<QString> _description{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -710,7 +701,7 @@ using ToolCallId = QString;
  * Session-scoped elicitation, optionally tied to a specific tool call.
  *
  * When `toolCallId` is set, the elicitation is tied to a specific tool call.
- * This is useful when an agent receives an elicitation from an MCP server
+ * This is useful when an Agent receives an elicitation from an MCP server
  * during a tool call and needs to redirect it to the user.
  */
 struct ElicitationSessionScope {
@@ -738,7 +729,7 @@ ACPLIB_EXPORT Utils::Result<ElicitationSessionScope> fromJson<ElicitationSession
 
 ACPLIB_EXPORT QJsonObject toJson(const ElicitationSessionScope &data);
 
-/** Form-based elicitation mode where the client renders a form from the provided schema. */
+/** Form-based elicitation mode where the Client renders a form from the provided schema. */
 struct ElicitationFormMode {
     ElicitationSchema _requestedSchema{};  //!< A JSON Schema describing the form fields to present to the user.
     QJsonObject _additionalProperties;  //!< additional properties
@@ -760,7 +751,7 @@ ACPLIB_EXPORT QJsonObject toJson(const ElicitationFormMode &data);
 
 using ElicitationId = QString;
 
-/** URL-based elicitation mode where the client directs the user to a URL. */
+/** URL-based elicitation mode where the Client directs the user to a URL. */
 struct ElicitationUrlMode {
     ElicitationId _elicitationId{};  //!< The unique identifier for this elicitation.
     QString _url{};  //!< The URL to direct the user to.
@@ -784,28 +775,29 @@ ACPLIB_EXPORT Utils::Result<ElicitationUrlMode> fromJson<ElicitationUrlMode>(con
 ACPLIB_EXPORT QJsonObject toJson(const ElicitationUrlMode &data);
 
 /**
- * Request from the agent to elicit structured user input.
+ * Request from the Agent to elicit structured user input.
  *
- * The agent sends this to the client to request information from the user,
+ * The Agent sends this to the Client to request information from the user,
  * either via a form or by directing them to a URL.
  * Elicitations are tied to a session (optionally a tool call) or a request.
  *
  * A session-scoped request follows the aggregate foreground-state contract:
- * agents SHOULD report `requires_action` when the whole foreground workflow is
+ * Agents SHOULD report `requires_action` when the whole foreground workflow is
  * blocked on user action. Once reported, they MUST report `running` when progress
  * resumes, or `idle` if work ends without resuming. Independent background requests
  * and request-scoped elicitations do not themselves change session state.
  * Accepting a URL does not mean the external interaction completed.
  *
- * Agents SHOULD cancel pending elicitations no longer needed by cancelled work.
+ * When an Agent stops waiting for an elicitation because its work was cancelled,
+ * it MUST cancel the request with `$/cancel_request`.
  * The request's scope alone does not establish that dependency.
  *
  * See protocol docs: [Elicitation](https://agentclientprotocol.com/protocol/v2/elicitation)
  */
 struct CreateElicitationRequest {
-    QString _message{};  //!< A human-readable message describing what input is needed.
+    QString _message{};  //!< A plain-text message explaining to the user what the Agent needs and why.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -839,7 +831,9 @@ using PermissionOptionId = QString;
 /**
  * The type of permission option being presented to the user.
  *
- * Helps clients choose appropriate icons and UI treatment.
+ * If the user selects a `reject_once` or `reject_always` option, the Agent MUST NOT
+ * perform the requested operation. For `reject_always`, the Agent also remembers
+ * the rejection for later operations within its scope.
  */
 enum class PermissionOptionKind {
     allow_once,
@@ -858,10 +852,10 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const PermissionOptionKind &v);
 /** An option presented to the user when requesting permission. */
 struct PermissionOption {
     PermissionOptionId _optionId{};  //!< Identifier for this permission option. MUST be unique within the request.
-    QString _name{};  //!< Human-readable label to display to the user.
-    PermissionOptionKind _kind{};  //!< Hint about the nature of this permission option.
+    QString _name{};  //!< Human-readable label for this choice, shown to the user as plain text.
+    PermissionOptionKind _kind{};  //!< What selecting this option means. Clients can also use it to choose how to display the option.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -899,7 +893,7 @@ struct CommandPermissionSubject {
     Patch<ToolCallId> _toolCallId{};  //!< The associated tool call, when known. Omitted and `null` are equivalent.
     Patch<TerminalId> _terminalId{};  //!< The associated terminal, when already known. Omitted and `null` are equivalent.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -937,7 +931,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CommandPermissionSubject &data);
  */
 struct ToolCallCancelCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -961,9 +955,6 @@ ACPLIB_EXPORT QJsonObject toJson(const ToolCallCancelCapabilities &data);
 /**
  * Client-initiated controls a tool call currently supports.
  *
- * A malformed value falls back to no controls, so the Client never sends a request the
- * Agent did not advertise.
- *
  * See protocol docs: [Cancelling Tool Calls](https://agentclientprotocol.com/protocol/v2/tool-calls#cancelling-tool-calls)
  */
 struct ToolCallCapabilities {
@@ -975,7 +966,7 @@ struct ToolCallCapabilities {
      */
     Patch<ToolCallCancelCapabilities> _cancel{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1013,7 +1004,7 @@ ACPLIB_EXPORT Utils::Result<Role> fromJson<Role>(const QJsonValue &val);
 ACPLIB_EXPORT QJsonValue toJsonValue(const Role &v);
 
 /**
- * Optional annotations for the client. The client can use annotations to inform how objects are used or displayed
+ * Optional annotations for the Client. The Client can use annotations to inform how objects are used or displayed
  */
 struct Annotations {
     /**
@@ -1031,14 +1022,14 @@ struct Annotations {
      */
     Patch<QString> _lastModified{};
     /**
-     * Relative importance of this content when clients choose what to surface, from 0 (least
+     * Relative importance of this content when Clients choose what to surface, from 0 (least
      * important) to 1 (most important).
      *
      * Omitted and `null` are equivalent and mean no priority is specified.
      */
     Patch<double> _priority{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1075,13 +1066,13 @@ struct AudioContent {
     QString _data{};  //!< Base64-encoded media payload.
     MediaType _mimeType{};  //!< MIME type describing the encoded media payload.
     /**
-     * Optional annotations that help clients decide how to display or route this content.
+     * Optional annotations that help Clients decide how to display or route this content.
      *
      * Omitted and `null` are equivalent and mean no annotations are provided.
      */
     Patch<Annotations> _annotations{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1120,7 +1111,7 @@ struct BlobResourceContents {
      */
     Patch<MediaType> _mimeType{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1150,7 +1141,7 @@ ACPLIB_EXPORT QJsonObject toJson(const BlobResourceContents &data);
 
 /** Text-based resource contents. */
 struct TextResourceContents {
-    QString _text{};  //!< Text payload carried by this content block.
+    QString _text{};  //!< The contents of the resource. Its `mimeType`, when provided, describes the format.
     QString _uri{};  //!< URI associated with this resource or media payload.
     /**
      * MIME type describing the encoded media payload.
@@ -1159,7 +1150,7 @@ struct TextResourceContents {
      */
     Patch<MediaType> _mimeType{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1204,13 +1195,13 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const EmbeddedResourceResource &val);
 struct EmbeddedResource {
     EmbeddedResourceResource _resource{};  //!< Embedded resource payload, either text or binary data.
     /**
-     * Optional annotations that help clients decide how to display or route this content.
+     * Optional annotations that help Clients decide how to display or route this content.
      *
      * Omitted and `null` are equivalent and mean no annotations are provided.
      */
     Patch<Annotations> _annotations{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1247,13 +1238,13 @@ struct ImageContent {
      */
     Patch<QString> _uri{};
     /**
-     * Optional annotations that help clients decide how to display or route this content.
+     * Optional annotations that help Clients decide how to display or route this content.
      *
      * Omitted and `null` are equivalent and mean no annotations are provided.
      */
     Patch<Annotations> _annotations{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1300,9 +1291,11 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const IconTheme &v);
 /** An optionally-sized icon that can be displayed in a user interface. */
 struct Icon {
     /**
-     * A standard URI pointing to an icon resource. MUST be an `https:` or `data:` URI.
-     * Clients reject other schemes, fetch without credentials, and do not follow
-     * scheme- or origin-changing redirects.
+     * A standard URI pointing to an icon resource. May be an HTTP/HTTPS URL or a
+     * `data:` URI with Base64-encoded image data.
+     *
+     * Clients MUST accept only `https:` and `data:` URIs, MUST fetch without
+     * credentials, and MUST NOT follow redirects that change the scheme or origin.
      */
     QString _src{};
     /**
@@ -1313,10 +1306,10 @@ struct Icon {
     Patch<MediaType> _mimeType{};
     /**
      * Optional array of strings that specify sizes at which the icon can be used.
-     * Each string should be in `WxH` format (e.g., `"48x48"`, `"96x96"`) or
+     * Each string SHOULD be in `WxH` format (e.g., `"48x48"`, `"96x96"`) or
      * `"any"` for scalable formats like SVG.
      *
-     * If not provided, the client should assume that the icon can be used at any size.
+     * If not provided, the Client SHOULD assume that the icon can be used at any size.
      *
      * Omitted and `null` are equivalent and mean no sizes are specified.
      */
@@ -1328,7 +1321,7 @@ struct Icon {
      */
     Patch<IconTheme> _theme{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1364,22 +1357,23 @@ ACPLIB_EXPORT QJsonObject toJson(const Icon &data);
  * A link to a resource that the receiver may be able to read, included in a prompt or tool call result.
  */
 struct ResourceLink {
-    QString _name{};  //!< Human-readable name shown for this protocol object.
+    QString _name{};  //!< Human-readable name shown for the linked resource, in plain text.
     QString _uri{};  //!< URI associated with this resource or media payload.
     /**
-     * Optional display title for end-user UI.
+     * Optional plain-text display title for the resource, intended for end users.
      *
      * Omitted and `null` are equivalent and mean no title is provided.
      */
     Patch<QString> _title{};
     /**
-     * Optional human-readable details shown with this protocol object.
+     * Optional human-readable description shown with the link. It describes the resource
+     * contents in plain text.
      *
      * Omitted and `null` are equivalent and mean no description is provided.
      */
     Patch<QString> _description{};
     /**
-     * Optional set of sized icons that the client can display in a user interface.
+     * Optional set of sized icons that the Client can display in a user interface.
      *
      * Omitted and `null` are equivalent and mean no icons are provided.
      */
@@ -1397,13 +1391,13 @@ struct ResourceLink {
      */
     Patch<int> _size{};
     /**
-     * Optional annotations that help clients decide how to display or route this content.
+     * Optional annotations that help Clients decide how to display or route this content.
      *
      * Omitted and `null` are equivalent and mean no annotations are provided.
      */
     Patch<Annotations> _annotations{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1448,15 +1442,15 @@ ACPLIB_EXPORT QJsonObject toJson(const ResourceLink &data);
 
 /** Text provided to or from an LLM. */
 struct TextContent {
-    QString _text{};  //!< Text payload carried by this content block.
+    QString _text{};  //!< Text payload carried by this content block. It may be plain text or Markdown.
     /**
-     * Optional annotations that help clients decide how to display or route this content.
+     * Optional annotations that help Clients decide how to display or route this content.
      *
      * Omitted and `null` are equivalent and mean no annotations are provided.
      */
     Patch<Annotations> _annotations{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1491,7 +1485,7 @@ ACPLIB_EXPORT QJsonObject toJson(const TextContent &data);
  * message updates or streamed chunks
  * - Progress updates and results from tool calls
  *
- * This structure is compatible with the Model Context Protocol (MCP), so agents can
+ * This structure is compatible with the Model Context Protocol (MCP), so Agents can
  * forward content from MCP tool outputs without transformation.
  *
  * See protocol docs: [Content](https://agentclientprotocol.com/protocol/v2/content)
@@ -1512,7 +1506,7 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ContentBlock &val);
 struct Content {
     ContentBlock _content{};  //!< The actual content block.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1588,7 +1582,7 @@ ACPLIB_EXPORT QJsonObject toJson(const DiffPathPairChange &data);
 /**
  * One file-level change described by a `Diff`.
  *
- * Structured change metadata lets clients identify affected files and
+ * Structured change metadata lets Clients identify affected files and
  * operations without parsing the text patch.
  */
 struct DiffChange {
@@ -1605,7 +1599,7 @@ struct DiffChange {
      */
     Patch<MediaType> _mimeType{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1653,7 +1647,7 @@ struct DiffPatch {
     DiffPatchFormat _format{};  //!< Patch format. The only ACP-defined value is `git_patch`.
     QString _text{};  //!< Patch text in the format named by `format`.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1690,7 +1684,7 @@ ACPLIB_EXPORT QJsonObject toJson(const DiffPatch &data);
  */
 struct Diff {
     /**
-     * Structured file changes described by this diff.
+     * Structured file changes described by this diff. Agents MUST include at least one entry.
      *
      * Clients can use this field without parsing patch text to determine affected paths.
      */
@@ -1703,7 +1697,7 @@ struct Diff {
      */
     Patch<DiffPatch> _patch{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1731,7 +1725,42 @@ ACPLIB_EXPORT Utils::Result<Diff> fromJson<Diff>(const QJsonValue &val);
 ACPLIB_EXPORT QJsonObject toJson(const Diff &data);
 
 /**
- * A display-only reference to an agent-owned terminal.
+ * A display-only reference to another session that this tool call operates on,
+ * such as a subagent it created, delegated to, or is waiting on.
+ *
+ * The referenced session MUST already be known to the Client through ordinary
+ * session setup or a `subagent_update` announcement. The reference does not
+ * establish ownership, grant any Client-initiated controls, or report that the
+ * referenced session received or finished any work.
+ */
+struct SessionReference {
+    SessionId _sessionId{};  //!< The referenced session.
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    SessionReference& sessionId(const SessionId & v) { _sessionId = v; return *this; }
+    SessionReference& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    SessionReference& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const SessionId& sessionId() const { return _sessionId; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionReference &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionReference> fromJson<SessionReference>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionReference &data);
+
+/**
+ * A display-only reference to an Agent-owned terminal.
  *
  * Terminal state and output are delivered separately through
  * `terminal_update` and `terminal_output_chunk` session updates.
@@ -1739,7 +1768,7 @@ ACPLIB_EXPORT QJsonObject toJson(const Diff &data);
 struct Terminal {
     TerminalId _terminalId{};  //!< The ID of the terminal to display.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1770,7 +1799,7 @@ ACPLIB_EXPORT QJsonObject toJson(const Terminal &data);
  *
  * See protocol docs: [Content](https://agentclientprotocol.com/protocol/v2/tool-calls#content)
  */
-using ToolCallContent = std::variant<Content, Diff, Terminal, QJsonObject>;
+using ToolCallContent = std::variant<Content, Diff, Terminal, SessionReference, QJsonObject>;
 
 template<>
 ACPLIB_EXPORT Utils::Result<ToolCallContent> fromJson<ToolCallContent>(const QJsonValue &val);
@@ -1785,8 +1814,8 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ToolCallContent &val);
 /**
  * A file location being accessed or modified by a tool.
  *
- * Enables clients to implement "follow-along" features that track
- * which files the agent is working with in real-time.
+ * Enables Clients to implement "follow-along" features that track
+ * which files the Agent is working with in real-time.
  *
  * See protocol docs: [Following the Agent](https://agentclientprotocol.com/protocol/v2/tool-calls#following-the-agent)
  */
@@ -1798,7 +1827,7 @@ struct ToolCallLocation {
      */
     Patch<int> _line{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -1850,7 +1879,7 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ToolCallStatus &v);
 /**
  * Categories of tools that can be invoked.
  *
- * Tool kinds help clients choose appropriate icons and optimize how they
+ * Tool kinds help Clients choose appropriate icons and optimize how they
  * display tool execution progress.
  *
  * See protocol docs: [Reporting](https://agentclientprotocol.com/protocol/v2/tool-calls#reporting)
@@ -1878,7 +1907,7 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ToolKind &v);
 /**
  * Represents an upsert for a tool call that the language model has requested.
  *
- * Tool calls are actions that the agent executes on behalf of the language model,
+ * Tool calls are actions that the Agent executes on behalf of the language model,
  * such as reading files, executing code, or fetching data from external sources.
  *
  * Only `toolCallId` is required. Other fields have patch semantics:
@@ -1886,7 +1915,7 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ToolKind &v);
  * unsets the value, and concrete values replace the previous value. For
  * collection fields, concrete arrays replace the previous collection, and both
  * `null` and `[]` clear the collection. A concrete `_meta` object instead
- * patches the stored metadata by top-level key. When a client receives a tool
+ * patches the stored metadata by top-level key. When a Client receives a tool
  * call ID it has not seen before, omitted fields start at their protocol defaults.
  *
  * See protocol docs: [Tool Calls](https://agentclientprotocol.com/protocol/v2/tool-calls)
@@ -1898,12 +1927,12 @@ struct ToolCallUpdate {
      *
      * This field is optional and has patch semantics. Omission means no
      * change, `null` clears the name, and a string replaces it. For a tool
-     * call ID the client has not seen before, omission or `null` means that no
+     * call ID the Client has not seen before, omission or `null` means that no
      * tool name is available.
      */
     Patch<QString> _name{};
     /**
-     * Human-readable title describing what the tool is doing.
+     * Human-readable plain-text title describing what the tool is doing.
      *
      * Omission leaves the title unchanged, `null` unsets it, and a string replaces it.
      * A new tool call starts without a title.
@@ -1911,7 +1940,7 @@ struct ToolCallUpdate {
     Patch<QString> _title{};
     /**
      * The category of tool being invoked.
-     * Helps clients choose appropriate icons and UI treatment.
+     * Helps Clients choose appropriate icons and UI treatment.
      *
      * Omission leaves the kind unchanged, `null` resets it to `other`, and a value replaces it.
      * A new tool call starts as `other`.
@@ -1921,13 +1950,14 @@ struct ToolCallUpdate {
      * Current execution status of the tool call.
      *
      * Omission leaves the status unchanged, `null` resets it to `pending`, and a value
-     * replaces it. A new tool call starts as `pending`.
+     * replaces it. A new tool call starts as `pending`. Agents do not move a tool call
+     * back to `pending` once it has another status.
      */
     Patch<ToolCallStatus> _status{};
     Patch<QList<ToolCallContent>> _content{};  //!< Content produced by the tool call.
     /**
      * File locations affected by this tool call.
-     * Enables "follow-along" features in clients.
+     * Enables "follow-along" features in Clients.
      */
     Patch<QList<ToolCallLocation>> _locations{};
     std::optional<QJsonValue> _rawInput{};  //!< Raw input parameters sent to the tool.
@@ -1940,7 +1970,7 @@ struct ToolCallUpdate {
      */
     Patch<ToolCallCapabilities> _capabilities{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -2002,7 +2032,7 @@ struct ToolCallPermissionSubject {
      */
     ToolCallUpdate _toolCall{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2041,14 +2071,14 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const RequestPermissionSubject &val);
 /**
  * Request for user permission to proceed with an operation.
  *
- * Sent when the agent needs authorization before performing a sensitive operation.
+ * Sent when the Agent needs authorization before performing a sensitive operation.
  *
  * See protocol docs: [Requesting Permission](https://agentclientprotocol.com/protocol/v2/tool-calls#requesting-permission)
  */
 struct RequestPermissionRequest {
     SessionId _sessionId{};  //!< The session ID for this request.
     /**
-     * Human-readable title for the permission prompt.
+     * Human-readable title shown with the permission prompt, in plain text.
      *
      * This title is specific to the permission prompt and does not update any
      * subject's displayed title.
@@ -2056,6 +2086,7 @@ struct RequestPermissionRequest {
     QString _title{};
     /**
      * Optional human-readable explanation of why permission is needed.
+     * May contain Markdown.
      *
      * This text is specific to the permission prompt and does not update any
      * subject's displayed content. Omitted and `null` are equivalent and mean no separate
@@ -2074,7 +2105,7 @@ struct RequestPermissionRequest {
      */
     QList<PermissionOption> _options{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2133,7 +2164,7 @@ ACPLIB_EXPORT QJsonObject toJson(const AgentRequest &data);
 /** Response from cancelling a terminal. */
 struct CancelTerminalResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2157,7 +2188,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CancelTerminalResponse &data);
 /** Response from cancelling a tool call. */
 struct CancelToolCallResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2181,7 +2212,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CancelToolCallResponse &data);
 /** Response from closing a session. */
 struct CloseSessionResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2205,7 +2236,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CloseSessionResponse &data);
 /** Response from deleting a session. */
 struct DeleteSessionResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2253,7 +2284,7 @@ namespace ErrorCode {
 struct SessionNotFoundErrorData {
     SessionId _sessionId{};  //!< The session ID from the request.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2289,7 +2320,7 @@ struct UnsupportedProtocolVersionErrorData {
     ProtocolVersion _requested{};  //!< The protocol version the Client requested.
     QList<ProtocolVersion> _supported{};  //!< The protocol versions the Agent supports.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2315,7 +2346,7 @@ ACPLIB_EXPORT Utils::Result<UnsupportedProtocolVersionErrorData> fromJson<Unsupp
 
 ACPLIB_EXPORT QJsonObject toJson(const UnsupportedProtocolVersionErrorData &data);
 
-/** Schema for [`Error::data`]: the shapes ACP defines, or any other value. */
+/** Schema for the `data` field of an error: the shapes ACP defines, or any other value. */
 using ErrorData = std::variant<UnsupportedProtocolVersionErrorData, SessionNotFoundErrorData>;
 
 template<>
@@ -2336,12 +2367,12 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const ErrorData &val);
 struct Error {
     /**
      * A number indicating the error type that occurred.
-     * This must be an integer as defined in the JSON-RPC specification.
+     * This MUST be an integer as defined in the JSON-RPC specification.
      */
     int _code{};
     /**
-     * A string providing a short description of the error.
-     * The message should be limited to a concise single sentence.
+     * A short, human-readable description of the error, in plain text.
+     * The sender SHOULD limit the message to a single concise sentence.
      */
     QString _message{};
     /**
@@ -2374,7 +2405,7 @@ ACPLIB_EXPORT QJsonObject toJson(const Error &data);
 // Skipped unknown type alias: ExtResponse
 
 /**
- * Authentication-related extension capabilities supported by the agent.
+ * Authentication-related extension capabilities supported by the Agent.
  *
  * This object does not advertise support for `auth/login` or `auth/logout`.
  * Those methods are advertised by a non-empty `authMethods` list in the
@@ -2382,7 +2413,7 @@ ACPLIB_EXPORT QJsonObject toJson(const Error &data);
  */
 struct AgentAuthCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2406,11 +2437,11 @@ ACPLIB_EXPORT QJsonObject toJson(const AgentAuthCapabilities &data);
 /**
  * Capabilities for HTTP MCP server transports.
  *
- * Supplying `{}` means the agent supports HTTP MCP server transports.
+ * Supplying `{}` means the Agent supports HTTP MCP server transports.
  */
 struct McpHttpCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2434,11 +2465,11 @@ ACPLIB_EXPORT QJsonObject toJson(const McpHttpCapabilities &data);
 /**
  * Capabilities for stdio MCP server transports.
  *
- * Supplying `{}` means the agent supports stdio MCP server transports.
+ * Supplying `{}` means the Agent supports stdio MCP server transports.
  */
 struct McpStdioCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2459,24 +2490,24 @@ ACPLIB_EXPORT Utils::Result<McpStdioCapabilities> fromJson<McpStdioCapabilities>
 
 ACPLIB_EXPORT QJsonObject toJson(const McpStdioCapabilities &data);
 
-/** MCP capabilities supported by the agent for session lifecycle requests. */
+/** MCP capabilities supported by the Agent for session lifecycle requests. */
 struct McpCapabilities {
     /**
      * Agent supports `stdio` MCP servers.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports stdio MCP server transports.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports stdio MCP server transports.
      */
     Patch<McpStdioCapabilities> _stdio{};
     /**
      * Agent supports `http` MCP servers.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports HTTP MCP server transports.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports HTTP MCP server transports.
      */
     Patch<McpHttpCapabilities> _http{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2506,11 +2537,11 @@ ACPLIB_EXPORT QJsonObject toJson(const McpCapabilities &data);
 /**
  * Capabilities for audio content in prompt requests.
  *
- * Supplying `{}` means the agent supports audio content in prompts.
+ * Supplying `{}` means the Agent supports audio content in prompts.
  */
 struct PromptAudioCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2534,11 +2565,11 @@ ACPLIB_EXPORT QJsonObject toJson(const PromptAudioCapabilities &data);
 /**
  * Capabilities for embedded context in prompt requests.
  *
- * Supplying `{}` means the agent supports embedded context in prompts.
+ * Supplying `{}` means the Agent supports embedded context in prompts.
  */
 struct PromptEmbeddedContextCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2562,11 +2593,11 @@ ACPLIB_EXPORT QJsonObject toJson(const PromptEmbeddedContextCapabilities &data);
 /**
  * Capabilities for image content in prompt requests.
  *
- * Supplying `{}` means the agent supports image content in prompts.
+ * Supplying `{}` means the Agent supports image content in prompts.
  */
 struct PromptImageCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2588,16 +2619,16 @@ ACPLIB_EXPORT Utils::Result<PromptImageCapabilities> fromJson<PromptImageCapabil
 ACPLIB_EXPORT QJsonObject toJson(const PromptImageCapabilities &data);
 
 /**
- * Prompt capabilities supported by the agent in `session/prompt` requests.
+ * Prompt capabilities supported by the Agent in `session/prompt` requests.
  *
- * Baseline agent functionality requires support for `text`
+ * Baseline Agent functionality requires support for `text`
  * and `resource_link` content blocks in prompt requests.
  *
- * Other variants must be explicitly opted in to.
+ * Other content types need one of these capabilities.
  * Capabilities for different types of content in prompt requests.
  *
  * Indicates which content types beyond the baseline (text and resource links)
- * the agent can process.
+ * the Agent can process.
  *
  * See protocol docs: [Session Prompt Capabilities](https://agentclientprotocol.com/protocol/v2/initialization#session-prompt-capabilities)
  */
@@ -2605,15 +2636,15 @@ struct PromptCapabilities {
     /**
      * Agent supports `image` content blocks.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports image content in prompts.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports image content in prompts.
      */
     Patch<PromptImageCapabilities> _image{};
     /**
      * Agent supports `audio` content blocks.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports audio content in prompts.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports audio content in prompts.
      */
     Patch<PromptAudioCapabilities> _audio{};
     /**
@@ -2622,12 +2653,12 @@ struct PromptCapabilities {
      * When enabled, the Client is allowed to include `resource` content blocks
      * in prompt requests for pieces of context that are referenced in the message.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports embedded context in prompts.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports embedded context in prompts.
      */
     Patch<PromptEmbeddedContextCapabilities> _embeddedContext{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2660,14 +2691,14 @@ ACPLIB_EXPORT QJsonObject toJson(const PromptCapabilities &data);
 /**
  * Capabilities for additional session directories support.
  *
- * Supplying `{}` means the agent supports the `additionalDirectories` field on
- * supported session lifecycle requests. Agents may return
+ * Supplying `{}` means the Agent supports the `additionalDirectories` field on
+ * supported session lifecycle requests. Agents MAY return
  * `SessionInfo.additionalDirectories` in `session/list` to report the
  * complete ordered additional-root list associated with a listed session.
  */
 struct SessionAdditionalDirectoriesCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2691,11 +2722,11 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionAdditionalDirectoriesCapabilities 
 /**
  * Capabilities for the `session/delete` method.
  *
- * Supplying `{}` means the agent supports deleting sessions from `session/list`.
+ * Supplying `{}` means the Agent supports deleting sessions from `session/list`.
  */
 struct SessionDeleteCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2719,12 +2750,12 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionDeleteCapabilities &data);
 /**
  * Capabilities for the `override` system prompt mode.
  *
- * Supplying `{}` means the agent supports replacing its built-in default
- * instructions with the client-provided system prompt.
+ * Supplying `{}` means the Agent supports replacing its built-in default
+ * instructions with the Client-provided system prompt.
  */
 struct SessionSystemPromptOverrideCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2746,22 +2777,22 @@ ACPLIB_EXPORT Utils::Result<SessionSystemPromptOverrideCapabilities> fromJson<Se
 ACPLIB_EXPORT QJsonObject toJson(const SessionSystemPromptOverrideCapabilities &data);
 
 /**
- * System prompt delivery modes the agent supports in addition to `append`.
+ * System prompt delivery modes the Agent supports in addition to `append`.
  *
- * `append` has no entry because every agent advertising `session.systemPrompt`
+ * `append` has no entry because every Agent advertising `session.systemPrompt`
  * supports it.
  */
 struct SessionSystemPromptModeCapabilities {
     /**
-     * Whether the agent supports `override` mode.
+     * Whether the Agent supports `override` mode.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports replacing its built-in default
-     * instructions with the client-provided system prompt.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports replacing its built-in default
+     * instructions with the Client-provided system prompt.
      */
     Patch<SessionSystemPromptOverrideCapabilities> _override_{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2786,20 +2817,20 @@ ACPLIB_EXPORT Utils::Result<SessionSystemPromptModeCapabilities> fromJson<Sessio
 ACPLIB_EXPORT QJsonObject toJson(const SessionSystemPromptModeCapabilities &data);
 
 /**
- * Capabilities for client-provided system prompts.
+ * Capabilities for Client-provided system prompts.
  *
- * Supplying `{}` means the agent supports `systemPrompt` on session lifecycle
+ * Supplying `{}` means the Agent supports `systemPrompt` on session lifecycle
  * requests in `append` mode.
  */
 struct SessionSystemPromptCapabilities {
     /**
-     * Delivery modes the agent supports in addition to `append`.
+     * Delivery modes the Agent supports in addition to `append`.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent supports only `append`.
+     * Optional. Omitted and `null` are equivalent and mean the Agent supports only `append`.
      */
     Patch<SessionSystemPromptModeCapabilities> _mode{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2824,13 +2855,13 @@ ACPLIB_EXPORT Utils::Result<SessionSystemPromptCapabilities> fromJson<SessionSys
 ACPLIB_EXPORT QJsonObject toJson(const SessionSystemPromptCapabilities &data);
 
 /**
- * Session capabilities supported by the agent.
+ * Session capabilities supported by the Agent.
  *
- * Supplying `{}` means the agent supports the baseline session methods:
+ * Supplying `{}` means the Agent supports the baseline session methods:
  * `session/new`, `session/list`, `session/resume`, `session/close`,
  * `session/prompt`, `session/cancel`, and `session/update`.
  *
- * Agents that support sessions **MAY** support additional session methods,
+ * Agents that support sessions MAY support additional session methods,
  * prompt content types, and MCP transports by specifying additional
  * capabilities.
  *
@@ -2838,47 +2869,47 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionSystemPromptCapabilities &data);
  */
 struct SessionCapabilities {
     /**
-     * Prompt capabilities supported by the agent in `session/prompt` requests.
+     * Prompt capabilities supported by the Agent in `session/prompt` requests.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise any
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise any
      * prompt extensions beyond the baseline text and resource-link content
      * required by `session/prompt`.
      */
     Patch<PromptCapabilities> _prompt{};
     /**
-     * MCP capabilities supported by the agent for session lifecycle requests.
+     * MCP capabilities supported by the Agent for session lifecycle requests.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise MCP
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise MCP
      * server transport support for sessions.
      */
     Patch<McpCapabilities> _mcp{};
     /**
-     * Whether the agent supports `session/delete`.
+     * Whether the Agent supports `session/delete`.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports deleting sessions from `session/list`.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports deleting sessions from `session/list`.
      */
     Patch<SessionDeleteCapabilities> _delete_{};
     /**
-     * Whether the agent supports `additionalDirectories` on supported session lifecycle requests.
+     * Whether the Agent supports `additionalDirectories` on supported session lifecycle requests.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports `additionalDirectories` on
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports `additionalDirectories` on
      * supported session lifecycle requests.
      *
-     * Agents may return `SessionInfo.additionalDirectories` to report the
+     * Agents MAY return `SessionInfo.additionalDirectories` to report the
      * complete ordered additional-root list associated with a listed session.
      */
     Patch<SessionAdditionalDirectoriesCapabilities> _additionalDirectories{};
     /**
-     * Whether the agent supports `systemPrompt` on session lifecycle requests.
+     * Whether the Agent supports `systemPrompt` on session lifecycle requests.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-     * Supplying `{}` means the agent supports `systemPrompt` in `append` mode.
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+     * Supplying `{}` means the Agent supports `systemPrompt` in `append` mode.
      */
     Patch<SessionSystemPromptCapabilities> _systemPrompt{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2915,35 +2946,35 @@ ACPLIB_EXPORT Utils::Result<SessionCapabilities> fromJson<SessionCapabilities>(c
 ACPLIB_EXPORT QJsonObject toJson(const SessionCapabilities &data);
 
 /**
- * Capabilities supported by the agent.
+ * Capabilities supported by the Agent.
  *
- * Advertised during initialization to inform the client about
+ * Advertised during initialization to inform the Client about
  * available features and content types.
  *
  * See protocol docs: [Agent Capabilities](https://agentclientprotocol.com/protocol/v2/initialization#agent-capabilities)
  */
 struct AgentCapabilities {
     /**
-     * Session capabilities supported by the agent.
+     * Session capabilities supported by the Agent.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not support the
-     * `session/\*` methods. Supplying `{}` means the agent supports the
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not support the
+     * `session/\*` methods. Supplying `{}` means the Agent supports the
      * baseline session methods: `session/new`, `session/list`,
      * `session/resume`, `session/close`, `session/prompt`, `session/cancel`,
      * and `session/update`.
      */
     Patch<SessionCapabilities> _session{};
     /**
-     * Authentication-related extension capabilities supported by the agent.
+     * Authentication-related extension capabilities supported by the Agent.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent does not advertise any
+     * Optional. Omitted and `null` are equivalent and mean the Agent does not advertise any
      * authentication-related extensions. This field does not advertise support
      * for `auth/login` or `auth/logout`. Those methods are advertised by a
      * non-empty `authMethods` list in the `initialize` response.
      */
     Patch<AgentAuthCapabilities> _auth{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -2979,15 +3010,16 @@ using AuthMethodId = QString;
  */
 struct AuthMethodAgent {
     AuthMethodId _methodId{};  //!< Unique identifier for this authentication method.
-    QString _name{};  //!< Human-readable name of the authentication method.
+    QString _name{};  //!< Human-readable name of the authentication method, shown to users as plain text.
     /**
      * Optional human-readable description of this authentication method.
+     * May contain Markdown.
      *
      * Omitted and `null` are equivalent and mean no description is provided.
      */
     Patch<QString> _description{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3020,7 +3052,7 @@ struct EnvVariable {
     QString _name{};  //!< The name of the environment variable.
     QString _value{};  //!< The value to set for the environment variable.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3048,30 +3080,31 @@ ACPLIB_EXPORT QJsonObject toJson(const EnvVariable &data);
 /**
  * Terminal-based authentication method.
  *
- * The client runs the configured agent program as a separate interactive
+ * The Client runs the configured Agent program as a separate interactive
  * process for the user to authenticate via a TUI. Agents MUST advertise this
- * method only when the client enabled its terminal authentication capability.
+ * method only when the Client enabled its terminal authentication capability.
  * A zero exit status signals success. Any other termination signals failure.
- * The client MUST NOT pass this method to `auth/login`.
+ * The Client MUST NOT pass this method to `auth/login`.
  */
 struct AuthMethodTerminal {
     AuthMethodId _methodId{};  //!< Unique identifier for this authentication method.
-    QString _name{};  //!< Human-readable name of the authentication method.
+    QString _name{};  //!< Human-readable name of the authentication method, shown to users as plain text.
     /**
      * Optional human-readable description of this authentication method.
+     * May contain Markdown.
      *
      * Omitted and `null` are equivalent and mean no description is provided.
      */
     Patch<QString> _description{};
-    std::optional<QStringList> _args{};  //!< Additional arguments to append to the configured agent invocation for terminal auth.
+    std::optional<QStringList> _args{};  //!< Additional arguments to append to the configured Agent invocation for terminal auth.
     /**
-     * Additional environment variables to set on the configured agent invocation for terminal auth.
-     * Names MUST be unique. These values override same-named variables in the
-     * base launch configuration.
+     * Additional environment variables to set on the configured Agent invocation for terminal auth.
+     * Names SHOULD be unique, and otherwise the last entry wins. These values override
+     * same-named variables in the base launch configuration.
      */
     std::optional<QList<EnvVariable>> _env{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3123,23 +3156,22 @@ ACPLIB_EXPORT QJsonObject toJson(const AuthMethod &val);
 ACPLIB_EXPORT QJsonValue toJsonValue(const AuthMethod &val);
 
 /**
- * Metadata about the implementation of the client or agent.
+ * Metadata about the implementation of the Client or Agent.
  * Describes the name and version of an ACP implementation, with an optional
  * title for UI representation.
  */
 struct Implementation {
     /**
-     * Intended for programmatic or logical use, but can be used as a display
-     * name fallback if title isn't present.
+     * Name intended for programmatic or logical use. It can also serve as the
+     * plain-text display name when `title` is absent.
      */
     QString _name{};
     /**
-     * Intended for UI and end-user contexts and optimized to be human-readable
-     * and easily understood.
+     * Optional human-readable title chosen to make the implementation easy to
+     * recognize in the user interface. The title is plain text.
      *
-     * If not provided, the name should be used for display.
-     *
-     * Omitted and `null` are equivalent and mean the `name` is used for display.
+     * Omission and `null` are equivalent. When displaying an implementation without a title,
+     * the receiver SHOULD use `name`.
      */
     Patch<QString> _title{};
     /**
@@ -3148,7 +3180,7 @@ struct Implementation {
      */
     QString _version{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3179,32 +3211,32 @@ ACPLIB_EXPORT QJsonObject toJson(const Implementation &data);
 /**
  * Response to the `initialize` method.
  *
- * Contains the negotiated protocol version and agent capabilities.
+ * Contains the negotiated protocol version and Agent capabilities.
  *
  * See protocol docs: [Initialization](https://agentclientprotocol.com/protocol/v2/initialization)
  */
 struct InitializeResponse {
     /**
-     * The highest protocol version supported by the agent that is at or below
-     * the version requested by the client. If no such version exists,
+     * The highest protocol version supported by the Agent that is at or below
+     * the version requested by the Client. If no such version exists,
      * initialization fails with error code -32022.
      *
-     * The client must check that it supports this version and should disconnect
+     * The Client MUST check that it supports this version and SHOULD disconnect
      * if it does not.
      */
     ProtocolVersion _protocolVersion{};
     Implementation _info{};  //!< Information about the implementation sending this initialize response.
-    std::optional<AgentCapabilities> _capabilities{};  //!< Capabilities supported by the agent.
+    std::optional<AgentCapabilities> _capabilities{};  //!< Capabilities supported by the Agent.
     /**
-     * Authentication methods supported by the agent.
+     * Authentication methods supported by the Agent.
      *
-     * Optional. Omitted or empty means the agent does not advertise the
+     * Optional. Omitted or empty means the Agent does not advertise the
      * `auth/login` and `auth/logout` methods. Supplying one or more methods means
-     * the agent MUST support both `auth/login` and `auth/logout`.
+     * the Agent MUST support both `auth/login` and `auth/logout`.
      */
     std::optional<QList<AuthMethod>> _authMethods{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3239,7 +3271,7 @@ struct SessionInfo {
     SessionId _sessionId{};  //!< Unique identifier for the session
     AbsolutePath _cwd{};  //!< The working directory for this session. Must be an absolute path.
     /**
-     * Additional workspace roots reported for this session. Each path must be absolute.
+     * Additional workspace roots reported for this session. Each path MUST be absolute.
      *
      * When present, this is the complete ordered additional-root list reported
      * by the Agent. Omitted and empty values are equivalent: the response
@@ -3247,7 +3279,7 @@ struct SessionInfo {
      */
     std::optional<QList<AbsolutePath>> _additionalDirectories{};
     /**
-     * Human-readable title for the session
+     * Human-readable title for the session, in plain text.
      *
      * Omitted and `null` are equivalent and mean no title is provided.
      */
@@ -3259,7 +3291,7 @@ struct SessionInfo {
      */
     Patch<QString> _updatedAt{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3297,7 +3329,12 @@ using SessionListCursor = QString;
 
 /** Response from listing sessions. */
 struct ListSessionsResponse {
-    QList<SessionInfo> _sessions{};  //!< Array of session information objects.
+    /**
+     * Array of session information objects.
+     *
+     * Agents SHOULD return the sessions with the most recent activity first.
+     */
+    QList<SessionInfo> _sessions{};
     /**
      * Opaque cursor token. If present, pass this in the next request's cursor parameter
      * to fetch the next page. Omitted and `null` are equivalent and mean there are no more
@@ -3305,7 +3342,7 @@ struct ListSessionsResponse {
      */
     Patch<SessionListCursor> _nextCursor{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3335,7 +3372,7 @@ ACPLIB_EXPORT QJsonObject toJson(const ListSessionsResponse &data);
 /** Response to the `auth/login` method. */
 struct LoginAuthResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3359,7 +3396,7 @@ ACPLIB_EXPORT QJsonObject toJson(const LoginAuthResponse &data);
 /** Response to the `auth/logout` method. */
 struct LogoutAuthResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3382,9 +3419,13 @@ ACPLIB_EXPORT QJsonObject toJson(const LogoutAuthResponse &data);
 
 /** All text that was typed after the command name is provided as input. */
 struct TextCommandInput {
-    QString _hint{};  //!< A hint to display when the input hasn't been provided yet
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * Plain-text hint about the input the command expects. The Client can display it
+     * when the user hasn't provided input yet.
+     */
+    QString _hint{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3427,12 +3468,16 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const AvailableCommandInput &val);
  */
 struct Command {
     /**
-     * Command name without the leading `/` (e.g., `create_plan`, `research_codebase`).
+     * Plain-text command name without the leading `/`, such as `create_plan` or `research_codebase`.
      *
      * MUST NOT contain whitespace and MUST be unique within the command list.
      */
     QString _name{};
-    QString _description{};  //!< Human-readable description of what the command does.
+    /**
+     * Human-readable description of what the command does.
+     * May contain Markdown.
+     */
+    QString _description{};
     /**
      * Input for the command if required
      *
@@ -3440,7 +3485,7 @@ struct Command {
      */
     Patch<AvailableCommandInput> _input{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3469,7 +3514,7 @@ ACPLIB_EXPORT Utils::Result<Command> fromJson<Command>(const QJsonValue &val);
 ACPLIB_EXPORT QJsonObject toJson(const Command &data);
 
 /**
- * A command the agent advertises to the client.
+ * A command the Agent advertises to the Client.
  *
  * The `type` field acts as the discriminator in the serialized JSON form.
  */
@@ -3535,15 +3580,16 @@ using SessionConfigValueId = QString;
 /** A possible value for a session configuration option. */
 struct SessionConfigSelectOption {
     SessionConfigValueId _value{};  //!< Unique identifier for this option value.
-    QString _name{};  //!< Human-readable label for this option value.
+    QString _name{};  //!< Human-readable label the Client can display for this option value, in plain text.
     /**
      * Optional description for this option value.
+     * May contain Markdown.
      *
      * Omitted and `null` are equivalent and mean no description is provided.
      */
     Patch<QString> _description{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3573,11 +3619,11 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionConfigSelectOption &data);
 
 /** A group of possible values for a session configuration option. */
 struct SessionConfigSelectGroup {
-    SessionConfigGroupId _groupId{};  //!< Unique identifier for this group.
-    QString _name{};  //!< Human-readable label for this group.
+    SessionConfigGroupId _groupId{};  //!< Identifier for this group. MUST be unique within the option.
+    QString _name{};  //!< Human-readable label the Client can display as a plain-text group header.
     QList<SessionConfigSelectOption> _options{};  //!< The set of option values in this group. MUST contain at least one value.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3638,10 +3684,11 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionConfigSelect &data);
 
 /** A session configuration option selector and its current state. */
 struct SessionConfigOption {
-    SessionConfigId _configId{};  //!< Unique identifier for the configuration option.
-    QString _name{};  //!< Human-readable label for the option.
+    SessionConfigId _configId{};  //!< Identifier for the configuration option. MUST be unique within `configOptions`.
+    QString _name{};  //!< Human-readable label the Client can display for the option, in plain text.
     /**
      * Optional description for the Client to display to the user.
+     * May contain Markdown.
      *
      * Omitted and `null` are equivalent and mean no description is provided.
      */
@@ -3653,7 +3700,7 @@ struct SessionConfigOption {
      */
     Patch<SessionConfigOptionCategory> _category{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3695,6 +3742,9 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionConfigOption &data);
  * Updates may arrive before or after this response. Clients MUST NOT overwrite
  * an already-reported state when the response arrives.
  *
+ * An Agent whose new session is not `idle` MUST send the session's
+ * `state_update` after this response.
+ *
  * See protocol docs: [Creating a Session](https://agentclientprotocol.com/protocol/v2/session-setup#creating-a-session)
  */
 struct NewSessionResponse {
@@ -3708,20 +3758,20 @@ struct NewSessionResponse {
      * Initial session configuration options.
      *
      * Optional. Omitted or empty means no config options are advertised.
-     * Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+     * Senders MUST use an array, not `null`.
      * Later `config_option_update` notifications replace this list.
      */
     std::optional<QList<SessionConfigOption>> _configOptions{};
     /**
-     * Initial commands the agent can execute in this session.
+     * Initial commands the Agent can execute in this session.
      *
      * Optional. Omitted or empty means no initial commands are advertised.
-     * Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+     * Senders MUST use an array, not `null`.
      * Later `available_commands_update` notifications replace this list.
      */
     std::optional<QList<AvailableCommand>> _availableCommands{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3756,7 +3806,7 @@ using MessageId = QString;
  * Response acknowledging that a user prompt was inserted into the ACP conversation.
  *
  * This response does not indicate that the prompt was merely received or held, nor that the
- * agent has finished processing it.
+ * Agent has finished processing it.
  * Processing and completion are reported through `state_update` session updates.
  *
  * Insertion is the logical addition of a user message with a message ID and a position
@@ -3771,12 +3821,12 @@ struct PromptResponse {
      * Required and non-null. Omission and explicit `null` are both invalid.
      *
      * The corresponding user-message session update carries this same identifier and may arrive
-     * before or after this response. Agents must echo the message during the live session, but are
+     * before or after this response. Agents MUST echo the message during the live session, but are
      * not required to retain it. If retained and replayed, the message keeps this identifier.
      */
     MessageId _messageId{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3802,7 +3852,7 @@ ACPLIB_EXPORT QJsonObject toJson(const PromptResponse &data);
 /**
  * Response from resuming an existing session.
  *
- * The agent MUST send a current `state_update` after any requested history
+ * The Agent MUST send a current `state_update` after any requested history
  * replay and before this response, even without replay. The update reports
  * foreground state after resuming. The response alone does not imply `idle`.
  *
@@ -3810,23 +3860,23 @@ ACPLIB_EXPORT QJsonObject toJson(const PromptResponse &data);
  */
 struct ResumeSessionResponse {
     /**
-     * Initial session configuration options.
+     * Current session configuration options.
      *
      * Optional. Omitted or empty means no config options are advertised.
-     * Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+     * Senders MUST use an array, not `null`.
      * Later `config_option_update` notifications replace this list.
      */
     std::optional<QList<SessionConfigOption>> _configOptions{};
     /**
-     * Initial commands the agent can execute in this session.
+     * Current commands the Agent can execute in this session.
      *
      * Optional. Omitted or empty means no initial commands are advertised.
-     * Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+     * Senders MUST use an array, not `null`.
      * Later `available_commands_update` notifications replace this list.
      */
     std::optional<QList<AvailableCommand>> _availableCommands{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3857,7 +3907,7 @@ ACPLIB_EXPORT QJsonObject toJson(const ResumeSessionResponse &data);
 struct SetSessionConfigOptionResponse {
     QList<SessionConfigOption> _configOptions{};  //!< The full set of configuration options and their current values.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3890,14 +3940,14 @@ ACPLIB_EXPORT Utils::Result<AgentResponse> fromJson<AgentResponse>(const QJsonVa
 ACPLIB_EXPORT QJsonValue toJsonValue(const AgentResponse &val);
 
 /**
- * Notification sent by the agent when a URL-based elicitation is complete.
+ * Notification sent by the Agent when a URL-based elicitation is complete.
  *
  * This notification is not a foreground state update.
  */
 struct CompleteElicitationNotification {
     ElicitationId _elicitationId{};  //!< The ID of the elicitation that completed.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -3923,7 +3973,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CompleteElicitationNotification &data);
 // Skipped unknown type alias: ExtNotification
 
 /**
- * An agent message upsert.
+ * An Agent message upsert.
  *
  * Only `messageId` is required. `content` has patch semantics:
  * an omitted field leaves existing message content unchanged, `null` clears the
@@ -3941,7 +3991,7 @@ struct AgentMessage {
     MessageId _messageId{};  //!< A unique identifier for the message.
     Patch<QList<ContentBlock>> _content{};  //!< Complete replacement content for this message.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -3971,7 +4021,7 @@ ACPLIB_EXPORT Utils::Result<AgentMessage> fromJson<AgentMessage>(const QJsonValu
 ACPLIB_EXPORT QJsonObject toJson(const AgentMessage &data);
 
 /**
- * An agent thought or reasoning message upsert.
+ * An Agent thought or reasoning message upsert.
  *
  * Only `messageId` is required. `content` has patch semantics:
  * an omitted field leaves existing thought content unchanged, `null` clears the
@@ -3989,7 +4039,7 @@ struct AgentThought {
     MessageId _messageId{};  //!< A unique identifier for the thought message.
     Patch<QList<ContentBlock>> _content{};  //!< Complete replacement content for this thought message.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -4020,9 +4070,9 @@ ACPLIB_EXPORT QJsonObject toJson(const AgentThought &data);
 
 /** Available commands are ready or have changed */
 struct AvailableCommandsUpdate {
-    QList<AvailableCommand> _availableCommands{};  //!< Commands the agent can execute.
+    QList<AvailableCommand> _availableCommands{};  //!< Commands the Agent can execute.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4056,7 +4106,7 @@ struct CompactionSummaryChunk {
     CompactionId _compactionId{};  //!< ID of the compaction whose summary receives this content.
     ContentBlock _content{};  //!< One content block to append.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      * This metadata is scoped to the chunk and does not patch stored metadata.
@@ -4101,18 +4151,25 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const CompactionStatus &v);
  * A context compaction upsert. The first notification fixes the compaction's
  * timeline position. Later updates with the same ID patch that entity in place.
  *
- * `summary`, `error`, and `_meta` have patch semantics: omission leaves the
- * stored value unchanged, `null` clears it, and a concrete value replaces it.
+ * Only `compactionId` is required. `status`, `summary`, `error`, and `_meta` have
+ * patch semantics: omission leaves the stored value unchanged, `null` clears it
+ * or resets it to its default, and a concrete value replaces it.
  * `summary: []` also clears the summary. A concrete `_meta` object patches the
  * stored metadata by top-level key instead of replacing it.
  */
 struct CompactionUpdate {
     CompactionId _compactionId{};  //!< The Agent-owned ID of this compaction, unique within the session.
-    CompactionStatus _status{};  //!< Current lifecycle status.
-    Patch<QList<ContentBlock>> _summary{};  //!< Complete replacement user-displayable summary content for the compaction.
-    Patch<QString> _error{};  //!< Human-readable error details for the compaction.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * Current lifecycle status.
+     *
+     * Omission leaves the status unchanged, `null` resets it to `in_progress`, and a value
+     * replaces it. A new compaction starts as `in_progress`.
+     */
+    Patch<CompactionStatus> _status{};
+    Patch<QList<ContentBlock>> _summary{};  //!< Complete replacement user-displayable summary content for the compaction.
+    Patch<QString> _error{};  //!< Human-readable details of a compaction error, in plain text.
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -4124,6 +4181,7 @@ struct CompactionUpdate {
     Patch<QJsonObject> __meta{};
 
     CompactionUpdate& compactionId(const CompactionId & v) { _compactionId = v; return *this; }
+    CompactionUpdate& status(const Patch<CompactionStatus> & v) { _status = v; return *this; }
     CompactionUpdate& status(const CompactionStatus & v) { _status = v; return *this; }
     CompactionUpdate& summary(const Patch<QList<ContentBlock>> & v) { _summary = v; return *this; }
     CompactionUpdate& summary(const QList<ContentBlock> & v) { _summary = v; return *this; }
@@ -4133,7 +4191,7 @@ struct CompactionUpdate {
     CompactionUpdate& _meta(const QJsonObject & v) { __meta = v; return *this; }
 
     const CompactionId& compactionId() const { return _compactionId; }
-    const CompactionStatus& status() const { return _status; }
+    const Patch<CompactionStatus>& status() const { return _status; }
     const Patch<QList<ContentBlock>>& summary() const { return _summary; }
     const Patch<QString>& error() const { return _error; }
     const Patch<QJsonObject>& _meta() const { return __meta; }
@@ -4150,7 +4208,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CompactionUpdate &data);
 struct ConfigOptionUpdate {
     QList<SessionConfigOption> _configOptions{};  //!< The full set of configuration options and their current values.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4185,7 +4243,7 @@ struct ContentChunk {
     MessageId _messageId{};
     ContentBlock _content{};  //!< A single item of content
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      * This metadata is scoped to the chunk and does not patch stored metadata.
@@ -4228,9 +4286,9 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const NoticeSeverity &v);
 /**
  * Fire-and-forget information for the user.
  *
- * Notices are live events rather than session history. Agents must not rely on
+ * Notices are live events rather than session history. Agents MUST NOT rely on
  * a notice being received, displayed, or seen by the user.
- * No Client capability is required, and unsupported Clients may ignore notices.
+ * No Client capability is required, and Clients MAY ignore notices.
  *
  * See protocol docs: [Session Notices](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#session-notices)
  */
@@ -4244,7 +4302,7 @@ struct Notice {
      */
     Patch<QString> _description{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4273,6 +4331,33 @@ ACPLIB_EXPORT Utils::Result<Notice> fromJson<Notice>(const QJsonValue &val);
 ACPLIB_EXPORT QJsonObject toJson(const Notice &data);
 
 using PlanId = QString;
+
+/** Removal notice for a plan identified by ID. */
+struct PlanRemoved {
+    PlanId _planId{};  //!< The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    PlanRemoved& planId(const PlanId & v) { _planId = v; return *this; }
+    PlanRemoved& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    PlanRemoved& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const PlanId& planId() const { return _planId; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanRemoved &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanRemoved> fromJson<PlanRemoved>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanRemoved &data);
 
 /**
  * Priority levels for plan entries.
@@ -4322,7 +4407,11 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const PlanEntryStatus &v);
  * See protocol docs: [Plan Entries](https://agentclientprotocol.com/protocol/v2/agent-plan#plan-entries)
  */
 struct PlanEntry {
-    QString _content{};  //!< Human-readable description of what this task aims to accomplish.
+    /**
+     * Human-readable description of what this task aims to accomplish.
+     * May contain Markdown.
+     */
+    QString _content{};
     /**
      * The relative importance of this task.
      * Used to indicate which tasks are most critical to the overall goal.
@@ -4330,7 +4419,7 @@ struct PlanEntry {
     PlanEntryPriority _priority{};
     PlanEntryStatus _status{};  //!< Current execution status of this task.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4363,12 +4452,12 @@ struct PlanItems {
     /**
      * The list of tasks to be accomplished.
      *
-     * When updating an item-based plan, the agent must send a complete list of all entries
-     * with their current status. The client replaces that plan with each update.
+     * The Agent MUST send all entries with their current status.
+     * The Client MUST replace the checklist with this `planId` on each update.
      */
     QList<PlanEntry> _entries{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4394,8 +4483,49 @@ ACPLIB_EXPORT Utils::Result<PlanItems> fromJson<PlanItems>(const QJsonValue &val
 
 ACPLIB_EXPORT QJsonObject toJson(const PlanItems &data);
 
+/** A plan represented as Markdown. */
+struct PlanMarkdown {
+    PlanId _planId{};  //!< The plan ID to update.
+    QString _content{};  //!< The complete plan as Markdown, not just the text that changed.
+    /**
+     * The absolute path of the file that holds this plan.
+     *
+     * Omitted and `null` both mean the plan has no file. A supplied path MUST
+     * be absolute. `content` is the plan to display whether or not `path` is set.
+     * Clients can use `path` to open the file.
+     */
+    Patch<AbsolutePath> _path{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    PlanMarkdown& planId(const PlanId & v) { _planId = v; return *this; }
+    PlanMarkdown& content(const QString & v) { _content = v; return *this; }
+    PlanMarkdown& path(const Patch<AbsolutePath> & v) { _path = v; return *this; }
+    PlanMarkdown& path(const AbsolutePath & v) { _path = v; return *this; }
+    PlanMarkdown& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    PlanMarkdown& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const PlanId& planId() const { return _planId; }
+    const QString& content() const { return _content; }
+    const Patch<AbsolutePath>& path() const { return _path; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const PlanMarkdown &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<PlanMarkdown> fromJson<PlanMarkdown>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const PlanMarkdown &data);
+
 /** Updated content for a plan. */
-using PlanUpdateContent = std::variant<PlanItems, QJsonObject>;
+using PlanUpdateContent = std::variant<PlanItems, PlanMarkdown, QJsonObject>;
 
 template<>
 ACPLIB_EXPORT Utils::Result<PlanUpdateContent> fromJson<PlanUpdateContent>(const QJsonValue &val);
@@ -4409,9 +4539,9 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const PlanUpdateContent &val);
 
 /** A content update for a plan identified by ID. */
 struct PlanUpdate {
-    PlanUpdateContent _plan{};  //!< The updated plan content.
+    PlanUpdateContent _plan{};  //!< Replaces the whole plan with this `planId`, even if its `type` changes.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4435,6 +4565,47 @@ ACPLIB_EXPORT Utils::Result<PlanUpdate> fromJson<PlanUpdate>(const QJsonValue &v
 ACPLIB_EXPORT QJsonObject toJson(const PlanUpdate &data);
 
 /**
+ * Marks the end of the history replay requested by `session/resume`.
+ *
+ * The Agent MUST send this exactly once on a session for each `session/resume` request
+ * with a `replayFrom` cursor, after the last replayed update for that session
+ * and before the response, even for an empty replay. After receiving the
+ * request, the Agent MUST hold live updates for the session during replay.
+ * If the session is already active on the connection, a live update the Agent
+ * sent earlier can still arrive after the Client sends the request. The marker
+ * signals the end of the requested replay, not its start. A full replay covers
+ * all the history the Agent retained for that session.
+ *
+ * The Agent MUST NOT send it when `replayFrom` is omitted or `null`, or when
+ * it cannot finish the replay. A replay that ends without it and without a
+ * successful response is truncated.
+ *
+ * See protocol docs: [Replay Complete](https://agentclientprotocol.com/protocol/v2/session-setup#replay-complete)
+ */
+struct ReplayComplete {
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    ReplayComplete& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    ReplayComplete& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const ReplayComplete &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<ReplayComplete> fromJson<ReplayComplete>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const ReplayComplete &data);
+
+/**
  * Update to session metadata. All fields are optional to support partial updates.
  *
  * Agents send this notification to update session information like title or custom metadata.
@@ -4445,10 +4616,10 @@ ACPLIB_EXPORT QJsonObject toJson(const PlanUpdate &data);
  * top-level key.
  */
 struct SessionInfoUpdate {
-    Patch<QString> _title{};  //!< Human-readable title for the session. Set to null to clear.
+    Patch<QString> _title{};  //!< Human-readable title for the session, in plain text. Set to `null` to clear.
     Patch<QString> _updatedAt{};  //!< RFC 3339 timestamp of last activity. Set to null to clear.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -4478,11 +4649,152 @@ ACPLIB_EXPORT Utils::Result<SessionInfoUpdate> fromJson<SessionInfoUpdate>(const
 
 ACPLIB_EXPORT QJsonObject toJson(const SessionInfoUpdate &data);
 
+/** An upsert for an inter-session message. */
+struct SessionMessage {
+    MessageId _messageId{};  //!< Identifier of this message within the enclosing session's transcript.
+    /**
+     * The sending session.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it.
+     */
+    Patch<SessionId> _senderSessionId{};
+    /**
+     * The receiving session.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it.
+     */
+    Patch<SessionId> _recipientSessionId{};
+    /**
+     * On an incoming view, the `messageId` of the same message's outgoing view in the
+     * sender's transcript.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive
+     * after the message starts streaming.
+     */
+    Patch<MessageId> _senderMessageId{};
+    /**
+     * On an outgoing view, the `messageId` of the same message's incoming view in the
+     * recipient's transcript.
+     *
+     * Omitted leaves the stored value unchanged. `null` clears it. A value replaces it. It can arrive
+     * after the message starts streaming.
+     */
+    Patch<MessageId> _recipientMessageId{};
+    /**
+     * Omitted leaves content unchanged. `null` clears it. A concrete array
+     * replaces the whole content collection.
+     */
+    Patch<QList<ContentBlock>> _content{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
+     * clears it. An object patches the stored metadata by top-level key: keys it omits are
+     * unchanged, a key set to `null` is removed, and any other value replaces that key's
+     * stored value without merging nested objects. Beyond this patch rule, implementations
+     * MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Metadata Patches](https://agentclientprotocol.com/protocol/v2/extensibility#metadata-patches)
+     */
+    Patch<QJsonObject> __meta{};
+
+    SessionMessage& messageId(const MessageId & v) { _messageId = v; return *this; }
+    SessionMessage& senderSessionId(const Patch<SessionId> & v) { _senderSessionId = v; return *this; }
+    SessionMessage& senderSessionId(const SessionId & v) { _senderSessionId = v; return *this; }
+    SessionMessage& recipientSessionId(const Patch<SessionId> & v) { _recipientSessionId = v; return *this; }
+    SessionMessage& recipientSessionId(const SessionId & v) { _recipientSessionId = v; return *this; }
+    SessionMessage& senderMessageId(const Patch<MessageId> & v) { _senderMessageId = v; return *this; }
+    SessionMessage& senderMessageId(const MessageId & v) { _senderMessageId = v; return *this; }
+    SessionMessage& recipientMessageId(const Patch<MessageId> & v) { _recipientMessageId = v; return *this; }
+    SessionMessage& recipientMessageId(const MessageId & v) { _recipientMessageId = v; return *this; }
+    SessionMessage& content(const Patch<QList<ContentBlock>> & v) { _content = v; return *this; }
+    SessionMessage& content(const QList<ContentBlock> & v) { _content = v; return *this; }
+    SessionMessage& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    SessionMessage& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const MessageId& messageId() const { return _messageId; }
+    const Patch<SessionId>& senderSessionId() const { return _senderSessionId; }
+    const Patch<SessionId>& recipientSessionId() const { return _recipientSessionId; }
+    const Patch<MessageId>& senderMessageId() const { return _senderMessageId; }
+    const Patch<MessageId>& recipientMessageId() const { return _recipientMessageId; }
+    const Patch<QList<ContentBlock>>& content() const { return _content; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionMessage &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionMessage> fromJson<SessionMessage>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionMessage &data);
+
+/**
+ * A streamed content block of an inter-session message.
+ *
+ * A chunk carries only content. The message's participants and references come from
+ * `session_message` upserts, which can arrive before, between, or after its chunks.
+ */
+struct SessionMessageChunk {
+    MessageId _messageId{};  //!< Identifier of this message within the enclosing session's transcript.
+    ContentBlock _content{};  //!< A single content block appended to the message.
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     * This metadata is scoped to the chunk and does not patch stored metadata.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    SessionMessageChunk& messageId(const MessageId & v) { _messageId = v; return *this; }
+    SessionMessageChunk& content(const ContentBlock & v) { _content = v; return *this; }
+    SessionMessageChunk& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    SessionMessageChunk& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const MessageId& messageId() const { return _messageId; }
+    const ContentBlock& content() const { return _content; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionMessageChunk &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionMessageChunk> fromJson<SessionMessageChunk>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionMessageChunk &data);
+
+/** A listed subagent session associated with this session through `subagent_update`. */
+struct BackgroundSubagent {
+    SessionId _sessionId{};  //!< The ID of the listed session.
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    BackgroundSubagent& sessionId(const SessionId & v) { _sessionId = v; return *this; }
+    BackgroundSubagent& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    BackgroundSubagent& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const SessionId& sessionId() const { return _sessionId; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const BackgroundSubagent &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<BackgroundSubagent> fromJson<BackgroundSubagent>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const BackgroundSubagent &data);
+
 /** A listed terminal running in the background. */
 struct BackgroundTerminal {
     TerminalId _terminalId{};  //!< The ID of the listed terminal.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4509,7 +4821,7 @@ ACPLIB_EXPORT QJsonObject toJson(const BackgroundTerminal &data);
 struct BackgroundToolCall {
     ToolCallId _toolCallId{};  //!< The ID of the listed tool call.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4538,11 +4850,12 @@ ACPLIB_EXPORT QJsonObject toJson(const BackgroundToolCall &data);
  * Items reference entities the Client already tracks. The Agent MUST announce each item
  * before the first snapshot that lists it, and MUST report a terminal's `exitStatus` or a
  * tool call's final status before the snapshot that removes it. Each piece of work is
- * listed once: process-backed work is listed as its terminal, not also as its tool call.
+ * listed once: process-backed work is listed as its terminal, and the Agent MUST NOT
+ * also list a tool call whose only live work is a listed terminal.
  *
  * See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#background-work)
  */
-using BackgroundWork = std::variant<BackgroundTerminal, BackgroundToolCall, QJsonObject>;
+using BackgroundWork = std::variant<BackgroundTerminal, BackgroundToolCall, BackgroundSubagent, QJsonObject>;
 
 template<>
 ACPLIB_EXPORT Utils::Result<BackgroundWork> fromJson<BackgroundWork>(const QJsonValue &val);
@@ -4559,7 +4872,7 @@ struct ErrorStopReason {
     /**
      * The failure, as a JSON-RPC error object.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent is not reporting failure details.
+     * Optional. Omitted and `null` are equivalent and mean the Agent is not reporting failure details.
      * Agents SHOULD include it.
      */
     Patch<Error> _error{};
@@ -4582,10 +4895,9 @@ ACPLIB_EXPORT QJsonObject toJson(const ErrorStopReason &data);
  *
  * Agents SHOULD include a `stopReason` when the idle transition ends foreground
  * work. An idle update that does not end foreground work need not include one.
- * Receivers treat an omitted, `null`, or malformed `stopReason` as the agent not
- * reporting one.
+ * Receivers treat an omitted or `null` `stopReason` as the Agent not reporting one.
  * Repeated or resume snapshots may carry the last stop reason for context.
- * They MUST NOT be counted as new completions, cancellations, or additional usage.
+ * They MUST NOT be counted as new completions or cancellations.
  */
 struct IdleStateUpdate {
     /**
@@ -4594,13 +4906,13 @@ struct IdleStateUpdate {
      * Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
      * background work, not that nothing is running. `[]` means no background work is
      * running. An Agent that reports background work MUST include it on every state
-     * update for the session. A malformed list is treated as not reported.
+     * update for the session.
      *
      * See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#background-work)
      */
     Patch<QList<BackgroundWork>> _background{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4610,7 +4922,7 @@ struct IdleStateUpdate {
     /**
      * Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
      *
-     * Optional. Omitted and `null` are equivalent and mean the agent is not reporting a stop reason; a malformed value is treated the same way.
+     * Optional. Omitted and `null` are equivalent and mean the Agent is not reporting a stop reason.
      *
      * See protocol docs: [Stop Reasons](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#stop-reasons)
      */
@@ -4645,7 +4957,7 @@ ACPLIB_EXPORT QJsonObject toJson(const IdleStateUpdate &data);
  * Agents SHOULD report this state when foreground work cannot progress without
  * user action. Pending permissions or elicitations alone do not imply this
  * state if other foreground work can progress, or if the requests belong only
- * to independent background activity. Once reported, agents MUST report
+ * to independent background activity. Once reported, Agents MUST report
  * `running` when progress resumes, or `idle` if the work ends without resuming.
  * Responding to one request does not itself imply `running`.
  */
@@ -4656,13 +4968,13 @@ struct RequiresActionStateUpdate {
      * Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
      * background work, not that nothing is running. `[]` means no background work is
      * running. An Agent that reports background work MUST include it on every state
-     * update for the session. A malformed list is treated as not reported.
+     * update for the session.
      *
      * See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#background-work)
      */
     Patch<QList<BackgroundWork>> _background{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4694,13 +5006,13 @@ struct RunningStateUpdate {
      * Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
      * background work, not that nothing is running. `[]` means no background work is
      * running. An Agent that reports background work MUST include it on every state
-     * update for the session. A malformed list is treated as not reported.
+     * update for the session.
      *
      * See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#background-work)
      */
     Patch<QList<BackgroundWork>> _background{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4725,15 +5037,66 @@ ACPLIB_EXPORT Utils::Result<RunningStateUpdate> fromJson<RunningStateUpdate>(con
 ACPLIB_EXPORT QJsonObject toJson(const RunningStateUpdate &data);
 
 /**
+ * The Agent cannot currently determine foreground activity.
+ *
+ * The Agent MUST report this when it can no longer observe the session's
+ * foreground work. Silence alone is not lost observability. The Client MUST
+ * stop presenting the previous state as confirmed current activity, but MAY
+ * retain it as last known. A later state replaces this snapshot normally.
+ *
+ * This is not a task outcome or session closure. It does not cancel work, resolve
+ * pending requests, or revoke capabilities. If a control is no longer available,
+ * the Agent updates the capabilities explicitly. Unfinished tool calls and
+ * terminals stay as last reported. The Agent MUST NOT invent a final status
+ * for them, and Clients MUST NOT present them as confirmed live activity.
+ */
+struct UnknownStateUpdate {
+    /**
+     * Work running independently of foreground work, as a complete snapshot.
+     *
+     * Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
+     * background work, not that nothing is running. `[]` means no background work is
+     * running. An Agent that reports background work MUST include it on every state
+     * update for the session.
+     *
+     * See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#background-work)
+     */
+    Patch<QList<BackgroundWork>> _background{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    UnknownStateUpdate& background(const Patch<QList<BackgroundWork>> & v) { _background = v; return *this; }
+    UnknownStateUpdate& background(const QList<BackgroundWork> & v) { _background = v; return *this; }
+    UnknownStateUpdate& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    UnknownStateUpdate& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const Patch<QList<BackgroundWork>>& background() const { return _background; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const UnknownStateUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<UnknownStateUpdate> fromJson<UnknownStateUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const UnknownStateUpdate &data);
+
+/**
  * A snapshot of the session's aggregate foreground activity.
  *
- * Foreground work is the agent's active response or workflow in the session,
+ * Foreground work is the Agent's active response or workflow in the session,
  * including model processing, tool execution, and waiting for user action needed
- * to continue that work. It can start with a prompt or be agent-initiated, for
+ * to continue that work. It can start with a prompt or be Agent-initiated, for
  * example to pursue an ongoing goal or follow up on a completed background task.
- * Either way, the agent MUST report `running` when foreground work starts,
+ * Either way, the Agent MUST report `running` when foreground work starts,
  * or `requires_action` if it starts blocked on user action, and `idle` when it
- * ends. The agent SHOULD include a stop reason on that idle update.
+ * ends. The Agent SHOULD include a stop reason on that idle update.
  * Agent-initiated work does not require a prompt request or a synthetic user
  * message.
  *
@@ -4746,7 +5109,7 @@ ACPLIB_EXPORT QJsonObject toJson(const RunningStateUpdate &data);
  * completion, do not by themselves change this state. A permission request only
  * warrants `requires_action` when foreground work is blocked on user action.
  *
- * The agent SHOULD report `requires_action` when the foreground workflow as a
+ * The Agent SHOULD report `requires_action` when the foreground workflow as a
  * whole cannot progress without user action, including permissions or elicitations.
  * Once reported, it MUST report `running` when progress resumes, or `idle` when
  * work ends without resuming.
@@ -4758,15 +5121,15 @@ ACPLIB_EXPORT QJsonObject toJson(const RunningStateUpdate &data);
  * Resume MUST send a current-state snapshot after any replay and before its
  * response. The snapshot reports foreground state after resuming.
  * The response alone does not imply idle.
- * Repeated snapshots are idempotent, not additional work, completions, or usage.
+ * Repeated snapshots are idempotent, not additional work or completions.
  * A repeated state may carry updated information without another state transition.
- * The agent MUST report `idle` when no foreground activity remains. Completing
+ * The Agent MUST report `idle` when no foreground activity remains. Completing
  * an individual activity while other foreground work continues does not require
  * an idle boundary. Local commands use the same lifecycle even without model work.
  *
  * See protocol docs: [Session States](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#session-states)
  */
-using StateUpdate = std::variant<RunningStateUpdate, IdleStateUpdate, RequiresActionStateUpdate, QJsonObject>;
+using StateUpdate = std::variant<RunningStateUpdate, IdleStateUpdate, RequiresActionStateUpdate, UnknownStateUpdate, QJsonObject>;
 
 template<>
 ACPLIB_EXPORT Utils::Result<StateUpdate> fromJson<StateUpdate>(const QJsonValue &val);
@@ -4778,12 +5141,210 @@ ACPLIB_EXPORT QJsonObject toJson(const StateUpdate &val);
 
 ACPLIB_EXPORT QJsonValue toJsonValue(const StateUpdate &val);
 
-/** A chunk of bytes appended to an agent-owned terminal's output. */
+/**
+ * Capability to cancel work in a subagent session without ending that session.
+ *
+ * Supplying `{}` advertises support. An omitted or `null` `cancel` does not.
+ */
+struct SessionCancelCapabilities {
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    SessionCancelCapabilities& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    SessionCancelCapabilities& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SessionCancelCapabilities &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SessionCancelCapabilities> fromJson<SessionCancelCapabilities>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SessionCancelCapabilities &data);
+
+/**
+ * Client-initiated session mutations permitted for a specific subagent session.
+ *
+ * A mutation requires an explicit per-child capability. Support for the method
+ * on ordinary sessions does not grant support on a child.
+ *
+ * See protocol docs: [Restricted methods](https://agentclientprotocol.com/protocol/v2/subagents#restricted-methods)
+ */
+struct SubagentSessionCapabilities {
+    /**
+     * Permits the Client to cancel this child's current work without ending
+     * the session. Omitted and `null` are equivalent and mean unsupported. An object (including
+     * `{}`) means supported.
+     */
+    Patch<SessionCancelCapabilities> _cancel{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
+     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     */
+    Patch<QJsonObject> __meta{};
+
+    SubagentSessionCapabilities& cancel(const Patch<SessionCancelCapabilities> & v) { _cancel = v; return *this; }
+    SubagentSessionCapabilities& cancel(const SessionCancelCapabilities & v) { _cancel = v; return *this; }
+    SubagentSessionCapabilities& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    SubagentSessionCapabilities& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const Patch<SessionCancelCapabilities>& cancel() const { return _cancel; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SubagentSessionCapabilities &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SubagentSessionCapabilities> fromJson<SubagentSessionCapabilities>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SubagentSessionCapabilities &data);
+
+/**
+ * Notification that the enclosing parent session created and owns a child session.
+ *
+ * Later updates modify the existing association's metadata, not its ownership.
+ *
+ * Sent on the immediate parent session. The first update for an unknown
+ * `sessionId` announces the child and MUST be sent
+ * before any live request or notification bearing the child's session ID,
+ * including messages naming it as sender or recipient. Child events are
+ * delivered automatically. No separate child resume or subscription is needed.
+ * Understanding this update, registering child sessions, and applying their
+ * operation restrictions are baseline requirements. No Client capability
+ * is required.
+ *
+ * Only `sessionId` is required. Other fields have
+ * patch semantics: omitted fields leave the stored value unchanged, `null`
+ * clears or unsets the value, and concrete values replace it. A concrete
+ * `_meta` object instead patches the stored metadata by top-level key. For
+ * `state`, `null` removes the current state report and leaves activity
+ * unconfirmed. It does not report idle or cancellation. A child whose capabilities are
+ * unset permits no Client-initiated session mutations.
+ *
+ * `cwd` and `additionalDirectories` report where the Agent placed the child.
+ * While unset, each inherits the immediate parent's effective value.
+ * The title and description provide the parent's display metadata for the
+ * child. Agents SHOULD mirror known child state changes in the parent's
+ * `state` using the same `StateUpdate` snapshot as the
+ * ordinary `state_update` notification on the child session. This reports
+ * child state, not a separate parent-owned lifecycle. Clients MUST
+ * apply duplicate reports idempotently.
+ * Completing or cancelling work does not end the association: the parent may
+ * message the same child again. Individual messages and their outcomes do not
+ * change this association.
+ *
+ * See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v2/subagents)
+ */
+struct SubagentUpdate {
+    SessionId _sessionId{};  //!< The opaque session ID identifying the child in all ACP messages.
+    /**
+     * The parent's human-readable display title for this child, in plain text. It need not be unique.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` clears it. If no
+     * title is set, the Client chooses a fallback presentation.
+     */
+    Patch<QString> _title{};
+    /**
+     * The parent's human-readable description of the child's role or purpose.
+     * May contain Markdown.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` clears it. This is
+     * current display metadata, not the history of instructions sent to the child.
+     */
+    Patch<QString> _description{};
+    /**
+     * Client-initiated session mutations permitted for this subagent session.
+     *
+     * Read-only operations retain their normal protocol semantics and
+     * capability requirements.
+     */
+    Patch<SubagentSessionCapabilities> _capabilities{};
+    /**
+     * The child's current foreground state, mirrored onto its parent association.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` removes the
+     * current report and leaves activity unconfirmed (not idle or cancelled).
+     * A concrete `StateUpdate` replaces the entire previous snapshot.
+     */
+    Patch<StateUpdate> _state{};
+    /**
+     * The child's working directory. Must be an absolute path.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` clears the
+     * reported value. While unset, the child inherits its immediate parent's
+     * effective working directory.
+     */
+    Patch<AbsolutePath> _cwd{};
+    /**
+     * Additional workspace roots for the child. Each path MUST be absolute.
+     *
+     * Optional and nullable. Omitted means unchanged. `null` clears the
+     * reported value. While unset, the child inherits its immediate parent's
+     * effective additional directories, independently of `cwd`. A concrete
+     * array replaces the whole list. `[]` reports no additional directories.
+     */
+    Patch<QList<AbsolutePath>> _additionalDirectories{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
+     * clears it. An object patches the stored metadata by top-level key: keys it omits are
+     * unchanged, a key set to `null` is removed, and any other value replaces that key's
+     * stored value without merging nested objects. Beyond this patch rule, implementations
+     * MUST NOT assign meaning to keys they do not recognize.
+     *
+     * See protocol docs: [Metadata Patches](https://agentclientprotocol.com/protocol/v2/extensibility#metadata-patches)
+     */
+    Patch<QJsonObject> __meta{};
+
+    SubagentUpdate& sessionId(const SessionId & v) { _sessionId = v; return *this; }
+    SubagentUpdate& title(const Patch<QString> & v) { _title = v; return *this; }
+    SubagentUpdate& title(const QString & v) { _title = v; return *this; }
+    SubagentUpdate& description(const Patch<QString> & v) { _description = v; return *this; }
+    SubagentUpdate& description(const QString & v) { _description = v; return *this; }
+    SubagentUpdate& capabilities(const Patch<SubagentSessionCapabilities> & v) { _capabilities = v; return *this; }
+    SubagentUpdate& capabilities(const SubagentSessionCapabilities & v) { _capabilities = v; return *this; }
+    SubagentUpdate& state(const Patch<StateUpdate> & v) { _state = v; return *this; }
+    SubagentUpdate& state(const StateUpdate & v) { _state = v; return *this; }
+    SubagentUpdate& cwd(const Patch<AbsolutePath> & v) { _cwd = v; return *this; }
+    SubagentUpdate& cwd(const AbsolutePath & v) { _cwd = v; return *this; }
+    SubagentUpdate& additionalDirectories(const Patch<QList<AbsolutePath>> & v) { _additionalDirectories = v; return *this; }
+    SubagentUpdate& additionalDirectories(const QList<AbsolutePath> & v) { _additionalDirectories = v; return *this; }
+    SubagentUpdate& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
+    SubagentUpdate& _meta(const QJsonObject & v) { __meta = v; return *this; }
+
+    const SessionId& sessionId() const { return _sessionId; }
+    const Patch<QString>& title() const { return _title; }
+    const Patch<QString>& description() const { return _description; }
+    const Patch<SubagentSessionCapabilities>& capabilities() const { return _capabilities; }
+    const Patch<StateUpdate>& state() const { return _state; }
+    const Patch<AbsolutePath>& cwd() const { return _cwd; }
+    const Patch<QList<AbsolutePath>>& additionalDirectories() const { return _additionalDirectories; }
+    const Patch<QJsonObject>& _meta() const { return __meta; }
+
+    bool operator==(const SubagentUpdate &other) const = default;
+};
+
+template<>
+ACPLIB_EXPORT Utils::Result<SubagentUpdate> fromJson<SubagentUpdate>(const QJsonValue &val);
+
+ACPLIB_EXPORT QJsonObject toJson(const SubagentUpdate &data);
+
+/** A chunk of bytes appended to an Agent-owned terminal's output. */
 struct TerminalOutputChunk {
     TerminalId _terminalId{};  //!< The terminal receiving these bytes.
     QString _data{};  //!< Independently base64-encoded terminal output bytes.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      * This metadata is scoped to the chunk and does not patch stored metadata.
@@ -4816,7 +5377,7 @@ ACPLIB_EXPORT QJsonObject toJson(const TerminalOutputChunk &data);
  */
 struct TerminalCancelCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4840,9 +5401,6 @@ ACPLIB_EXPORT QJsonObject toJson(const TerminalCancelCapabilities &data);
 /**
  * Client-initiated controls a terminal currently supports.
  *
- * A malformed value falls back to no controls, so the Client never sends a request the
- * Agent did not advertise.
- *
  * See protocol docs: [Cancelling Terminals](https://agentclientprotocol.com/protocol/v2/tool-calls#cancelling-terminals)
  */
 struct TerminalCapabilities {
@@ -4854,7 +5412,7 @@ struct TerminalCapabilities {
      */
     Patch<TerminalCancelCapabilities> _cancel{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4879,7 +5437,7 @@ ACPLIB_EXPORT Utils::Result<TerminalCapabilities> fromJson<TerminalCapabilities>
 ACPLIB_EXPORT QJsonObject toJson(const TerminalCapabilities &data);
 
 /**
- * Exit information for an agent-owned terminal.
+ * Exit information for an Agent-owned terminal.
  *
  * The presence of this object marks the terminal as exited, even when neither
  * an exit code nor a signal is known.
@@ -4893,13 +5451,13 @@ struct TerminalExitStatus {
     /**
      * Signal that terminated the process, when known.
      *
-     * Agents should use the conventional platform signal name. POSIX examples
+     * Agents SHOULD use the conventional platform signal name. POSIX examples
      * include `SIGTERM`, `SIGKILL`, and `SIGINT`. Other platforms may use a
      * platform-specific name. Omitted and `null` are equivalent.
      */
     Patch<QString> _signal{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4930,7 +5488,7 @@ ACPLIB_EXPORT QJsonObject toJson(const TerminalExitStatus &data);
 struct TerminalOutput {
     QString _data{};  //!< Base64-encoded replacement terminal output bytes.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4953,12 +5511,12 @@ ACPLIB_EXPORT Utils::Result<TerminalOutput> fromJson<TerminalOutput>(const QJson
 
 ACPLIB_EXPORT QJsonObject toJson(const TerminalOutput &data);
 
-/** The size of an agent-owned terminal in character cells. */
+/** The size of an Agent-owned terminal in character cells. */
 struct TerminalSize {
-    int _cols{};  //!< Number of columns.
-    int _rows{};  //!< Number of rows.
+    int _cols{};  //!< Number of columns. At least 1.
+    int _rows{};  //!< Number of rows. At least 1.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -4984,7 +5542,7 @@ ACPLIB_EXPORT Utils::Result<TerminalSize> fromJson<TerminalSize>(const QJsonValu
 ACPLIB_EXPORT QJsonObject toJson(const TerminalSize &data);
 
 /**
- * An upsert for the stored state of an agent-owned terminal.
+ * An upsert for the stored state of an Agent-owned terminal.
  *
  * Only `terminalId` is required. Other fields have patch
  * semantics: omitted fields leave the stored value unchanged, `null` clears
@@ -5013,7 +5571,7 @@ struct TerminalUpdate {
      */
     Patch<TerminalCapabilities> _capabilities{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -5069,7 +5627,7 @@ struct ToolCallContentChunk {
     ToolCallId _toolCallId{};  //!< The ID of the tool call this content belongs to.
     ToolCallContent _content{};  //!< A single item of content produced by the tool call.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      * This metadata is scoped to the chunk and does not patch stored metadata.
@@ -5104,7 +5662,7 @@ struct Cost {
      */
     QString _currency{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5140,11 +5698,14 @@ struct UsageUpdate {
      */
     Patch<Cost> _cost{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
-     * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
-     * Implementations MUST NOT assign meaning to keys they do not recognize.
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
+     * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
+     * clears it. An object patches the stored metadata by top-level key: keys it omits are
+     * unchanged, a key set to `null` is removed, and any other value replaces that key's
+     * stored value without merging nested objects. Beyond this patch rule, implementations
+     * MUST NOT assign meaning to keys they do not recognize.
      *
-     * See protocol docs: [Extensibility](https://agentclientprotocol.com/protocol/v2/extensibility)
+     * See protocol docs: [Metadata Patches](https://agentclientprotocol.com/protocol/v2/extensibility#metadata-patches)
      */
     Patch<QJsonObject> __meta{};
 
@@ -5187,7 +5748,7 @@ struct UserMessage {
     MessageId _messageId{};  //!< A unique identifier for the message.
     Patch<QList<ContentBlock>> _content{};  //!< Complete replacement content for this message.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted leaves the stored metadata unchanged. `null`
      * clears it. An object patches the stored metadata by top-level key: keys it omits are
      * unchanged, a key set to `null` is removed, and any other value replaces that key's
@@ -5224,7 +5785,7 @@ ACPLIB_EXPORT QJsonObject toJson(const UserMessage &data);
  * See protocol docs: [Agent Reports Output](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#3-agent-reports-output)
  */
 struct SessionUpdate {
-    using Variant = std::variant<ContentChunk, UserMessage, AgentMessage, AgentThought, StateUpdate, ToolCallContentChunk, ToolCallUpdate, TerminalUpdate, TerminalOutputChunk, PlanUpdate, AvailableCommandsUpdate, ConfigOptionUpdate, SessionInfoUpdate, UsageUpdate, Notice, CompactionUpdate, CompactionSummaryChunk, QJsonObject>;
+    using Variant = std::variant<ContentChunk, UserMessage, AgentMessage, AgentThought, StateUpdate, ToolCallContentChunk, ToolCallUpdate, TerminalUpdate, TerminalOutputChunk, PlanUpdate, PlanRemoved, AvailableCommandsUpdate, ConfigOptionUpdate, SessionInfoUpdate, UsageUpdate, Notice, CompactionUpdate, CompactionSummaryChunk, ReplayComplete, SubagentUpdate, SessionMessage, SessionMessageChunk, QJsonObject>;
     Variant _value;
     QString _kind;  //!< discriminator value (sessionUpdate)
 
@@ -5242,7 +5803,7 @@ ACPLIB_EXPORT QJsonObject toJson(const SessionUpdate &data);
 ACPLIB_EXPORT QJsonValue toJsonValue(const SessionUpdate &val);
 
 /**
- * Notification containing a session update from the agent.
+ * Notification containing a session update from the Agent.
  *
  * Agents can send session updates at any point while the session exists.
  *
@@ -5252,7 +5813,7 @@ struct UpdateSessionNotification {
     SessionId _sessionId{};  //!< The ID of the session this update pertains to.
     SessionUpdate _update{};  //!< The actual update content.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5315,7 +5876,7 @@ struct CancelTerminalRequest {
     SessionId _sessionId{};  //!< The ID of the session that owns the terminal.
     TerminalId _terminalId{};  //!< The ID of the terminal to cancel.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5358,7 +5919,7 @@ struct CancelToolCallRequest {
     SessionId _sessionId{};  //!< The ID of the session that owns the tool call.
     ToolCallId _toolCallId{};  //!< The ID of the tool call to cancel.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5389,7 +5950,8 @@ ACPLIB_EXPORT QJsonObject toJson(const CancelToolCallRequest &data);
  * The Agent MUST cancel any ongoing work related to the session as if `session/cancel`
  * was called, then free the resources associated with the session. Unlike `session/cancel`,
  * closing also stops the session's background work. After the close response, the Agent
- * sends no other messages for the session on that connection.
+ * sends no notifications or requests for the session on that connection. It still
+ * answers `session/prompt` requests that were pending.
  *
  * Closing a session that does not exist or is not active SHOULD succeed, and Clients SHOULD
  * treat a `-32002` response as a successful close.
@@ -5401,14 +5963,14 @@ ACPLIB_EXPORT QJsonObject toJson(const CancelToolCallRequest &data);
  *
  * Closing also cancels pending `session/prompt` requests whose messages have not
  * been inserted, including held prompts. If closing prevents a prompt's user message from being inserted, the
- * Agent MUST answer that request with `-32800` (Request Cancelled). If the message
+ * Agent MUST answer that request with `-32800` (Request cancelled). If the message
  * has already been inserted, the Agent MUST respond successfully with its
  * `messageId`. Prompt responses need not precede the close response.
  */
 struct CloseSessionRequest {
     SessionId _sessionId{};  //!< The ID of the session to close.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5439,7 +6001,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CloseSessionRequest &data);
 struct DeleteSessionRequest {
     SessionId _sessionId{};  //!< The ID of the session to delete.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5465,13 +6027,13 @@ ACPLIB_EXPORT QJsonObject toJson(const DeleteSessionRequest &data);
 /**
  * Capabilities for terminal authentication methods.
  *
- * Supplying `{}` means the client can reproduce the configured agent
+ * Supplying `{}` means the Client can reproduce the configured Agent
  * invocation in an interactive terminal and supports terminal authentication
  * methods.
  */
 struct TerminalAuthCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5493,24 +6055,24 @@ ACPLIB_EXPORT Utils::Result<TerminalAuthCapabilities> fromJson<TerminalAuthCapab
 ACPLIB_EXPORT QJsonObject toJson(const TerminalAuthCapabilities &data);
 
 /**
- * Authentication capabilities supported by the client.
+ * Authentication capabilities supported by the Client.
  *
- * Advertised during initialization to inform the agent which authentication
- * method types the client can handle. This governs opt-in types that require
- * additional client-side support.
+ * Advertised during initialization to inform the Agent which authentication
+ * method types the Client can handle. This governs opt-in types that require
+ * additional Client-side support.
  */
 struct ClientAuthCapabilities {
     /**
-     * Whether the client supports `terminal` authentication methods.
+     * Whether the Client supports `terminal` authentication methods.
      *
-     * Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-     * The client should supply `{}` only when it can reproduce the configured
-     * agent invocation in an interactive terminal. Supplying `{}` means the
-     * agent may include `terminal` entries in its authentication methods.
+     * Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+     * Supplying `{}` means the Client can reproduce the configured Agent
+     * invocation in an interactive terminal, and the Agent MAY include
+     * `terminal` entries in its authentication methods.
      */
     Patch<TerminalAuthCapabilities> _terminal{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5537,11 +6099,11 @@ ACPLIB_EXPORT QJsonObject toJson(const ClientAuthCapabilities &data);
 /**
  * Form-based elicitation capabilities.
  *
- * Supplying `{}` means the client supports form-based elicitation.
+ * Supplying `{}` means the Client supports form-based elicitation.
  */
 struct ElicitationFormCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5565,11 +6127,11 @@ ACPLIB_EXPORT QJsonObject toJson(const ElicitationFormCapabilities &data);
 /**
  * URL-based elicitation capabilities.
  *
- * Supplying `{}` means the client supports URL-based elicitation.
+ * Supplying `{}` means the Client supports URL-based elicitation.
  */
 struct ElicitationUrlCapabilities {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5590,24 +6152,24 @@ ACPLIB_EXPORT Utils::Result<ElicitationUrlCapabilities> fromJson<ElicitationUrlC
 
 ACPLIB_EXPORT QJsonObject toJson(const ElicitationUrlCapabilities &data);
 
-/** Elicitation capabilities supported by the client. */
+/** Elicitation capabilities supported by the Client. */
 struct ElicitationCapabilities {
     /**
-     * Whether the client supports form-based elicitation.
+     * Whether the Client supports form-based elicitation.
      *
      * Optional. Omitted and `null` are equivalent and mean form support is not advertised.
      * Supplying `{}` explicitly advertises form support.
      */
     Patch<ElicitationFormCapabilities> _form{};
     /**
-     * Whether the client supports URL-based elicitation.
+     * Whether the Client supports URL-based elicitation.
      *
-     * Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-     * Supplying `{}` means the client supports URL-based elicitation.
+     * Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+     * Supplying `{}` means the Client supports URL-based elicitation.
      */
     Patch<ElicitationUrlCapabilities> _url{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5635,33 +6197,33 @@ ACPLIB_EXPORT Utils::Result<ElicitationCapabilities> fromJson<ElicitationCapabil
 ACPLIB_EXPORT QJsonObject toJson(const ElicitationCapabilities &data);
 
 /**
- * Capabilities supported by the client.
+ * Capabilities supported by the Client.
  *
- * Advertised during initialization to inform the agent about
+ * Advertised during initialization to inform the Agent about
  * available features and methods.
  *
  * See protocol docs: [Client Capabilities](https://agentclientprotocol.com/protocol/v2/initialization#client-capabilities)
  */
 struct ClientCapabilities {
     /**
-     * Authentication capabilities supported by the client.
-     * Determines which authentication method types the agent may include
+     * Authentication capabilities supported by the Client.
+     * Determines which authentication method types the Agent can include
      * in its `InitializeResponse`.
      *
-     * Optional. Omitted and `null` are equivalent and mean the client does not advertise any
+     * Optional. Omitted and `null` are equivalent and mean the Client does not advertise any
      * authentication-method extensions.
      */
     Patch<ClientAuthCapabilities> _auth{};
     /**
-     * Elicitation capabilities supported by the client.
-     * Determines which elicitation modes the agent may use.
+     * Elicitation capabilities supported by the Client.
+     * Determines which elicitation modes the Agent can use.
      *
-     * Optional. Omitted and `null` are equivalent and mean the client does not advertise
+     * Optional. Omitted and `null` are equivalent and mean the Client does not advertise
      * elicitation support.
      */
     Patch<ElicitationCapabilities> _elicitation{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5691,16 +6253,16 @@ ACPLIB_EXPORT QJsonObject toJson(const ClientCapabilities &data);
 /**
  * Request parameters for the initialize method.
  *
- * Sent by the client to establish connection and negotiate capabilities.
+ * Sent by the Client to establish connection and negotiate capabilities.
  *
  * See protocol docs: [Initialization](https://agentclientprotocol.com/protocol/v2/initialization)
  */
 struct InitializeRequest {
-    ProtocolVersion _protocolVersion{};  //!< The latest protocol version supported by the client.
+    ProtocolVersion _protocolVersion{};  //!< The latest protocol version supported by the Client.
     Implementation _info{};  //!< Information about the implementation sending this initialize request.
-    std::optional<ClientCapabilities> _capabilities{};  //!< Capabilities supported by the client.
+    std::optional<ClientCapabilities> _capabilities{};  //!< Capabilities supported by the Client.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5736,6 +6298,7 @@ struct ListSessionsRequest {
      * `additionalDirectories` don't. Agents MAY normalize paths when comparing.
      *
      * Omitted and `null` are equivalent and mean sessions are not filtered by working directory.
+     * Clients keep the same value when following `nextCursor`.
      */
     Patch<AbsolutePath> _cwd{};
     /**
@@ -5745,7 +6308,7 @@ struct ListSessionsRequest {
      */
     Patch<SessionListCursor> _cursor{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5788,7 +6351,7 @@ struct LoginAuthRequest {
      */
     AuthMethodId _methodId{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5822,7 +6385,7 @@ ACPLIB_EXPORT QJsonObject toJson(const LoginAuthRequest &data);
  */
 struct LogoutAuthRequest {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5848,7 +6411,7 @@ struct HttpHeader {
     QString _name{};  //!< The name of the HTTP header.
     QString _value{};  //!< The value to set for the HTTP header.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5875,7 +6438,12 @@ ACPLIB_EXPORT QJsonObject toJson(const HttpHeader &data);
 
 /** HTTP transport configuration for MCP. */
 struct McpServerHttp {
-    QString _name{};  //!< Human-readable name identifying this MCP server.
+    /**
+     * Human-readable name identifying this MCP server. MUST be unique within `mcpServers`.
+     *
+     * Agents reject a request with a duplicate `name` with `-32602`.
+     */
+    QString _name{};
     QString _url{};  //!< URL to the MCP server.
     /**
      * HTTP headers to set when making requests to the MCP server. Headers the MCP transport
@@ -5883,7 +6451,7 @@ struct McpServerHttp {
      */
     std::optional<QList<HttpHeader>> _headers{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5913,8 +6481,18 @@ ACPLIB_EXPORT QJsonObject toJson(const McpServerHttp &data);
 
 /** Stdio transport configuration for MCP. */
 struct McpServerStdio {
-    QString _name{};  //!< Human-readable name identifying this MCP server.
-    AbsolutePath _command{};  //!< Absolute path to the MCP server executable.
+    /**
+     * Human-readable name identifying this MCP server. MUST be unique within `mcpServers`.
+     *
+     * Agents reject a request with a duplicate `name` with `-32602`.
+     */
+    QString _name{};
+    /**
+     * Path to the MCP server executable. Must be an absolute path.
+     *
+     * Agents reject a request with a relative `command` with `-32602`.
+     */
+    AbsolutePath _command{};
     std::optional<QStringList> _args{};  //!< Command-line arguments to pass to the MCP server.
     /**
      * Environment variables to set when launching the MCP server. Names SHOULD be unique.
@@ -5922,7 +6500,7 @@ struct McpServerStdio {
      */
     std::optional<QList<EnvVariable>> _env{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -5956,7 +6534,7 @@ ACPLIB_EXPORT QJsonObject toJson(const McpServerStdio &data);
 /**
  * Configuration for connecting to an MCP (Model Context Protocol) server.
  *
- * MCP servers provide tools and context that the agent can use when
+ * MCP servers provide tools and context that the Agent can use when
  * processing prompts.
  *
  * See protocol docs: [MCP Servers](https://agentclientprotocol.com/protocol/v2/session-setup#mcp-servers)
@@ -5974,7 +6552,7 @@ ACPLIB_EXPORT QJsonObject toJson(const McpServer &val);
 ACPLIB_EXPORT QJsonValue toJsonValue(const McpServer &val);
 
 /**
- * How the Agent combines a client-provided system prompt with its own instructions.
+ * How the Agent combines a Client-provided system prompt with its own instructions.
  *
  * Unknown modes are preserved so they can be stored,
  * proxied, or forwarded. An Agent MUST return an error for a mode it does not
@@ -6021,7 +6599,7 @@ struct SystemPrompt {
      */
     QList<ContentBlock> _content{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6055,14 +6633,14 @@ ACPLIB_EXPORT QJsonObject toJson(const SystemPrompt &data);
 struct NewSessionRequest {
     AbsolutePath _cwd{};  //!< The working directory for this session. Must be an absolute path.
     /**
-     * Additional workspace roots for this session. Each path must be absolute.
+     * Additional workspace roots for this session. Each path MUST be absolute.
      *
      * These expand the session's workspace scope without changing `cwd`, which
      * remains the base for relative paths. When omitted or empty, no
      * additional roots are activated for the new session.
      */
     std::optional<QList<AbsolutePath>> _additionalDirectories{};
-    std::optional<QList<McpServer>> _mcpServers{};  //!< List of MCP (Model Context Protocol) servers the agent should connect to.
+    std::optional<QList<McpServer>> _mcpServers{};  //!< List of MCP (Model Context Protocol) servers for the Agent to connect to.
     /**
      * System-level instructions for the new session.
      *
@@ -6072,7 +6650,7 @@ struct NewSessionRequest {
      */
     Patch<SystemPrompt> _systemPrompt{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6104,8 +6682,10 @@ ACPLIB_EXPORT Utils::Result<NewSessionRequest> fromJson<NewSessionRequest>(const
 
 ACPLIB_EXPORT QJsonObject toJson(const NewSessionRequest &data);
 
+using IdempotencyKey = QString;
+
 /**
- * Request parameters for sending a user prompt to the agent.
+ * Request parameters for sending a user prompt to the Agent.
  *
  * Contains the user's message and any additional context.
  *
@@ -6121,19 +6701,43 @@ struct PromptRequest {
      *
      * The Client MUST adapt its interface according to `PromptCapabilities`.
      *
-     * The client MAY include referenced pieces of context as either
+     * The Client MAY include referenced pieces of context as either
      * `resource` or `resource_link` content blocks.
      *
      * When available, `resource` is preferred
      * as it avoids extra round-trips and allows the message to include
-     * pieces of context from sources the agent may not have access to.
+     * pieces of context from sources the Agent might not have access to.
      *
      * Clients MUST NOT send an empty array. Agents MAY reject one with `-32602` without
      * inserting it.
      */
     QList<ContentBlock> _prompt{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * Identifies one prompt submission within this session.
+     *
+     * Optional. Omitted and `null` are equivalent and mean no key. The Agent then handles
+     * the prompt without duplicate detection.
+     *
+     * The Client generates the key and sends the same key on every attempt for the same
+     * submission. Agents that advertise `capabilities.session` MUST support the key.
+     * A retry of a recorded insertion returns the original `messageId` without inserting
+     * another message.
+     *
+     * The Agent MUST recognize the key for as long as it retains the message, including
+     * across connections and Agent restarts. For a live-only message, it MUST recognize
+     * the key while the session stays active on a connection. A retry with a forgotten
+     * key is a new submission, even immediately after reconnecting. If a duplicate
+     * would matter and the Client cannot rule it out, it SHOULD NOT retry automatically.
+     *
+     * When present, the value is an opaque, case-sensitive string of 1 to 255 characters.
+     * Agents MUST reject any other value with `-32602` (Invalid params) and MUST NOT treat
+     * it as omitted.
+     *
+     * See protocol docs: [Retrying a prompt](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#retrying-a-prompt)
+     */
+    Patch<IdempotencyKey> _idempotencyKey{};
+    /**
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6144,11 +6748,14 @@ struct PromptRequest {
     PromptRequest& sessionId(const SessionId & v) { _sessionId = v; return *this; }
     PromptRequest& prompt(const QList<ContentBlock> & v) { _prompt = v; return *this; }
     PromptRequest& addPrompt(const ContentBlock & v) { _prompt.append(v); return *this; }
+    PromptRequest& idempotencyKey(const Patch<IdempotencyKey> & v) { _idempotencyKey = v; return *this; }
+    PromptRequest& idempotencyKey(const IdempotencyKey & v) { _idempotencyKey = v; return *this; }
     PromptRequest& _meta(const Patch<QJsonObject> & v) { __meta = v; return *this; }
     PromptRequest& _meta(const QJsonObject & v) { __meta = v; return *this; }
 
     const SessionId& sessionId() const { return _sessionId; }
     const QList<ContentBlock>& prompt() const { return _prompt; }
+    const Patch<IdempotencyKey>& idempotencyKey() const { return _idempotencyKey; }
     const Patch<QJsonObject>& _meta() const { return __meta; }
 
     bool operator==(const PromptRequest &other) const = default;
@@ -6162,7 +6769,7 @@ ACPLIB_EXPORT QJsonObject toJson(const PromptRequest &data);
 /** Inclusive replay cursor requesting replay from the start of retained conversation history. */
 struct ReplayFromStart {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6184,7 +6791,7 @@ ACPLIB_EXPORT Utils::Result<ReplayFromStart> fromJson<ReplayFromStart>(const QJs
 ACPLIB_EXPORT QJsonObject toJson(const ReplayFromStart &data);
 
 /**
- * Inclusive cursor describing where replayed session history should begin.
+ * Inclusive cursor describing where replayed session history begins.
  *
  * Replay includes the position identified by the cursor.
  */
@@ -6216,11 +6823,11 @@ struct ResumeSessionRequest {
      */
     AbsolutePath _cwd{};
     /**
-     * Additional workspace roots to activate for this session. Each path must be absolute.
+     * Additional workspace roots to activate for this session. Each path MUST be absolute.
      *
      * When omitted or empty, no additional roots are activated. When non-empty,
      * this is the complete resulting additional-root list for the resumed
-     * session. It may differ from any previously used or reported list as long as
+     * session. It MAY differ from any previously used or reported list as long as
      * the request `cwd` matches the session's `cwd`.
      */
     std::optional<QList<AbsolutePath>> _additionalDirectories{};
@@ -6232,12 +6839,12 @@ struct ResumeSessionRequest {
      */
     std::optional<QList<McpServer>> _mcpServers{};
     /**
-     * Inclusive cursor describing where conversation replay should begin.
+     * Inclusive cursor describing where conversation replay begins.
      *
-     * Optional. Omitted and `null` are equivalent and mean the Agent should resume without
-     * replaying previous conversation history. Replay cursors are inclusive:
+     * Optional. Omitted and `null` are equivalent, and the Agent MUST NOT replay
+     * previous conversation history. Replay cursors are inclusive:
      * replay includes the position identified by the cursor. Supplying
-     * `{ "type": "start" }` means the Agent should replay all retained
+     * `{ "type": "start" }` means the Agent MUST replay all retained
      * conversation history before responding.
      *
      * Agents MUST reject unsupported cursor types or malformed cursor values
@@ -6248,7 +6855,7 @@ struct ResumeSessionRequest {
     /**
      * System-level instructions for the resumed session.
      *
-     * Optional. Omitted and `null` are equivalent. The Agent may then keep a
+     * Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
      * system prompt it stored with the session or use its default instructions.
      * Clients MUST only send this when the Agent advertises
      * `session.systemPrompt`, and SHOULD send the same value they used when the
@@ -6256,7 +6863,7 @@ struct ResumeSessionRequest {
      */
     Patch<SystemPrompt> _systemPrompt{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6296,7 +6903,10 @@ ACPLIB_EXPORT QJsonObject toJson(const ResumeSessionRequest &data);
 /**
  * Request parameters for setting a session configuration option.
  *
- * Agents MUST support this method for any session where they advertise config options.
+ * Agents MUST support this method for any session the Client created or resumed
+ * where they advertise config options. For a child session, the child's
+ * capabilities decide whether the Client can send it, and none defined today
+ * permits it.
  * Agents MUST reject an unknown `configId` or invalid value with `-32602` and leave the
  * configuration unchanged.
  *
@@ -6306,7 +6916,7 @@ struct SetSessionConfigOptionRequest {
     SessionId _sessionId{};  //!< The ID of the session to set the configuration option for.
     SessionConfigId _configId{};  //!< The ID of the configuration option to set.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6387,10 +6997,10 @@ ACPLIB_EXPORT Utils::Result<ElicitationAcceptAction> fromJson<ElicitationAcceptA
 
 ACPLIB_EXPORT QJsonObject toJson(const ElicitationAcceptAction &data);
 
-/** Response from the client to an elicitation request. */
+/** Response from the Client to an elicitation request. */
 struct CreateElicitationResponse {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6418,7 +7028,7 @@ ACPLIB_EXPORT QJsonObject toJson(const CreateElicitationResponse &data);
 /** The request was not approved and no option was selected. */
 struct CancelledPermissionOutcome {
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6439,11 +7049,11 @@ ACPLIB_EXPORT Utils::Result<CancelledPermissionOutcome> fromJson<CancelledPermis
 
 ACPLIB_EXPORT QJsonObject toJson(const CancelledPermissionOutcome &data);
 
-/** The user selected one of the provided options. */
+/** Identifies the option the user chose, whether it allows or rejects the operation. */
 struct SelectedPermissionOutcome {
-    PermissionOptionId _optionId{};  //!< The ID of the option the user selected.
+    PermissionOptionId _optionId{};  //!< The ID of the option the user selected from this request's `options`.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6483,7 +7093,7 @@ ACPLIB_EXPORT QJsonValue toJsonValue(const RequestPermissionOutcome &val);
 struct RequestPermissionResponse {
     RequestPermissionOutcome _outcome{};  //!< The user's decision on the permission request.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6510,14 +7120,15 @@ ACPLIB_EXPORT QJsonObject toJson(const RequestPermissionResponse &data);
 using ClientResponse = std::variant<QJsonObject>;
 
 /**
- * Notification to cancel a session's foreground work and its prompts not yet inserted.
+ * Cancels the named session's active foreground work and earlier prompts not yet inserted.
+ * It does not cancel later submissions or work in the session's latest `background` list.
  *
  * See protocol docs: [Cancellation](https://agentclientprotocol.com/protocol/v2/prompt-lifecycle#cancellation)
  */
 struct CancelSessionNotification {
     SessionId _sessionId{};  //!< The ID of the session whose foreground work to cancel.
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
@@ -6562,7 +7173,7 @@ ACPLIB_EXPORT QJsonObject toJson(const ClientNotification &data);
 /**
  * Notification to cancel an ongoing request.
  *
- * See protocol docs: [Cancellation](https://agentclientprotocol.com/protocol/v2/cancellation)
+ * See protocol docs: [Request Cancellation](https://agentclientprotocol.com/protocol/v2/cancellation)
  */
 struct CancelRequestNotification {
     /**
@@ -6571,7 +7182,7 @@ struct CancelRequestNotification {
      */
     RequestId _requestId{};
     /**
-     * The _meta property is reserved by ACP to allow clients and agents to attach additional
+     * The _meta property is reserved by ACP to allow Clients and Agents to attach additional
      * metadata to their interactions. Omitted and `null` are equivalent and mean no metadata.
      * Implementations MUST NOT assign meaning to keys they do not recognize.
      *
