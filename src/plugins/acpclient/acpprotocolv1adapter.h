@@ -7,6 +7,8 @@
 
 #include <acp/acp.h>
 
+#include <QHash>
+
 namespace AcpClient::Internal {
 
 // Speaks the ACP v1 wire protocol and up-converts payloads to the v2
@@ -65,10 +67,22 @@ private:
     QString m_currentModeId;
     int m_turnCounter = 0;
     int m_messageCounter = 0;
-    int m_lastChunkTurn = -1;
-    QString m_lastChunkKind;
     int m_planCounter = 0;
-    bool m_newPlan = true;
+    class Plan
+    {
+    public:
+        bool isNew = true;
+        int id = 0;
+    };
+    QHash<QString, Plan> m_plans; // By session
+    class LastChunk
+    {
+    public:
+        QString kind;
+        int turn = -1;
+        int message = 0;
+    };
+    QHash<QString, LastChunk> m_lastChunks; // By session: subagents stream alongside
 };
 
 } // namespace AcpClient::Internal

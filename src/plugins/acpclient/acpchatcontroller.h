@@ -52,6 +52,7 @@ public:
     bool canRetryPrompt() const;
     void retryPrompt();
     void cancelPrompt();
+    void cancelSession(const QString &sessionId);
     void cancelToolCall(const QString &toolCallId);
     void cancelTerminal(const QString &terminalId);
     void authenticate(const QString &methodId);

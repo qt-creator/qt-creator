@@ -258,6 +258,7 @@ void AcpProtocolV2Adapter::prompt(const QString &sessionId, const QJsonArray &co
                                   const QString &idempotencyKey)
 {
     m_turnActive = true;
+    m_turnSessionId = sessionId;
     QJsonObject params;
     params["sessionId"] = sessionId;
     params["prompt"] = content;
@@ -384,7 +385,8 @@ void AcpProtocolV2Adapter::handleNotification(const QString &method, const QJson
         qCWarning(logAdapter) << "Invalid session update:" << params << update.error();
         // An idle update that cannot be read still ends the turn: leaving it
         // active would hang the session on a notification we dropped.
-        if (rawUpdate.value("state").toString() == QLatin1String("idle")) {
+        if (sessionId == m_turnSessionId
+            && rawUpdate.value("state").toString() == QLatin1String("idle")) {
             reportIdleError(rawUpdate);
             finishTurn({});
         }
@@ -404,7 +406,7 @@ void AcpProtocolV2Adapter::handleNotification(const QString &method, const QJson
         ++*replay;
     }
 
-    if (update->kind() == QLatin1String("state_update")) {
+    if (sessionId == m_turnSessionId && update->kind() == QLatin1String("state_update")) {
         if (const StateUpdate *state = update->get<StateUpdate>()) {
             if (const auto *idle = std::get_if<IdleStateUpdate>(state)) {
                 reportIdleError(rawUpdate);

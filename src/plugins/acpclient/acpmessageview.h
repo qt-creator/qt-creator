@@ -37,6 +37,10 @@ class AuthenticationWidget;
 class CollapsibleFrame;
 class CompactionWidget;
 class ElicitationWidget;
+class SessionMessageWidget;
+class SubagentEntry;
+class SubagentList;
+class SubagentPage;
 class PlanWidget;
 class SessionPickerWidget;
 class TerminalDisplayWidget;
@@ -67,6 +71,7 @@ class AcpMessageView : public QScrollArea
 
 public:
     explicit AcpMessageView(QWidget *parent = nullptr);
+    ~AcpMessageView() override;
 
     void setAgentIconUrl(const QString &iconUrl);
     void setThoughtsVisible(bool visible);
@@ -103,6 +108,26 @@ public:
     void setBackgroundWork(const QList<Acp::V2::BackgroundWork> &work);
     void finishAgentMessage();
 
+    // Applies an update of the session shown in this view.
+    void applySessionUpdate(const Acp::V2::SessionUpdate &update);
+    void updateSubagent(const Acp::V2::SubagentUpdate &update);
+    void updateSessionMessage(const Acp::V2::SessionMessage &message);
+    void appendSessionMessage(const Acp::V2::SessionMessageChunk &chunk);
+
+    void setSessionId(const QString &sessionId);
+    QString sessionId() const { return m_sessionId; }
+    void setSubagentOf(AcpMessageView *parentView, AcpMessageView *rootView,
+                       const QString &sessionId);
+    AcpMessageView *findSubagentView(const QString &sessionId) const;
+    QString sessionDisplayName(const QString &sessionId) const;
+    // The item that lists the subagents, apart from the transcript.
+    QWidget *subagentList() const;
+    // Takes the place of this view while a subagent is shown.
+    QWidget *subagentPage() const;
+    void openSubagent(const QString &sessionId);
+    void closeSubagent();
+    QString shownSubagent() const;
+
     void addPermissionRequest(const QJsonValue &id,
                               const Acp::V2::RequestPermissionRequest &request);
     void cancelPermissionRequest(const QJsonValue &id);
@@ -132,6 +157,10 @@ signals:
     void toolCallCancelRequested(const QString &toolCallId);
     void terminalCancelRequested(const QString &terminalId);
     void retryPromptRequested();
+    void subagentCancelRequested(const QString &sessionId);
+    // An empty session ID returns to the main agent.
+    void subagentShown(const QString &sessionId);
+    void stateReported(const Acp::V2::StateUpdate &state);
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -147,6 +176,15 @@ private:
     ToolCallDetailWidget *createToolCallDetail(const Acp::V2::ToolCallUpdate &toolCall,
                                                ToolCallGroupWidget *group);
     CompactionWidget *ensureCompactionWidget(const QString &compactionId);
+    SessionMessageWidget *ensureSessionMessageWidget(const QString &messageId);
+    void updateSessionMessageHeader(SessionMessageWidget *widget);
+    AcpMessageView *rootView();
+    const AcpMessageView *rootView() const;
+    void applySubagentUpdate(const Acp::V2::SubagentUpdate &update, AcpMessageView *parentView);
+    void setSubagentState(const QString &sessionId,
+                          const std::optional<Acp::V2::StateUpdate> &state);
+    void refreshSubagent(const QString &sessionId);
+    void updateBackgroundSubagents();
     CollapsibleFrame *addInfoMessage(const QString &html, Utils::InfoLabelType type,
                                      const QString &objectName);
     void embedTerminals(ToolCallDetailWidget *detail, const Acp::V2::ToolCallUpdate &update);
@@ -179,7 +217,17 @@ private:
     QList<TerminalDisplayWidget *> m_unplacedTerminals;
     QHash<QString, CompactionWidget *> m_compactionWidgets;
     QHash<QString, PlanWidget *> m_planWidgets;
+    QHash<QString, SubagentEntry> m_subagents; // Of all subagents, in the main view
+    QHash<QString, SessionMessageWidget *> m_sessionMessageWidgets;
+    QSet<QString> m_backgroundSubagents;
+    QString m_sessionId;
+    AcpMessageView *m_parentView = nullptr; // Set for the view of a subagent
+    QPointer<AcpMessageView> m_rootView;     // Set for the view of a subagent
+    QPointer<SubagentList> m_subagentList;
+    QPointer<SubagentPage> m_subagentPage;
+    QString m_shownSubagent;
     QSet<QString> m_backgroundToolCalls;
+    QSet<QString> m_subagentCards; // Follow the tool calls of subagents, not the turn
     QHash<QString, QString> m_terminalToolCalls; // terminalId -> toolCallId showing it
     QHash<QString, UserMessageWidget *> m_userMessages;
     UserMessageWidget *m_sentUserMessage = nullptr;

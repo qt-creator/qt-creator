@@ -47,18 +47,6 @@ namespace AcpClient::Internal {
 // Visible height of the server console, in lines of its own font.
 enum { MinimumConsoleLines = 8 };
 
-static QString joinedTextContent(const Patch<QList<ContentBlock>> &content)
-{
-    if (!content.has_value())
-        return {};
-    QString text;
-    for (const ContentBlock &block : *content) {
-        if (const auto *textBlock = std::get_if<TextContent>(&block))
-            text += textBlock->text();
-    }
-    return text;
-}
-
 AcpChatTab::AcpChatTab(QWidget *parent)
     : QWidget(parent)
 {
@@ -437,6 +425,8 @@ AcpChatTab::AcpChatTab(QWidget *parent)
             m_controller, &AcpChatController::cancelToolCall);
     connect(m_chatPanel, &ChatPanel::terminalCancelRequested,
             m_controller, &AcpChatController::cancelTerminal);
+    connect(m_chatPanel, &ChatPanel::subagentCancelRequested,
+            m_controller, &AcpChatController::cancelSession);
     connect(m_chatPanel, &ChatPanel::retryPromptRequested, this, [this] {
         if (!m_controller->canRetryPrompt())
             return;
@@ -544,70 +534,17 @@ AcpChatTab::AcpChatTab(QWidget *parent)
             m_chatPanel, &ChatPanel::updateAvailableCommands);
     connect(m_controller, &AcpChatController::sessionUpdate,
             this, [this](const QString &sessionId, const SessionUpdate &update) {
-        Q_UNUSED(sessionId)
+        // Subagents report on their own sessions. Any other session is the one
+        // of this tab, also while its history is replayed before it is loaded.
+        AcpMessageView *view = m_chatPanel->messageView();
+        if (AcpMessageView *subagentView = view->findSubagentView(sessionId)) {
+            subagentView->applySessionUpdate(update);
+            return;
+        }
+        view->setSessionId(sessionId);
+
         const QString &kind = update.kind();
-        if (kind == QLatin1String("agent_message_chunk")) {
-            if (const auto *chunk = update.get<ContentChunk>()) {
-                if (const auto *textBlock = std::get_if<TextContent>(&chunk->content()))
-                    m_chatPanel->appendAgentText(textBlock->text());
-            }
-        } else if (kind == QLatin1String("agent_thought_chunk")) {
-            if (const auto *chunk = update.get<ContentChunk>()) {
-                if (const auto *textBlock = std::get_if<TextContent>(&chunk->content()))
-                    m_chatPanel->appendAgentThought(textBlock->text());
-            }
-        } else if (kind == QLatin1String("user_message_chunk")) {
-            if (const auto *chunk = update.get<ContentChunk>()) {
-                if (const auto *textBlock = std::get_if<TextContent>(&chunk->content()))
-                    m_chatPanel->appendUserMessageText(chunk->messageId(), textBlock->text());
-            }
-        } else if (kind == QLatin1String("agent_message")) {
-            // Whole-message upsert; approximated by starting a fresh message
-            // with the replacement content.
-            if (const auto *message = update.get<AgentMessage>()) {
-                m_chatPanel->finishAgentMessage();
-                const QString text = joinedTextContent(message->content());
-                if (!text.isEmpty())
-                    m_chatPanel->appendAgentText(text);
-            }
-        } else if (kind == QLatin1String("agent_thought")) {
-            if (const auto *thought = update.get<AgentThought>()) {
-                const QString text = joinedTextContent(thought->content());
-                if (!text.isEmpty())
-                    m_chatPanel->appendAgentThought(text);
-            }
-        } else if (kind == QLatin1String("user_message")) {
-            if (const auto *message = update.get<UserMessage>()) {
-                // Content without text keeps what is shown, such as the sent prompt.
-                const QString text = joinedTextContent(message->content());
-                m_chatPanel->setUserMessageText(message->messageId(),
-                                                text.isEmpty() ? std::nullopt
-                                                               : std::make_optional(text));
-            }
-        } else if (kind == QLatin1String("tool_call_update")) {
-            if (const auto *tcu = update.get<ToolCallUpdate>())
-                m_chatPanel->updateToolCall(*tcu);
-        } else if (kind == QLatin1String("tool_call_content_chunk")) {
-            // Chunks append a single content item to the tool call.
-            if (const auto *chunk = update.get<ToolCallContentChunk>()) {
-                ToolCallUpdate append;
-                append.toolCallId(chunk->toolCallId());
-                append.content(QList<ToolCallContent>{chunk->content()});
-                m_chatPanel->updateToolCall(append);
-            }
-        } else if (kind == QLatin1String("terminal_update")) {
-            if (const auto *terminal = update.get<TerminalUpdate>())
-                m_chatPanel->updateTerminal(*terminal);
-        } else if (kind == QLatin1String("terminal_output_chunk")) {
-            if (const auto *chunk = update.get<TerminalOutputChunk>())
-                m_chatPanel->appendTerminalOutput(*chunk);
-        } else if (kind == QLatin1String("plan_update")) {
-            if (const auto *p = update.get<PlanUpdate>())
-                m_chatPanel->updatePlan(*p);
-        } else if (kind == QLatin1String("plan_removed")) {
-            if (const auto *removal = update.get<PlanRemoved>())
-                m_chatPanel->removePlan(*removal);
-        } else if (kind == QLatin1String("config_option_update")) {
+        if (kind == QLatin1String("config_option_update")) {
             if (const auto *cu = update.get<ConfigOptionUpdate>())
                 m_chatPanel->setConfigOptions(cu->configOptions());
         } else if (kind == QLatin1String("available_commands_update")) {
@@ -623,15 +560,6 @@ AcpChatTab::AcpChatTab(QWidget *parent)
                 else if (info->title().has_value())
                     setSessionTitle(*info->title());
             }
-        } else if (kind == QLatin1String("notice")) {
-            if (const auto *notice = update.get<Notice>())
-                m_chatPanel->addNotice(*notice);
-        } else if (kind == QLatin1String("compaction_update")) {
-            if (const auto *compaction = update.get<CompactionUpdate>())
-                m_chatPanel->updateCompaction(*compaction);
-        } else if (kind == QLatin1String("compaction_summary_chunk")) {
-            if (const auto *chunk = update.get<CompactionSummaryChunk>())
-                m_chatPanel->appendCompactionSummary(*chunk);
         } else if (kind == QLatin1String("state_update")) {
             // An omitted or null list means the agent does not report
             // background work, not that none is running.
@@ -647,6 +575,8 @@ AcpChatTab::AcpChatTab(QWidget *parent)
                 if (background.has_value())
                     m_chatPanel->setBackgroundWork(*background);
             }
+        } else {
+            view->applySessionUpdate(update);
         }
     });
     connect(m_controller, &AcpChatController::permissionRequested,

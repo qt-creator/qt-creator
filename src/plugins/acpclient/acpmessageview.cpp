@@ -45,9 +45,11 @@
 #include <QDateTime>
 #include <QDoubleSpinBox>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
+#include <QMouseEvent>
 #include <QtMath>
 #include <QPushButton>
 #include <QResizeEvent>
@@ -56,9 +58,11 @@
 #include <QPalette>
 #include <QScrollBar>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QTextDocument>
 #include <QTextLayout>
 #include <QTimer>
+#include <QToolButton>
 #include <QUuid>
 #include <QVBoxLayout>
 #include <QElapsedTimer>
@@ -904,6 +908,21 @@ protected:
     }
 };
 
+static QString contentText(const ContentBlock &block)
+{
+    if (const auto *text = std::get_if<TextContent>(&block))
+        return text->text();
+    return {};
+}
+
+static QString joinedContentText(const QList<ContentBlock> &content)
+{
+    QString text;
+    for (const ContentBlock &block : content)
+        text += contentText(block);
+    return text;
+}
+
 // ---------------------------------------------------------------------------
 // PlanWidget
 // ---------------------------------------------------------------------------
@@ -938,8 +957,9 @@ public:
         if (const auto *items = std::get_if<PlanItems>(&plan)) {
             m_content = createItemList(items->entries());
         } else if (const auto *markdown = std::get_if<PlanMarkdown>(&plan)) {
-            auto *browser = new Utils::MarkdownBrowser(this);
-            setupAutoHeightBrowser(browser);
+            auto *browser = new ChatMarkdownBrowser(this);
+            // The card paints the background.
+            browser->viewport()->setAutoFillBackground(false);
             browser->setMarkdown(markdown->content());
             m_content = browser;
             // The agent's working directory is not known here.
@@ -998,6 +1018,421 @@ protected:
             Utils::creatorColor(Utils::Theme::ChatPlanBackground), Qt::NoPen,
             chatRadius(RadiusS));
     }
+};
+
+// ---------------------------------------------------------------------------
+// Subagents - child sessions the agent created. They are listed above the
+// input, and the chat switches to the transcript of one of them on request.
+// ---------------------------------------------------------------------------
+
+static std::pair<ToolCallStatus, QString> idleStateText(const IdleStateUpdate &idle)
+{
+    const QString stopReason = idle.stopReason().asOptional().value_or(QString());
+    if (stopReason == QLatin1String("cancelled"))
+        return {ToolCallStatus::cancelled, Tr::tr("Cancelled")};
+    if (stopReason == QLatin1String("error")) {
+        const QString message
+            = idle.additionalProperties().value("error").toObject().value("message").toString();
+        return {ToolCallStatus::failed,
+                message.isEmpty() ? Tr::tr("Failed") : Tr::tr("Failed: %1").arg(message)};
+    }
+    if (stopReason == QLatin1String("max_tokens"))
+        return {ToolCallStatus::failed, Tr::tr("Stopped at its token limit")};
+    if (stopReason == QLatin1String("max_turn_requests"))
+        return {ToolCallStatus::failed, Tr::tr("Stopped at its request limit")};
+    if (stopReason == QLatin1String("refusal"))
+        return {ToolCallStatus::failed, Tr::tr("Refused to continue")};
+    return {ToolCallStatus::completed, Tr::tr("Finished")};
+}
+
+static bool hasBackgroundWork(const StateUpdate &state)
+{
+    return std::visit(
+        [](const auto &s) {
+            if constexpr (std::is_same_v<std::decay_t<decltype(s)>, QJsonObject>)
+                return false;
+            else
+                return s.background().has_value() && !s.background()->isEmpty();
+        },
+        state);
+}
+
+class SubagentEntry
+{
+public:
+    QString displayTitle() const { return title.isEmpty() ? Tr::tr("Subagent") : title; }
+
+    // Idle in the foreground. Work may still run in the background.
+    bool isIdle() const
+    {
+        return !unknown && state && std::holds_alternative<IdleStateUpdate>(*state);
+    }
+
+    // The subagent lists work of its own, or its parent lists it as running.
+    bool runsInBackground() const
+    {
+        return inBackground || (!unknown && state && hasBackgroundWork(*state));
+    }
+
+    bool isRunning() const
+    {
+        const bool foreground = !unknown && state
+                                && (std::holds_alternative<RunningStateUpdate>(*state)
+                                    || std::holds_alternative<RequiresActionStateUpdate>(*state));
+        return foreground || runsInBackground();
+    }
+
+    bool canCancel() const
+    {
+        return cancellable && (!isIdle() || runsInBackground()) && !cancelRequested;
+    }
+
+    // Without a state, the activity is not confirmed. An unknown state keeps
+    // the last confirmed one as last known.
+    ToolCallStatus status(QString *text, QString *toolTip) const
+    {
+        ToolCallStatus status = ToolCallStatus::pending;
+        QString stateText;
+        if (state) {
+            if (std::holds_alternative<RunningStateUpdate>(*state)) {
+                status = ToolCallStatus::in_progress;
+                stateText = inBackground ? Tr::tr("Running in the background")
+                                         : Tr::tr("Running");
+            } else if (const auto *idle = std::get_if<IdleStateUpdate>(&*state)) {
+                if (runsInBackground()) {
+                    status = ToolCallStatus::in_progress;
+                    stateText = Tr::tr("Running in the background");
+                } else {
+                    std::tie(status, stateText) = idleStateText(*idle);
+                }
+            } else if (std::holds_alternative<RequiresActionStateUpdate>(*state)) {
+                status = ToolCallStatus::paused;
+                stateText = Tr::tr("Waiting for your action");
+            }
+        }
+        toolTip->clear();
+        if (unknown) {
+            if (!stateText.isEmpty())
+                *toolTip = Tr::tr("Last known: %1").arg(stateText);
+            status = ToolCallStatus::pending;
+            stateText = Tr::tr("Activity unknown");
+        }
+        *text = stateText;
+        return status;
+    }
+
+    QString title;
+    QString description;
+    std::optional<StateUpdate> state;
+    bool unknown = false;
+    bool inBackground = false;
+    bool cancellable = false;
+    bool cancelRequested = false;
+    AcpMessageView *parentView = nullptr;
+    QPointer<AcpMessageView> view;
+    QPointer<QWidget> row;
+};
+
+// Shows the status icon, title and state of a subagent in a header row.
+class SubagentHeader
+{
+public:
+    SubagentHeader(QHBoxLayout *layout, QWidget *parent, const QString &namePrefix)
+        : m_layout(layout)
+        , m_parent(parent)
+    {
+        m_titleLabel = new Utils::ElidingLabel(parent);
+        m_titleLabel->setObjectName(namePrefix + "Title");
+        m_titleLabel->setElideMode(Qt::ElideRight);
+        layout->addWidget(m_titleLabel, 1);
+
+        m_stateLabel = new QLabel(parent);
+        m_stateLabel->setObjectName(namePrefix + "State");
+        layout->addWidget(m_stateLabel);
+    }
+
+    void setEntry(const SubagentEntry &entry)
+    {
+        QString text;
+        QString toolTip;
+        const ToolCallStatus status = entry.status(&text, &toolTip);
+        QWidget *statusWidget = toolCallStatusWidget(status, m_parent);
+        const int index = m_layout->indexOf(m_titleLabel);
+        if (m_statusWidget) {
+            delete m_layout->replaceWidget(m_statusWidget, statusWidget);
+            delete m_statusWidget;
+        } else {
+            m_layout->insertWidget(index, statusWidget);
+        }
+        m_statusWidget = statusWidget;
+        m_titleLabel->setText(entry.displayTitle());
+        m_stateLabel->setText(text);
+        m_stateLabel->setToolTip(toolTip);
+    }
+
+private:
+    QHBoxLayout *m_layout = nullptr;
+    QWidget *m_parent = nullptr;
+    QWidget *m_statusWidget = nullptr;
+    Utils::ElidingLabel *m_titleLabel = nullptr;
+    QLabel *m_stateLabel = nullptr;
+};
+
+// A row in the list of subagents. Clicking it opens the subagent.
+class SubagentRow : public QFrame
+{
+public:
+    SubagentRow(const std::function<void()> &onClicked, QWidget *parent)
+        : QFrame(parent)
+        , m_onClicked(onClicked)
+    {
+        setObjectName("subagentRow");
+        setCursor(Qt::PointingHandCursor);
+        setFocusPolicy(Qt::StrongFocus);
+        auto *layout = new QHBoxLayout(this);
+        layout->setContentsMargins(PaddingHXs, PaddingVXxs, PaddingHXs, PaddingVXxs);
+        layout->setSpacing(GapHS);
+        m_header = std::make_unique<SubagentHeader>(layout, this, "subagent");
+        setToolTip(Tr::tr("Show the transcript of this subagent."));
+    }
+
+    void setEntry(const SubagentEntry &entry) { m_header->setEntry(entry); }
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton && rect().contains(event->position().toPoint()))
+            m_onClicked();
+        QFrame::mouseReleaseEvent(event);
+    }
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter
+            || event->key() == Qt::Key_Space) {
+            m_onClicked();
+            return;
+        }
+        QFrame::keyPressEvent(event);
+    }
+
+private:
+    std::function<void()> m_onClicked;
+    std::unique_ptr<SubagentHeader> m_header;
+};
+
+// A single item that tells how many subagents there are and expands to list
+// them.
+class SubagentList : public CollapsibleFrame
+{
+public:
+    explicit SubagentList(QWidget *parent)
+        : CollapsibleFrame(parent)
+    {
+        setObjectName("subagentList");
+        setFrameShape(QFrame::NoFrame);
+        setCollapsible(true);
+        setCollapsed(true);
+        m_summaryLabel = new Utils::ElidingLabel(this);
+        m_summaryLabel->setObjectName("subagentSummary");
+        m_summaryLabel->setElideMode(Qt::ElideRight);
+        m_headerLayout->addWidget(m_summaryLabel, 1);
+        hide();
+    }
+
+    void addRow(QWidget *row) { m_bodyLayout->addWidget(row); }
+
+    void updateSummary(int total, int running)
+    {
+        m_summaryLabel->setText(running > 0
+                                    ? Tr::tr("%n subagent(s) running", nullptr, running)
+                                    : Tr::tr("%n subagent(s)", nullptr, total));
+        setVisible(total > 0);
+    }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        Utils::StyleHelper::drawCardBg(&p, rect(),
+            Utils::creatorColor(Utils::Theme::ChatToolCallBackground),
+            Utils::creatorColor(Utils::Theme::Token_Foreground_Subtle),
+            chatRadius(RadiusS));
+    }
+
+private:
+    Utils::ElidingLabel *m_summaryLabel = nullptr;
+};
+
+// Takes the place of the transcript of the main agent while a subagent is
+// shown, with a way back.
+class SubagentPage : public QWidget
+{
+public:
+    explicit SubagentPage(QWidget *parent)
+        : QWidget(parent)
+    {
+        setObjectName("subagentPage");
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(0);
+
+        auto *headerWidget = new QWidget(this);
+        auto *header = new QHBoxLayout(headerWidget);
+        header->setContentsMargins(PaddingHXl, PaddingVXxs, PaddingHXl, PaddingVXxs);
+        header->setSpacing(GapHS);
+        m_backButton = new QToolButton(headerWidget);
+        m_backButton->setObjectName("subagentBack");
+        m_backButton->setAutoRaise(true);
+        m_backButton->setIcon(Utils::Icons::PREV_TOOLBAR.icon());
+        m_backButton->setToolTip(Tr::tr("Back to the main agent"));
+        header->addWidget(m_backButton);
+        m_header = std::make_unique<SubagentHeader>(header, headerWidget, "subagentPage");
+        m_cancelButton = new Utils::QtcButton(Tr::tr("Cancel"), Utils::QtcButton::SmallTertiary,
+                                              headerWidget);
+        m_cancelButton->setToolTip(
+            Tr::tr("Cancel the work of this subagent. The agent can give it more work later."));
+        m_cancelButton->hide();
+        header->addWidget(m_cancelButton);
+        layout->addWidget(headerWidget);
+
+        m_description = new QLabel(this);
+        m_description->setObjectName("subagentPageDescription");
+        m_description->setTextFormat(Qt::MarkdownText);
+        m_description->setWordWrap(true);
+        m_description->setContentsMargins(PaddingHXl, 0, PaddingHXl, 0);
+        m_description->hide();
+        layout->addWidget(m_description);
+
+        m_views = new QStackedWidget(this);
+        layout->addWidget(m_views, 1);
+    }
+
+    QAbstractButton *backButton() const { return m_backButton; }
+    QAbstractButton *cancelButton() const { return m_cancelButton; }
+    QWidget *viewParent() const { return m_views; }
+    void addView(QWidget *view) { m_views->addWidget(view); }
+
+    void showEntry(const SubagentEntry &entry)
+    {
+        if (entry.view)
+            m_views->setCurrentWidget(entry.view);
+        setEntry(entry);
+    }
+
+    void setEntry(const SubagentEntry &entry)
+    {
+        m_header->setEntry(entry);
+        m_description->setText(entry.description);
+        m_description->setVisible(!entry.description.isEmpty());
+        m_cancelButton->setVisible(entry.canCancel());
+    }
+
+private:
+    QToolButton *m_backButton = nullptr;
+    Utils::QtcButton *m_cancelButton = nullptr;
+    QLabel *m_description = nullptr;
+    QStackedWidget *m_views = nullptr;
+    std::unique_ptr<SubagentHeader> m_header;
+};
+
+// ---------------------------------------------------------------------------
+// SessionMessageWidget - a message one session sent to another
+// ---------------------------------------------------------------------------
+
+class SessionMessageWidget : public CollapsibleFrame
+{
+public:
+    explicit SessionMessageWidget(QWidget *parent)
+        : CollapsibleFrame(parent)
+    {
+        setFrameShape(QFrame::NoFrame);
+        setCollapsible(true);
+        setCollapsed(true);
+
+        m_headerLabel = new Utils::ElidingLabel(this);
+        m_headerLabel->setObjectName("sessionMessageHeader");
+        m_headerLabel->setElideMode(Qt::ElideRight);
+        // The preview gives way to who the message is to or from.
+        m_headerLabel->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
+        m_headerLayout->addWidget(m_headerLabel);
+
+        // While collapsed, the start of the message stands in for it.
+        m_previewLabel = new Utils::ElidingLabel(this);
+        m_previewLabel->setObjectName("sessionMessagePreview");
+        m_previewLabel->setElideMode(Qt::ElideRight);
+        QPalette previewPalette = m_previewLabel->palette();
+        previewPalette.setColor(QPalette::WindowText,
+                                Utils::creatorColor(Utils::Theme::Token_Text_Muted));
+        m_previewLabel->setPalette(previewPalette);
+        m_headerLayout->addWidget(m_previewLabel, 1);
+
+        m_openButton = new QToolButton(this);
+        m_openButton->setObjectName("sessionMessageOpen");
+        m_openButton->setAutoRaise(true);
+        m_openButton->setIcon(Utils::Icons::NEXT_TOOLBAR.icon());
+        m_openButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_openButton->setToolTip(Tr::tr("Show the transcript of this subagent."));
+        m_openButton->hide();
+        m_headerLayout->addWidget(m_openButton);
+
+        m_browser = new ChatMarkdownBrowser(this);
+        // The card paints the background.
+        m_browser->viewport()->setAutoFillBackground(false);
+        m_bodyLayout->addWidget(m_browser);
+
+        // The header label takes the room of the preview, the button keeps its size.
+        connect(this, &CollapsibleFrame::collapsedChanged, this, [this](bool collapsed) {
+            m_previewLabel->setVisible(collapsed);
+            m_headerLayout->setStretchFactor(m_headerLabel, collapsed ? 0 : 1);
+        });
+    }
+
+    QString senderSessionId;
+    QString recipientSessionId;
+
+    QAbstractButton *openButton() const { return m_openButton; }
+    QString subagent() const { return m_subagent; }
+
+    void setHeader(const QString &header) { m_headerLabel->setText(header); }
+
+    // The subagent the message was sent to or received from, if any.
+    void setSubagent(const QString &sessionId)
+    {
+        m_subagent = sessionId;
+        m_openButton->setVisible(!sessionId.isEmpty());
+    }
+
+    void setText(const QString &text)
+    {
+        m_text = text;
+        m_browser->setMarkdown(m_text);
+        m_previewLabel->setText(m_text.simplified());
+    }
+
+    void appendText(const QString &text) { setText(m_text + text); }
+
+    // A word wider than the view would widen the whole transcript otherwise.
+    void setContentMaxWidth(int width) { m_browser->setMaximumWidth(width); }
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        Utils::StyleHelper::drawCardBg(&p, rect(),
+            Utils::creatorColor(Utils::Theme::ChatToolCallBackground), Qt::NoPen,
+            chatRadius(RadiusS));
+    }
+
+private:
+    Utils::ElidingLabel *m_headerLabel = nullptr;
+    Utils::ElidingLabel *m_previewLabel = nullptr;
+    QToolButton *m_openButton = nullptr;
+    ChatMarkdownBrowser *m_browser = nullptr;
+    QString m_subagent;
+    QString m_text;
 };
 
 // ---------------------------------------------------------------------------
@@ -2104,6 +2539,21 @@ AcpMessageView::AcpMessageView(QWidget *parent)
 
     setWidget(m_container);
 
+    // Subagents are listed apart from the transcript, and their transcripts
+    // are shown on a page of their own. The chat panel places both.
+    m_subagentList = new SubagentList(this);
+    m_subagentPage = new SubagentPage(this);
+    m_subagentPage->hide();
+    connect(m_subagentPage->backButton(), &QAbstractButton::clicked,
+            this, &AcpMessageView::closeSubagent);
+    connect(m_subagentPage->cancelButton(), &QAbstractButton::clicked, this, [this] {
+        const auto it = m_subagents.find(m_shownSubagent);
+        QTC_ASSERT(it != m_subagents.end(), return);
+        it->cancelRequested = true;
+        refreshSubagent(m_shownSubagent);
+        emit subagentCancelRequested(m_shownSubagent);
+    });
+
     Utils::Aggregation::aggregate({this, new MessageViewFindSupport(this)});
 
     // Track whether user has scrolled up to suppress auto-scroll
@@ -2118,6 +2568,15 @@ AcpMessageView::AcpMessageView(QWidget *parent)
     m_thoughtsVisible = Core::ICore::settings()->value(SETTINGS_THOUGHTS_VISIBLE, true).toBool();
 }
 
+// The list and the page of the subagents may live in the layout of the chat
+// panel, but the subagents in them belong to this view.
+AcpMessageView::~AcpMessageView()
+{
+    delete m_subagentList;
+    delete m_subagentPage;
+    delete m_elapsedTimer;
+}
+
 void AcpMessageView::setThoughtsVisible(bool visible)
 {
     if (m_thoughtsVisible == visible)
@@ -2126,6 +2585,10 @@ void AcpMessageView::setThoughtsVisible(bool visible)
     Core::ICore::settings()->setValue(SETTINGS_THOUGHTS_VISIBLE, visible);
     for (ThoughtWidget *w : std::as_const(m_thoughtWidgets))
         w->setVisible(visible);
+    for (const SubagentEntry &entry : std::as_const(m_subagents)) {
+        if (entry.view)
+            entry.view->setThoughtsVisible(visible);
+    }
 }
 
 void AcpMessageView::setTurnStatsVisible(bool visible)
@@ -2159,7 +2622,7 @@ void AcpMessageView::setPrompting(bool prompting)
         // the turn and are still updated after it.
         for (auto it = m_toolCallDetailWidgets.constBegin();
              it != m_toolCallDetailWidgets.constEnd(); ++it) {
-            if (m_backgroundToolCalls.contains(it.key()))
+            if (m_backgroundToolCalls.contains(it.key()) || m_subagentCards.contains(it.key()))
                 continue;
             if (it.value()->status() == ToolCallStatus::in_progress
                 || it.value()->status() == ToolCallStatus::pending) {
@@ -2236,7 +2699,18 @@ void AcpMessageView::clear()
     m_terminalWidgets.clear();
     m_compactionWidgets.clear();
     m_planWidgets.clear();
+    closeSubagent();
+    for (const SubagentEntry &entry : std::as_const(m_subagents)) {
+        delete entry.row;
+        delete entry.view;
+    }
+    m_subagents.clear();
+    if (m_subagentList)
+        m_subagentList->updateSummary(0, 0);
+    m_sessionMessageWidgets.clear();
+    m_backgroundSubagents.clear();
     m_backgroundToolCalls.clear();
+    m_subagentCards.clear();
     m_terminalToolCalls.clear();
     qDeleteAll(m_unplacedTerminals);
     m_unplacedTerminals.clear();
@@ -2258,6 +2732,8 @@ void AcpMessageView::clear()
 void AcpMessageView::addUserMessage(const QString &text,
                                     const QList<UserMessageAttachment> &attachments)
 {
+    // A prompt goes to the main agent, so its answer is shown.
+    closeSubagent();
     delete m_retryButton;
     m_sentUserMessage = createUserMessage(text);
     for (const UserMessageAttachment &attachment : attachments)
@@ -2377,6 +2853,18 @@ void AcpMessageView::finishToolCallGroup()
 
 void AcpMessageView::updateToolCall(const ToolCallUpdate &update)
 {
+    // A subagent session permits no mutations beyond those its parent grants.
+    if (m_parentView && update.capabilities().has_value()) {
+        updateToolCall(ToolCallUpdate(update).capabilities(std::nullopt));
+        return;
+    }
+    // The card of a permission request in the root view follows the tool call.
+    if (m_parentView && update.status().has_value()) {
+        AcpMessageView *root = rootView();
+        const QString cardId = m_sessionId + '/' + update.toolCallId();
+        if (root != this && root->m_toolCallDetailWidgets.contains(cardId))
+            root->updateToolCall(ToolCallUpdate().toolCallId(cardId).status(*update.status()));
+    }
     // Tool calls are created by the first update for an unseen tool call id.
     ToolCallDetailWidget *detail = m_toolCallDetailWidgets.value(update.toolCallId());
     if (!detail) {
@@ -2406,7 +2894,9 @@ void AcpMessageView::updateToolCall(const ToolCallUpdate &update)
 ToolCallDetailWidget *AcpMessageView::createToolCallDetail(const ToolCallUpdate &toolCall,
                                                            ToolCallGroupWidget *group)
 {
-    auto *detail = new ToolCallDetailWidget(toolCall, group);
+    auto *detail = new ToolCallDetailWidget(
+        toolCall, [this](const QString &sessionId) { return sessionDisplayName(sessionId); },
+        group);
     detail->setContentMaxWidth(contentMaxWidth());
     group->addChildWidget(detail);
     m_toolCallDetailWidgets[toolCall.toolCallId()] = detail;
@@ -2469,6 +2959,10 @@ TerminalDisplayWidget *AcpMessageView::ensureTerminalWidget(const QString &termi
 
 void AcpMessageView::updateTerminal(const TerminalUpdate &update)
 {
+    if (m_parentView && update.capabilities().has_value()) {
+        updateTerminal(TerminalUpdate(update).capabilities(std::nullopt));
+        return;
+    }
     TerminalDisplayWidget *terminal = ensureTerminalWidget(update.terminalId());
     if (update.command().has_value())
         terminal->setCommand(*update.command());
@@ -2526,12 +3020,27 @@ void AcpMessageView::removePlan(const PlanRemoved &removal)
 void AcpMessageView::addPermissionRequest(const QJsonValue &id,
                                            const RequestPermissionRequest &request)
 {
+    // The request is answered in this transcript, so it is shown.
+    closeSubagent();
     finishAgentMessage();
 
     ToolCallUpdate toolCall;
     if (request.subject().has_value()) {
         if (const auto *subject = std::get_if<ToolCallPermissionSubject>(&*request.subject()))
             toolCall = subject->toolCall();
+    }
+    // A subagent asks in the chat of its parent, under its own name. Its tool
+    // call IDs are unique only within its own session.
+    if (AcpMessageView *subagentView = findSubagentView(request.sessionId())) {
+        if (!toolCall.toolCallId().isEmpty()) {
+            subagentView->updateToolCall(toolCall);
+            toolCall.toolCallId(request.sessionId() + '/' + toolCall.toolCallId());
+            toolCall.capabilities(std::nullopt);
+            m_subagentCards.insert(toolCall.toolCallId());
+        }
+        toolCall.title(Tr::tr("%1: %2").arg(sessionDisplayName(request.sessionId()),
+                                            toolCall.title().asOptional().value_or(
+                                                request.title())));
     }
     if (toolCall.toolCallId().isEmpty())
         toolCall.toolCallId(QStringLiteral("permission-%1").arg(m_toolCallDetailWidgets.size()));
@@ -2606,6 +3115,8 @@ void AcpMessageView::cancelPermissionRequest(const QJsonValue &id)
 
 void AcpMessageView::addElicitationRequest(const QJsonValue &id, const ElicitationRequest &request)
 {
+    // The request is answered in this transcript, so it is shown.
+    closeSubagent();
     finishAgentMessage();
     finishToolCallGroup();
 
@@ -2781,13 +3292,6 @@ void AcpMessageView::addStopReason(const QString &stopReason)
     }
 }
 
-static QString contentText(const ContentBlock &block)
-{
-    if (const auto *text = std::get_if<TextContent>(&block))
-        return text->text();
-    return {};
-}
-
 CompactionWidget *AcpMessageView::ensureCompactionWidget(const QString &compactionId)
 {
     CompactionWidget *widget = m_compactionWidgets.value(compactionId);
@@ -2826,9 +3330,345 @@ void AcpMessageView::appendCompactionSummary(const CompactionSummaryChunk &chunk
     ensureCompactionWidget(chunk.compactionId())->appendSummary(contentText(chunk.content()));
 }
 
+void AcpMessageView::applySessionUpdate(const SessionUpdate &update)
+{
+    const QString &kind = update.kind();
+    if (kind == QLatin1String("agent_message_chunk")) {
+        if (const auto *chunk = update.get<ContentChunk>()) {
+            if (const auto *textBlock = std::get_if<TextContent>(&chunk->content()))
+                appendAgentText(textBlock->text());
+        }
+    } else if (kind == QLatin1String("agent_thought_chunk")) {
+        if (const auto *chunk = update.get<ContentChunk>()) {
+            if (const auto *textBlock = std::get_if<TextContent>(&chunk->content()))
+                appendAgentThought(textBlock->text());
+        }
+    } else if (kind == QLatin1String("user_message_chunk")) {
+        if (const auto *chunk = update.get<ContentChunk>()) {
+            if (const auto *textBlock = std::get_if<TextContent>(&chunk->content()))
+                appendUserMessageText(chunk->messageId(), textBlock->text());
+        }
+    } else if (kind == QLatin1String("agent_message")) {
+        // Whole-message upsert; approximated by starting a fresh message
+        // with the replacement content.
+        if (const auto *message = update.get<AgentMessage>()) {
+            finishAgentMessage();
+            const QString text = joinedContentText(message->content().asOptional().value_or(
+                QList<ContentBlock>()));
+            if (!text.isEmpty())
+                appendAgentText(text);
+        }
+    } else if (kind == QLatin1String("agent_thought")) {
+        if (const auto *thought = update.get<AgentThought>()) {
+            const QString text = joinedContentText(thought->content().asOptional().value_or(
+                QList<ContentBlock>()));
+            if (!text.isEmpty())
+                appendAgentThought(text);
+        }
+    } else if (kind == QLatin1String("user_message")) {
+        if (const auto *message = update.get<UserMessage>()) {
+            // Content without text keeps what is shown, such as the sent prompt.
+            const QString text = joinedContentText(message->content().asOptional().value_or(
+                QList<ContentBlock>()));
+            setUserMessageText(message->messageId(),
+                               text.isEmpty() ? std::nullopt : std::make_optional(text));
+        }
+    } else if (kind == QLatin1String("tool_call_update")) {
+        if (const auto *toolCall = update.get<ToolCallUpdate>())
+            updateToolCall(*toolCall);
+    } else if (kind == QLatin1String("tool_call_content_chunk")) {
+        // Chunks append a single content item to the tool call.
+        if (const auto *chunk = update.get<ToolCallContentChunk>()) {
+            ToolCallUpdate append;
+            append.toolCallId(chunk->toolCallId());
+            append.content(QList<ToolCallContent>{chunk->content()});
+            updateToolCall(append);
+        }
+    } else if (kind == QLatin1String("terminal_update")) {
+        if (const auto *terminal = update.get<TerminalUpdate>())
+            updateTerminal(*terminal);
+    } else if (kind == QLatin1String("terminal_output_chunk")) {
+        if (const auto *chunk = update.get<TerminalOutputChunk>())
+            appendTerminalOutput(*chunk);
+    } else if (kind == QLatin1String("plan_update")) {
+        if (const auto *plan = update.get<PlanUpdate>())
+            updatePlan(*plan);
+    } else if (kind == QLatin1String("plan_removed")) {
+        if (const auto *removal = update.get<PlanRemoved>())
+            removePlan(*removal);
+    } else if (kind == QLatin1String("notice")) {
+        if (const auto *notice = update.get<Notice>())
+            addNotice(*notice);
+    } else if (kind == QLatin1String("compaction_update")) {
+        if (const auto *compaction = update.get<CompactionUpdate>())
+            updateCompaction(*compaction);
+    } else if (kind == QLatin1String("compaction_summary_chunk")) {
+        if (const auto *chunk = update.get<CompactionSummaryChunk>())
+            appendCompactionSummary(*chunk);
+    } else if (kind == QLatin1String("state_update")) {
+        if (const auto *state = update.get<StateUpdate>()) {
+            // An omitted or null list means the agent does not report
+            // background work, not that none is running.
+            const Patch<QList<BackgroundWork>> background = std::visit(
+                [](const auto &s) -> Patch<QList<BackgroundWork>> {
+                    if constexpr (std::is_same_v<std::decay_t<decltype(s)>, QJsonObject>)
+                        return {};
+                    else
+                        return s.background();
+                },
+                *state);
+            if (background.has_value())
+                setBackgroundWork(*background);
+            emit stateReported(*state);
+        }
+    } else if (kind == QLatin1String("subagent_update")) {
+        if (const auto *subagent = update.get<SubagentUpdate>())
+            updateSubagent(*subagent);
+    } else if (kind == QLatin1String("session_message")) {
+        if (const auto *message = update.get<SessionMessage>())
+            updateSessionMessage(*message);
+    } else if (kind == QLatin1String("session_message_chunk")) {
+        if (const auto *chunk = update.get<SessionMessageChunk>())
+            appendSessionMessage(*chunk);
+    }
+}
+
+// The view of a subagent session. Subagents of subagents are managed by the
+// view of the main session, like all others.
+void AcpMessageView::setSubagentOf(AcpMessageView *parentView, AcpMessageView *rootView,
+                                   const QString &sessionId)
+{
+    m_parentView = parentView;
+    m_rootView = rootView;
+    m_sessionId = sessionId;
+    delete m_subagentList;
+    delete m_subagentPage;
+}
+
+AcpMessageView *AcpMessageView::rootView()
+{
+    return m_rootView ? m_rootView.data() : this;
+}
+
+const AcpMessageView *AcpMessageView::rootView() const
+{
+    return m_rootView ? m_rootView.data() : this;
+}
+
+void AcpMessageView::setSessionId(const QString &sessionId)
+{
+    m_sessionId = sessionId;
+}
+
+AcpMessageView *AcpMessageView::findSubagentView(const QString &sessionId) const
+{
+    const AcpMessageView *root = rootView();
+    const auto it = root->m_subagents.constFind(sessionId);
+    return it == root->m_subagents.cend() ? nullptr : it->view.data();
+}
+
+QString AcpMessageView::sessionDisplayName(const QString &sessionId) const
+{
+    if (sessionId == m_sessionId)
+        return Tr::tr("this session");
+    if (m_parentView && sessionId == m_parentView->m_sessionId)
+        return Tr::tr("the parent session");
+    const AcpMessageView *root = rootView();
+    const auto it = root->m_subagents.constFind(sessionId);
+    if (it != root->m_subagents.cend())
+        return it->displayTitle();
+    return Tr::tr("another session");
+}
+
+// The first update announces the subagent, later ones patch what is shown.
+void AcpMessageView::updateSubagent(const SubagentUpdate &update)
+{
+    AcpMessageView *root = rootView();
+    if (root != this) {
+        root->applySubagentUpdate(update, this);
+        return;
+    }
+    applySubagentUpdate(update, this);
+}
+
+void AcpMessageView::applySubagentUpdate(const SubagentUpdate &update, AcpMessageView *parentView)
+{
+    const QString sessionId = update.sessionId();
+    auto it = m_subagents.find(sessionId);
+    if (it == m_subagents.end()) {
+        SubagentEntry entry;
+        entry.parentView = parentView;
+        entry.inBackground = parentView->m_backgroundSubagents.contains(sessionId);
+        entry.view = new AcpMessageView(m_subagentPage->viewParent());
+        entry.view->setSubagentOf(parentView, this, sessionId);
+        m_subagentPage->addView(entry.view);
+        connect(entry.view, &AcpMessageView::stateReported,
+                this, [this, sessionId](const StateUpdate &state) {
+            setSubagentState(sessionId, state);
+        });
+        auto *row = new SubagentRow([this, sessionId] { openSubagent(sessionId); },
+                                    m_subagentList);
+        m_subagentList->addRow(row);
+        entry.row = row;
+        it = m_subagents.insert(sessionId, entry);
+    }
+    if (!update.title().isAbsent())
+        it->title = update.title().asOptional().value_or(QString());
+    if (!update.description().isAbsent())
+        it->description = update.description().asOptional().value_or(QString());
+    if (!update.capabilities().isAbsent()) {
+        it->cancellable = update.capabilities().has_value()
+                          && update.capabilities()->cancel().has_value();
+    }
+    if (!update.state().isAbsent())
+        setSubagentState(sessionId, update.state().asOptional());
+    else
+        refreshSubagent(sessionId);
+}
+
+void AcpMessageView::setSubagentState(const QString &sessionId,
+                                      const std::optional<StateUpdate> &state)
+{
+    const auto it = m_subagents.find(sessionId);
+    QTC_ASSERT(it != m_subagents.end(), return);
+    it->unknown = state && (std::holds_alternative<UnknownStateUpdate>(*state)
+                            || std::holds_alternative<QJsonObject>(*state));
+    if (!it->unknown)
+        it->state = state;
+    it->cancelRequested = false;
+    // Idle ends the turn of the subagent, like the end of a prompt.
+    if (it->isIdle() && it->view) {
+        it->view->finishAgentMessage();
+        it->view->placeUnreferencedTerminals();
+    }
+    refreshSubagent(sessionId);
+}
+
+void AcpMessageView::refreshSubagent(const QString &sessionId)
+{
+    const auto it = m_subagents.constFind(sessionId);
+    QTC_ASSERT(it != m_subagents.cend(), return);
+    if (auto *row = static_cast<SubagentRow *>(it->row.data()))
+        row->setEntry(*it);
+    if (m_shownSubagent == sessionId)
+        m_subagentPage->setEntry(*it);
+    const int running = int(std::count_if(m_subagents.cbegin(), m_subagents.cend(),
+                                          [](const SubagentEntry &entry) {
+                                              return entry.isRunning();
+                                          }));
+    m_subagentList->updateSummary(int(m_subagents.size()), running);
+}
+
+void AcpMessageView::openSubagent(const QString &sessionId)
+{
+    AcpMessageView *root = rootView();
+    const auto it = root->m_subagents.constFind(sessionId);
+    QTC_ASSERT(it != root->m_subagents.cend(), return);
+    root->m_shownSubagent = sessionId;
+    root->m_subagentPage->showEntry(*it);
+    emit root->subagentShown(sessionId);
+}
+
+void AcpMessageView::closeSubagent()
+{
+    AcpMessageView *root = rootView();
+    if (root->m_shownSubagent.isEmpty())
+        return;
+    root->m_shownSubagent.clear();
+    emit root->subagentShown({});
+}
+
+QWidget *AcpMessageView::subagentList() const
+{
+    return m_subagentList;
+}
+
+QWidget *AcpMessageView::subagentPage() const
+{
+    return m_subagentPage;
+}
+
+QString AcpMessageView::shownSubagent() const
+{
+    return rootView()->m_shownSubagent;
+}
+
+void AcpMessageView::updateBackgroundSubagents()
+{
+    AcpMessageView *root = rootView();
+    for (auto it = root->m_subagents.begin(); it != root->m_subagents.end(); ++it) {
+        if (it->parentView != this)
+            continue;
+        it->inBackground = m_backgroundSubagents.contains(it.key());
+        root->refreshSubagent(it.key());
+    }
+}
+
+SessionMessageWidget *AcpMessageView::ensureSessionMessageWidget(const QString &messageId)
+{
+    SessionMessageWidget *widget = m_sessionMessageWidgets.value(messageId);
+    if (!widget) {
+        finishAgentMessage();
+        finishToolCallGroup();
+        widget = new SessionMessageWidget(m_container);
+        widget->setObjectName("sessionMessage");
+        widget->setContentMaxWidth(contentMaxWidth());
+        connect(widget->openButton(), &QAbstractButton::clicked, this, [this, widget] {
+            openSubagent(widget->subagent());
+        });
+        m_sessionMessageWidgets.insert(messageId, widget);
+        addWidget(widget);
+        updateSessionMessageHeader(widget);
+    }
+    return widget;
+}
+
+void AcpMessageView::updateSessionMessageHeader(SessionMessageWidget *widget)
+{
+    const QString &sender = widget->senderSessionId;
+    const QString &recipient = widget->recipientSessionId;
+    QString header;
+    if (!recipient.isEmpty() && (sender.isEmpty() || sender == m_sessionId)) {
+        header = Tr::tr("Message to %1").arg(sessionDisplayName(recipient));
+    } else if (!sender.isEmpty() && (recipient.isEmpty() || recipient == m_sessionId)) {
+        header = Tr::tr("Message from %1").arg(sessionDisplayName(sender));
+    } else if (!sender.isEmpty()) {
+        header = Tr::tr("Message from %1 to %2")
+                     .arg(sessionDisplayName(sender), sessionDisplayName(recipient));
+    } else {
+        header = Tr::tr("Message");
+    }
+    widget->setHeader(header);
+
+    const QString counterpart = sender.isEmpty() || sender == m_sessionId ? recipient : sender;
+    widget->setSubagent(findSubagentView(counterpart) ? counterpart : QString());
+}
+
+// The participants and the content of a message are patched by upserts, and
+// its chunks may arrive before them.
+void AcpMessageView::updateSessionMessage(const SessionMessage &message)
+{
+    SessionMessageWidget *widget = ensureSessionMessageWidget(message.messageId());
+    if (!message.senderSessionId().isAbsent())
+        widget->senderSessionId = message.senderSessionId().asOptional().value_or(QString());
+    if (!message.recipientSessionId().isAbsent())
+        widget->recipientSessionId = message.recipientSessionId().asOptional().value_or(QString());
+    if (!message.content().isAbsent()) {
+        widget->setText(joinedContentText(
+            message.content().asOptional().value_or(QList<ContentBlock>())));
+    }
+    updateSessionMessageHeader(widget);
+}
+
+void AcpMessageView::appendSessionMessage(const SessionMessageChunk &chunk)
+{
+    ensureSessionMessageWidget(chunk.messageId())->appendText(contentText(chunk.content()));
+}
+
 void AcpMessageView::setBackgroundWork(const QList<BackgroundWork> &work)
 {
     m_backgroundToolCalls.clear();
+    m_backgroundSubagents.clear();
     for (const BackgroundWork &item : work) {
         if (const auto *toolCall = std::get_if<BackgroundToolCall>(&item)) {
             m_backgroundToolCalls.insert(toolCall->toolCallId());
@@ -2838,8 +3678,11 @@ void AcpMessageView::setBackgroundWork(const QList<BackgroundWork> &work)
             const QString toolCallId = m_terminalToolCalls.value(terminal->terminalId());
             if (!toolCallId.isEmpty())
                 m_backgroundToolCalls.insert(toolCallId);
+        } else if (const auto *subagent = std::get_if<BackgroundSubagent>(&item)) {
+            m_backgroundSubagents.insert(subagent->sessionId());
         }
     }
+    updateBackgroundSubagents();
 }
 
 void AcpMessageView::finishAgentMessage()
@@ -2909,6 +3752,8 @@ void AcpMessageView::resizeEvent(QResizeEvent *event)
     const int maxW = contentMaxWidth();
     for (ToolCallDetailWidget *detail : std::as_const(m_toolCallDetailWidgets))
         detail->setContentMaxWidth(maxW);
+    for (SessionMessageWidget *message : std::as_const(m_sessionMessageWidgets))
+        message->setContentMaxWidth(maxW);
 }
 
 QString AcpMessageView::elapsedTimeText() const

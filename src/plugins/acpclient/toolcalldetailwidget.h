@@ -9,6 +9,7 @@
 
 #include <utils/icon.h>
 
+#include <functional>
 #include <optional>
 
 class QAbstractButton;
@@ -24,12 +25,16 @@ namespace AcpClient::Internal {
 QWidget *toolCallStatusWidget(Acp::V2::ToolCallStatus status, QWidget *parent = nullptr);
 std::optional<Utils::Icon> iconForToolKind(std::optional<Acp::V2::ToolKind> kind);
 
+// Returns the name under which a session is shown to the user.
+using SessionNameResolver = std::function<QString(const QString &sessionId)>;
+
 class ToolCallDetailWidget : public CollapsibleFrame
 {
     Q_OBJECT
 
 public:
     explicit ToolCallDetailWidget(const Acp::V2::ToolCallUpdate &toolCall,
+                                  const SessionNameResolver &sessionName = {},
                                   QWidget *parent = nullptr);
 
     Acp::V2::ToolCallStatus status() const { return m_status; }
@@ -54,11 +59,13 @@ private:
     void addDiffContent(const Acp::V2::Diff &diff);
     void addMarkdownContent(const QString &markdown);
     void addTextContent(const Acp::V2::Content &content);
+    void addSessionReference(const Acp::V2::SessionReference &reference);
     void addLocations(const QList<Acp::V2::ToolCallLocation> &locations);
     void addRawInputContent(const QJsonValue &rawInput);
     void addBodyWidget(QWidget *widget);
     void updateCancelButton();
 
+    SessionNameResolver m_sessionName;
     QWidget *m_statusWidget = nullptr;
     Utils::ElidingLabel *m_titleLabel = nullptr;
     QLabel *m_commandLabel = nullptr;

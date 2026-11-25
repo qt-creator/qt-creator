@@ -139,6 +139,7 @@ signals:
     void toolCallCancelRequested(const QString &toolCallId);
     void terminalCancelRequested(const QString &terminalId);
     void retryPromptRequested();
+    void subagentCancelRequested(const QString &sessionId);
     void configOptionChanged(const QString &configId, const QJsonValue &value);
     void permissionOptionSelected(const QJsonValue &id, const QString &optionId);
     void permissionCancelled(const QJsonValue &id);

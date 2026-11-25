@@ -90,6 +90,12 @@ int main(int argc, char *argv[])
     parser.addOption({"fail-prompt-once",
                       "Fail the first v2 session/prompt, and report in the answer to the "
                       "next one whether it carried the same idempotency key."});
+    parser.addOption({"subagents",
+                      "Run a subagent during prompts that the parent messages. In v1 only "
+                      "if the client advertised the subagents capability."});
+    parser.addOption({"subagent-wait-cancel",
+                      "With --subagents, keep the subagent running until session/cancel "
+                      "names it."});
     parser.process(app);
 
     AcpTestServer::ServerScenario scenario;
@@ -132,6 +138,8 @@ int main(int argc, char *argv[])
     scenario.plans = parser.isSet("plans");
     scenario.truncatedReplay = parser.isSet("truncated-replay");
     scenario.failPromptOnce = parser.isSet("fail-prompt-once");
+    scenario.subagents = parser.isSet("subagents");
+    scenario.subagentWaitCancel = parser.isSet("subagent-wait-cancel");
 
     AcpTestServer::Server server(scenario);
     return server.run();

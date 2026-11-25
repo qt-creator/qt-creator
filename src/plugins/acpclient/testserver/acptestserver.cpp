@@ -593,6 +593,8 @@ void Server::handlePrompt(const QJsonValue &id, const QJsonObject &params)
 
     if (m_scenario.plans && m_clientCapabilities.value("plan").isObject())
         sendPlans(sessionId);
+    if (m_scenario.subagents && m_clientCapabilities.value("subagents").isObject())
+        runSubagent(sessionId, false);
 
     for (int i = 2; i <= m_scenario.chunks; ++i)
         sendAgentMessageChunk(sessionId, QString("chunk-%1:%2").arg(i).arg(promptText));
@@ -996,6 +998,8 @@ void Server::handlePromptV2(const QJsonValue &id, const QJsonObject &params)
                                                               {"status", "pending"}}}}}}});
     if (m_scenario.plans)
         sendPlans(sessionId);
+    if (m_scenario.subagents)
+        runSubagent(sessionId, true);
     if (m_scenario.emitUnknownUpdate)
         sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "_test_future_kind"},
                                                    {"x", 1}});
@@ -1065,6 +1069,89 @@ void Server::sendFinalStateUpdate(const QString &sessionId)
         }
     }
     sendStateUpdate(sessionId, "idle", m_scenario.stopReason, background);
+}
+
+// A subagent that the parent session messages and that works on a session of
+// its own. Subagent updates have the same shape in v1 and v2.
+void Server::runSubagent(const QString &sessionId, bool v2)
+{
+    const QString childId = "child-1";
+    const auto state = [](const QString &name, const QString &stopReason = {}) {
+        QJsonObject state{{"state", name}};
+        if (!stopReason.isEmpty())
+            state["stopReason"] = stopReason;
+        return state;
+    };
+    const auto text = [](const QString &text) {
+        return QJsonObject{{"type", "text"}, {"text", text}};
+    };
+
+    sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "subagent_update"},
+                                               {"sessionId", childId},
+                                               {"title", "Explorer"},
+                                               {"description", "Looks around the code."},
+                                               {"capabilities",
+                                                QJsonObject{{"cancel", QJsonObject()}}},
+                                               {"state", state("running")}});
+    sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "session_message_chunk"},
+                                               {"messageId", "session-message-1"},
+                                               {"content", text("Find the bug")}});
+    sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "session_message"},
+                                               {"messageId", "session-message-1"},
+                                               {"senderSessionId", sessionId},
+                                               {"recipientSessionId", childId}});
+    if (!v2) {
+        // The task of the subagent arrives while the parent works on its plan.
+        const QJsonObject plan{{"sessionUpdate", "plan"},
+                               {"entries", QJsonArray{QJsonObject{{"content", "Delegate"},
+                                                                  {"priority", "medium"},
+                                                                  {"status", "pending"}}}}};
+        sendSessionUpdateV2(sessionId, plan);
+        sendSessionUpdateV2(childId, QJsonObject{{"sessionUpdate", "user_message_chunk"},
+                                                 {"content", text("Find the bug")}});
+        sendSessionUpdateV2(sessionId, plan);
+    }
+    // The parent and the subagent stream text at the same time.
+    QJsonObject parentChunk{{"sessionUpdate", "agent_message_chunk"},
+                            {"content", text("handing over")}};
+    QJsonObject childChunk{{"sessionUpdate", "agent_message_chunk"},
+                           {"content", text("child at work")}};
+    if (v2) {
+        parentChunk["messageId"] = "handover-message-1";
+        childChunk["messageId"] = "child-message-1";
+    }
+    sendSessionUpdateV2(sessionId, parentChunk);
+    sendSessionUpdateV2(childId, childChunk);
+    parentChunk["content"] = text(" and waiting");
+    sendSessionUpdateV2(sessionId, parentChunk);
+    sendSessionUpdateV2(sessionId,
+                        QJsonObject{{"sessionUpdate", v2 ? "tool_call_update" : "tool_call"},
+                                    {"toolCallId", "tool-delegate"},
+                                    {"title", "Delegate"},
+                                    {"status", "completed"},
+                                    {"content", QJsonArray{QJsonObject{{"type", "session"},
+                                                                       {"sessionId", childId}}}}});
+
+    QString stopReason = "end_turn";
+    if (m_scenario.subagentWaitCancel) {
+        const auto cancel = readUntil([&childId](const QJsonObject &message) {
+            return message.value("method").toString() == QLatin1String("session/cancel")
+                   && message.value("params").toObject().value("sessionId").toString()
+                          == childId;
+        });
+        if (!cancel)
+            return; // stdin closed
+        stopReason = "cancelled";
+    }
+
+    if (v2) {
+        sendSessionUpdateV2(childId, QJsonObject{{"sessionUpdate", "state_update"},
+                                                 {"state", "idle"},
+                                                 {"stopReason", stopReason}});
+    }
+    sendSessionUpdateV2(sessionId, QJsonObject{{"sessionUpdate", "subagent_update"},
+                                               {"sessionId", childId},
+                                               {"state", state("idle", stopReason)}});
 }
 
 // Plan updates have the same shape in v1 and v2.

@@ -201,6 +201,7 @@ QJsonObject AcpChatController::buildInitializeParams()
     sessionCaps.notices(NoticeCapabilities());
     caps.session(sessionCaps);
     caps.plan(PlanCapabilities());
+    caps.subagents(SubagentCapabilities());
 
     ElicitationCapabilities elicitationCaps;
     elicitationCaps.form(ElicitationFormCapabilities());
@@ -414,6 +415,13 @@ void AcpChatController::retryPrompt()
     QTC_ASSERT(canRetryPrompt(), return);
     m_adapter->prompt(m_lastPrompt->sessionId, m_lastPrompt->content,
                       m_lastPrompt->idempotencyKey);
+}
+
+// Cancels the work of a subagent session without ending that session.
+void AcpChatController::cancelSession(const QString &sessionId)
+{
+    if (m_adapter)
+        m_adapter->cancel(sessionId);
 }
 
 void AcpChatController::cancelPrompt()

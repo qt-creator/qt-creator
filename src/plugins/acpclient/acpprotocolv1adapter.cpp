@@ -402,7 +402,7 @@ void AcpProtocolV1Adapter::prompt(const QString &sessionId, const QJsonArray &co
     // Bumped again when the turn ends, so chunks that arrive between turns get
     // a messageId of their own instead of upserting into the finished message.
     ++m_turnCounter;
-    m_newPlan = true;
+    m_plans[sessionId].isNew = true;
     QJsonObject params;
     params["sessionId"] = sessionId;
     params["prompt"] = content;
@@ -518,13 +518,14 @@ void AcpProtocolV1Adapter::handleNotification(const QString &method, const QJson
     } else if (kind == QLatin1String("plan")) {
         // A v1 plan replaces the previous one only within a turn. A plan in a
         // later turn, live or replayed, gets an ID and a card of its own.
-        if (m_newPlan) {
-            ++m_planCounter;
-            m_newPlan = false;
+        Plan &currentPlan = m_plans[sessionId];
+        if (currentPlan.isNew) {
+            currentPlan.id = ++m_planCounter;
+            currentPlan.isNew = false;
         }
         QJsonObject plan;
         plan["type"] = QStringLiteral("items");
-        plan["planId"] = QStringLiteral("v1-%1").arg(m_planCounter);
+        plan["planId"] = QStringLiteral("v1-%1").arg(currentPlan.id);
         plan["entries"] = update.value("entries");
         update = QJsonObject{{"sessionUpdate", QStringLiteral("plan_update")}, {"plan", plan}};
     } else if (kind == QLatin1String("available_commands_update")) {
@@ -544,19 +545,20 @@ void AcpProtocolV1Adapter::handleNotification(const QString &method, const QJson
         // other update in between starts a new message, so replayed history
         // keeps its messages apart.
         if (kind == QLatin1String("user_message_chunk"))
-            m_newPlan = true;
-        if (kind != m_lastChunkKind || m_turnCounter != m_lastChunkTurn) {
-            ++m_messageCounter;
-            m_lastChunkKind = kind;
-            m_lastChunkTurn = m_turnCounter;
+            m_plans[sessionId].isNew = true;
+        LastChunk &lastChunk = m_lastChunks[sessionId];
+        if (kind != lastChunk.kind || m_turnCounter != lastChunk.turn) {
+            lastChunk.kind = kind;
+            lastChunk.turn = m_turnCounter;
+            lastChunk.message = ++m_messageCounter;
         }
         if (!update.contains("messageId"))
-            update["messageId"] = QStringLiteral("v1-%1-%2").arg(kind).arg(m_messageCounter);
+            update["messageId"] = QStringLiteral("v1-%1-%2").arg(kind).arg(lastChunk.message);
     }
     if (kind != QLatin1String("user_message_chunk")
         && kind != QLatin1String("agent_message_chunk")
         && kind != QLatin1String("agent_thought_chunk")) {
-        m_lastChunkKind.clear();
+        m_lastChunks.remove(sessionId);
     }
 
     const auto converted = V2::fromJson<V2::SessionUpdate>(update);

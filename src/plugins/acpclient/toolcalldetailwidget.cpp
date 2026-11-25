@@ -101,8 +101,11 @@ static Utils::Theme::Color toolCallBorderColor(ToolCallStatus status)
     return Utils::Theme::ChatPlanBackground;
 }
 
-ToolCallDetailWidget::ToolCallDetailWidget(const ToolCallUpdate &toolCall, QWidget *parent)
+ToolCallDetailWidget::ToolCallDetailWidget(const ToolCallUpdate &toolCall,
+                                           const SessionNameResolver &sessionName,
+                                           QWidget *parent)
     : CollapsibleFrame(parent)
+    , m_sessionName(sessionName)
 {
     setFrameShape(QFrame::NoFrame);
     setCollapsible(false);
@@ -218,6 +221,8 @@ void ToolCallDetailWidget::updateContent(const ToolCallUpdate &update)
                 addDiffContent(*diff);
             else if (const auto *textContent = std::get_if<Content>(&content))
                 addTextContent(*textContent);
+            else if (const auto *reference = std::get_if<SessionReference>(&content))
+                addSessionReference(*reference);
         }
     }
 
@@ -289,6 +294,18 @@ void ToolCallDetailWidget::addTextContent(const Content &content)
     const auto &block = content.content();
     if (auto *textBlock = std::get_if<TextContent>(&block))
         addMarkdownContent(textBlock->text());
+}
+
+// The reference is shown only. It grants no control over the other session.
+void ToolCallDetailWidget::addSessionReference(const SessionReference &reference)
+{
+    const QString name = m_sessionName ? m_sessionName(reference.sessionId())
+                                       : reference.sessionId();
+    auto *label = new QLabel(Tr::tr("Subagent: %1").arg(name), this);
+    label->setObjectName("sessionReference");
+    label->setTextFormat(Qt::PlainText);
+    label->setWordWrap(true);
+    addBodyWidget(label);
 }
 
 void ToolCallDetailWidget::addLocations(const QList<ToolCallLocation> &locations)

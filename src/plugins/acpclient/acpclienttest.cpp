@@ -367,13 +367,15 @@ public:
                              configOptions = options;
                          });
         QObject::connect(&controller, &AcpChatController::sessionUpdate, &controller,
-                         [this](const QString &, const V2::SessionUpdate &update) {
+                         [this](const QString &sessionId, const V2::SessionUpdate &update) {
                              updates.append(update);
+                             updateSessionIds.append(sessionId);
                          });
         QObject::connect(&controller, &AcpChatController::promptFinished, &controller,
                          [this](const std::optional<QString> &stopReason) {
                              ++promptFinishedCount;
                              stopReasons.append(stopReason);
+                             updateCountsAtPromptFinished.append(updates.size());
                          });
         QObject::connect(&controller, &AcpChatController::promptFailed, &controller,
                          [this](const QString &error, bool retryable) {
@@ -501,7 +503,9 @@ public:
     QStringList closedSessions;
     QList<V2::SessionConfigOption> configOptions;
     QList<V2::SessionUpdate> updates;
+    QStringList updateSessionIds; // Of each of the updates
     int promptFinishedCount = 0;
+    QList<int> updateCountsAtPromptFinished;
     QList<std::pair<QString, bool>> promptFailures; // error, retryable
     QList<std::optional<QString>> stopReasons;
     QList<V2::AvailableCommand> availableCommands;
@@ -626,6 +630,9 @@ private slots:
     void testV1PromptErrorNoRetry();
     void testV2PromptRetry();
     void testV2Plans();
+    void testV2Subagent();
+    void testV1Subagent();
+    void testV2SubagentCancel();
     void testV2CancelToolCall();
     void testV2CancelTerminal();
     void testV2BackgroundWork();
@@ -688,6 +695,11 @@ private slots:
     void testMessageViewCompaction();
     void testMessageViewPlans();
     void testMessageViewPromptError();
+    void testMessageViewSubagent();
+    void testMessageViewSessionMessage();
+    void testMessageViewSessionReference();
+    void testChatWidgetSubagent();
+    void testChatWidgetSubagentCancel();
     void testMessageViewBackgroundToolCall();
     void testChatPanelBackgroundWork();
     void testMessageViewCancelButtons();
@@ -720,6 +732,8 @@ private slots:
     void testAiHeadlessRequest_data();
     void testAiHeadlessRequest();
     void testAiHeadlessRejectsPermissions();
+    void testAiHeadlessIgnoresSubagents_data();
+    void testAiHeadlessIgnoresSubagents();
     void testAiHeadlessNeedsAuthentication();
     void testAiHeadlessStopsEarly_data();
     void testAiHeadlessStopsEarly();
@@ -6263,6 +6277,147 @@ void AcpClientTest::testV2PromptRetry()
     QCOMPARE(fixture.promptFailures.size(), 1);
 }
 
+static int indexOfAgentText(const QList<V2::SessionUpdate> &updates, const QString &text)
+{
+    for (int i = 0; i < updates.size(); ++i) {
+        if (isAgentText(updates.at(i), text))
+            return i;
+    }
+    return -1;
+}
+
+static const V2::SubagentUpdate *lastSubagentUpdate(const QList<V2::SessionUpdate> &updates)
+{
+    const V2::SubagentUpdate *last = nullptr;
+    for (const V2::SessionUpdate &update : updates) {
+        if (const auto *subagent = update.get<V2::SubagentUpdate>())
+            last = subagent;
+    }
+    return last;
+}
+
+static bool hasSessionReference(const QList<V2::SessionUpdate> &updates, const QString &sessionId)
+{
+    return findUpdate(updates, [&sessionId](const V2::SessionUpdate &update) {
+        const auto *toolCall = update.get<V2::ToolCallUpdate>();
+        if (!toolCall || !toolCall->content().has_value())
+            return false;
+        return Utils::anyOf(*toolCall->content(), [&sessionId](const V2::ToolCallContent &content) {
+            const auto *reference = std::get_if<V2::SessionReference>(&content);
+            return reference && reference->sessionId() == sessionId;
+        });
+    }) != nullptr;
+}
+
+// The updates of a subagent arrive on its own session. Its idle state does not
+// end the turn of the parent session.
+void AcpClientTest::testV2Subagent()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--protocol-version", "2", "--subagents"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    const QString sessionId = fixture.createdSessions.first();
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+
+    const int childText = indexOfAgentText(fixture.updates, "child at work");
+    QVERIFY(childText >= 0);
+    QCOMPARE(fixture.updateSessionIds.at(childText), "child-1");
+    const int childIdle = Utils::indexOf(fixture.updates, [](const V2::SessionUpdate &update) {
+        return isStateUpdate(update, "idle");
+    });
+    QVERIFY(childIdle >= 0);
+    QCOMPARE(fixture.updateSessionIds.at(childIdle), "child-1");
+
+    // The turn ended with the last update, the idle state of the parent.
+    QCOMPARE(fixture.updateCountsAtPromptFinished, QList<int>{int(fixture.updates.size())});
+    QCOMPARE(fixture.updateSessionIds.last(), sessionId);
+    QVERIFY(isStateUpdate(fixture.updates.last(), "idle"));
+
+    const V2::SubagentUpdate *subagent = lastSubagentUpdate(fixture.updates);
+    QVERIFY(subagent);
+    QCOMPARE(subagent->sessionId(), "child-1");
+    QVERIFY(subagent->state().has_value());
+    QVERIFY(std::holds_alternative<V2::IdleStateUpdate>(*subagent->state()));
+    QVERIFY(findUpdate(fixture.updates, [](const V2::SessionUpdate &update) {
+        return update.kind() == QLatin1String("session_message");
+    }));
+    QVERIFY(hasSessionReference(fixture.updates, "child-1"));
+    QVERIFY(fixture.errors.isEmpty());
+}
+
+// The v1 agent runs subagents only for a client that advertised them.
+void AcpClientTest::testV1Subagent()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--subagents"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+
+    const V2::SubagentUpdate *subagent = lastSubagentUpdate(fixture.updates);
+    QVERIFY(subagent);
+    QCOMPARE(subagent->sessionId(), "child-1");
+    QVERIFY(findUpdate(fixture.updates, [](const V2::SessionUpdate &update) {
+        return update.kind() == QLatin1String("session_message_chunk");
+    }));
+    QVERIFY(hasSessionReference(fixture.updates, "child-1"));
+
+    // The chunks of the parent and of the subagent belong to separate messages.
+    const int childText = indexOfAgentText(fixture.updates, "child at work");
+    QVERIFY(childText >= 0);
+    QCOMPARE(fixture.updateSessionIds.at(childText), "child-1");
+    const QString childMessageId
+        = fixture.updates.at(childText).get<V2::ContentChunk>()->messageId();
+    const int parentText = indexOfAgentText(fixture.updates, "handing over");
+    QVERIFY(parentText >= 0);
+    const QString parentMessageId
+        = fixture.updates.at(parentText).get<V2::ContentChunk>()->messageId();
+    QVERIFY(parentMessageId != childMessageId);
+    // A chunk of the subagent in between does not start a new parent message.
+    const int parentContinued = indexOfAgentText(fixture.updates, " and waiting");
+    QVERIFY(parentContinued > childText);
+    QCOMPARE(fixture.updates.at(parentContinued).get<V2::ContentChunk>()->messageId(),
+             parentMessageId);
+
+    // The task the subagent gets does not start a new plan of the parent.
+    QList<V2::SessionUpdate> parentUpdates;
+    for (int i = 0; i < fixture.updates.size(); ++i) {
+        if (fixture.updateSessionIds.at(i) != "child-1")
+            parentUpdates.append(fixture.updates.at(i));
+    }
+    QCOMPARE(planEvents(parentUpdates), QStringList({"items:v1-1", "items:v1-1"}));
+    QVERIFY(fixture.errors.isEmpty());
+}
+
+// Cancelling a subagent ends its work, not its session or the parent's turn.
+void AcpClientTest::testV2SubagentCancel()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--protocol-version", "2", "--subagents",
+                                 "--subagent-wait-cancel"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_VERIFY(hasSessionReference(fixture.updates, "child-1"));
+    QCOMPARE(fixture.promptFinishedCount, 0);
+
+    fixture.controller.cancelSession("child-1");
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+    QCOMPARE(fixture.stopReasons, QList<std::optional<QString>>{QString("end_turn")});
+    const V2::SubagentUpdate *subagent = lastSubagentUpdate(fixture.updates);
+    QVERIFY(subagent);
+    QVERIFY(subagent->state().has_value());
+    const auto *idle = std::get_if<V2::IdleStateUpdate>(&*subagent->state());
+    QVERIFY(idle);
+    QCOMPARE(idle->stopReason().asOptional(), std::optional<QString>("cancelled"));
+}
+
 // The v1 agent sends plans by ID only to a client that advertised them.
 void AcpClientTest::testV1Plans()
 {
@@ -6667,6 +6822,489 @@ void AcpClientTest::testMessageViewPromptError()
     QCOMPARE(retrySpy.size(), 1);
 }
 
+static QString labelText(const QWidget *parent, const QString &objectName)
+{
+    const auto *label = parent->findChild<QLabel *>(objectName);
+    return label ? label->text() : QString();
+}
+
+static V2::SessionUpdate parsedUpdate(const QJsonObject &json)
+{
+    const auto update = V2::fromJson<V2::SessionUpdate>(QJsonValue(json));
+    QTC_ASSERT(update, return {});
+    return *update;
+}
+
+void AcpClientTest::testMessageViewSubagent()
+{
+    AcpMessageView view;
+    view.setSessionId("parent");
+    QSignalSpy cancelSpy(&view, &AcpMessageView::subagentCancelRequested);
+    QSignalSpy shownSpy(&view, &AcpMessageView::subagentShown);
+    QWidget *list = view.subagentList();
+    QWidget *page = view.subagentPage();
+    const auto rows = [list] { return list->findChildren<QWidget *>("subagentRow"); };
+    QVERIFY(list->isHidden());
+
+    view.updateSubagent(V2::SubagentUpdate()
+                            .sessionId("child")
+                            .title(QString("Explorer"))
+                            .description(QString("Looks around."))
+                            .capabilities(V2::SubagentSessionCapabilities().cancel(
+                                V2::SessionCancelCapabilities()))
+                            .state(V2::StateUpdate(V2::RunningStateUpdate())));
+
+    // One item tells about the subagents, and lists them when expanded.
+    QVERIFY(!list->isHidden());
+    QCOMPARE(labelText(list, "subagentSummary"), Tr::tr("%n subagent(s) running", nullptr, 1));
+    QVERIFY(static_cast<CollapsibleFrame *>(list)->isCollapsed());
+    QCOMPARE(rows().size(), 1);
+    QWidget *row = rows().first();
+    QCOMPARE(labelText(row, "subagentTitle"), "Explorer");
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Running"));
+    QVERIFY(!view.widget()->isAncestorOf(row));
+
+    // Clicking the subagent shows its page.
+    QTest::mouseClick(row, Qt::LeftButton);
+    QCOMPARE(shownSpy.size(), 1);
+    QCOMPARE(shownSpy.last().first().toString(), "child");
+    QCOMPARE(view.shownSubagent(), "child");
+    QCOMPARE(labelText(page, "subagentPageTitle"), "Explorer");
+    QCOMPARE(labelText(page, "subagentPageState"), Tr::tr("Running"));
+    QCOMPARE(labelText(page, "subagentPageDescription"), "Looks around.");
+    AcpMessageView *childView = view.findSubagentView("child");
+    QVERIFY(childView);
+    QVERIFY(childView != &view);
+    QVERIFY(page->isAncestorOf(childView));
+    QCOMPARE(page->findChild<QStackedWidget *>()->currentWidget(), childView);
+
+    QAbstractButton *cancel = buttonWithText(page, Tr::tr("Cancel"));
+    QVERIFY(cancel);
+    QVERIFY(!cancel->isHidden());
+    cancel->click();
+    QCOMPARE(cancelSpy.size(), 1);
+    QCOMPARE(cancelSpy.first().first().toString(), "child");
+    QVERIFY(cancel->isHidden());
+
+    // Omitted fields are kept, null ones are cleared.
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child"));
+    QCOMPARE(rows().size(), 1);
+    QCOMPARE(labelText(row, "subagentTitle"), "Explorer");
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Running"));
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").title(std::nullopt));
+    QCOMPARE(labelText(row, "subagentTitle"), Tr::tr("Subagent"));
+    QCOMPARE(labelText(page, "subagentPageTitle"), Tr::tr("Subagent"));
+
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(
+        V2::StateUpdate(V2::RequiresActionStateUpdate())));
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Waiting for your action"));
+    QVERIFY(!cancel->isHidden());
+
+    // An unknown state keeps the last confirmed one as last known.
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(
+        V2::StateUpdate(V2::UnknownStateUpdate())));
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Activity unknown"));
+    QCOMPARE(row->findChild<QLabel *>("subagentState")->toolTip(),
+             Tr::tr("Last known: %1").arg(Tr::tr("Waiting for your action")));
+
+    // The subagent reports its own state on its session, too.
+    childView->applySessionUpdate(parsedUpdate({{"sessionUpdate", "state_update"},
+                                                {"state", "idle"},
+                                                {"stopReason", "error"},
+                                                {"error", QJsonObject{{"code", -32603},
+                                                                      {"message", "Crashed"}}}}));
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Failed: %1").arg("Crashed"));
+    QCOMPARE(labelText(list, "subagentSummary"), Tr::tr("%n subagent(s)", nullptr, 1));
+    QVERIFY(cancel->isHidden());
+
+    // Running in the background is listed by the parent.
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(
+        V2::StateUpdate(V2::RunningStateUpdate())));
+    view.setBackgroundWork({V2::BackgroundSubagent().sessionId("child")});
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Running in the background"));
+    view.setBackgroundWork({});
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Running"));
+
+    // Idle in the foreground, a subagent may still work in the background,
+    // whether it lists that work itself or its parent lists it. Idle ends the
+    // turn, so a terminal no tool call references is shown.
+    childView->updateTerminal(V2::TerminalUpdate().terminalId("child-term").command("ls"));
+    QWidget *childTerminal = childView->findChildren<QWidget *>("terminal").last();
+    QVERIFY(!childTerminal->isVisibleTo(childView));
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(V2::StateUpdate(
+        V2::IdleStateUpdate().stopReason(QString("end_turn")).background(
+            QList<V2::BackgroundWork>{V2::BackgroundToolCall().toolCallId("sleep")}))));
+    QVERIFY(childTerminal->isVisibleTo(childView));
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Running in the background"));
+    QCOMPARE(labelText(list, "subagentSummary"), Tr::tr("%n subagent(s) running", nullptr, 1));
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(V2::StateUpdate(
+        V2::IdleStateUpdate().stopReason(QString("end_turn")).background(
+            QList<V2::BackgroundWork>{}))));
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Finished"));
+    QCOMPARE(labelText(list, "subagentSummary"), Tr::tr("%n subagent(s)", nullptr, 1));
+    view.setBackgroundWork({V2::BackgroundSubagent().sessionId("child")});
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Running in the background"));
+    QCOMPARE(labelText(list, "subagentSummary"), Tr::tr("%n subagent(s) running", nullptr, 1));
+    view.setBackgroundWork({});
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(
+        V2::StateUpdate(V2::RunningStateUpdate())));
+
+    // Without a state, the activity is not confirmed. Without capabilities,
+    // the subagent cannot be cancelled.
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").state(std::nullopt));
+    QCOMPARE(labelText(row, "subagentState"), QString());
+    QVERIFY(!cancel->isHidden());
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").capabilities(std::nullopt));
+    QVERIFY(cancel->isHidden());
+
+    // The transcript of the subagent is shown on its page.
+    childView->applySessionUpdate(parsedUpdate({{"sessionUpdate", "agent_message_chunk"},
+                                                {"messageId", "m-1"},
+                                                {"content", QJsonObject{{"type", "text"},
+                                                                        {"text", "inner"}}}}));
+    childView->finishAgentMessage();
+    QVERIFY(Utils::anyOf(childView->findChildren<Utils::MarkdownBrowser *>(),
+                         [](const Utils::MarkdownBrowser *browser) {
+                             return browser->toPlainText().contains("inner");
+                         }));
+    QVERIFY(!Utils::anyOf(view.widget()->findChildren<Utils::MarkdownBrowser *>(),
+                          [](const Utils::MarkdownBrowser *browser) {
+                              return browser->toPlainText().contains("inner");
+                          }));
+
+    // A subagent asks for permission in the transcript of the main agent, under
+    // its own name, even for a tool call whose ID the main agent uses too.
+    const auto detailTitled = [&view](const QString &title) {
+        return Utils::findOrDefault(
+            view.widget()->findChildren<ToolCallDetailWidget *>(),
+            [&title](const ToolCallDetailWidget *detail) {
+                return Utils::anyOf(detail->findChildren<QLabel *>(),
+                                    [&title](const QLabel *label) {
+                                        return label->text() == title;
+                                    });
+            });
+    };
+    view.updateToolCall(V2::ToolCallUpdate()
+                            .toolCallId("call-1")
+                            .title("Main tool")
+                            .status(V2::ToolCallStatus::in_progress));
+    view.openSubagent("child");
+    view.addPermissionRequest(
+        QJsonValue(41),
+        V2::RequestPermissionRequest()
+            .sessionId("child")
+            .title("Child tool")
+            .subject(V2::ToolCallPermissionSubject().toolCall(
+                V2::ToolCallUpdate()
+                    .toolCallId("call-1")
+                    .title("Child tool")
+                    .capabilities(V2::ToolCallCapabilities().cancel(
+                        V2::ToolCallCancelCapabilities()))))
+            .addOption(V2::PermissionOption()
+                           .optionId("allow")
+                           .name("Allow")
+                           .kind(V2::PermissionOptionKind::allow_once)));
+    ToolCallDetailWidget *mainDetail = detailTitled("Main tool");
+    ToolCallDetailWidget *childDetail = detailTitled(
+        Tr::tr("%1: %2").arg(view.sessionDisplayName("child"), "Child tool"));
+    QVERIFY(mainDetail);
+    QVERIFY(childDetail);
+    QVERIFY(mainDetail != childDetail);
+    // The request is answered in the main transcript, so that is shown.
+    QVERIFY(view.shownSubagent().isEmpty());
+    QVERIFY(!buttonWithText(mainDetail, "Allow"));
+    QVERIFY(buttonWithText(childDetail, "Allow"));
+    // The card cannot cancel the tool call: the main session does not own it.
+    const QAbstractButton *childCancel = buttonWithText(childDetail, Tr::tr("Cancel"));
+    QVERIFY(!childCancel || childCancel->isHidden());
+    // The end of the parent's turn does not end the subagent's tool call.
+    view.setPrompting(true);
+    view.setPrompting(false);
+    QVERIFY(childDetail->status() == V2::ToolCallStatus::pending);
+    // The card follows the tool call that the subagent runs once allowed.
+    buttonWithText(childDetail, "Allow")->click();
+    childView->updateToolCall(
+        V2::ToolCallUpdate().toolCallId("call-1").status(V2::ToolCallStatus::completed));
+    QVERIFY(childDetail->status() == V2::ToolCallStatus::completed);
+    view.setPrompting(true);
+    view.setPrompting(false);
+    QVERIFY(childDetail->status() == V2::ToolCallStatus::completed);
+    QVERIFY(Utils::anyOf(childView->findChildren<QLabel *>(), [](const QLabel *label) {
+        return label->text() == "Child tool";
+    }));
+
+    // Thoughts follow the setting in the transcripts of subagents, too.
+    const bool thoughtsWereVisible = view.thoughtsVisible();
+    const QScopeGuard restoreThoughts(
+        [&view, thoughtsWereVisible] { view.setThoughtsVisible(thoughtsWereVisible); });
+    view.setThoughtsVisible(true);
+    childView->appendAgentThought("pondering");
+    const QLabel *thought = Utils::findOrDefault(childView->findChildren<QLabel *>(),
+                                                 [](const QLabel *label) {
+                                                     return label->text() == "pondering";
+                                                 });
+    QVERIFY(thought);
+    QVERIFY(thought->isVisibleTo(childView->widget()));
+    view.setThoughtsVisible(false);
+    QVERIFY(!childView->thoughtsVisible());
+    QVERIFY(!thought->isVisibleTo(childView->widget()));
+    view.setThoughtsVisible(true);
+    QVERIFY(thought->isVisibleTo(childView->widget()));
+
+    // A subagent may not offer to cancel its tool calls on its own.
+    childView->updateToolCall(V2::ToolCallUpdate()
+                                  .toolCallId("child-tool")
+                                  .title("Child tool")
+                                  .status(V2::ToolCallStatus::in_progress)
+                                  .capabilities(V2::ToolCallCapabilities().cancel(
+                                      V2::ToolCallCancelCapabilities())));
+    QVERIFY(Utils::allOf(childView->findChildren<QAbstractButton *>(),
+                         [](const QAbstractButton *button) {
+                             return button->text() != Tr::tr("Cancel") || button->isHidden();
+                         }));
+
+    // Subagents of subagents are listed with all others.
+    childView->updateSubagent(V2::SubagentUpdate().sessionId("grandchild").title(QString("Deep")));
+    QVERIFY(view.findSubagentView("grandchild"));
+    QCOMPARE(childView->findSubagentView("grandchild"), view.findSubagentView("grandchild"));
+    QCOMPARE(view.sessionDisplayName("grandchild"), "Deep");
+    QCOMPARE(rows().size(), 2);
+
+    // Back returns to the main agent, as does a new prompt.
+    page->findChild<QAbstractButton *>("subagentBack")->click();
+    QCOMPARE(shownSpy.last().first().toString(), QString());
+    QCOMPARE(view.shownSubagent(), QString());
+    view.openSubagent("grandchild");
+    QCOMPARE(labelText(page, "subagentPageTitle"), "Deep");
+    view.addUserMessage("next prompt");
+    QCOMPARE(view.shownSubagent(), QString());
+
+    view.openSubagent("child");
+    view.clear();
+    QVERIFY(rows().isEmpty());
+    QVERIFY(list->isHidden());
+    QCOMPARE(view.shownSubagent(), QString());
+    QVERIFY(!view.findSubagentView("child"));
+}
+
+void AcpClientTest::testMessageViewSessionMessage()
+{
+    AcpMessageView view;
+    view.setSessionId("parent");
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").title(QString("Explorer")));
+    const auto messages = [&view] {
+        return Utils::filtered(view.findChildren<QWidget *>("sessionMessage"),
+                               [&view](const QWidget *message) {
+                                   return !view.subagentPage()->isAncestorOf(message);
+                               });
+    };
+    const auto text = [](const QWidget *message) {
+        return message->findChild<Utils::MarkdownBrowser *>()->toPlainText();
+    };
+
+    // A chunk may arrive before the message names its participants.
+    view.appendSessionMessage(V2::SessionMessageChunk().messageId("m").content(
+        V2::TextContent().text("Find ")));
+    QCOMPARE(messages().size(), 1);
+    QWidget *message = messages().first();
+    QCOMPARE(labelText(message, "sessionMessageHeader"), Tr::tr("Message"));
+    auto *open = message->findChild<QAbstractButton *>("sessionMessageOpen");
+    QVERIFY(open);
+    QVERIFY(open->text().isEmpty());
+    QVERIFY(!open->icon().isNull());
+    QVERIFY(open->isHidden());
+    // The card paints the background of the text.
+    QVERIFY(!message->findChild<Utils::MarkdownBrowser *>()->viewport()->autoFillBackground());
+
+    view.updateSessionMessage(V2::SessionMessage()
+                                  .messageId("m")
+                                  .senderSessionId(QString("parent"))
+                                  .recipientSessionId(QString("child")));
+    QCOMPARE(labelText(message, "sessionMessageHeader"),
+             Tr::tr("Message to %1").arg("Explorer"));
+    view.appendSessionMessage(V2::SessionMessageChunk().messageId("m").content(
+        V2::TextContent().text("the bug")));
+    QCOMPARE(text(message), "Find the bug");
+    QCOMPARE(messages().size(), 1);
+
+    // Collapsed, the message is previewed in one line beside its header.
+    QVERIFY(static_cast<CollapsibleFrame *>(message)->isCollapsed());
+    QCOMPARE(labelText(message, "sessionMessagePreview"), "Find the bug");
+    const QString longText
+        = QStringList{" You are a timer. Run this PowerShell command once: "
+                      "`start=$($s.ToString('HH:mm:ss'))" + QString("x").repeated(200)
+                          + "`. Then reply with exactly the timestamp it prints.",
+                      "```",
+                      "Start-Sleep -Seconds 30; Get-Date -Format o; " + QString("x").repeated(200),
+                      "```"}
+              .join(QChar::LineFeed);
+    view.appendSessionMessage(V2::SessionMessageChunk().messageId("m").content(
+        V2::TextContent().text(longText)));
+    QVERIFY(!labelText(message, "sessionMessagePreview").contains(QChar::LineFeed));
+
+    // Expanded, the message itself is shown. The button keeps its size, and
+    // a word wider than the view does not widen the transcript.
+    view.resize(600, 400);
+    view.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&view));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    // Collapsed, the long preview gives way to the header.
+    auto *headerLabel = message->findChild<QLabel *>("sessionMessageHeader");
+    QCOMPARE(headerLabel->width(), headerLabel->sizeHint().width());
+    const int collapsedButtonWidth = open->width();
+    static_cast<CollapsibleFrame *>(message)->setCollapsed(false);
+    QVERIFY(message->findChild<QLabel *>("sessionMessagePreview")->isHidden());
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+    QCOMPARE(open->width(), collapsedButtonWidth);
+    QCOMPARE(open->width(), open->sizeHint().width());
+    QTRY_VERIFY2(view.widget()->width() <= view.viewport()->width(),
+                 qPrintable(QString("%1 > %2").arg(view.widget()->width())
+                                .arg(view.viewport()->width())));
+
+    // The subagent it was sent to can be opened from the message.
+    QVERIFY(!open->isHidden());
+    open->click();
+    QCOMPARE(view.shownSubagent(), "child");
+    view.closeSubagent();
+
+    view.updateSessionMessage(V2::SessionMessage().messageId("m").content(std::nullopt));
+    QCOMPARE(text(message), QString());
+    QCOMPARE(labelText(message, "sessionMessageHeader"),
+             Tr::tr("Message to %1").arg("Explorer"));
+
+    // The subagent sees the message as one from its parent.
+    AcpMessageView *childView = view.findSubagentView("child");
+    childView->updateSessionMessage(V2::SessionMessage()
+                                        .messageId("incoming")
+                                        .senderSessionId(QString("parent"))
+                                        .recipientSessionId(QString("child"))
+                                        .content({V2::TextContent().text("Find the bug")}));
+    const QWidget *incoming = childView->findChild<QWidget *>("sessionMessage");
+    QVERIFY(incoming);
+    QCOMPARE(labelText(incoming, "sessionMessageHeader"),
+             Tr::tr("Message from %1").arg(Tr::tr("the parent session")));
+    QVERIFY(incoming->findChild<QAbstractButton *>("sessionMessageOpen")->isHidden());
+}
+
+void AcpClientTest::testMessageViewSessionReference()
+{
+    AcpMessageView view;
+    view.setSessionId("parent");
+    view.updateSubagent(V2::SubagentUpdate().sessionId("child").title(QString("Explorer")));
+    view.updateToolCall(V2::ToolCallUpdate()
+                            .toolCallId("delegate")
+                            .title("Delegate")
+                            .status(V2::ToolCallStatus::completed)
+                            .content(QList<V2::ToolCallContent>{
+                                V2::SessionReference().sessionId("child"),
+                                V2::SessionReference().sessionId("unknown")}));
+    const QList<QLabel *> references = view.findChildren<QLabel *>("sessionReference");
+    QCOMPARE(references.size(), 2);
+    QCOMPARE(references.at(0)->text(), Tr::tr("Subagent: %1").arg("Explorer"));
+    QCOMPARE(references.at(1)->text(),
+             Tr::tr("Subagent: %1").arg(Tr::tr("another session")));
+}
+
+static QWidget *startSubagentChat(AcpChatWidget &widget, const QStringList &arguments,
+                                  AcpChatTab **startedTab)
+{
+    const AcpSettings::ServerInfo info = ControllerFixture::serverInfo(arguments);
+    if (QTest::currentTestFailed())
+        return nullptr;
+    static QTemporaryDir tempDir;
+    widget.startChat(info, FilePath::fromUserInput(tempDir.path()), "hello",
+                     [startedTab](AcpChatTab *tab) { *startedTab = tab; });
+    return *startedTab;
+}
+
+// The subagents are listed above the input. Opening one shows its transcript
+// in place of the chat of the main agent, until going back.
+void AcpClientTest::testChatWidgetSubagent()
+{
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    AcpChatWidget widget;
+    AcpChatTab *tab = nullptr;
+    startSubagentChat(widget, {"--protocol-version", "2", "--subagents"}, &tab);
+    QVERIFY(tab);
+    QSignalSpy finished(tab, &AcpChatTab::autoStartedTurnFinished);
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 15000);
+
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+    AcpMessageView *view = panel->messageView();
+    auto *list = panel->findChild<CollapsibleFrame *>("subagentList");
+    QVERIFY(list);
+    QVERIFY(!view->isAncestorOf(list));
+    QCOMPARE(labelText(list, "subagentSummary"), Tr::tr("%n subagent(s)", nullptr, 1));
+    const QList<QWidget *> rows = list->findChildren<QWidget *>("subagentRow");
+    QCOMPARE(rows.size(), 1);
+    QCOMPARE(labelText(rows.first(), "subagentTitle"), "Explorer");
+    QCOMPARE(labelText(rows.first(), "subagentState"), Tr::tr("Finished"));
+
+    const auto showsText = [](const QWidget *parent, const QString &text) {
+        return Utils::anyOf(parent->findChildren<Utils::MarkdownBrowser *>(),
+                            [&text](const Utils::MarkdownBrowser *browser) {
+                                return browser->toPlainText().contains(text);
+                            });
+    };
+    QVERIFY(showsText(view, "chunk-1:hello"));
+    QVERIFY(!showsText(view, "child at work"));
+
+    const QWidget *message = view->findChild<QWidget *>("sessionMessage");
+    QVERIFY(message);
+    QCOMPARE(labelText(message, "sessionMessageHeader"),
+             Tr::tr("Message to %1").arg("Explorer"));
+    QCOMPARE(labelText(view, "sessionReference"), Tr::tr("Subagent: %1").arg("Explorer"));
+
+    auto *stack = qobject_cast<QStackedWidget *>(view->parentWidget());
+    QVERIFY(stack);
+    QCOMPARE(stack->currentWidget(), view);
+    QTest::mouseClick(rows.first(), Qt::LeftButton);
+    QWidget *page = view->subagentPage();
+    QCOMPARE(stack->currentWidget(), page);
+    QVERIFY(showsText(page, "child at work"));
+
+    page->findChild<QAbstractButton *>("subagentBack")->click();
+    QCOMPARE(stack->currentWidget(), view);
+}
+
+// The Cancel button of a subagent cancels its work.
+void AcpClientTest::testChatWidgetSubagentCancel()
+{
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    AcpChatWidget widget;
+    AcpChatTab *tab = nullptr;
+    startSubagentChat(widget,
+                      {"--protocol-version", "2", "--subagents", "--subagent-wait-cancel"}, &tab);
+    QVERIFY(tab);
+    QSignalSpy finished(tab, &AcpChatTab::autoStartedTurnFinished);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+    AcpMessageView *view = panel->messageView();
+
+    QWidget *row = nullptr;
+    QTRY_VERIFY_WITH_TIMEOUT((row = panel->findChild<QWidget *>("subagentRow")), 15000);
+    QTRY_VERIFY(view->findChild<QLabel *>("sessionReference"));
+    QCOMPARE(labelText(panel->findChild<QWidget *>("subagentList"), "subagentSummary"),
+             Tr::tr("%n subagent(s) running", nullptr, 1));
+    QTest::mouseClick(row, Qt::LeftButton);
+    QWidget *page = view->subagentPage();
+    QAbstractButton *cancel = buttonWithText(page, Tr::tr("Cancel"));
+    QVERIFY(cancel);
+    QVERIFY(!cancel->isHidden());
+    cancel->click();
+
+    QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 15000);
+    QCOMPARE(labelText(row, "subagentState"), Tr::tr("Cancelled"));
+    QCOMPARE(labelText(page, "subagentPageState"), Tr::tr("Cancelled"));
+}
+
 // The end of a turn fails tool calls that are still running, unless the agent
 // reports them as running in the background.
 void AcpClientTest::testMessageViewBackgroundToolCall()
@@ -6714,6 +7352,15 @@ void AcpClientTest::testChatPanelBackgroundWork()
     QVERIFY(label->isVisibleTo(&panel));
     panel.setBackgroundWork({});
     QVERIFY(!label->isVisibleTo(&panel));
+
+    // Subagents are counted with the subagents, not as tasks.
+    panel.setBackgroundWork({V2::BackgroundSubagent().sessionId("child")});
+    QVERIFY(!label->isVisibleTo(&panel));
+    panel.setBackgroundWork({V2::BackgroundSubagent().sessionId("child"),
+                             V2::BackgroundToolCall().toolCallId("tool-1")});
+    QVERIFY(label->isVisibleTo(&panel));
+    QCOMPARE(static_cast<QLabel *>(label)->text(),
+             Tr::tr("%n task(s) running in the background.", nullptr, 1));
 }
 
 void AcpClientTest::testMessageViewCancelButtons()
@@ -6949,6 +7596,36 @@ void AcpClientTest::testAiHeadlessRejectsPermissions()
     const auto result = finishedSpy.first().first().value<Utils::Result<QString>>();
     QVERIFY2(result, errorOf(result).constData());
     QCOMPARE(*result, "chunk-1:hellorejected:hello");
+}
+
+void AcpClientTest::testAiHeadlessIgnoresSubagents_data()
+{
+    QTest::addColumn<QStringList>("protocolArguments");
+    QTest::newRow("v1") << QStringList();
+    QTest::newRow("v2") << QStringList{"--protocol-version", "2"};
+}
+
+// The answer of a headless run is the text of its own session, without the
+// text that subagents stream on theirs.
+void AcpClientTest::testAiHeadlessIgnoresSubagents()
+{
+    QFETCH(QStringList, protocolArguments);
+    const AcpSettings::ServerInfo info = ControllerFixture::serverInfo(
+        QStringList{"--subagents"} + protocolArguments);
+    if (QTest::currentTestFailed())
+        return;
+
+    AcpPromptRequest request;
+    request.prompt = "hello";
+    auto response = new Utils::AiResponse;
+    QSignalSpy finishedSpy(response, &Utils::AiResponse::finished);
+    runHeadlessAcpRequest(info, request, nullptr, response);
+
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 15000);
+    const auto result = finishedSpy.first().first().value<Utils::Result<QString>>();
+    QVERIFY2(result, errorOf(result).constData());
+    QVERIFY2(result->contains("handing over"), qPrintable(*result));
+    QVERIFY2(!result->contains("child at work"), qPrintable(*result));
 }
 
 // A headless run cannot sign in, so it fails instead of waiting.

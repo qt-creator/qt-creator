@@ -177,9 +177,12 @@ public:
             });
         });
         connect(m_controller, &AcpChatController::sessionUpdate,
-                this, [this](const QString &, const SessionUpdate &update) {
-            if (update.kind() != QLatin1String("agent_message_chunk"))
+                this, [this](const QString &sessionId, const SessionUpdate &update) {
+            // Subagents stream on sessions of their own.
+            if (sessionId != m_controller->sessionId()
+                || update.kind() != QLatin1String("agent_message_chunk")) {
                 return;
+            }
             if (const auto chunk = update.get<ContentChunk>()) {
                 if (const auto text = std::get_if<TextContent>(&chunk->content())) {
                     m_text += text->text();

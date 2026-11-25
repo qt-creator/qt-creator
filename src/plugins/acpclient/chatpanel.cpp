@@ -63,6 +63,7 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QScreen>
+#include <QStackedWidget>
 #include <QStringList>
 #include <QTextBlock>
 #include <QTimer>
@@ -484,7 +485,17 @@ ChatPanel::ChatPanel(QWidget *parent)
         connect(action, &QAction::toggled, m_messageView, &AcpMessageView::setThoughtsVisible);
         menu.exec(m_messageView->mapToGlobal(pos));
     });
-    layout->addWidget(m_messageView, 1);
+    // A subagent is shown in place of the transcript of the main agent.
+    auto *viewStack = new QStackedWidget;
+    viewStack->addWidget(m_messageView);
+    viewStack->addWidget(m_messageView->subagentPage());
+    viewStack->setCurrentWidget(m_messageView);
+    connect(m_messageView, &AcpMessageView::subagentShown,
+            viewStack, [this, viewStack](const QString &sessionId) {
+        viewStack->setCurrentWidget(sessionId.isEmpty() ? static_cast<QWidget *>(m_messageView)
+                                                        : m_messageView->subagentPage());
+    });
+    layout->addWidget(viewStack, 1);
     layout->addWidget(new Core::FindToolBarPlaceHolder(m_messageView));
 
     // --- Input bar (rounded container) ---
@@ -696,6 +707,7 @@ ChatPanel::ChatPanel(QWidget *parent)
     m_backgroundWorkLabel->setObjectName("backgroundWork");
     m_backgroundWorkLabel->hide();
 
+    inputOuterLayout->addWidget(m_messageView->subagentList());
     inputOuterLayout->addWidget(m_backgroundWorkLabel);
     inputOuterLayout->addWidget(m_inputInfoLabel);
     inputOuterLayout->addWidget(m_textContextEditor);
@@ -710,6 +722,8 @@ ChatPanel::ChatPanel(QWidget *parent)
             this, &ChatPanel::terminalCancelRequested);
     connect(m_messageView, &AcpMessageView::retryPromptRequested,
             this, &ChatPanel::retryPromptRequested);
+    connect(m_messageView, &AcpMessageView::subagentCancelRequested,
+            this, &ChatPanel::subagentCancelRequested);
 
     connect(m_inputEdit, &ChatInputEdit::sendRequested, this, [this] {
         const QString text = m_inputEdit->toPlainText().trimmed();
@@ -1294,9 +1308,13 @@ void ChatPanel::appendCompactionSummary(const CompactionSummaryChunk &chunk)
 void ChatPanel::setBackgroundWork(const QList<BackgroundWork> &work)
 {
     m_messageView->setBackgroundWork(work);
+    // Subagents are counted with the subagents.
+    const int tasks = int(Utils::count(work, [](const BackgroundWork &item) {
+        return !std::holds_alternative<BackgroundSubagent>(item);
+    }));
     m_backgroundWorkLabel->setText(
-        Tr::tr("%n task(s) running in the background.", nullptr, int(work.size())));
-    m_backgroundWorkLabel->setVisible(!work.isEmpty());
+        Tr::tr("%n task(s) running in the background.", nullptr, tasks));
+    m_backgroundWorkLabel->setVisible(tasks > 0);
 }
 
 void ChatPanel::finishAgentMessage()

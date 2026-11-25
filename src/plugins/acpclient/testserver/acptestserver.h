@@ -51,6 +51,8 @@ public:
     bool plans = false;            // --plans
     bool truncatedReplay = false;  // --truncated-replay
     bool failPromptOnce = false;   // --fail-prompt-once
+    bool subagents = false;        // --subagents
+    bool subagentWaitCancel = false; // --subagent-wait-cancel
 
 };
 
@@ -101,6 +103,7 @@ private:
                          const std::optional<QJsonArray> &background = {});
     void sendFinalStateUpdate(const QString &sessionId);
     void sendPlans(const QString &sessionId);
+    void runSubagent(const QString &sessionId, bool v2);
     bool runCancellableToolCall(const QString &sessionId);
     bool runCancellableTerminal(const QString &sessionId);
     void writeLine(const QJsonObject &message);

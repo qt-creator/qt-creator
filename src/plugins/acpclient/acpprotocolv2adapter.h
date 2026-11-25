@@ -58,6 +58,7 @@ private:
 
     Acp::V2::InitializeResponse m_initializeResponse;
     bool m_turnActive = false;
+    QString m_turnSessionId; // Subagent sessions report their own state
     QHash<QString, int> m_replayedUpdates; // Sessions being resumed with a replay
 };
 
