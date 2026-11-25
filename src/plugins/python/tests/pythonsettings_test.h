@@ -15,6 +15,7 @@ private slots:
     void testDropsADefaultThatIsGone();
     void testDetectionReachesKitsAndSettings();
     void testDeviceKitGetsDeviceInterpreter();
+    void testDetectsVenvInBinDirectory();
 };
 
 QObject *createPythonSettingsTest();

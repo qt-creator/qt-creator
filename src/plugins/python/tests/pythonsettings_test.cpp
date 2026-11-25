@@ -388,6 +388,29 @@ void PythonSettingsTest::testDeviceKitGetsDeviceInterpreter()
     QVERIFY(!PythonKitAspect::python(noneKit));
 }
 
+void PythonSettingsTest::testDetectsVenvInBinDirectory()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const FilePath root = FilePath::fromString(tmp.path());
+    const QString binName = HostOsInfo::isWindowsHost() ? QString{"Scripts"} : QString{"bin"};
+    const FilePath binDir = root / "venv" / binName;
+    const FilePath python = binDir / HostOsInfo::withExecutableSuffix("python");
+    QVERIFY(binDir.createDir());
+    QVERIFY(binDir.pathAppended("activate").writeFileContents("").has_value());
+    QVERIFY(python.writeFileContents("").has_value());
+
+    const QList<Interpreter> before = PythonSettings::interpreters();
+    const QString defaultIdBefore = PythonSettings::defaultInterpreterId();
+    const QScopeGuard restore([&] { PythonSettings::setInterpreter(before, defaultIdBefore); });
+
+    const QList<Interpreter> found = PythonSettings::detectPythonVenvs(root / "main.py");
+    const Interpreter detected
+        = Utils::findOrDefault(found, Utils::equal(&Interpreter::command, python));
+    QVERIFY(!detected.command.isEmpty());
+    QVERIFY(detected.command.exists());
+}
+
 QObject *createPythonSettingsTest()
 {
     return new PythonSettingsTest;

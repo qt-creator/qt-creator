@@ -48,7 +48,6 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QDir>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QJsonDocument>
@@ -179,9 +178,10 @@ Interpreter PythonSettings::createInterpreter(
     result.name = pythonVersion(python);
     if (result.name.isEmpty())
         result.name = defaultName;
-    QDir pythonDir(python.parentDir().toUrlishString());
-    if (pythonDir.exists() && pythonDir.exists("activate") && pythonDir.cdUp())
-        result.name += QString(" (%1)").arg(pythonDir.dirName());
+    FilePath pythonDir = python.parentDir();
+    if (pythonDir.exists() && pythonDir.pathAppended("activate").exists()
+            && !pythonDir.isRootPath())
+        result.name += QString(" (%1)").arg(pythonDir.parentDir().fileName());
     if (!suffix.isEmpty())
         result.name += ' ' + suffix;
 
@@ -756,12 +756,13 @@ static void pythonsFromPath(QPromise<QList<Interpreter>> &promise)
         const FilePaths dirs = Environment::systemEnvironment().path();
         QSet<FilePath> used;
         for (const FilePath &path : dirs) {
-            const QDir dir(path.toUrlishString());
-            for (const QFileInfo &fi : dir.entryInfoList(filters)) {
+            const FilePaths entries = path.dirEntries(
+                FileFilter(filters, DirFilterFlag::AllEntries | DirFilterFlag::NoDotAndDotDot));
+            for (const FilePath &fi : entries) {
                 if (promise.isCanceled())
                     return;
 
-                const FilePath executable = FilePath::fromUserInput(fi.canonicalFilePath());
+                const FilePath executable = fi.canonicalPath();
                 if (!used.contains(executable) && executable.exists()) {
                     used.insert(executable);
                     pythons << PythonSettings::createInterpreter(executable, "Python from Path");
@@ -1228,36 +1229,37 @@ void PythonSettings::createVirtualEnvironment(
 QList<Interpreter> PythonSettings::detectPythonVenvs(const FilePath &path)
 {
     QList<Interpreter> result;
-    QDir dir = path.toFileInfo().isDir() ? QDir(path.toUrlishString()) : path.toFileInfo().dir();
+    FilePath dir = path.isDir() ? path : path.parentDir();
     if (dir.exists()) {
         const QString venvPython = HostOsInfo::withExecutableSuffix("python");
         const QString activatePath = HostOsInfo::isWindowsHost() ? QString{"Scripts"}
                                                                  : QString{"bin"};
-        do {
-            for (const QString &directory : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-                if (dir.cd(directory)) {
-                    if (dir.cd(activatePath)) {
-                        if (dir.exists("activate") && dir.exists(venvPython)) {
-                            FilePath python = FilePath::fromString(dir.absoluteFilePath(venvPython));
-                            dir.cdUp();
-                            const QString defaultName = QString("Python (%1 Virtual Environment)")
-                                                            .arg(dir.dirName());
-                            Interpreter interpreter
-                                = Utils::findOrDefault(PythonSettings::interpreters(),
-                                                       Utils::equal(&Interpreter::command, python));
-                            if (interpreter.command.isEmpty()) {
-                                interpreter = createInterpreter(python, defaultName);
-                                PythonSettings::addInterpreter(interpreter);
-                            }
-                            result << interpreter;
-                        } else {
-                            dir.cdUp();
-                        }
-                    }
-                    dir.cdUp();
+        while (true) {
+            const FilePaths subDirs = dir.dirEntries(
+                FileFilter({}, DirFilterFlag::Dirs | DirFilterFlag::NoDotAndDotDot));
+            for (const FilePath &subDir : subDirs) {
+                const FilePath activateDir = subDir.pathAppended(activatePath);
+                if (!activateDir.pathAppended("activate").exists()
+                        || !activateDir.pathAppended(venvPython).exists())
+                    continue;
+                const FilePath python = activateDir.pathAppended(venvPython);
+                const QString defaultName = QString("Python (%1 Virtual Environment)")
+                                                .arg(subDir.fileName());
+                Interpreter interpreter
+                    = Utils::findOrDefault(PythonSettings::interpreters(),
+                                           Utils::equal(&Interpreter::command, python));
+                if (interpreter.command.isEmpty()) {
+                    interpreter = createInterpreter(python, defaultName);
+                    PythonSettings::addInterpreter(interpreter);
                 }
+                result << interpreter;
             }
-        } while (dir.cdUp() && !(dir.isRoot() && Utils::HostOsInfo::isAnyUnixHost()));
+            const FilePath parentDir = dir.parentDir();
+            if (parentDir == dir
+                    || (parentDir.isRootPath() && parentDir.osType() != OsTypeWindows))
+                break;
+            dir = parentDir;
+        }
     }
     return result;
 }
