@@ -6,6 +6,8 @@
 #include "cmakeabstractprocessstep.h"
 #include <utils/treemodel.h>
 
+#include <optional>
+
 namespace Utils {
 class CommandLine;
 class StringAspect;
@@ -100,6 +102,9 @@ private:
     void recreateBuildTargetsModel();
     void updateBuildTargetsModel();
     void updateDeploymentData();
+    Utils::FilePath stagingRoot() const;
+    std::optional<Utils::FilePaths> readInstallManifest() const;
+    void removeStaleStagedFiles(const Utils::FilePaths &previousManifest);
 
     QStringList processSubDirStagingSingleTarget(const QStringList &targets);
 

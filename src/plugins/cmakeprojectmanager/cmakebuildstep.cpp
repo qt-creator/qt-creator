@@ -45,6 +45,7 @@
 #include <QListWidget>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSet>
 #include <QTreeView>
 #include <QCheckBox>
 #include <QLabel>
@@ -394,11 +395,23 @@ GroupItem CMakeBuildStep::runRecipe()
         emit addOutput(Tr::tr("Project did not parse successfully, cannot build."),
                        OutputFormat::ErrorMessage);
     };
+    const Storage<FilePaths> previousManifest;
+    const auto readPreviousManifest = [this, previousManifest] {
+        if (useStaging())
+            *previousManifest = readInstallManifest().value_or(FilePaths());
+    };
+    const auto onDone = [this, previousManifest] {
+        if (useStaging())
+            removeStaleStagedFiles(*previousManifest);
+        updateDeploymentData();
+    };
     Group root {
+        previousManifest,
         ignoreReturnValue() ? finishAllAndSuccess : stopOnError,
         ProjectParserTask(onParserSetup, onParserError, CallDoneFlag::OnError),
+        QSyncTask(readPreviousManifest),
         defaultProcessTask(),
-        onGroupDone([this] { updateDeploymentData(); })
+        onGroupDone(onDone)
     };
     return root;
 }
@@ -899,6 +912,88 @@ FilePath CMakeBuildStep::cmakeExecutable() const
     return CMakeKitAspect::cmakeExecutable(kit());
 }
 
+FilePath CMakeBuildStep::stagingRoot() const
+{
+    return cmakeExecutable().withNewPath(stagingDir().path());
+}
+
+/*!
+    Reads the \c install_manifest.txt that CMake writes into the top-level build
+    directory whenever the complete project is installed. Installing a subdirectory
+    does not write it.
+*/
+std::optional<FilePaths> CMakeBuildStep::readInstallManifest() const
+{
+    const FilePath manifestFile = buildDirectory().pathAppended("install_manifest.txt");
+    if (!manifestFile.exists())
+        return {};
+    const Result<QByteArray> contents = manifestFile.fileContents();
+    if (!contents)
+        return {};
+    FilePaths files;
+    // The manifest lists the installed files without DESTDIR. CMake drops the drive
+    // letter when prepending DESTDIR to an absolute Windows path.
+    const FilePath root = stagingRoot();
+    const QByteArrayList lines = contents->split('\n');
+    for (const QByteArray &line : lines) {
+        QString path = QString::fromUtf8(line);
+        if (path.endsWith('\r'))
+            path.chop(1);
+        if (path.size() >= 2 && path.at(1) == ':')
+            path = path.mid(2);
+        if (!path.isEmpty())
+            files.append(root.pathAppended(path));
+    }
+    return files;
+}
+
+/*!
+    Removes files from the staging directory that the previous complete installation
+    put there but the current one did not, so they are not deployed anymore.
+    Files that are still installed are kept untouched, so that CMake can skip them
+    when installing next time.
+
+    If the build did not install the complete project, the manifest is unchanged and
+    nothing is removed.
+*/
+void CMakeBuildStep::removeStaleStagedFiles(const FilePaths &previousManifest)
+{
+    const std::optional<FilePaths> currentManifest = readInstallManifest();
+    if (!currentManifest)
+        return;
+    const QSet<FilePath> currentFiles(currentManifest->cbegin(), currentManifest->cend());
+
+    const FilePath root = stagingRoot();
+    int removedCount = 0;
+    for (const FilePath &file : previousManifest) {
+        if (currentFiles.contains(file) || !file.isChildOf(root))
+            continue;
+        if (const Result<> res = file.removeFile(); !res) {
+            if (file.exists()) {
+                emit addOutput(Tr::tr("Could not remove \"%1\" from the staging directory: %2")
+                                   .arg(file.toUserOutput(), res.error()),
+                               OutputFormat::ErrorMessage);
+            }
+            continue;
+        }
+        ++removedCount;
+        for (FilePath dir = file.parentDir(); dir.isChildOf(root); dir = dir.parentDir()) {
+            const FilePaths entries = dir.dirEntries(
+                DirFilterFlag::AllEntries | DirFilterFlag::Hidden | DirFilterFlag::System
+                | DirFilterFlag::NoDotAndDotDot);
+            if (!entries.isEmpty() || !dir.removeRecursively())
+                break;
+        }
+    }
+    if (removedCount > 0) {
+        emit addOutput(Tr::tr("Removed %n file(s) from the staging directory that are no longer "
+                              "installed.",
+                              nullptr,
+                              removedCount),
+                       OutputFormat::NormalMessage);
+    }
+}
+
 void CMakeBuildStep::updateDeploymentData()
 {
     if (!useStaging()) {
@@ -914,7 +1009,7 @@ void CMakeBuildStep::updateDeploymentData()
     }
 
     QString install = currentInstallPrefix();
-    FilePath rootDir = cmakeExecutable().withNewPath(stagingDir().path());
+    FilePath rootDir = stagingRoot();
     Q_UNUSED(install)
 
     DeploymentData deploymentData;
