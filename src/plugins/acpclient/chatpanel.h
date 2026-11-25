@@ -112,6 +112,7 @@ public:
     void updatePlan(const Acp::V2::PlanUpdate &plan);
     void removePlan(const Acp::V2::PlanRemoved &removal);
     void addErrorMessage(const QString &text);
+    void addPromptError(const QString &text, bool retryable);
     void addNotice(const Acp::V2::Notice &notice);
     void addStopReason(const QString &stopReason);
     void updateCompaction(const Acp::V2::CompactionUpdate &update);
@@ -137,6 +138,7 @@ signals:
     void cancelRequested();
     void toolCallCancelRequested(const QString &toolCallId);
     void terminalCancelRequested(const QString &terminalId);
+    void retryPromptRequested();
     void configOptionChanged(const QString &configId, const QJsonValue &value);
     void permissionOptionSelected(const QJsonValue &id, const QString &optionId);
     void permissionCancelled(const QJsonValue &id);

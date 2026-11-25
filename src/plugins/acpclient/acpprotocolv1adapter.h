@@ -30,7 +30,8 @@ public:
     void listSessions(const std::optional<QString> &cursor) override;
     void deleteSession(const QString &sessionId) override;
     void closeSession(const QString &sessionId) override;
-    void prompt(const QString &sessionId, const QJsonArray &content) override;
+    void prompt(const QString &sessionId, const QJsonArray &content,
+                const QString &idempotencyKey) override;
     void cancel(const QString &sessionId) override;
     void cancelToolCall(const QString &sessionId, const QString &toolCallId) override;
     void cancelTerminal(const QString &sessionId, const QString &terminalId) override;
@@ -45,6 +46,7 @@ public:
     bool supportsEmbeddedContext() const override;
     bool supportsSystemPrompt() const override;
     bool supportsSystemPromptOverride() const override;
+    bool supportsPromptRetry() const override;
     QList<Acp::V2::AuthMethod> authMethods() const override;
 
 private:

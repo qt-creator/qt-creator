@@ -437,6 +437,14 @@ AcpChatTab::AcpChatTab(QWidget *parent)
             m_controller, &AcpChatController::cancelToolCall);
     connect(m_chatPanel, &ChatPanel::terminalCancelRequested,
             m_controller, &AcpChatController::cancelTerminal);
+    connect(m_chatPanel, &ChatPanel::retryPromptRequested, this, [this] {
+        if (!m_controller->canRetryPrompt())
+            return;
+        m_chatPanel->setPrompting(true);
+        m_controller->retryPrompt();
+    });
+    connect(m_controller, &AcpChatController::promptFailed,
+            m_chatPanel, &ChatPanel::addPromptError);
     connect(m_chatPanel, &ChatPanel::configOptionChanged,
             m_controller, &AcpChatController::setConfigOption);
     connect(m_chatPanel, &ChatPanel::inspectRequested,

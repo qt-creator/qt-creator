@@ -2242,6 +2242,7 @@ void AcpMessageView::clear()
     m_unplacedTerminals.clear();
     m_userMessages.clear();
     m_sentUserMessage = nullptr;
+    m_lastSentUserMessage = nullptr;
     m_sentMessageIds.clear();
     m_sessionPicker = nullptr;
     m_autoScroll = true;
@@ -2257,9 +2258,11 @@ void AcpMessageView::clear()
 void AcpMessageView::addUserMessage(const QString &text,
                                     const QList<UserMessageAttachment> &attachments)
 {
+    delete m_retryButton;
     m_sentUserMessage = createUserMessage(text);
     for (const UserMessageAttachment &attachment : attachments)
         m_sentUserMessage->addAttachment(attachment);
+    m_lastSentUserMessage = m_sentUserMessage;
     m_autoScroll = true; // reset auto-scroll when user sends a message to ensure they see the response
     scrollToBottom();
 }
@@ -2694,8 +2697,8 @@ SessionPickerWidget *AcpMessageView::addSessionPicker()
     return m_sessionPicker;
 }
 
-void AcpMessageView::addInfoMessage(const QString &html, Utils::InfoLabelType type,
-                                    const QString &objectName)
+CollapsibleFrame *AcpMessageView::addInfoMessage(const QString &html, Utils::InfoLabelType type,
+                                                 const QString &objectName)
 {
     finishAgentMessage();
     finishToolCallGroup();
@@ -2713,12 +2716,36 @@ void AcpMessageView::addInfoMessage(const QString &html, Utils::InfoLabelType ty
     widget->headerLayout()->addWidget(label, 1);
 
     addWidget(widget);
+    return widget;
 }
 
 void AcpMessageView::addErrorMessage(const QString &text)
 {
     addInfoMessage(QStringLiteral("<b>Error:</b> %1").arg(text.toHtmlEscaped()),
                    Utils::InfoLabelType::Error, {});
+}
+
+// Only the most recent failed prompt can be retried, until the next prompt.
+// The agent's copy of the resent prompt is not shown, as for the original.
+void AcpMessageView::addPromptError(const QString &text, bool retryable)
+{
+    CollapsibleFrame *widget
+        = addInfoMessage(QStringLiteral("<b>Error:</b> %1").arg(text.toHtmlEscaped()),
+                         Utils::InfoLabelType::Error, "promptError");
+    delete m_retryButton;
+    if (!retryable)
+        return;
+    auto *button = new Utils::QtcButton(Tr::tr("Retry"), Utils::QtcButton::SmallSecondary,
+                                        widget);
+    button->setToolTip(Tr::tr("Send the prompt again. An agent that already received it "
+                              "does not add it a second time."));
+    widget->headerLayout()->addWidget(button);
+    m_retryButton = button;
+    connect(button, &QAbstractButton::clicked, this, [this, button] {
+        button->deleteLater();
+        m_sentUserMessage = m_lastSentUserMessage.data();
+        emit retryPromptRequested();
+    });
 }
 
 void AcpMessageView::addNotice(const Notice &notice)

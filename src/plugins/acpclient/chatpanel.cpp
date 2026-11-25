@@ -708,6 +708,8 @@ ChatPanel::ChatPanel(QWidget *parent)
             this, &ChatPanel::toolCallCancelRequested);
     connect(m_messageView, &AcpMessageView::terminalCancelRequested,
             this, &ChatPanel::terminalCancelRequested);
+    connect(m_messageView, &AcpMessageView::retryPromptRequested,
+            this, &ChatPanel::retryPromptRequested);
 
     connect(m_inputEdit, &ChatInputEdit::sendRequested, this, [this] {
         const QString text = m_inputEdit->toPlainText().trimmed();
@@ -1262,6 +1264,11 @@ void ChatPanel::removePlan(const PlanRemoved &removal)
 void ChatPanel::addErrorMessage(const QString &text)
 {
     m_messageView->addErrorMessage(text);
+}
+
+void ChatPanel::addPromptError(const QString &text, bool retryable)
+{
+    m_messageView->addPromptError(text, retryable);
 }
 
 void ChatPanel::addNotice(const Notice &notice)

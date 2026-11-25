@@ -389,8 +389,16 @@ void AcpProtocolV1Adapter::closeSession(const QString &sessionId)
     });
 }
 
-void AcpProtocolV1Adapter::prompt(const QString &sessionId, const QJsonArray &content)
+// v1 has no idempotency key, so a failed prompt cannot be retried safely.
+bool AcpProtocolV1Adapter::supportsPromptRetry() const
 {
+    return false;
+}
+
+void AcpProtocolV1Adapter::prompt(const QString &sessionId, const QJsonArray &content,
+                                  const QString &idempotencyKey)
+{
+    Q_UNUSED(idempotencyKey)
     // Bumped again when the turn ends, so chunks that arrive between turns get
     // a messageId of their own instead of upserting into the finished message.
     ++m_turnCounter;
@@ -402,7 +410,7 @@ void AcpProtocolV1Adapter::prompt(const QString &sessionId, const QJsonArray &co
                           [this](const QJsonObject &result, const std::optional<Error> &error) {
         ++m_turnCounter;
         if (error) {
-            emit errorOccurred(Tr::tr("Prompt error: %1").arg(error->message()));
+            emit promptFailed(Tr::tr("Prompt error: %1").arg(error->message()));
             emit promptFinished({});
             return;
         }

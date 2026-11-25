@@ -23,6 +23,7 @@
 #include <utils/algorithm.h>
 #include <utils/filepath.h>
 #include <utils/fileutils.h>
+#include <utils/qtcassert.h>
 
 #include <texteditor/textdocument.h>
 #include <texteditor/texteditor.h>
@@ -33,6 +34,7 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QUrl>
+#include <QUuid>
 
 static Q_LOGGING_CATEGORY(logController, "qtc.acpclient.controller", QtWarningMsg);
 
@@ -260,6 +262,7 @@ void AcpChatController::disconnectFromServer()
 
     m_workingDirectory.clear();
     m_sessionId.clear();
+    m_lastPrompt.reset();
     m_agentName.clear();
     m_agentVersion.clear();
     m_serverName.clear();
@@ -393,7 +396,24 @@ void AcpChatController::sendPrompt(const QString &text,
     for (const V2::ContentBlock &block : std::as_const(content))
         contentArray.append(V2::toJsonValue(block));
 
-    m_adapter->prompt(m_sessionId, contentArray);
+    m_lastPrompt = SubmittedPrompt{m_sessionId, contentArray,
+                                   QUuid::createUuid().toString(QUuid::WithoutBraces)};
+    m_adapter->prompt(m_sessionId, contentArray, m_lastPrompt->idempotencyKey);
+}
+
+bool AcpChatController::canRetryPrompt() const
+{
+    return m_adapter && m_adapter->supportsPromptRetry() && m_lastPrompt
+           && m_lastPrompt->sessionId == m_sessionId;
+}
+
+// Resends the last prompt with its idempotency key, so an agent that already
+// received it does not insert it again.
+void AcpChatController::retryPrompt()
+{
+    QTC_ASSERT(canRetryPrompt(), return);
+    m_adapter->prompt(m_lastPrompt->sessionId, m_lastPrompt->content,
+                      m_lastPrompt->idempotencyKey);
 }
 
 void AcpChatController::cancelPrompt()
@@ -608,6 +628,9 @@ void AcpChatController::connectAdapter()
             this, [this] { createNewSession(m_workingDirectory); });
     connect(m_adapter, &AcpProtocolAdapter::promptFinished,
             this, &AcpChatController::promptFinished);
+    connect(m_adapter, &AcpProtocolAdapter::promptFailed, this, [this](const QString &error) {
+        emit promptFailed(error, canRetryPrompt());
+    });
     connect(m_adapter, &AcpProtocolAdapter::errorOccurred,
             this, &AcpChatController::errorOccurred);
 }

@@ -36,7 +36,8 @@ public:
     virtual void listSessions(const std::optional<QString> &cursor) = 0;
     virtual void deleteSession(const QString &sessionId) = 0;
     virtual void closeSession(const QString &sessionId) = 0;
-    virtual void prompt(const QString &sessionId, const QJsonArray &content) = 0;
+    virtual void prompt(const QString &sessionId, const QJsonArray &content,
+                        const QString &idempotencyKey) = 0;
     virtual void cancel(const QString &sessionId) = 0;
     virtual void cancelToolCall(const QString &sessionId, const QString &toolCallId) = 0;
     virtual void cancelTerminal(const QString &sessionId, const QString &terminalId) = 0;
@@ -53,6 +54,7 @@ public:
     virtual bool supportsEmbeddedContext() const = 0;
     virtual bool supportsSystemPrompt() const = 0;
     virtual bool supportsSystemPromptOverride() const = 0;
+    virtual bool supportsPromptRetry() const = 0;
     virtual QList<Acp::V2::AuthMethod> authMethods() const = 0;
 
 signals:
@@ -72,6 +74,7 @@ signals:
     void authenticationFailed(const QString &error);
     void authenticated();
     void promptFinished(const std::optional<QString> &stopReason);
+    void promptFailed(const QString &error);
     void errorOccurred(const QString &error);
 
 protected:

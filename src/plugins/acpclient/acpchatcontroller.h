@@ -49,6 +49,8 @@ public:
                     bool includeCurrentEditor = true,
                     const QList<TextContext> &textContexts = {},
                     const QList<ImageContext> &imageContexts = {});
+    bool canRetryPrompt() const;
+    void retryPrompt();
     void cancelPrompt();
     void cancelToolCall(const QString &toolCallId);
     void cancelTerminal(const QString &terminalId);
@@ -104,6 +106,7 @@ signals:
     void elicitationCancelledByAgent(const QJsonValue &id);
     void elicitationCompletedByAgent(const QJsonValue &id);
     void promptFinished(const std::optional<QString> &stopReason);
+    void promptFailed(const QString &error, bool retryable);
     void errorOccurred(const QString &error);
 
 public:
@@ -118,6 +121,14 @@ private:
     void connectAdapter();
     QJsonArray buildMcpServersJson() const;
     std::optional<Acp::V2::SystemPrompt> systemPrompt() const;
+
+    class SubmittedPrompt
+    {
+    public:
+        QString sessionId;
+        QJsonArray content;
+        QString idempotencyKey;
+    };
 
     AcpInspector *m_inspector = nullptr;
     AcpTransport *m_transport = nullptr;
@@ -138,6 +149,7 @@ private:
     QString m_systemPrompt;
     bool m_systemPromptOverride = false;
     bool m_initialized = false;
+    std::optional<SubmittedPrompt> m_lastPrompt;
 };
 
 } // namespace AcpClient::Internal

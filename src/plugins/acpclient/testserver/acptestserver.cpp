@@ -431,6 +431,12 @@ void Server::handlePrompt(const QJsonValue &id, const QJsonObject &params)
     }
     const QString sessionId = request->sessionId();
 
+    if (m_scenario.failPromptOnce && !m_failedPromptKey) {
+        m_failedPromptKey = QString();
+        sendError(id, ErrorCode::Internal_error, "Temporary failure");
+        return;
+    }
+
     if (m_scenario.invalidResponse) {
         writeRawLine("this is not json");
         sendResult(id, toJson(PromptResponse().stopReason(StopReason::end_turn)));
@@ -797,6 +803,20 @@ void Server::handlePromptV2(const QJsonValue &id, const QJsonObject &params)
     if (m_scenario.echoModel)
         promptText = m_model + ':' + promptText;
 
+    const QJsonValue idempotencyKey = params.value("idempotencyKey");
+    if (!idempotencyKey.isUndefined() && !idempotencyKey.isNull()) {
+        const QString key = idempotencyKey.toString();
+        if (!idempotencyKey.isString() || key.isEmpty() || key.size() > 255) {
+            sendError(id, ErrorCode::Invalid_params, "Invalid idempotency key");
+            return;
+        }
+    }
+    if (m_scenario.failPromptOnce && !m_failedPromptKey) {
+        m_failedPromptKey = idempotencyKey.toString();
+        sendError(id, ErrorCode::Internal_error, "Temporary failure");
+        return;
+    }
+
     // The response only acknowledges acceptance; the turn runs on afterwards.
     // The accepted prompt is echoed as a chunk followed by an upsert of the
     // same message.
@@ -831,6 +851,14 @@ void Server::handlePromptV2(const QJsonValue &id, const QJsonObject &params)
                                 QString("system-prompt:%1:%2")
                                     .arg(m_systemPrompt.value("mode").toString(),
                                          content.first().toObject().value("text").toString()));
+    }
+
+    if (m_scenario.failPromptOnce) {
+        const bool sameKey = !m_failedPromptKey->isEmpty()
+                             && *m_failedPromptKey == idempotencyKey.toString();
+        sendAgentMessageChunkV2(sessionId, messageId,
+                                sameKey ? QString("retried with same key")
+                                        : QString("different key"));
     }
 
     if (m_scenario.cancellableToolCall) {

@@ -50,6 +50,7 @@ public:
     bool availableCommands = false; // --available-commands
     bool plans = false;            // --plans
     bool truncatedReplay = false;  // --truncated-replay
+    bool failPromptOnce = false;   // --fail-prompt-once
 
 };
 
@@ -121,6 +122,7 @@ private:
     QString m_currentModeId = "ask";
     QJsonObject m_systemPrompt;
     QJsonObject m_clientCapabilities;
+    std::optional<QString> m_failedPromptKey;
     bool m_backgroundStarted = false;
     bool m_backgroundRunning = false;
     QStringList m_sessions;

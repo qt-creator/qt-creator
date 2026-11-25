@@ -375,6 +375,10 @@ public:
                              ++promptFinishedCount;
                              stopReasons.append(stopReason);
                          });
+        QObject::connect(&controller, &AcpChatController::promptFailed, &controller,
+                         [this](const QString &error, bool retryable) {
+                             promptFailures.append({error, retryable});
+                         });
         QObject::connect(&controller, &AcpChatController::availableCommandsReceived,
                          &controller, [this](const QList<V2::AvailableCommand> &commands) {
                              availableCommands = commands;
@@ -498,6 +502,7 @@ public:
     QList<V2::SessionConfigOption> configOptions;
     QList<V2::SessionUpdate> updates;
     int promptFinishedCount = 0;
+    QList<std::pair<QString, bool>> promptFailures; // error, retryable
     QList<std::optional<QString>> stopReasons;
     QList<V2::AvailableCommand> availableCommands;
     QString systemPrompt;
@@ -618,6 +623,8 @@ private slots:
     void testV2NoticeAndCompaction();
     void testV1Plans();
     void testV1LegacyPlans();
+    void testV1PromptErrorNoRetry();
+    void testV2PromptRetry();
     void testV2Plans();
     void testV2CancelToolCall();
     void testV2CancelTerminal();
@@ -629,6 +636,7 @@ private slots:
     // Tier 4: chat panel presentation
     void testChatPanelTurnStats();
     void testChatPanelPromptEcho();
+    void testChatPanelPromptRetryEcho();
     void testChatPanelFirstTurnStats();
     void testChatPanelUnchangedUsageElapsedOnly();
     void testChatPanelLiveUsageDelta();
@@ -679,6 +687,7 @@ private slots:
     void testMessageViewNotice();
     void testMessageViewCompaction();
     void testMessageViewPlans();
+    void testMessageViewPromptError();
     void testMessageViewBackgroundToolCall();
     void testChatPanelBackgroundWork();
     void testMessageViewCancelButtons();
@@ -2665,6 +2674,31 @@ void AcpClientTest::testChatPanelPromptEcho()
 
     panel.setUserMessageText("user-3", std::nullopt);
     QCOMPARE(userMessageTexts(panel), QStringList({"hello", "unanswered", "rewritten"}));
+}
+
+// A retried prompt is the sent prompt again, so the agent's copy of it is not
+// shown either.
+void AcpClientTest::testChatPanelPromptRetryEcho()
+{
+    ChatPanel panel;
+
+    panel.addUserMessage("hello");
+    panel.setPrompting(true);
+    panel.addPromptError("Connection lost", true);
+    panel.setPrompting(false);
+
+    const QList<QAbstractButton *> retryButtons
+        = Utils::filtered(panel.findChildren<QAbstractButton *>(),
+                          [](const QAbstractButton *button) {
+                              return button->text() == Tr::tr("Retry");
+                          });
+    QCOMPARE(retryButtons.size(), 1);
+    retryButtons.first()->click();
+    panel.setPrompting(true);
+    panel.appendUserMessageText("user-1", "hello");
+    panel.appendUserMessageText("user-1", "The current editor is temporary.");
+    panel.setPrompting(false);
+    QCOMPARE(userMessageTexts(panel), QStringList("hello"));
 }
 
 // A finished turn is annotated with the context and cost it consumed, which is
@@ -6179,6 +6213,56 @@ static QStringList planEvents(const QList<V2::SessionUpdate> &updates)
     return events;
 }
 
+// A v1 prompt has no idempotency key, so a failed one cannot be retried.
+void AcpClientTest::testV1PromptErrorNoRetry()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--fail-prompt-once"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+
+    QCOMPARE(fixture.promptFailures.size(), 1);
+    QVERIFY2(fixture.promptFailures.first().first.contains("Temporary failure"),
+             qPrintable(fixture.promptFailures.first().first));
+    QVERIFY(!fixture.promptFailures.first().second);
+    QVERIFY(!fixture.controller.canRetryPrompt());
+}
+
+// A retry sends the failed prompt again with the same idempotency key. A new
+// prompt gets a key of its own.
+void AcpClientTest::testV2PromptRetry()
+{
+    ControllerFixture fixture;
+    CONNECT_CONTROLLER(fixture, {"--protocol-version", "2", "--fail-prompt-once"});
+
+    fixture.controller.createNewSession();
+    QTRY_COMPARE(fixture.createdSessions.size(), 1);
+    fixture.controller.sendPrompt("hello", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 1);
+
+    QCOMPARE(fixture.promptFailures.size(), 1);
+    QVERIFY2(fixture.promptFailures.first().first.contains("Temporary failure"),
+             qPrintable(fixture.promptFailures.first().first));
+    QVERIFY(fixture.promptFailures.first().second);
+    QVERIFY(fixture.controller.canRetryPrompt());
+
+    fixture.controller.retryPrompt();
+    QTRY_COMPARE(fixture.promptFinishedCount, 2);
+    QVERIFY(findUpdate(fixture.updates, [](const V2::SessionUpdate &update) {
+        return isAgentText(update, "retried with same key");
+    }));
+
+    fixture.controller.sendPrompt("again", {}, false);
+    QTRY_COMPARE(fixture.promptFinishedCount, 3);
+    QVERIFY(findUpdate(fixture.updates, [](const V2::SessionUpdate &update) {
+        return isAgentText(update, "different key");
+    }));
+    QCOMPARE(fixture.promptFailures.size(), 1);
+}
+
 // The v1 agent sends plans by ID only to a client that advertised them.
 void AcpClientTest::testV1Plans()
 {
@@ -6546,6 +6630,41 @@ void AcpClientTest::testMessageViewPlans()
     // A removal for an unknown ID is ignored.
     view.removePlan(V2::PlanRemoved().planId("unknown"));
     QCOMPARE(plans(), QList<QWidget *>{planB});
+}
+
+void AcpClientTest::testMessageViewPromptError()
+{
+    AcpMessageView view;
+    QSignalSpy retrySpy(&view, &AcpMessageView::retryPromptRequested);
+    const auto retryButtons = [&view] {
+        return Utils::filtered(view.findChildren<QAbstractButton *>(),
+                               [](const QAbstractButton *button) {
+                                   return button->text() == Tr::tr("Retry");
+                               });
+    };
+
+    view.addPromptError("Not retryable", false);
+    QCOMPARE(view.findChildren<QWidget *>("promptError").size(), 1);
+    QVERIFY(retryButtons().isEmpty());
+
+    // Only the latest failure can be retried.
+    view.addPromptError("First failure", true);
+    view.addPromptError("Second failure", true);
+    QCOMPARE(view.findChildren<QWidget *>("promptError").size(), 3);
+    QCOMPARE(retryButtons().size(), 1);
+    QVERIFY(view.findChildren<QWidget *>("promptError").last()->isAncestorOf(
+        retryButtons().first()));
+
+    retryButtons().first()->click();
+    QCOMPARE(retrySpy.size(), 1);
+    QTRY_VERIFY(retryButtons().isEmpty());
+
+    // A new prompt ends the chance to retry the failed one.
+    view.addPromptError("Third failure", true);
+    QCOMPARE(retryButtons().size(), 1);
+    view.addUserMessage("next prompt");
+    QVERIFY(retryButtons().isEmpty());
+    QCOMPARE(retrySpy.size(), 1);
 }
 
 // The end of a turn fails tool calls that are still running, unless the agent

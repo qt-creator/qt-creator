@@ -87,6 +87,9 @@ int main(int argc, char *argv[])
     parser.addOption({"truncated-replay",
                       "Fail a v2 session/resume after replaying part of the history, "
                       "without marking the end of the replay."});
+    parser.addOption({"fail-prompt-once",
+                      "Fail the first v2 session/prompt, and report in the answer to the "
+                      "next one whether it carried the same idempotency key."});
     parser.process(app);
 
     AcpTestServer::ServerScenario scenario;
@@ -128,6 +131,7 @@ int main(int argc, char *argv[])
     scenario.availableCommands = parser.isSet("available-commands");
     scenario.plans = parser.isSet("plans");
     scenario.truncatedReplay = parser.isSet("truncated-replay");
+    scenario.failPromptOnce = parser.isSet("fail-prompt-once");
 
     AcpTestServer::Server server(scenario);
     return server.run();

@@ -34,6 +34,7 @@ namespace AcpClient::Internal {
 
 class AgentMessageWidget;
 class AuthenticationWidget;
+class CollapsibleFrame;
 class CompactionWidget;
 class ElicitationWidget;
 class PlanWidget;
@@ -93,6 +94,7 @@ public:
     void removePlan(const Acp::V2::PlanRemoved &removal);
     void addStatusMessage(const QString &text);
     void addErrorMessage(const QString &text);
+    void addPromptError(const QString &text, bool retryable);
     void addNotice(const Acp::V2::Notice &notice);
     void addStopReason(const QString &stopReason);
     void updateCompaction(const Acp::V2::CompactionUpdate &update);
@@ -129,6 +131,7 @@ signals:
     void authenticateRequested(const QString &methodId);
     void toolCallCancelRequested(const QString &toolCallId);
     void terminalCancelRequested(const QString &terminalId);
+    void retryPromptRequested();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
@@ -144,8 +147,8 @@ private:
     ToolCallDetailWidget *createToolCallDetail(const Acp::V2::ToolCallUpdate &toolCall,
                                                ToolCallGroupWidget *group);
     CompactionWidget *ensureCompactionWidget(const QString &compactionId);
-    void addInfoMessage(const QString &html, Utils::InfoLabelType type,
-                        const QString &objectName);
+    CollapsibleFrame *addInfoMessage(const QString &html, Utils::InfoLabelType type,
+                                     const QString &objectName);
     void embedTerminals(ToolCallDetailWidget *detail, const Acp::V2::ToolCallUpdate &update);
     void addWidget(QWidget *widget);
     int contentMaxWidth() const;
@@ -180,11 +183,13 @@ private:
     QHash<QString, QString> m_terminalToolCalls; // terminalId -> toolCallId showing it
     QHash<QString, UserMessageWidget *> m_userMessages;
     UserMessageWidget *m_sentUserMessage = nullptr;
+    QPointer<UserMessageWidget> m_lastSentUserMessage;
     QSet<QString> m_sentMessageIds;
     AuthenticationWidget *m_currentAuthWidget = nullptr;
     QString m_agentIconUrl;
     bool m_autoScroll = true;
     QPointer<SessionPickerWidget> m_sessionPicker;
+    QPointer<QWidget> m_retryButton;
 };
 
 } // namespace AcpClient::Internal

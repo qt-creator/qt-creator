@@ -246,17 +246,28 @@ void AcpProtocolV2Adapter::closeSession(const QString &sessionId)
 
 // The response only acknowledges acceptance of the prompt; the turn ends with
 // the idle state_update handled in handleNotification().
-void AcpProtocolV2Adapter::prompt(const QString &sessionId, const QJsonArray &content)
+// Agents with session capabilities must recognize the idempotency key, so
+// resending a prompt with the same key cannot insert it twice.
+bool AcpProtocolV2Adapter::supportsPromptRetry() const
+{
+    const auto &caps = m_initializeResponse.capabilities();
+    return caps && caps->session().has_value();
+}
+
+void AcpProtocolV2Adapter::prompt(const QString &sessionId, const QJsonArray &content,
+                                  const QString &idempotencyKey)
 {
     m_turnActive = true;
     QJsonObject params;
     params["sessionId"] = sessionId;
     params["prompt"] = content;
+    if (!idempotencyKey.isEmpty())
+        params["idempotencyKey"] = idempotencyKey;
     m_client->sendRequest(QStringLiteral("session/prompt"), params,
                           [this](const QJsonObject &result,
                                  const std::optional<Acp::Error> &error) {
         if (error) {
-            emit errorOccurred(Tr::tr("Prompt error: %1").arg(sessionErrorMessage(*error)));
+            emit promptFailed(Tr::tr("Prompt error: %1").arg(sessionErrorMessage(*error)));
             finishTurn({});
             return;
         }
