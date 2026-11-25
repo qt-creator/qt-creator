@@ -16,6 +16,8 @@
 #include <projectexplorer/kitmanager.h>
 #include <projectexplorer/projectexplorerconstants.h>
 
+#include <utils/algorithm.h>
+#include <utils/environmentdialog.h>
 #include <utils/fancylineedit.h>
 #include <utils/layoutbuilder.h>
 #include <utils/pathchooser.h>
@@ -63,6 +65,7 @@ public:
     uint serverPort;
     QString serverAddress;
     ProcessRunData runnable;
+    EnvironmentChanges environmentChanges;
     bool breakAtMain = false;
     bool runInTerminal = false;
     bool useTargetExtendedRemote = false;
@@ -77,6 +80,7 @@ bool StartApplicationParameters::equals(const StartApplicationParameters &rhs) c
     return runnable.command == rhs.runnable.command
         && serverPort == rhs.serverPort
         && runnable.workingDirectory == rhs.runnable.workingDirectory
+        && environmentChanges == rhs.environmentChanges
         && breakAtMain == rhs.breakAtMain
         && runInTerminal == rhs.runInTerminal
         && sysRoot == rhs.sysRoot
@@ -115,6 +119,7 @@ void StartApplicationParameters::toSettings(QtcSettings *settings) const
     settings->setValue("LastExternalExecutable", runnable.command.executable().toSettings());
     settings->setValue("LastExternalExecutableArguments", runnable.command.arguments());
     settings->setValue("LastExternalWorkingDirectory", runnable.workingDirectory.toSettings());
+    settings->setValue("LastExternalEnvironmentChanges", environmentChanges.toVariant());
     settings->setValue("LastExternalBreakAtMain", breakAtMain);
     settings->setValue("LastExternalRunInTerminal", runInTerminal);
     settings->setValue("LastExternalUseTargetExtended", useTargetExtendedRemote);
@@ -132,6 +137,7 @@ void StartApplicationParameters::fromSettings(const QtcSettings *settings)
     runnable.command.setExecutable(FilePath::fromSettings(settings->value("LastExternalExecutable")));
     runnable.command.setArguments(settings->value("LastExternalExecutableArguments").toString());
     runnable.workingDirectory = FilePath::fromSettings(settings->value("LastExternalWorkingDirectory"));
+    environmentChanges.fromVariant(settings->value("LastExternalEnvironmentChanges"));
     breakAtMain = settings->value("LastExternalBreakAtMain").toBool();
     runInTerminal = settings->value("LastExternalRunInTerminal").toBool();
     useTargetExtendedRemote = settings->value("LastExternalUseTargetExtended").toBool();
@@ -161,6 +167,7 @@ private:
     void setParameters(const StartApplicationParameters &p);
     void setHistory(const QList<StartApplicationParameters> &l);
     void onChannelOverrideChanged(const QString &channel);
+    void setEnvironmentChanges(const EnvironmentChanges &changes);
 
     KitChooser *kitChooser;
     QLabel *serverPortLabel;
@@ -171,6 +178,8 @@ private:
     PathChooser *localExecutablePathChooser;
     FancyLineEdit *arguments;
     PathChooser *workingDirectory;
+    QLabel *environmentSummary;
+    EnvironmentChanges environmentChanges;
     QCheckBox *breakAtMainCheckBox;
     QCheckBox *runInTerminalCheckBox;
     QCheckBox *useTargetExtendedRemoteCheckBox;
@@ -226,6 +235,19 @@ StartApplicationDialog::StartApplicationDialog()
     workingDirectory->setPromptDialogTitle(Tr::tr("Select Working Directory"));
     workingDirectory->setHistoryCompleter("WorkingDirectory");
 
+    environmentSummary = new QLabel(this);
+    environmentSummary->setWordWrap(true);
+    auto changeEnvironmentButton = new QPushButton(Tr::tr("Change..."), this);
+    connect(changeEnvironmentButton, &QPushButton::clicked, this, [this] {
+        const std::optional<EnvironmentChanges> changes = runEnvironmentItemsDialog(
+            this, environmentChanges, {}, {}, Tr::tr("Edit Run Environment"));
+        if (changes)
+            setEnvironmentChanges(*changes);
+    });
+    auto environmentRow = new QHBoxLayout;
+    environmentRow->addWidget(environmentSummary, 1);
+    environmentRow->addWidget(changeEnvironmentButton);
+
     runInTerminalCheckBox = new QCheckBox(this);
 
     breakAtMainCheckBox = new QCheckBox(this);
@@ -279,6 +301,7 @@ StartApplicationDialog::StartApplicationDialog()
     formLayout->addRow(Tr::tr("Local &executable:"), localExecutablePathChooser);
     formLayout->addRow(Tr::tr("Command line &arguments:"), arguments);
     formLayout->addRow(Tr::tr("&Working directory:"), workingDirectory);
+    formLayout->addRow(Tr::tr("En&vironment changes:"), environmentRow);
     formLayout->addRow(Tr::tr("Run in &terminal:"), runInTerminalCheckBox);
     formLayout->addRow(Tr::tr("Break at \"&main\":"), breakAtMainCheckBox);
     formLayout->addRow(Tr::tr("Use target extended-remote to connect:"), useTargetExtendedRemoteCheckBox);
@@ -334,6 +357,17 @@ void StartApplicationDialog::onChannelOverrideChanged(const QString &channel)
     serverPortLabel->setEnabled(channel.isEmpty());
 }
 
+void StartApplicationDialog::setEnvironmentChanges(const EnvironmentChanges &changes)
+{
+    environmentChanges = changes;
+    QString summary = Tr::tr("Use the run environment of the kit.");
+    if (changes.hasData()) {
+        summary = EnvironmentItem::toShortSummary(
+            changes.itemsFromFile() + changes.itemsFromUser(), false);
+    }
+    environmentSummary->setText(summary);
+}
+
 void StartApplicationDialog::historyIndexChanged(int index)
 {
     if (index < 0)
@@ -347,6 +381,62 @@ void StartApplicationDialog::updateState()
 {
     bool okEnabled = localExecutablePathChooser->isValid();
     buttonBox->button(QDialogButtonBox::Ok)->setEnabled(okEnabled);
+}
+
+Result<Environment> environmentForUnknownDevice(
+    const Environment &mergedEnvironment,
+    const EnvironmentChanges &changes,
+    MacroExpander *expander,
+    OsType osType,
+    const QString &deviceName)
+{
+    // mergedEnvironment is the kit environment with the user's changes applied.
+    // Only the variables changed by the user are checked, the kit's own cannot be edited
+    // here. Its prepends, appends and references to other variables are dropped, as gdb
+    // would apply them to an empty value.
+    Environment userChanges(osType);
+    changes.modifyEnvironment(userChanges, expander);
+    const Qt::CaseSensitivity cs = osType == OsTypeWindows ? Qt::CaseInsensitive
+                                                           : Qt::CaseSensitive;
+    const EnvironmentItems userItems = userChanges.changeItems();
+    EnvironmentItems keptItems;
+    for (const EnvironmentItem &item : mergedEnvironment.changeItems()) {
+        const bool touchedByUser = Utils::anyOf(userItems, [&](const EnvironmentItem &u) {
+            return u.name.compare(item.name, cs) == 0;
+        });
+        const bool refersToDevice = item.operation == EnvironmentItem::SetEnabled
+                                    && (item.value.contains("${") || item.value.contains("$("));
+        if (!touchedByUser) {
+            if (item.operation != EnvironmentItem::Prepend
+                && item.operation != EnvironmentItem::Append && !refersToDevice) {
+                keptItems.append(item);
+            }
+            continue;
+        }
+        keptItems.append(item);
+        if (item.operation == EnvironmentItem::Prepend
+            || item.operation == EnvironmentItem::Append) {
+            return ResultError(
+                Tr::tr("Cannot prepend or append to \"%1\": its value on device \"%2\" "
+                       "is not known.")
+                    .arg(item.name, deviceName));
+        }
+        if (refersToDevice) {
+            return ResultError(
+                Tr::tr("Cannot use a reference to another variable in \"%1\": its value on "
+                       "device \"%2\" is not known.")
+                    .arg(item.name, deviceName));
+        }
+    }
+    for (EnvironmentItem &item : keptItems) {
+        // A plain Unset vanishes from a changes-only dictionary, gdb only
+        // unsets what it sees as a disabled entry.
+        if (item.operation == EnvironmentItem::Unset)
+            item.operation = EnvironmentItem::SetDisabled;
+    }
+    Environment result(osType);
+    result.modify(keptItems);
+    return result;
 }
 
 void StartApplicationDialog::run(bool attachRemote)
@@ -413,6 +503,25 @@ void StartApplicationDialog::run(bool attachRemote)
         return;
     }
 
+    const bool isLocal = dev->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE;
+    Environment inferiorEnvironment = k->runEnvironment();
+    newParameters.environmentChanges.modifyEnvironment(inferiorEnvironment, k->macroExpander());
+    // A debug server that is already running ignores the inferior environment.
+    const bool usesEnvironment = !attachRemote || newParameters.useTargetExtendedRemote;
+    if (usesEnvironment && !inferiorEnvironment.isComplete()) {
+        const Result<Environment> env = environmentForUnknownDevice(
+            inferiorEnvironment,
+            newParameters.environmentChanges,
+            k->macroExpander(),
+            dev->osType(),
+            dev->displayName());
+        if (!env) {
+            QMessageBox::critical(&dialog, Tr::tr("Cannot Debug"), env.error());
+            return;
+        }
+        inferiorEnvironment = *env;
+    }
+
     auto runControl = new RunControl(ProjectExplorer::Constants::DEBUG_RUN_MODE);
     runControl->setKit(k);
 
@@ -433,9 +542,7 @@ void StartApplicationDialog::run(bool attachRemote)
     if (!newParameters.sysRoot.isEmpty())
         rp.setSysRoot(newParameters.sysRoot);
 
-    bool isLocal = dev->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE;
-    if (isLocal) // FIXME: Restriction needed?
-        rp.setInferiorEnvironment(k->runEnvironment());
+    rp.setInferiorEnvironment(inferiorEnvironment);
 
     if (!attachRemote)
         rp.setStartMode(isLocal ? StartExternal : StartRemoteProcess);
@@ -484,6 +591,7 @@ StartApplicationParameters StartApplicationDialog::parameters(bool expand) const
     result.debugInfoLocation = path(debuginfoPathChooser);
     result.runnable.command.setArguments(arguments->text());
     result.runnable.workingDirectory = path(workingDirectory);
+    result.environmentChanges = environmentChanges;
     result.breakAtMain = breakAtMainCheckBox->isChecked();
     result.runInTerminal = runInTerminalCheckBox->isChecked();
     result.useTargetExtendedRemote = useTargetExtendedRemoteCheckBox->isChecked();
@@ -502,6 +610,7 @@ void StartApplicationDialog::setParameters(const StartApplicationParameters &p)
     debuginfoPathChooser->setFilePath(p.debugInfoLocation);
     arguments->setText(p.runnable.command.arguments());
     workingDirectory->setFilePath(p.runnable.workingDirectory);
+    setEnvironmentChanges(p.environmentChanges);
     breakAtMainCheckBox->setChecked(p.breakAtMain);
     runInTerminalCheckBox->setChecked(p.runInTerminal);
     useTargetExtendedRemoteCheckBox->setChecked(p.useTargetExtendedRemote);

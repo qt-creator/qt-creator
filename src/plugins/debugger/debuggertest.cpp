@@ -20,6 +20,7 @@
 #include "disassemblerlines.h"
 #include "debuggerconstants.h"
 #include "debuggercore.h"
+#include "debuggerdialogs.h"
 #include "debuggerengine.h"
 #include "debuggerengineinterface.h"
 #include "debuggericons.h"
@@ -212,6 +213,7 @@ private slots:
     void testDebuggerLanguages();
 
     void testInferiorStartData();
+    void testEnvironmentForUnknownDevice();
     void testLldbInferiorStartData();
     void testDebugInfoDEnvironment_data();
     void testDebugInfoDEnvironment();
@@ -1718,6 +1720,97 @@ void DebuggerUnitTests::testInferiorStartData()
         QVERIFY(remoteData);
         QCOMPARE(remoteData->attachPid.pid(), 4711);
         QVERIFY(remoteData->remoteExecutable.isEmpty());
+    }
+}
+
+void DebuggerUnitTests::testEnvironmentForUnknownDevice()
+{
+    const auto userChanges = [](const EnvironmentItems &items) {
+        EnvironmentChanges changes;
+        changes.setItemsFromUser(items);
+        return changes;
+    };
+    const auto merged = [](const Environment &kitEnv, const EnvironmentChanges &changes) {
+        Environment env = kitEnv;
+        changes.modifyEnvironment(env, nullptr);
+        return env;
+    };
+
+    // Prepends and appends of the kit would apply to an empty value: dropped.
+    // Plain sets and unsets stay.
+    {
+        Environment kitEnv(OsTypeLinux);
+        kitEnv.prependOrSet("PATH", "/opt/kit/bin");
+        kitEnv.appendOrSet("LD_LIBRARY_PATH", "/opt/kit/lib");
+        kitEnv.set("KIT_VAR", "1");
+        kitEnv.unset("KIT_UNSET");
+        QVERIFY(!kitEnv.isComplete());
+
+        const EnvironmentChanges changes
+            = userChanges({{"USER_VAR", "2", EnvironmentItem::SetEnabled}});
+        const Result<Environment> env = environmentForUnknownDevice(
+            merged(kitEnv, changes), changes, nullptr, OsTypeLinux, "dev");
+        QVERIFY(env);
+        const EnvironmentItems items = env->changeItems();
+        QCOMPARE(items.size(), 3);
+        QVERIFY(items.contains({"KIT_VAR", "1", EnvironmentItem::SetEnabled}));
+        QVERIFY(items.contains({"USER_VAR", "2", EnvironmentItem::SetEnabled}));
+
+        // The engines send the difference to an empty environment, which keeps an unset
+        // only as a disabled entry.
+        const EnvironmentItems sent = Environment(OsTypeLinux).diff(*env);
+        QVERIFY(sent.contains({"KIT_UNSET", "", EnvironmentItem::SetDisabled}));
+    }
+
+    // The same holds for an unset by the user.
+    {
+        Environment kitEnv(OsTypeLinux);
+        kitEnv.set("KIT_VAR", "1");
+
+        const EnvironmentChanges changes = userChanges({{"FOO", "", EnvironmentItem::Unset}});
+        const Result<Environment> env = environmentForUnknownDevice(
+            merged(kitEnv, changes), changes, nullptr, OsTypeLinux, "dev");
+        QVERIFY(env);
+        const EnvironmentItems sent = Environment(OsTypeLinux).diff(*env);
+        QVERIFY(sent.contains({"FOO", "", EnvironmentItem::SetDisabled}));
+    }
+
+    // A reference of the kit to a device variable cannot be resolved: dropped.
+    {
+        Environment kitEnv(OsTypeLinux);
+        kitEnv.modify({{"PATH", "/opt/bin:${PATH}", EnvironmentItem::SetEnabled}});
+
+        const EnvironmentChanges changes;
+        const Result<Environment> env = environmentForUnknownDevice(
+            merged(kitEnv, changes), changes, nullptr, OsTypeLinux, "dev");
+        QVERIFY(env);
+        QVERIFY(env->changeItems().isEmpty());
+    }
+
+    // A prepend of the user cannot be resolved.
+    {
+        Environment kitEnv(OsTypeLinux);
+        kitEnv.set("KIT_VAR", "1");
+
+        const EnvironmentChanges changes
+            = userChanges({{"PATH", "/usr/bin", EnvironmentItem::Prepend}});
+        const Result<Environment> env = environmentForUnknownDevice(
+            merged(kitEnv, changes), changes, nullptr, OsTypeLinux, "dev");
+        QVERIFY(!env);
+        QVERIFY(env.error().contains("PATH"));
+    }
+
+    // So is a reference to another variable.
+    {
+        Environment kitEnv(OsTypeLinux);
+        kitEnv.set("KIT_VAR", "1");
+
+        const EnvironmentChanges changes
+            = userChanges({{"FOO", "${BAR}/lib", EnvironmentItem::SetEnabled}});
+        const Result<Environment> env = environmentForUnknownDevice(
+            merged(kitEnv, changes), changes, nullptr, OsTypeLinux, "dev");
+        QVERIFY(!env);
+        QVERIFY(env.error().contains("FOO"));
     }
 }
 
