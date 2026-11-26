@@ -97,17 +97,19 @@ static Result<QString> runWsl(const FilePath &wsl,
                               std::chrono::seconds timeout = serviceTimeout)
 {
     if (wsl.isEmpty())
-        return ResultError(Tr::tr("No wsl.exe was found on this host."));
-
-    Environment env = Environment::systemEnvironment();
-    // Asks for UTF-8 instead of the UTF-16LE wsl.exe writes by default.
-    // Builds that do not know the variable ignore it, which decodeWslOutput()
-    // covers.
-    env.set("WSL_UTF8", "1");
+        return ResultError(Tr::tr("No wsl.exe was found."));
 
     Process process;
     process.setCommand({wsl, arguments});
-    process.setEnvironment(env);
+    // Asks for UTF-8 instead of the UTF-16LE wsl.exe writes by default.
+    // Builds that do not know the variable ignore it, which decodeWslOutput()
+    // covers. A wsl.exe on another machine does not get it, as the
+    // environment built here is the one of this host.
+    if (wsl.isLocal()) {
+        Environment env = Environment::systemEnvironment();
+        env.set("WSL_UTF8", "1");
+        process.setEnvironment(env);
+    }
     process.runBlocking(timeout);
 
     if (process.result() != ProcessResult::FinishedWithSuccess) {
@@ -345,13 +347,17 @@ QString hostDrivePathToWslPath(const QString &mountRoot, const QString &hostPath
 
 QString hostPathToWslPath(const QString &mountRoot,
                           const QString &distribution,
+                          const FilePath &launcher,
                           const FilePath &hostPath)
 {
+    // A share path names a distribution of this computer.
     if (isWslShare(hostPath)) {
+        if (!launcher.isLocal())
+            return {};
         return pathInDistributionShare(distribution, hostPath.path());
     }
 
-    if (!hostPath.isLocal())
+    if (hostPath.scheme() != launcher.scheme() || hostPath.host() != launcher.host())
         return {};
 
     const QString path = hostPath.path();
@@ -365,9 +371,10 @@ QString hostPathToWslPath(const QString &mountRoot,
 // whether it is on the device already or not reachable at all.
 QString mappedHostPathToWslPath(const QString &mountRoot,
                                 const QString &distribution,
+                                const FilePath &launcher,
                                 const FilePath &filePath)
 {
-    const QString wslPath = hostPathToWslPath(mountRoot, distribution, filePath);
+    const QString wslPath = hostPathToWslPath(mountRoot, distribution, launcher, filePath);
     return wslPath.isEmpty() ? filePath.path() : wslPath;
 }
 
@@ -407,7 +414,7 @@ CommandLine wslCommandLine(
     wslCmd.addArg("--exec");
 
     Remote::Internal::addShellInvocation(
-        &wslCmd, command, environment, markerTemplate, HostOsInfo::hostOs());
+        &wslCmd, command, environment, markerTemplate, wslExecutable.osType());
     return wslCmd;
 }
 

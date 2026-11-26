@@ -26,9 +26,6 @@ public:
 
     void shutdown();
 
-    // The wsl.exe that commands for the distribution go through.
-    Utils::FilePath launcher() const;
-
     Utils::CommandLine createCommandLineForDisplay() const;
 
     ProjectExplorer::IDeviceWidget *createWidget() final;
@@ -51,6 +48,13 @@ public:
 
     QString deviceStateToString() const final;
 
+    // The launcher on its machine, empty if its Windows device is gone.
+    Utils::FilePath resolvedLauncher() const;
+
+    // Empty for this computer.
+    Utils::StringAspect windowsDevice{this};
+    // The wsl.exe, as a path on this computer or on the Windows device.
+    Utils::FilePathAspect launcher{this};
     Utils::StringAspect distribution{this};
     Utils::StringAspect userName{this};
     Utils::StringAspect mountRoot{this};
@@ -76,7 +80,11 @@ namespace Internal {
 
 void setupWslDevice();
 
-void configureWslDevice(const WslDevice::Ptr &device, const QString &distribution);
+void configureWslDevice(
+    const WslDevice::Ptr &device,
+    const ProjectExplorer::IDeviceConstPtr &windowsDevice,
+    const Utils::FilePath &launcher,
+    const QString &distribution);
 
 QStringList detectWslDistributions();
 

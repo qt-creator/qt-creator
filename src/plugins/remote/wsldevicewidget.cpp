@@ -7,6 +7,8 @@
 #include "wsldevice.h"
 #include "wsltr.h"
 
+#include <projectexplorer/devicesupport/devicemanager.h>
+
 #include <utils/async.h>
 #include <utils/futuresynchronizer.h>
 #include <utils/guiutils.h>
@@ -64,12 +66,22 @@ WslDeviceWidget::WslDeviceWidget(const IDevice::Ptr &device)
     stateLabel->setText(Tr::tr("Asking WSL about the distribution..."));
 
     QFuture<DistributionState> stateFuture
-        = Utils::asyncRun(&distributionState, wslDevice->launcher(), wslDevice->distribution());
+        = Utils::asyncRun(
+            &distributionState, wslDevice->resolvedLauncher(), wslDevice->distribution());
     stateFuture.then(this, [stateLabel](const DistributionState &state) {
         stateLabel->setType(state.type);
         stateLabel->setText(state.text);
     });
     Utils::futureSynchronizer()->addFuture(stateFuture);
+
+    QString host = Tr::tr("This computer");
+    if (!wslDevice->windowsDevice().isEmpty()) {
+        const IDeviceConstPtr windowsDevice
+            = DeviceManager::find(Id::fromString(wslDevice->windowsDevice()));
+        host = windowsDevice ? windowsDevice->displayName()
+                             : Tr::tr("The Windows device was not found.");
+    }
+    auto hostLabel = new QLabel(host);
 
     auto commandLineLabel = new QLabel(wslDevice->createCommandLineForDisplay().toUserOutput());
     commandLineLabel->setWordWrap(true);
@@ -82,6 +94,8 @@ WslDeviceWidget::WslDeviceWidget(const IDevice::Ptr &device)
         noMargin,
         Form {
             noMargin,
+            Tr::tr("Host:"), hostLabel, br,
+            wslDevice->launcher, br,
             wslDevice->distribution, br,
             Tr::tr("State:"), stateLabel, br,
             wslDevice->userName, br,

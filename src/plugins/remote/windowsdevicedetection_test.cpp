@@ -6,6 +6,8 @@
 #include "powershellutils.h"
 #include "sshconnectionsharing.h"
 #include "windowsdevice.h"
+#include "wslapi.h"
+#include "wsldevice.h"
 #include "remotelinux_constants.h"
 
 #include "remotelinux_constants.h"
@@ -853,6 +855,121 @@ void WindowsDeviceDetectionTest::testLocalPortForwardOptions()
     QFETCH(QStringList, expected);
 
     QCOMPARE(localPortForwardOptions(extraData), expected);
+}
+
+// Neither added to the DeviceManager nor connected.
+static IDevicePtr windowsDeviceAt(const QString &host)
+{
+    IDeviceFactory *factory
+        = Utils::findOrDefault(IDeviceFactory::allDeviceFactories(), [](IDeviceFactory *f) {
+              return f->deviceType() == Constants::GenericWindowsOsType;
+          });
+    if (!factory)
+        return {};
+    const IDevicePtr device = factory->construct();
+    if (!device)
+        return {};
+    SshParameters params;
+    params.setHost(host);
+    params.setUserName("user");
+    device->sshParametersAspectContainer().setSshParameters(params);
+    return device;
+}
+
+static void removeIfAdded(const IDevicePtr &device)
+{
+    if (DeviceManager::find(device->id()))
+        DeviceManager::removeDevice(device->id());
+}
+
+void WindowsDeviceDetectionTest::testWslCommandLineOnWindowsDevice()
+{
+    const IDevicePtr windowsDevice = windowsDeviceAt("winbox");
+    QVERIFY(windowsDevice);
+    DeviceManager::addDevice(windowsDevice);
+    const auto cleanup = qScopeGuard([&] { removeIfAdded(windowsDevice); });
+
+    const FilePath launcher = FilePath::fromString("ssh://user@winbox/C:/Windows/System32/wsl.exe");
+    const CommandLine cmd = Wsl::Internal::wslCommandLine(
+        launcher, "Ubuntu", {}, {}, CommandLine{"/usr/bin/uname", {"-a"}}, {}, {});
+
+    // wsl.exe splits its arguments the Windows way. The script for sh must
+    // stay a single argument.
+    const QStringList args = ProcessArgs::splitArgs(cmd.arguments(), OsTypeWindows);
+    QCOMPARE(args.mid(args.indexOf("-c") + 1), QStringList{"exec /usr/bin/uname -a"});
+}
+
+void WindowsDeviceDetectionTest::testWslToolControlChannel()
+{
+    const IDevicePtr windowsDevice = windowsDeviceAt("winbox");
+    QVERIFY(windowsDevice);
+    DeviceManager::addDevice(windowsDevice);
+    const auto cleanup = qScopeGuard([&] { removeIfAdded(windowsDevice); });
+
+    const FilePath wsl = FilePath::fromString("C:/Windows/System32/wsl.exe");
+    const Wsl::WslDevice::Ptr device = Wsl::WslDevice::create();
+    Wsl::Internal::configureWslDevice(device, {}, wsl, "Ubuntu");
+    QCOMPARE(device->toolControlChannel(IDevice::QmlControlChannel).host(), "localhost");
+
+    Wsl::Internal::configureWslDevice(device, windowsDevice, wsl, "Ubuntu");
+    QVERIFY(device->toolControlChannel(IDevice::QmlControlChannel).isEmpty());
+}
+
+void WindowsDeviceDetectionTest::testWslRootPathOnWindowsDevice()
+{
+    const IDevicePtr windowsDevice = windowsDeviceAt("winbox");
+    QVERIFY(windowsDevice);
+    DeviceManager::addDevice(windowsDevice);
+    const auto cleanup = qScopeGuard([&] { removeIfAdded(windowsDevice); });
+
+    const FilePath wsl = FilePath::fromString("C:/Windows/System32/wsl.exe");
+    const Wsl::WslDevice::Ptr local = Wsl::WslDevice::create();
+    Wsl::Internal::configureWslDevice(local, {}, wsl, "Ubuntu");
+
+    const Wsl::WslDevice::Ptr remote = Wsl::WslDevice::create();
+    Wsl::Internal::configureWslDevice(remote, windowsDevice, wsl, "Ubuntu");
+
+    QCOMPARE(local->rootPath().host(), u"Ubuntu");
+    QCOMPARE(remote->rootPath().host().toString(), "Ubuntu@" + windowsDevice->id().toString());
+    QVERIFY(local->handlesFile(local->rootPath() / "home"));
+    QVERIFY(!local->handlesFile(remote->rootPath() / "home"));
+    QVERIFY(remote->handlesFile(remote->rootPath() / "home"));
+    QVERIFY(!remote->handlesFile(local->rootPath() / "home"));
+    QVERIFY(!remote->localSource(remote->rootPath() / "home"));
+}
+
+void WindowsDeviceDetectionTest::testWslLauncherFollowsWindowsDevice()
+{
+    const IDevicePtr windowsDevice = windowsDeviceAt("winbox");
+    QVERIFY(windowsDevice);
+    const auto cleanup = qScopeGuard([&] { removeIfAdded(windowsDevice); });
+
+    // As when the WSL device is restored before its Windows device.
+    const Wsl::WslDevice::Ptr device = Wsl::WslDevice::create();
+    Wsl::Internal::configureWslDevice(
+        device,
+        windowsDevice,
+        FilePath::fromString("ssh://user@winbox/C:/Windows/System32/wsl.exe"),
+        "Ubuntu");
+    QVERIFY(device->resolvedLauncher().isEmpty());
+    const FilePath root = device->rootPath();
+
+    DeviceManager::addDevice(windowsDevice);
+    QCOMPARE(
+        device->resolvedLauncher(),
+        FilePath::fromString("ssh://user@winbox/C:/Windows/System32/wsl.exe"));
+
+    SshParameters params = windowsDevice->sshParameters();
+    params.setHost("otherbox");
+    params.setPort(2222);
+    windowsDevice->sshParametersAspectContainer().setSshParameters(params);
+    QCOMPARE(
+        device->resolvedLauncher(),
+        FilePath::fromString("ssh://user@otherbox:2222/C:/Windows/System32/wsl.exe"));
+    QCOMPARE(device->rootPath(), root);
+
+    DeviceManager::removeDevice(windowsDevice->id());
+    QVERIFY(device->resolvedLauncher().isEmpty());
 }
 
 // Run cdb on the device through the device process interface in ProcessMode::Writer (as

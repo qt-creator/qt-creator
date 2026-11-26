@@ -12,6 +12,11 @@
 using namespace Utils;
 using namespace Wsl::Internal;
 
+static FilePath localWsl()
+{
+    return FilePath::fromUserInput("C:/Windows/System32/wsl.exe");
+}
+
 // The translations a WSL device is built on, checked without a WSL device:
 // they are pure, so a host that has no WSL at all still covers them.
 class WslApiTest : public QObject
@@ -206,7 +211,34 @@ private slots:
         QFETCH(QString, wslPath);
 
         QCOMPARE(
-            hostPathToWslPath("/mnt", "Ubuntu", FilePath::fromUserInput(hostPath)), wslPath);
+            hostPathToWslPath("/mnt", "Ubuntu", localWsl(), FilePath::fromUserInput(hostPath)),
+            wslPath);
+    }
+
+    void testHostPathToWslPathOnRemoteHost_data()
+    {
+        QTest::addColumn<FilePath>("hostPath");
+        QTest::addColumn<QString>("wslPath");
+
+        QTest::newRow("drive")
+            << FilePath::fromParts(u"ssh", u"user@winbox", u"C:/src/app") << "/mnt/c/src/app";
+        QTest::newRow("other machine")
+            << FilePath::fromParts(u"ssh", u"user@otherbox", u"C:/src/app") << QString();
+        QTest::newRow("this machine") << FilePath::fromUserInput("C:/src/app") << QString();
+        QTest::newRow("share of this machine")
+            << FilePath::fromUserInput("//wsl.localhost/Ubuntu/home/user") << QString();
+        QTest::newRow("unix path")
+            << FilePath::fromParts(u"ssh", u"user@winbox", u"/home/user") << QString();
+    }
+
+    void testHostPathToWslPathOnRemoteHost()
+    {
+        QFETCH(FilePath, hostPath);
+        QFETCH(QString, wslPath);
+
+        const FilePath remoteWsl
+            = FilePath::fromParts(u"ssh", u"user@winbox", u"C:/Windows/System32/wsl.exe");
+        QCOMPARE(hostPathToWslPath("/mnt", "Ubuntu", remoteWsl, hostPath), wslPath);
     }
 
     void testMappedHostPathToWslPath_data()
@@ -234,7 +266,7 @@ private slots:
         QFETCH(FilePath, filePath);
         QFETCH(QString, wslPath);
 
-        QCOMPARE(mappedHostPathToWslPath("/mnt", "Ubuntu", filePath), wslPath);
+        QCOMPARE(mappedHostPathToWslPath("/mnt", "Ubuntu", localWsl(), filePath), wslPath);
     }
 
     void testWslPathToHostPath_data()
@@ -302,11 +334,10 @@ private slots:
 
     void testWslCommandLine()
     {
-        // The script is one argument of wsl.exe, and CommandLine quotes it for
-        // the OS of the executable it is for, which is this host. The
-        // expectations are written the way Windows quotes, where wsl.exe is.
+        // The script is one argument of wsl.exe. CommandLine quotes it for the
+        // OS of the launcher, and a local launcher has the OS of this host.
         if (!HostOsInfo::isWindowsHost())
-            QSKIP("The outer quoting is the host's, and wsl.exe only exists on Windows.");
+            QSKIP("The expected command lines use Windows quoting.");
 
         QFETCH(QString, userName);
         QFETCH(QString, workingDirectory);
@@ -339,7 +370,7 @@ private slots:
     void testWslCommandLineQuoting()
     {
         if (!HostOsInfo::isWindowsHost())
-            QSKIP("The outer quoting is the host's, and wsl.exe only exists on Windows.");
+            QSKIP("The expected command lines use Windows quoting.");
 
         const CommandLine cmd = wslCommandLine(
             FilePath::fromUserInput("C:/Windows/System32/wsl.exe"),
@@ -364,7 +395,7 @@ private slots:
     void testWslCommandLineQuotesExecutable()
     {
         if (!HostOsInfo::isWindowsHost())
-            QSKIP("The outer quoting is the host's, and wsl.exe only exists on Windows.");
+            QSKIP("The expected command lines use Windows quoting.");
 
         const CommandLine cmd = wslCommandLine(
             FilePath::fromUserInput("C:/Windows/System32/wsl.exe"),
@@ -444,7 +475,7 @@ private slots:
         QFETCH(QString, hostPath);
 
         const QString inDistribution
-            = hostPathToWslPath("/mnt", "Ubuntu", FilePath::fromUserInput(hostPath));
+            = hostPathToWslPath("/mnt", "Ubuntu", localWsl(), FilePath::fromUserInput(hostPath));
         QVERIFY(!inDistribution.isEmpty());
         QCOMPARE(
             FilePath::fromUserInput(wslPathToHostPath("/mnt", "Ubuntu", inDistribution)),

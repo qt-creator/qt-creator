@@ -64,16 +64,14 @@ public:
     {
         FSEngine::registerDeviceScheme(u"ssh");
         FSEngine::registerDeviceScheme(Constants::FlatpakDeviceScheme);
-        if (HostOsInfo::isWindowsHost())
-            FSEngine::registerDeviceScheme(Wsl::Constants::WSL_DEVICE_SCHEME);
+        FSEngine::registerDeviceScheme(Wsl::Constants::WSL_DEVICE_SCHEME);
     }
 
     ~RemoteLinuxPlugin() final
     {
         FSEngine::unregisterDeviceScheme(Constants::FlatpakDeviceScheme);
         FSEngine::unregisterDeviceScheme(u"ssh");
-        if (HostOsInfo::isWindowsHost())
-            FSEngine::unregisterDeviceScheme(Wsl::Constants::WSL_DEVICE_SCHEME);
+        FSEngine::unregisterDeviceScheme(Wsl::Constants::WSL_DEVICE_SCHEME);
         m_linuxDeviceFactory.reset();
     }
 
@@ -84,8 +82,7 @@ public:
         m_windowsDeviceFactory = std::make_unique<WindowsDeviceFactory>();
         m_macDeviceFactory = std::make_unique<MacDeviceFactory>();
         setupFlatpakDevice();
-        if (HostOsInfo::isWindowsHost())
-            Wsl::Internal::setupWslDevice();
+        Wsl::Internal::setupWslDevice();
         setupRemoteLinuxRunConfiguration();
         setupRemoteLinuxCustomRunConfiguration();
         setupRemoteLinuxRunAndDebugSupport();

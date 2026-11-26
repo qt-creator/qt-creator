@@ -24,6 +24,10 @@ private slots:
     void testProcessEnvironment();
     void testLocalPortForwardOptions_data();
     void testLocalPortForwardOptions();
+    void testWslCommandLineOnWindowsDevice();
+    void testWslToolControlChannel();
+    void testWslRootPathOnWindowsDevice();
+    void testWslLauncherFollowsWindowsDevice();
     void testRemoteCdbWriterChannelIdles();
 };
 

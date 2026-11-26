@@ -4,6 +4,7 @@
 #include "wsldevice.h"
 
 #include "bridgeddeviceaccess.h"
+#include "remotelinux_constants.h"
 #include "wslapi.h"
 #include "wslconstants.h"
 #include "wsldevicewidget.h"
@@ -13,6 +14,7 @@
 
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevicefactory.h>
+#include <projectexplorer/devicesupport/sshparameters.h>
 #include <projectexplorer/projectexplorerconstants.h>
 
 #include <client/bridgedfileaccess.h>
@@ -26,6 +28,7 @@
 #include <utils/fsengine/fsengine.h>
 #include <utils/futuresynchronizer.h>
 #include <utils/globaltasktree.h>
+#include <utils/hostosinfo.h>
 #include <utils/infolabel.h>
 #include <utils/layoutbuilder.h>
 #include <utils/osspecificaspects.h>
@@ -58,6 +61,8 @@ namespace Internal {
 
 static Q_LOGGING_CATEGORY(wslDeviceLog, "qtc.wsl.device", QtWarningMsg);
 
+const char WslDeviceWindowsDeviceKey[] = "WslDeviceWindowsDevice";
+const char WslDeviceLauncherKey[] = "WslDeviceLauncher";
 const char WslDeviceDistributionKey[] = "WslDeviceDistribution";
 const char WslDeviceUserNameKey[] = "WslDeviceUserName";
 const char WslDeviceMountRootKey[] = "WslDeviceMountRoot";
@@ -101,6 +106,17 @@ public:
         : q(parent)
     {
         QObject::connect(q, &WslDevice::applied, this, [this] { m_access.drop(); });
+
+        DeviceManager *manager = DeviceManager::instance();
+        const auto refreshFor = [this](Id id) {
+            if (id == windowsDeviceId())
+                refreshLauncher();
+        };
+        connect(manager, &DeviceManager::deviceAdded, this, refreshFor);
+        connect(manager, &DeviceManager::deviceUpdated, this, refreshFor);
+        connect(manager, &DeviceManager::deviceRemoved, this, refreshFor);
+        // The Windows device may be restored after this one.
+        connect(manager, &DeviceManager::devicesLoaded, this, [this] { refreshLauncher(); });
     }
 
     Result<CommandLine> withWslCmd(
@@ -118,6 +134,11 @@ public:
 
     QString distribution() const;
     QString mountRoot() const;
+
+    FilePath launcherPath() const;
+    Id windowsDeviceId() const { return m_launcher.readLocked()->windowsDeviceId; }
+    bool onWindowsDevice() const { return windowsDeviceId().isValid(); }
+    void refreshLauncher();
 
     WslDevice *const q;
 
@@ -139,6 +160,15 @@ private:
 
     BridgedDeviceAccess::Hooks accessHooks();
 
+    // The aspects expand macros without a lock, and DeviceManager::find()
+    // takes none, so worker threads read this copy.
+    struct Launcher
+    {
+        FilePath path;
+        Id windowsDeviceId;
+        std::weak_ptr<const IDevice> windowsDevice;
+    };
+    SynchronizedValue<Launcher> m_launcher;
     mutable SynchronizedValue<std::optional<OsArch>> m_osArch;
     mutable SynchronizedValue<MountRootDetection> m_detectedMountRoot;
 
@@ -149,7 +179,8 @@ public:
 
 QString WslDeviceFileAccess::mapToDevicePath(const FilePath &filePath) const
 {
-    return mappedHostPathToWslPath(m_dev->mountRoot(), m_dev->distribution(), filePath);
+    return mappedHostPathToWslPath(
+        m_dev->mountRoot(), m_dev->distribution(), m_dev->launcherPath(), filePath);
 }
 
 Result<Environment> WslFallbackFileAccess::deviceEnvironment() const
@@ -157,12 +188,52 @@ Result<Environment> WslFallbackFileAccess::deviceEnvironment() const
     return m_dev->fetchEnvironment();
 }
 
+static QString defaultWslDisplayName(
+    const IDeviceConstPtr &windowsDevice, const QString &distribution)
+{
+    if (!windowsDevice)
+        return Tr::tr("WSL (%1)").arg(distribution);
+    return Tr::tr("WSL (%1 on %2)").arg(distribution, windowsDevice->displayName());
+}
+
+FilePath WslDevicePrivate::launcherPath() const
+{
+    const Launcher launcher = m_launcher.get();
+    if (!launcher.windowsDeviceId.isValid())
+        return launcher.path;
+
+    const IDeviceConstPtr windowsDevice = launcher.windowsDevice.lock();
+    if (!windowsDevice || launcher.path.isEmpty())
+        return {};
+    // Not rootPath(), which can wait for the environment of the device.
+    return FilePath::fromParts(
+        u"ssh", windowsDevice->sshParameters().userAtHostAndPort(), launcher.path.path());
+}
+
+void WslDevicePrivate::refreshLauncher()
+{
+    const Id windowsDeviceId = Id::fromString(q->windowsDevice());
+    const IDeviceConstPtr windowsDevice = windowsDeviceId.isValid()
+                                              ? DeviceManager::find(windowsDeviceId)
+                                              : IDeviceConstPtr();
+    *m_launcher.writeLocked() = {q->launcher(), windowsDeviceId, windowsDevice};
+
+    if (!q->distribution().isEmpty() && q->displayName() == q->defaultDisplayName())
+        q->setDefaultDisplayName(defaultWslDisplayName(windowsDevice, q->distribution()));
+}
+
 BridgedDeviceAccess::Hooks WslDevicePrivate::accessHooks()
 {
     BridgedDeviceAccess::Hooks hooks;
     hooks.rootPath = [this] { return q->rootPath(); };
     hooks.bridgeEnvironment = [this] { return fetchEnvironment(); };
-    hooks.bridgeInPlace = [this] { return cmdBridgePathInDistribution(); };
+    hooks.bridgeInPlace = [this]() -> std::optional<Result<FilePath>> {
+        // The bridge that comes with Qt Creator is on this host. Another
+        // Windows machine does not see it.
+        if (onWindowsDevice())
+            return std::nullopt;
+        return cmdBridgePathInDistribution();
+    };
     hooks.createBridge = [this](const std::function<void()> &errorExitHandler) {
         return std::make_unique<WslDeviceFileAccess>(this, errorExitHandler);
     };
@@ -234,7 +305,7 @@ QString WslDevicePrivate::mountRoot() const
     // to every path translation, and would sit out the whole boot on it.
     detected->detecting = true;
     detected.unlock();
-    const Result<QString> root = detectMountRoot(q->launcher(), q->distribution());
+    const Result<QString> root = detectMountRoot(launcherPath(), q->distribution());
 
     auto answered = m_detectedMountRoot.writeLocked();
     const bool changed = takeMountRootAnswer(&*answered, root);
@@ -250,7 +321,7 @@ QString WslDevicePrivate::mountRoot() const
 
 void WslDevicePrivate::detectMountRootAsync() const
 {
-    QFuture<Result<QString>> future = Utils::asyncRun(&detectMountRoot, q->launcher(),
+    QFuture<Result<QString>> future = Utils::asyncRun(&detectMountRoot, launcherPath(),
                                                            q->distribution());
     future.then(q, [this](const Result<QString> &root) {
         auto detected = m_detectedMountRoot.writeLocked();
@@ -272,7 +343,7 @@ void WslDevicePrivate::dropStaleTranslations() const
 CommandLine WslDevicePrivate::launcherCommandLine(
     const QString &distribution, const QString &userName) const
 {
-    CommandLine cmd{q->launcher(), {"--distribution", distribution}};
+    CommandLine cmd{launcherPath(), {"--distribution", distribution}};
     if (!userName.isEmpty())
         cmd.addArgs({"--user", userName});
     return cmd;
@@ -285,9 +356,12 @@ Result<CommandLine> WslDevicePrivate::withWslCmd(
     const std::optional<FilePath> &workDir,
     bool withMarker) const
 {
-    const FilePath wslExe = q->launcher();
-    if (wslExe.isEmpty())
-        return ResultError(Tr::tr("No wsl.exe was found on this host."));
+    const FilePath wslExe = launcherPath();
+    if (wslExe.isEmpty()) {
+        if (onWindowsDevice())
+            return ResultError(Tr::tr("The Windows device of the distribution was not found."));
+        return ResultError(Tr::tr("No wsl.exe was found."));
+    }
 
     if (q->distribution().isEmpty())
         return ResultError(Tr::tr("The device names no WSL distribution."));
@@ -311,7 +385,7 @@ Result<OsArch> WslDevicePrivate::osArch() const
     if (const std::optional<OsArch> cached = *m_osArch.readLocked())
         return *cached;
 
-    const Result<OsArch> arch = detectArchitecture(q->launcher(), q->distribution());
+    const Result<OsArch> arch = detectArchitecture(launcherPath(), q->distribution());
     if (arch)
         *m_osArch.writeLocked() = *arch;
     return arch;
@@ -319,7 +393,7 @@ Result<OsArch> WslDevicePrivate::osArch() const
 
 Result<Environment> WslDevicePrivate::fetchEnvironment() const
 {
-    const Result<Environment> env = detectEnvironment(q->launcher(), q->distribution(),
+    const Result<Environment> env = detectEnvironment(launcherPath(), q->distribution(),
                                                        q->userName());
     if (!env) {
         return ResultError(Tr::tr("Could not read the environment of \"%1\": %2")
@@ -343,16 +417,21 @@ static bool isAutomountedDrive(QChar driveLetter)
 #endif
 }
 
+// The drive types of another Windows machine are unknown here. All its
+// drives count as automounted.
 static QString reachableWslPath(
-    const QString &mountRoot, const QString &distribution, const FilePath &hostPath)
+    const QString &mountRoot,
+    const QString &distribution,
+    const FilePath &launcher,
+    const FilePath &hostPath)
 {
     const QString path = hostPath.path();
-    if (path.size() >= 2 && path.at(0).isLetter() && path.at(1) == ':'
+    if (launcher.isLocal() && path.size() >= 2 && path.at(0).isLetter() && path.at(1) == ':'
         && !isAutomountedDrive(path.at(0))) {
         return {};
     }
 
-    return hostPathToWslPath(mountRoot, distribution, hostPath);
+    return hostPathToWslPath(mountRoot, distribution, launcher, hostPath);
 }
 
 Result<FilePath> WslDevicePrivate::cmdBridgePathInDistribution() const
@@ -366,7 +445,8 @@ Result<FilePath> WslDevicePrivate::cmdBridgePathInDistribution() const
     if (!hostBridge)
         return ResultError(hostBridge.error());
 
-    const QString inDistribution = reachableWslPath(mountRoot(), q->distribution(), *hostBridge);
+    const QString inDistribution
+        = reachableWslPath(mountRoot(), q->distribution(), launcherPath(), *hostBridge);
     if (inDistribution.isEmpty()) {
         return ResultError(Tr::tr("The distribution \"%1\" cannot reach \"%2\".")
                                .arg(q->distribution(), hostBridge->toUserOutput()));
@@ -382,6 +462,19 @@ using namespace Internal;
 WslDevice::WslDevice()
     : d(new WslDevicePrivate(this))
 {
+    windowsDevice.setSettingsKey(WslDeviceWindowsDeviceKey);
+    windowsDevice.addOnChanged(this, [this] { d->refreshLauncher(); });
+
+    launcher.setSettingsKey(WslDeviceLauncherKey);
+    launcher.setLabelText(Tr::tr("WSL executable:"));
+    launcher.setReadOnly(true);
+    launcher.setDefaultPathValue(wslExecutable());
+    launcher.setToolTip(
+        Tr::tr("The wsl.exe that runs the commands for the distribution, on this computer or "
+               "on a Windows device."));
+    launcher.addOnChanged(this, [this] { d->refreshLauncher(); });
+    d->refreshLauncher();
+
     distribution.setSettingsKey(WslDeviceDistributionKey);
     distribution.setLabelText(Tr::tr("Distribution:"));
     distribution.setReadOnly(true);
@@ -450,11 +543,6 @@ void WslDevice::shutdown()
     d->m_access.drop();
 }
 
-FilePath WslDevice::launcher() const
-{
-    return wslExecutable();
-}
-
 CommandLine WslDevice::createCommandLineForDisplay() const
 {
     return d->launcherCommandLine(distribution.volatileValue(), userName.volatileValue());
@@ -479,9 +567,21 @@ ProcessInterface *WslDevice::createProcessInterface() const
         });
 }
 
+FilePath WslDevice::resolvedLauncher() const
+{
+    return d->launcherPath();
+}
+
+// The root of a distribution on another machine also names that machine, by
+// the id of its Windows device. Otherwise it would clash with a distribution
+// of the same name here. The id stays when the address of the device changes.
 FilePath WslDevice::rootPath() const
 {
-    return FilePath::fromParts(Constants::WSL_DEVICE_SCHEME, distribution(), u"/");
+    const Id windowsDeviceId = d->windowsDeviceId();
+    const QString host = windowsDeviceId.isValid()
+                             ? distribution() + '@' + windowsDeviceId.toString()
+                             : distribution();
+    return FilePath::fromParts(Constants::WSL_DEVICE_SCHEME, host, u"/");
 }
 
 bool WslDevice::supportsQtTargetDeviceType(const QSet<Id> &targetDeviceTypes) const
@@ -502,7 +602,7 @@ Result<> WslDevice::handlesFile(const FilePath &filePath) const
     // Without regard for case, as the share that carries the same name is
     // matched: see pathInDistributionShare().
     if (filePath.scheme() == Constants::WSL_DEVICE_SCHEME
-        && filePath.host().compare(distribution(), Qt::CaseInsensitive) == 0) {
+        && filePath.host().compare(rootPath().host(), Qt::CaseInsensitive) == 0) {
         return ResultOk;
     }
     return IDevice::handlesFile(filePath);
@@ -516,7 +616,7 @@ Result<> WslDevice::ensureReachable(const FilePath &other) const
     if (other.isSameDevice(rootPath()))
         return ResultOk;
 
-    if (!reachableWslPath(d->mountRoot(), distribution(), other).isEmpty())
+    if (!reachableWslPath(d->mountRoot(), distribution(), d->launcherPath(), other).isEmpty())
         return ResultOk;
 
     return ResultError(Tr::tr("The path \"%1\" is not reachable from the WSL distribution \"%2\".")
@@ -530,13 +630,19 @@ Result<FilePath> WslDevice::localSource(const FilePath &other) const
             Tr::tr("\"%1\" is not a path in \"%2\".").arg(other.toUserOutput(), displayName()));
     }
 
+    if (d->onWindowsDevice()) {
+        return ResultError(Tr::tr("The WSL distribution \"%1\" is on another machine.")
+                               .arg(distribution()));
+    }
+
     return FilePath::fromUserInput(
         wslPathToHostPath(d->mountRoot(), distribution(), other.path()));
 }
 
 FilePath WslDevice::configuredDevicePath(const FilePath &localPath) const
 {
-    const QString inDistribution = reachableWslPath(d->mountRoot(), distribution(), localPath);
+    const QString inDistribution
+        = reachableWslPath(d->mountRoot(), distribution(), d->launcherPath(), localPath);
     if (inDistribution.isEmpty())
         return {};
     return rootPath().withNewPath(inDistribution);
@@ -544,9 +650,13 @@ FilePath WslDevice::configuredDevicePath(const FilePath &localPath) const
 
 QUrl WslDevice::toolControlChannel(const ControlChannelHint &) const
 {
+    // WSL forwards the ports of a distribution to localhost of its Windows
+    // machine. Another machine cannot reach them there.
+    if (d->onWindowsDevice())
+        return {};
+
     QUrl url;
     url.setScheme(Utils::urlTcpScheme());
-    // WSL forwards a port a Linux process listens on to the Windows loopback.
     url.setHost("localhost");
     return url;
 }
@@ -561,9 +671,7 @@ QString WslDevice::deviceStateToString() const
 void WslDevice::fromMap(const Store &map)
 {
     IDevice::fromMap(map);
-
-    if (displayName() == defaultDisplayName())
-        setDefaultDisplayName(Tr::tr("WSL (%1)").arg(distribution()));
+    d->refreshLauncher();
 }
 
 ExecutableItem WslDevice::signalOperationRecipeImpl(
@@ -598,10 +706,16 @@ static bool namedAfterARootDirectory(const QString &distribution)
     return rootDirectories.contains(distribution, Qt::CaseInsensitive);
 }
 
-void configureWslDevice(const WslDevice::Ptr &device, const QString &distribution)
+void configureWslDevice(
+    const WslDevice::Ptr &device,
+    const IDeviceConstPtr &windowsDevice,
+    const FilePath &launcher,
+    const QString &distribution)
 {
     device->distribution.setValue(distribution);
-    device->setDefaultDisplayName(Tr::tr("WSL (%1)").arg(distribution));
+    device->windowsDevice.setValue(windowsDevice ? windowsDevice->id().toString() : QString());
+    device->launcher.setValue(windowsDevice ? FilePath::fromString(launcher.path()) : launcher);
+    device->setDefaultDisplayName(defaultWslDisplayName(windowsDevice, distribution));
 
     if (namedAfterARootDirectory(distribution)) {
         qCWarning(wslDeviceLog).noquote()
@@ -618,35 +732,96 @@ static bool isInternalDistribution(const QString &distribution)
     return internal.contains(distribution, Qt::CaseInsensitive);
 }
 
-static bool hasDeviceFor(const QString &distribution)
+static bool hasDeviceFor(const IDeviceConstPtr &windowsDevice, const QString &distribution)
 {
+    const QString windowsDeviceId = windowsDevice ? windowsDevice->id().toString() : QString();
     bool found = false;
-    DeviceManager::forEachDevice([&found, &distribution](const IDeviceConstPtr &dev) {
+    DeviceManager::forEachDevice([&](const IDeviceConstPtr &dev) {
         if (found || dev->type() != Id(Constants::WSL_DEVICE_TYPE))
             return;
         const auto device = std::dynamic_pointer_cast<const WslDevice>(dev);
-        if (device && device->distribution() == distribution)
+        if (device && device->windowsDevice() == windowsDeviceId
+            && device->distribution() == distribution) {
             found = true;
+        }
     });
     return found;
 }
 
-static QStringList addableDistributions(const QStringList &installed)
+static QStringList addableDistributions(
+    const IDeviceConstPtr &windowsDevice, const QStringList &installed)
 {
-    return Utils::filtered(installed, [](const QString &distribution) {
-        return !isInternalDistribution(distribution) && !hasDeviceFor(distribution);
+    return Utils::filtered(installed, [&windowsDevice](const QString &distribution) {
+        return !isInternalDistribution(distribution) && !hasDeviceFor(windowsDevice, distribution);
     });
 }
 
-static QString chooseDistribution()
+static Result<FilePath> wslExecutableOn(const IDeviceConstPtr &windowsDevice)
 {
+    const Result<Environment> env = windowsDevice->systemEnvironmentWithError();
+    if (!env)
+        return ResultError(env.error());
+
+    QString systemRoot = env->value_or("SystemRoot", "C:/Windows");
+    systemRoot.replace('\\', '/');
+    return windowsDevice->rootPath().withNewPath(systemRoot + "/System32/wsl.exe");
+}
+
+struct HostDistributions
+{
+    FilePath launcher;
+    Result<QStringList> installed;
+};
+
+static HostDistributions listDistributions(const IDeviceConstPtr &windowsDevice)
+{
+    if (!windowsDevice) {
+        const FilePath wsl = wslExecutable();
+        return {wsl, installedDistributions(wsl)};
+    }
+
+    const Result<FilePath> wsl = wslExecutableOn(windowsDevice);
+    if (!wsl)
+        return {{}, ResultError(wsl.error())};
+    return {*wsl, installedDistributions(*wsl)};
+}
+
+struct WslTarget
+{
+    IDeviceConstPtr windowsDevice;
+    FilePath launcher;
+    QString distribution;
+};
+
+static std::optional<WslTarget> chooseDistribution()
+{
+    // A null entry stands for this computer.
+    QList<IDeviceConstPtr> hosts;
+    if (HostOsInfo::isWindowsHost())
+        hosts.append(IDeviceConstPtr());
+    DeviceManager::forEachDevice([&hosts](const IDeviceConstPtr &device) {
+        if (device->type() == Id(Remote::Constants::GenericWindowsOsType))
+            hosts.append(device);
+    });
+
+    // Declared before the dialog, so that they outlive the continuations
+    // that run in its context.
+    IDeviceConstPtr listedWindowsDevice;
+    FilePath listedLauncher;
+    int listing = 0;
+
     QDialog dialog(ICore::dialogParent());
     dialog.setWindowTitle(Tr::tr("WSL Distribution Selection"));
+
+    auto hostCombo = new QComboBox;
+    for (const IDeviceConstPtr &host : std::as_const(hosts))
+        hostCombo->addItem(host ? host->displayName() : Tr::tr("This computer"));
+    hostCombo->setEnabled(hosts.size() > 1);
 
     auto combo = new QComboBox;
     combo->setEnabled(false);
 
-    auto info = new InfoLabel(Tr::tr("Asking WSL about the installed distributions..."));
+    auto info = new InfoLabel;
     info->setElideMode(Qt::ElideNone);
 
     auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -654,42 +829,84 @@ static QString chooseDistribution()
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 
-    // A wedged WSL service would otherwise freeze the settings page for as
-    // long as it takes to time out.
-    QFuture<Result<QStringList>> future = Utils::asyncRun(&installedDistributions, wslExecutable());
-    future.then(&dialog, [combo, info, buttons](const Result<QStringList> &installed) {
-        if (!installed) {
-            // "wsl.exe --list" fails outright on a host that has no
-            // distribution installed.
-            info->setType(InfoLabelType::Error);
-            info->setText(
-                Tr::tr("Could not list the WSL distributions of this host. If none is "
-                       "installed, install one first.")
-                + "\n\n" + installed.error());
+    const auto listHost = [&, combo, info, buttons](int index) {
+        const int thisListing = ++listing;
+        listedWindowsDevice.reset();
+        listedLauncher.clear();
+        combo->clear();
+        combo->setEnabled(false);
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(false);
+        info->setType(InfoLabelType::Information);
+        info->setText(Tr::tr("Asking WSL about the installed distributions..."));
+        info->show();
+
+        const IDeviceConstPtr windowsDevice = hosts.at(index);
+        const auto list = [&, thisListing, windowsDevice, combo, info, buttons] {
+            // A wedged WSL service would otherwise freeze the settings page for
+            // as long as it takes to time out.
+            QFuture<HostDistributions> future
+                = Utils::asyncRun(&listDistributions, windowsDevice);
+            future.then(&dialog, [&, thisListing, windowsDevice, combo, info, buttons](
+                                     const HostDistributions &host) {
+                // The user picked another host in the meantime.
+                if (thisListing != listing)
+                    return;
+
+                if (!host.installed) {
+                    // "wsl.exe --list" fails outright on a host that has no
+                    // distribution installed.
+                    info->setType(InfoLabelType::Error);
+                    info->setText(
+                        Tr::tr("Could not list the WSL distributions. If none is installed, "
+                               "install one first.")
+                        + "\n\n" + host.installed.error());
+                    return;
+                }
+
+                const QStringList addable = addableDistributions(windowsDevice, *host.installed);
+                if (addable.isEmpty()) {
+                    info->setType(InfoLabelType::Warning);
+                    info->setText(
+                        host.installed->isEmpty()
+                            ? Tr::tr("No WSL distribution is installed.")
+                            : Tr::tr("Every WSL distribution has a device already."));
+                    return;
+                }
+
+                listedWindowsDevice = windowsDevice;
+                listedLauncher = host.launcher;
+                combo->addItems(addable);
+                combo->setEnabled(true);
+                info->hide();
+                buttons->button(QDialogButtonBox::Ok)->setEnabled(true);
+            });
+            Utils::futureSynchronizer()->addFuture(future);
+        };
+
+        if (!windowsDevice) {
+            list();
             return;
         }
 
-        const QStringList addable = addableDistributions(*installed);
-        if (addable.isEmpty()) {
-            info->setType(InfoLabelType::Warning);
-            info->setText(
-                installed->isEmpty()
-                    ? Tr::tr("No WSL distribution is installed on this host.")
-                    : Tr::tr("Every WSL distribution of this host has a device already."));
-            return;
-        }
-
-        combo->addItems(addable);
-        combo->setEnabled(true);
-        info->hide();
-        buttons->button(QDialogButtonBox::Ok)->setEnabled(true);
-    });
-    Utils::futureSynchronizer()->addFuture(future);
+        // wslExecutableOn() needs the device environment, and that needs a
+        // connection.
+        windowsDevice->tryToConnect({&dialog, [&, thisListing, list, info](const Result<> &res) {
+            if (thisListing != listing)
+                return;
+            if (!res) {
+                info->setType(InfoLabelType::Error);
+                info->setText(res.error());
+                return;
+            }
+            list();
+        }});
+    };
 
     using namespace Layouting;
     // clang-format off
     Column {
         Form {
+            Tr::tr("Host:"), hostCombo, br,
             Tr::tr("Distribution:"), combo, br,
         },
         info,
@@ -698,10 +915,20 @@ static QString chooseDistribution()
     }.attachTo(&dialog);
     // clang-format on
 
+    if (hosts.isEmpty()) {
+        info->setType(InfoLabelType::Warning);
+        info->setText(
+            Tr::tr("WSL runs on Windows. Add a Windows device for the machine that has the "
+                   "distribution first."));
+    } else {
+        QObject::connect(hostCombo, &QComboBox::currentIndexChanged, &dialog, listHost);
+        listHost(0);
+    }
+
     if (dialog.exec() != QDialog::Accepted)
         return {};
 
-    return combo->currentText();
+    return WslTarget{listedWindowsDevice, listedLauncher, combo->currentText()};
 }
 
 class WslDeviceFactory final : public IDeviceFactory
@@ -712,11 +939,12 @@ public:
     {
         setDisplayName(Tr::tr("WSL Device"));
         setCreator([this]() -> IDevice::Ptr {
-            const QString distribution = chooseDistribution();
-            if (distribution.isEmpty())
+            const std::optional<WslTarget> target = chooseDistribution();
+            if (!target)
                 return {};
             const WslDevice::Ptr device = WslDevice::create();
-            configureWslDevice(device, distribution);
+            configureWslDevice(
+                device, target->windowsDevice, target->launcher, target->distribution);
             m_existingDevices.writeLocked()->push_back(device);
             return device;
         });
@@ -763,6 +991,7 @@ QStringList detectWslDistributions()
 
 void addMissingWslDevices(const QStringList &distributions)
 {
+    const FilePath wsl = wslExecutable();
     IDeviceFactory *factory = IDeviceFactory::find(Constants::WSL_DEVICE_TYPE);
     QTC_ASSERT(factory, return);
 
@@ -779,14 +1008,14 @@ void addMissingWslDevices(const QStringList &distributions)
         const bool offeredBefore = known.contains(distribution);
         if (!offeredBefore)
             known.append(distribution);
-        if (offeredBefore || hasDeviceFor(distribution))
+        if (offeredBefore || hasDeviceFor({}, distribution))
             continue;
 
         // Through the factory: IDeviceFactory::construct() is what gives a
         // device the tool aspects that the tool detection fills in.
         const auto device = std::dynamic_pointer_cast<WslDevice>(factory->construct());
         QTC_ASSERT(device, continue);
-        configureWslDevice(device, distribution);
+        configureWslDevice(device, {}, wsl, distribution);
         // Manually added: the Remove button is enabled for an auto-detected
         // device only while it is disconnected. The id is still the
         // distribution's, so that a device and its kits survive a restart.

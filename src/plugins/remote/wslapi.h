@@ -46,10 +46,12 @@ QString hostDrivePathToWslPath(const QString &mountRoot, const QString &hostPath
 
 QString hostPathToWslPath(const QString &mountRoot,
                           const QString &distribution,
+                          const Utils::FilePath &launcher,
                           const Utils::FilePath &hostPath);
 
 QString mappedHostPathToWslPath(const QString &mountRoot,
                                 const QString &distribution,
+                                const Utils::FilePath &launcher,
                                 const Utils::FilePath &filePath);
 
 QString wslPathToHostPath(const QString &mountRoot,

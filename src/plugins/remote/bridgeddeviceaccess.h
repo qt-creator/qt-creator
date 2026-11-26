@@ -40,7 +40,8 @@ public:
         // deviceEnvironment() with.
         std::function<Utils::Result<Utils::Environment>()> bridgeEnvironment;
         // A bridge the device can run where it is, tried before deploying one.
-        std::function<Utils::Result<Utils::FilePath>()> bridgeInPlace;
+        // std::nullopt if the device has none.
+        std::function<std::optional<Utils::Result<Utils::FilePath>>()> bridgeInPlace;
         std::function<std::unique_ptr<CmdBridge::FileAccess>(
             const std::function<void()> &errorExitHandler)>
             createBridge;
