@@ -23,7 +23,6 @@ include(FeatureSummary)
 include(QtCreatorIDEBranding RESULT_VARIABLE IDE_BRANDING_FILE)
 include(QtCreatorTranslations)
 include(QtCreatorDocumentation)
-include(QtCreatorAPI)
 include(QtCreatorSbom)
 
 set(IDE_REVISION FALSE CACHE BOOL "Marks the presence of IDE revision string.")
@@ -33,6 +32,13 @@ set(IDE_REVISION_URL "" CACHE STRING "The IDE revision Url string.")
 mark_as_advanced(IDE_REVISION IDE_REVISION_STR IDE_REVISION_URL)
 
 project(QtCreator VERSION ${IDE_VERSION})
+
+# After project(): before it, APPLE and WIN32 describe the host, not the target.
+# The layout uses lib/ also where GNUInstallDirs would pick a multiarch one.
+if (NOT CMAKE_INSTALL_LIBDIR)
+  set(CMAKE_INSTALL_LIBDIR "lib")
+endif()
+include(QtCreatorAPI)
 
 if (QTPROFILER_WASM)
   if (NOT EMSCRIPTEN)
