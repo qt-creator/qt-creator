@@ -174,7 +174,7 @@ static Result<QList<ProcessInfo>> getLocalProcessesUsingPs(const FilePath &devic
         if (pid <= 0)
             continue;
         const QString cmdLine = cmdLines->value(pid);
-        if (cmdLines->isEmpty())
+        if (cmdLine.isEmpty())
             continue;
         const QString exeName = it.value();
         if (exeName.isEmpty())
