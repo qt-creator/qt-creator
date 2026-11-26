@@ -23,6 +23,7 @@ class PROJECTEXPLORER_EXPORT Result final
 public:
     std::vector<std::unique_ptr<FileNode>> allFiles;
     std::vector<std::unique_ptr<Node>> firstLevelNodes;
+    bool entryLimitReached = false;
 
     Result() = default;
     ~Result() = default;
@@ -49,5 +50,12 @@ PROJECTEXPLORER_EXPORT void scanForFiles(QPromise<Result> &promise,
                                          const Filter &filter,
                                          Utils::DirFilterFlags dirFilter,
                                          const FileTypeFactory &factory);
+
+PROJECTEXPLORER_EXPORT void scanForFilesWithLimit(QPromise<Result> &promise,
+                                                  const Utils::FilePath &directory,
+                                                  const Filter &filter,
+                                                  Utils::DirFilterFlags dirFilter,
+                                                  const FileTypeFactory &factory,
+                                                  int maxEntries);
 
 } // namespace ProjectExplorer::TreeScanner

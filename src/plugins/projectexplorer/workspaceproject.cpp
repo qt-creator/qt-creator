@@ -17,10 +17,13 @@
 #include "runconfigurationaspects.h"
 #include "runcontrol.h"
 #include "target.h"
+#include "taskhub.h"
 #include "treescanner.h"
 
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/iversioncontrol.h>
+#include <coreplugin/progressmanager/futureprogress.h>
+#include <coreplugin/progressmanager/progressmanager.h>
 #include <coreplugin/vcsmanager.h>
 
 #include <utils/algorithm.h>
@@ -34,6 +37,17 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+
+#include <memory>
+
+#ifdef WITH_TESTS
+#include "kitmanager.h"
+
+#include <utils/temporarydirectory.h>
+
+#include <QScopeGuard>
+#include <QTest>
+#endif
 
 using namespace Utils;
 using namespace Core;
@@ -49,6 +63,7 @@ const char WORKSPACE_PROJECT_ID[] = "ProjectExplorer.WorkspaceProject";
 
 const QLatin1StringView PROJECT_NAME_KEY{"project.name"};
 const QLatin1StringView FILES_EXCLUDE_KEY{"files.exclude"};
+const QLatin1StringView FILES_SCAN_LIMIT_KEY{"files.scanLimit"};
 const QLatin1StringView TARGETS_KEY{"targets"};
 const char EXCLUDE_ACTION_ID[] = "ProjectExplorer.ExcludeFromWorkspace";
 const char RESCAN_ACTION_ID[] = "ProjectExplorer.RescanWorkspace";
@@ -120,6 +135,7 @@ void WorkspaceBuildSystem::reparse(bool force)
     const auto project = qobject_cast<WorkspaceProject *>(this->project());
 
     const QList<QRegularExpression> oldFilters = project->filters();
+    const int oldScanLimit = project->scanLimit();
     QList<QRegularExpression> filters;
     FilePath projectPath = project->projectDirectory();
 
@@ -137,6 +153,9 @@ void WorkspaceBuildSystem::reparse(bool force)
         }
     }
     project->setFilters(filters);
+    const int configuredLimit = json.value(FILES_SCAN_LIMIT_KEY).toInt(WorkspaceScanEntryLimit);
+    const int scanLimit = configuredLimit < 0 ? WorkspaceScanEntryLimit : configuredLimit;
+    project->setScanLimit(scanLimit);
 
     QList<BuildTargetInfo> targetInfos;
 
@@ -176,7 +195,7 @@ void WorkspaceBuildSystem::reparse(bool force)
 
     setApplicationTargets(targetInfos);
 
-    if (force || oldFilters != filters)
+    if (force || oldFilters != filters || oldScanLimit != scanLimit)
         scan(project->projectDirectory());
     else
         emitBuildSystemUpdated();
@@ -222,6 +241,9 @@ bool WorkspaceBuildSystem::supportsAction(Node *, ProjectAction action, const No
 
 void WorkspaceProject::handleDirectoryChanged(const FilePath &directory)
 {
+    if (m_scanTruncated)
+        return;
+
     ProjectNode *root = rootProjectNode();
     QTC_ASSERT(root, return);
     auto node = root->findNode(
@@ -288,21 +310,46 @@ void WorkspaceProject::scan(const FilePath &path)
     if (!Utils::insert(m_scanSet, path))
         return;
 
+    const auto scanLimit = std::make_shared<int>();
     using ResultType = TreeScanner::Result;
-    const auto onSetup = [this, path](Async<ResultType> &task) {
+    const auto onSetup = [this, path, scanLimit](Async<ResultType> &task) {
+        if (path != projectDirectory() && m_scanTruncated)
+            return QtTaskTree::SetupResult::StopWithSuccess;
+        *scanLimit = m_scanLimit;
         const auto filter = [filters = m_filters](const MimeType &, const FilePath &filePath) {
             return anyOf(filters, [filePath](const QRegularExpression &filter) {
                 return filter.match(filePath.path()).hasMatch();
             });
         };
-        task.setConcurrentCallData(&TreeScanner::scanForFiles, path, filter, workspaceDirFilter,
-                                   &TreeScanner::genericFileType);
+        task.setConcurrentCallData(&TreeScanner::scanForFilesWithLimit, path, filter,
+                                   workspaceDirFilter, &TreeScanner::genericFileType,
+                                   *scanLimit);
+        connect(&task, &AsyncBase::started, this, [&task] {
+            auto progress = ProgressManager::addTask(task.future(), Tr::tr("Scanning Workspace"),
+                                                     "ProjectExplorer.WorkspaceScan");
+            progress->setCancelEnabled(false);
+        });
+        return QtTaskTree::SetupResult::Continue;
     };
-    const auto onDone = [this, path](const Async<ResultType> &task) {
+    const auto onDone = [this, path, scanLimit](const Async<ResultType> &task) {
         if (!task.isResultAvailable())
             return;
 
+        if (path == projectDirectory())
+            TaskHub::clearAndRemoveTask(m_scanLimitWarning);
+
         TreeScanner::Result result = task.takeResult();
+        m_scanTruncated = result.entryLimitReached;
+        if (m_scanTruncated) {
+            m_scanLimitWarning = OtherTask(
+                Task::Warning,
+                Tr::tr("Stopped scanning %1 after %2 entries. Exclude generated directories "
+                       "or adjust files.scanLimit in the workspace file, then rescan.")
+                    .arg(path.toUserOutput(), QString::number(*scanLimit)));
+            TaskHub::addTask(m_scanLimitWarning);
+            if (m_watcher)
+                m_watcher->clear();
+        }
         auto addNodes = [this, &result](FolderNode *parent) {
             QElapsedTimer timer;
             timer.start();
@@ -310,6 +357,8 @@ void WorkspaceProject::scan(const FilePath &path)
             for (auto &node : result.firstLevelNodes)
                 parent->addNode(std::move(node));
             qCDebug(wsbs) << "Added nodes in" << timer.elapsed() << "ms";
+            if (m_scanTruncated)
+                return;
             FilePaths toWatch;
             auto collectWatchFolders = [this, &toWatch, &versionControls](FolderNode *fn) {
                 if (!isFiltered(fn->path(), versionControls))
@@ -697,6 +746,11 @@ public:
 
 WorkspaceBuildConfigurationFactory *WorkspaceBuildConfigurationFactory::m_instance = nullptr;
 
+WorkspaceProject::~WorkspaceProject()
+{
+    TaskHub::clearAndRemoveTask(m_scanLimitWarning);
+}
+
 WorkspaceProject::WorkspaceProject(const FilePath &file, const QJsonObject &defaultConfiguration)
     : Project(FOLDER_MIMETYPE, file.isDir() ? file / Constants::PROJECT_QTC_DIR / "project.json"
                                             : file)
@@ -872,6 +926,79 @@ void setupWorkspaceProject(QObject *guard)
     static ProcessRunnerFactory theRunWorkerFactory{{Constants::WORKSPACE_RUNCONFIG_ID}};
     static WorkspaceBuildConfigurationFactory theBuildConfigurationFactory;
 }
+
+#ifdef WITH_TESTS
+class WorkspaceProjectTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testWorkspaceScanLimitChange()
+    {
+        Kit *createdKit = nullptr;
+        if (!KitManager::defaultKit()) {
+            createdKit = KitManager::registerKit([](Kit *) {});
+            KitManager::setDefaultKit(createdKit);
+        }
+        const auto cleanupKit = qScopeGuard([createdKit] {
+            if (createdKit)
+                KitManager::deregisterKit(createdKit);
+        });
+        const TemporaryDirectory directory("qtc-workspace-limit-XXXXXX");
+        QVERIFY(directory.isValid());
+        const FilePath configuration = directory.filePath(".qtcreator/project.json");
+        QVERIFY(configuration.parentDir().ensureWritableDir());
+        QVERIFY(configuration.writeFileContents(R"({"files.scanLimit": 1})"));
+        const FilePath source = directory.filePath("example.cpp");
+        QVERIFY(source.writeFileContents("int main() {}\n"));
+
+        int activeWarnings = 0;
+        const QMetaObject::Connection addedConnection = connect(
+            &taskHub(), &TaskHub::taskAdded, this, [&activeWarnings](const Task &task) {
+                if (task.description().contains("files.scanLimit"))
+                    ++activeWarnings;
+            });
+        const QMetaObject::Connection removedConnection = connect(
+            &taskHub(), &TaskHub::taskRemoved, this, [&activeWarnings](const Task &task) {
+                if (task.description().contains("files.scanLimit"))
+                    --activeWarnings;
+            });
+        const auto disconnectSignals = qScopeGuard([&] {
+            disconnect(addedConnection);
+            disconnect(removedConnection);
+        });
+        const OpenProjectResult result = ProjectExplorerPlugin::openProject(directory.path(), false);
+        QVERIFY2(result.project(), qPrintable(result.errorMessage()));
+        auto *project = qobject_cast<WorkspaceProject *>(result.project());
+        QVERIFY(project);
+        const auto cleanup = qScopeGuard([project] { ProjectManager::removeProject(project); });
+        QTRY_COMPARE(project->scanLimit(), 1);
+        QTRY_COMPARE(activeWarnings, 1);
+        QTRY_VERIFY(project->rootProjectNode());
+
+        QVERIFY(configuration.writeFileContents(R"({"files.scanLimit": 0})"));
+        emit project->projectFileIsDirty(configuration);
+        QTRY_COMPARE(project->scanLimit(), 0);
+        QTRY_COMPARE(activeWarnings, 0);
+        QTRY_VERIFY(project->rootProjectNode()->findNode([&source](Node *node) {
+            return node->filePath() == source;
+        }));
+
+        const FilePath added = directory.filePath("later.cpp");
+        QVERIFY(added.writeFileContents("int later;\n"));
+        QTRY_VERIFY(project->rootProjectNode()->findNode([&added](Node *node) {
+            return node->filePath() == added;
+        }));
+        QCOMPARE(activeWarnings, 0);
+    }
+
+};
+
+QObject *createWorkspaceProjectTest()
+{
+    return new WorkspaceProjectTest;
+}
+#endif
 
 } // namespace ProjectExplorer
 

@@ -78,6 +78,7 @@
 #include "toolchainmanager.h"
 #include "toolchainoptionspage.h"
 #include "windowsappsdksettings.h"
+#include "treescanner.h"
 #include "workspaceproject.h"
 
 #ifdef WITH_JOURNALD
@@ -121,6 +122,7 @@
 #include <texteditor/textdocument.h>
 #include <texteditor/texteditorconstants.h>
 
+#include <utils/temporarydirectory.h>
 #include <utils/action.h>
 #include <utils/algorithm.h>
 #include <utils/async.h>
@@ -800,6 +802,7 @@ static ProjectExplorerPluginPrivate *dd = nullptr;
 
 #ifdef WITH_TESTS
 static QObject *createOpenProjectTest();
+static QObject *createTreeScannerTest();
 #endif
 
 static FilePaths projectFilesInDirectory(const FilePath &path)
@@ -949,6 +952,8 @@ Result<> ProjectExplorerPlugin::initialize(const QStringList &arguments)
     addTestCreator(createGenericOutputParserTest);
     addTestCreator(createGnuMakeParserTest);
     addTestCreator(createOpenProjectTest);
+    addTestCreator(createTreeScannerTest);
+    addTestCreator(createWorkspaceProjectTest);
     addTestCreator(createJsonWizardTest);
     addTestCreator(createKitManagerTest);
     addTestCreator(createKitModelTest);
@@ -5040,6 +5045,58 @@ private slots:
         QVERIFY(factories.first()->isUsedForOpenFile());
     }
 };
+
+class TreeScannerTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testTreeScanEntryLimit_data()
+    {
+        QTest::addColumn<int>("limit");
+        QTest::addColumn<bool>("truncated");
+        QTest::addColumn<int>("fileCount");
+        QTest::addColumn<bool>("createFiles");
+
+        QTest::newRow("root") << 1 << true << 0 << true;
+        QTest::newRow("nested") << 3 << true << 1 << true;
+        QTest::newRow("exact") << 5 << false << 3 << true;
+        QTest::newRow("exact-empty-dirs") << 2 << false << 0 << false;
+        QTest::newRow("unlimited") << 0 << false << 3 << true;
+    }
+
+    void testTreeScanEntryLimit()
+    {
+        QFETCH(int, limit);
+        QFETCH(bool, truncated);
+        QFETCH(int, fileCount);
+        QFETCH(bool, createFiles);
+
+        const TemporaryDirectory directory("qtc-workspace-scan-XXXXXX");
+        QVERIFY(directory.isValid());
+        QVERIFY(directory.filePath("a").ensureWritableDir());
+        QVERIFY(directory.filePath("b").ensureWritableDir());
+        if (createFiles) {
+            for (const QString &file : {QString("a/1.txt"), QString("a/2.txt"), QString("b/3.txt")})
+                QVERIFY(directory.filePath(file).writeFileContents("test"));
+        }
+
+        QPromise<TreeScanner::Result> promise;
+        promise.start();
+        TreeScanner::scanForFilesWithLimit(promise, directory.path(), {},
+            DirFilterFlag::AllEntries | DirFilterFlag::NoDotAndDotDot,
+            &TreeScanner::genericFileType, limit);
+        promise.finish();
+        const TreeScanner::Result result = promise.future().takeResult();
+        QCOMPARE(result.entryLimitReached, truncated);
+        QCOMPARE(result.allFiles.size(), size_t(fileCount));
+    }
+};
+
+static QObject *createTreeScannerTest()
+{
+    return new TreeScannerTest;
+}
 
 static QObject *createOpenProjectTest()
 {

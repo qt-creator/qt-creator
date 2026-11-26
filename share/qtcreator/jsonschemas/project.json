@@ -17,6 +17,12 @@
             ],
             "description": "Files to exclude from the project"
         },
+        "files.scanLimit": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 100000,
+            "description": "Maximum number of file system entries examined per scan of the workspace or a newly discovered subtree. 0 disables the per-scan limit."
+        },
         "targets": {
             "type": "array",
             "description": "A list of targets",

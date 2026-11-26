@@ -17,6 +17,8 @@
 
 #include <memory>
 
+#include <atomic>
+
 using namespace Utils;
 
 namespace ProjectExplorer::TreeScanner {
@@ -68,26 +70,34 @@ static DirectoryScanResult scanForFilesImpl(
     const FilePath &directory,
     DirFilterFlags filter,
     const std::function<FileNode *(const FilePath &)> &factory,
-    const QList<Core::IVersionControl *> &versionControls)
+    const QList<Core::IVersionControl *> &versionControls,
+    std::atomic_int *remainingEntries)
 {
     DirectoryScanResult result;
 
-    const FilePaths entries = directory.dirEntries(filter);
-    for (const FilePath &entry : entries) {
-        if (future.isCanceled())
-            return result;
+    if (future.isCanceled()
+        || (remainingEntries && remainingEntries->load(std::memory_order_relaxed) < 0)) {
+        return result;
+    }
+
+    directory.iterateDirectory([&](const FilePath &entry) {
+        if (future.isCanceled()
+            || (remainingEntries && remainingEntries->fetch_sub(1, std::memory_order_relaxed) <= 0)) {
+            return IterationPolicy::Stop;
+        }
 
         if (Utils::anyOf(versionControls, [entry](const Core::IVersionControl *vc) {
                 return vc->isVcsFileOrDirectory(entry);
             })) {
-            continue;
+            return IterationPolicy::Continue;
         }
 
         if (entry.isDir())
             result.subDirectories.emplace_back(new FolderNode(entry));
         else if (FileNode *node = factory(entry))
             result.nodes.emplace_back(node);
-    }
+        return IterationPolicy::Continue;
+    }, FileFilter({}, filter));
     return result;
 }
 
@@ -107,7 +117,8 @@ static Result scanForFilesHelper(
     const FilePath &directory,
     DirFilterFlags dirfilter,
     const Filter &filter,
-    const std::function<FileNode *(const FilePath &)> &factory)
+    const std::function<FileNode *(const FilePath &)> &factory,
+    int maxEntries)
 {
     const QFuture<void> future(promise.future());
 
@@ -115,9 +126,11 @@ static Result scanForFilesHelper(
     const QList<Core::IVersionControl *> &versionControls = Core::VcsManager::versionControls();
     promise.setProgressRange(0, progressRange);
 
+    std::atomic_int remainingEntries(maxEntries);
+    auto *budget = maxEntries > 0 ? &remainingEntries : nullptr;
     QSet<FilePath> visited;
     DirectoryScanResult result = scanForFilesImpl(future, directory, dirfilter, factory,
-                                                  versionControls);
+                                                  versionControls, budget);
     if (promise.isCanceled())
         return {};
 
@@ -126,8 +139,8 @@ static Result scanForFilesHelper(
     for (auto &fileNode : finalResult.allFiles)
         finalResult.firstLevelNodes.emplace_back(fileNode->clone());
 
-    const int progressIncrement = int(
-        progressRange / static_cast<double>(finalResult.allFiles.size() + result.subDirectories.size()));
+    const auto rootEntryCount = finalResult.allFiles.size() + result.subDirectories.size();
+    const int progressIncrement = rootEntryCount ? progressRange / rootEntryCount : 0;
     promise.setProgressValue(int(finalResult.allFiles.size() * progressIncrement));
     QList<QPair<FolderNode *, int>> subDirectories;
     auto addSubDirectories = [&](std::vector<std::unique_ptr<FolderNode>> &&subdirs, FolderNode * parent, int progressIncrement) {
@@ -151,18 +164,26 @@ static Result scanForFilesHelper(
         return {};
 
     while (!subDirectories.isEmpty()) {
+        if (budget && budget->load(std::memory_order_relaxed) < 0) {
+            finalResult.entryLimitReached = true;
+            break;
+        }
         using namespace QtTaskTree;
         const ListIterator iterator(subDirectories);
         subDirectories.clear();
 
         auto onSetup = [&, iterator](Async<DirectoryScanResult> &task) {
+            if (budget && budget->load(std::memory_order_relaxed) < 0)
+                return SetupResult::StopWithSuccess;
             task.setConcurrentCallData(
                 scanForFilesImpl,
                 future,
                 iterator->first->filePath(),
                 dirfilter,
                 factory,
-                versionControls);
+                versionControls,
+                budget);
+            return SetupResult::Continue;
         };
 
         auto onDone = [&, iterator](const Async<DirectoryScanResult> &task) {
@@ -197,15 +218,18 @@ static Result scanForFilesHelper(
             return {};
     }
 
+    if (budget && budget->load(std::memory_order_relaxed) < 0)
+        finalResult.entryLimitReached = true;
     Utils::sort(finalResult.allFiles, sortByPath);
     return finalResult;
 }
 
-void scanForFiles(QPromise<Result> &promise,
+void scanForFilesWithLimit(QPromise<Result> &promise,
                   const FilePath &directory,
                   const Filter &filter,
                   DirFilterFlags dirFilter,
-                  const FileTypeFactory &factory)
+                  const FileTypeFactory &factory,
+                  int maxEntries)
 {
     Result result = scanForFilesHelper(
         promise,
@@ -225,10 +249,20 @@ void scanForFiles(QPromise<Result> &promise,
                 type = factory(mimeType);
 
             return new FileNode(fn, type);
-        });
+        },
+        maxEntries);
 
     promise.setProgressValue(promise.future().progressMaximum());
     promise.addResult(std::move(result));
+}
+
+void scanForFiles(QPromise<Result> &promise,
+                  const FilePath &directory,
+                  const Filter &filter,
+                  DirFilterFlags dirFilter,
+                  const FileTypeFactory &factory)
+{
+    scanForFilesWithLimit(promise, directory, filter, dirFilter, factory, 0);
 }
 
 } // namespace ProjectExplorer::TreeScanner
