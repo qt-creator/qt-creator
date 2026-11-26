@@ -1224,11 +1224,12 @@ void ClangdClient::gatherHelpItemForTooltip(
                     && (node.kind() == "Var" || node.kind() == "ParmVar"
                         || node.kind() == "Field"))) {
             if (node.arcanaContains("EnumConstant")) {
-                d->setHelpItemForTooltip(id,
-                                         filePath,
-                                         node.detail().value_or(QString()),
-                                         HelpItem::Enum,
-                                         type);
+                // The enumerators of an unscoped enum are documented in the enum's scope.
+                QString name = node.detail().value_or(QString());
+                const int scopeEnd = type.lastIndexOf("::");
+                if (scopeEnd != -1 && !name.contains("::"))
+                    name.prepend(type.left(scopeEnd + 2));
+                d->setHelpItemForTooltip(id, filePath, name, HelpItem::Enum, type);
                 return;
             }
             stripTemplatePartOffType();
@@ -1288,10 +1289,15 @@ void ClangdClient::gatherHelpItemForTooltip(
         }
         if (node.role() == "type") {
             if (node.kind() == "Enum") {
-                d->setHelpItemForTooltip(id,
-                                         filePath,
-                                         node.detail().value_or(QString()),
-                                         HelpItem::Enum);
+                const auto symbolInfoHandler = [this, id, filePath,
+                                                name = node.detail().value_or(QString())]
+                        (const QString &symbolName, const QString &prefix, const MessageId &) {
+                    qCDebug(clangdLog) << "handling symbol info reply";
+                    const QString fqn = prefix + symbolName;
+                    d->setHelpItemForTooltip(id, filePath, fqn.isEmpty() ? name : fqn,
+                                             HelpItem::Enum);
+                };
+                requestSymbolInfo(filePath, range.start(), symbolInfoHandler);
             } else if (node.kind() == "Record" || node.kind() == "TemplateSpecialization") {
                 stripTemplatePartOffType();
                 d->setHelpItemForTooltip(id, filePath, type, HelpItem::ClassOrNamespace);

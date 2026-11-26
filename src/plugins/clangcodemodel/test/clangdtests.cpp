@@ -813,6 +813,15 @@ void ClangdTestTooltips::test_data()
             << QStringList{"EnumType"} << QString("EnumType") << int(HelpItem::Enum);
     QTest::newRow("Enumerator") << 49 << 22
             << QStringList{"Custom"} << QString("EnumType") << int(HelpItem::Enum);
+    QTest::newRow("EnumInEnumeratorQualifier") << 246 << 29
+            << QStringList{"Ctx::Context", "Context"} << QString("Context")
+            << int(HelpItem::Enum);
+    QTest::newRow("EnumeratorQualifiedWithEnum") << 246 << 38
+            << QStringList{"Ctx::WidgetContext", "WidgetContext"} << QString("Ctx::Context")
+            << int(HelpItem::Enum);
+    QTest::newRow("EnumeratorQualifiedWithNamespace") << 247 << 24
+            << QStringList{"Ctx::AppContext", "AppContext"} << QString("Ctx::Context")
+            << int(HelpItem::Enum);
     QTest::newRow("TemplateTypeFromParameter") << 55 << 25
             << QStringList{"Baz"} << QString("Baz") << int(HelpItem::ClassOrNamespace);
     QTest::newRow("TemplateTypeFromNonParameter") << 56 << 19

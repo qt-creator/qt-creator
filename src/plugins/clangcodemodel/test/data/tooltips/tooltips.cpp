@@ -236,3 +236,13 @@ void qualifiedVariableRefs(unsigned long &ul, Foo &f, int &i)
     i = StaticMembers::count;
     f = NS::globalFoo;
 }
+
+namespace Ctx {
+enum Context { WidgetContext, AppContext };
+}
+
+Ctx::Context qualifiedEnumerators()
+{
+    Ctx::Context c = Ctx::Context::WidgetContext;
+    return c == Ctx::AppContext ? c : Ctx::WidgetContext;
+}
