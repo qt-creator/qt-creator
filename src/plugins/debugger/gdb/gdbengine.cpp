@@ -2717,6 +2717,12 @@ void GdbEngine::handleTracepointHit(const GdbMi &data)
                                                     data["expressions"]);
     showMessage(message);
     emit postMessageRequested(message, NormalMessageFormat, true);
+
+    const QString output = tracepointCommandOutput(result);
+    if (!output.isEmpty()) {
+        showMessage(output);
+        emit postMessageRequested(output, NormalMessageFormat, true);
+    }
 }
 
 void GdbEngine::handleTracepointModified(const GdbMi &data)

@@ -225,6 +225,11 @@
         \li Commands to execute when the application stops. List one command per
             line. GDB executes the commands in the order in which you specify
             them.
+
+            For a tracepoint, GDB executes the commands when the tracepoint is
+            hit and shows their output next to the tracepoint message. Then the
+            application continues. GDB executes the commands as given. For
+            example, \c kill terminates the application.
     \row
         \li \uicontrol {Tracepoint only}
         \li A \e tracepoint lets you log information about the application

@@ -154,8 +154,8 @@ class GDBTracepoint(gdb.Breakpoint):
             try:
                 if self.condition:
                     try:
-                        result = gdb.parse_and_eval(self.condition)
-                        if result.type.code == gdb.TYPE_CODE_BOOL and str(result) == 'false':
+                        cond = gdb.parse_and_eval(self.condition)
+                        if cond.type.code == gdb.TYPE_CODE_BOOL and str(cond) == 'false':
                             return False
                     except Exception:
                         pass
@@ -180,11 +180,55 @@ class GDBTracepoint(gdb.Breakpoint):
                     self.onHit(self, result)
                     return False
                 result['caps'] = caps
+            if self.commands:
+                result['output'] = self._runCommands().encode('utf8').hex()
             self.onHit(self, result)
             return False
         except Exception:
             # Always return false, regardless...
             return False
+
+    # gdb runs a breakpoint's commands only when it stops, which a tracepoint never does.
+    # They run inside stop() here, as given.
+    _scriptCommands = ('python', 'py', 'python-interactive', 'pi', 'compile', 'guile', 'gu')
+
+    def _commandLines(self):
+        # Within stop() under the MI, gdb renders the commands as an MI list.
+        # A nested CLI command gets the plain lines.
+        return gdb.execute("python print(next(b.commands for b in gdb.breakpoints()"
+                           " if b.number == %d) or '', end='')" % self.number,
+                           to_string=True).splitlines()
+
+    def _runCommands(self):
+        # A group is a top-level command with its body, which stays indented and goes to
+        # gdb together with it. The body of a script block is passed on as it is: gdb
+        # prints it unindented.
+        groups = []
+        inScript = False
+        for l in self._commandLines():
+            words = l.split()
+            if not words:
+                continue
+            if inScript:
+                inScript = words != ['end']
+            elif words[0] not in ('end', 'else'):
+                if not l[0].isspace() or not groups:
+                    groups.append([])
+                inScript = len(words) == 1 and words[0] in self._scriptCommands
+            if groups:
+                groups[-1].append(l)
+        # gdb reads a leading 'silent' as a marker, not as a command.
+        if groups and groups[0][0].split() == ['silent']:
+            groups.pop(0)
+        output = ''
+        for group in groups:
+            try:
+                output += gdb.execute('\n'.join(group), to_string=True)
+            except Exception as e:
+                # gdb stops a command list at its first error, too. A block that fails
+                # reports only the error, as gdb drops the output captured so far.
+                return output + str(e) + '\n'
+        return output
 
     def _getFunctionFromAddr(self, addr):
         try:

@@ -221,6 +221,7 @@ QString formatTracepointMessage(const QString &message,
                                 const QList<TracepointCapture> &captures,
                                 const GdbMi &values,
                                 const GdbMi &expressions);
+QString tracepointCommandOutput(const GdbMi &result);
 
 } // namespace Internal
 } // namespace Debugger

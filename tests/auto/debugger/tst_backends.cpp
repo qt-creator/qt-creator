@@ -2245,6 +2245,8 @@ private slots:
     void testThreadsCapability();
     void testTracePointCapability_data() { addBackendRows(); }
     void testTracePointCapability();
+    void runsTheCommandsOfATracepoint_data();
+    void runsTheCommandsOfATracepoint();
     void runsOnAfterATracepoint_data() { addBackendRows(); }
     void runsOnAfterATracepoint();
     void reportsAResumeTheConsoleMade_data() { addBackendRows(); }
@@ -7560,6 +7562,82 @@ void tst_backends::testTracePointCapability()
                              s_timeout);
     QTRY_VERIFY_WITH_TIMEOUT(!modified.isEmpty() && modified.constFirst().childCount() > 0,
                              s_timeout);
+}
+
+void tst_backends::runsTheCommandsOfATracepoint_data()
+{
+    QTest::addColumn<Backend>("backend");
+    for (Backend backend : m_backendData.keys()) {
+        if (backend != Backend::Dap)
+            QTest::newRow(qPrintable(backendName(backend))) << backend;
+    }
+}
+
+void tst_backends::runsTheCommandsOfATracepoint()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb && backend != Backend::Bridge)
+        QSKIP("only the dumpers' pseudo tracepoint runs a command list itself");
+    if (auto result = checkCapability(backend, Debugger::TracePointCapability); !result)
+        QSKIP(qPrintable(result.error()));
+
+    std::unique_ptr<DebuggerBackend> debuggerBackend = createEngine(backend);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    QHash<quint64, bool> results;
+    connect(engine, &DebuggerEngineInterface::breakpointEvent, this,
+            [&results](quint64 requestId, BreakpointOp, bool ok, const GdbMi &) {
+        results[requestId] = ok;
+    });
+    QStringList messages;
+    connect(engine, &DebuggerEngineInterface::message, this,
+            [&messages](const QString &text, int channel, int) {
+        if (channel == Debugger::LogMisc)
+            messages.append(text);
+    });
+
+    connect(engine, &DebuggerEngineInterface::inferiorEvent, debuggerBackend.get(),
+            [this, engine, backend](InferiorEvent event) {
+        if (event != InferiorEvent::EngineSetupOk)
+            return;
+        BreakpointChangeRequest tracepointRequest;
+        tracepointRequest.op = BreakpointOp::Insert;
+        tracepointRequest.requestId = 90;
+        tracepointRequest.params.type = BreakpointByFileAndLine;
+        tracepointRequest.params.fileName = inferiorTestData(backend).source;
+        tracepointRequest.params.textPosition.line = inferiorTestData(backend).breakpointLine;
+        tracepointRequest.params.textPosition.column = 0;
+        tracepointRequest.params.enabled = true;
+        tracepointRequest.params.tracepoint = true;
+        tracepointRequest.params.message = "tracepoint hit";
+        tracepointRequest.params.condition = "globalValue > 0";
+        tracepointRequest.params.command = "silent\nif globalValue < 0\nprint 7777\nend\n"
+                                           "python\ns = 41\nprint(s + 2000)\nend\n"
+                                           "if globalValue > 0\npython\ns = 42\n"
+                                           "print(s + 3000)\nend\nend\n"
+                                           "print globalValue + 1000\n"
+                                           "print noSuchSymbol\nprint 6666";
+        engine->changeBreakpoint(tracepointRequest);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(results.contains(90), s_timeout);
+    QVERIFY2(results.value(90), "tracepoint insert failed");
+
+    QTRY_VERIFY_WITH_TIMEOUT(messages.join('\n').contains("= 1041"), s_timeout);
+    // The block's body and its 'end' belong to the false condition. The output of
+    // the later command is the event that follows them.
+    const QString all = messages.join('\n');
+    QVERIFY2(!all.contains("7777"), "the body of a false 'if' ran");
+    QVERIFY2(!all.contains("top level"), "'end' ran on its own");
+    QVERIFY2(all.contains("2041"), "the body of a script block was filtered");
+    QVERIFY2(all.contains("3042"), "the body of a nested script block was filtered");
+    QVERIFY2(!all.contains("6666"), "a command ran after a failing one");
+    QVERIFY2(all.contains("noSuchSymbol"), "the error of a failing command was lost");
+    QVERIFY2(!all.contains("Undefined command"), "a leading 'silent' ran as a command");
+    QVERIFY2(all.contains("tracepoint hit"), "the hit of a tracepoint with a condition was lost");
 }
 
 // A tracepoint prints and lets the program run on: that is the whole difference

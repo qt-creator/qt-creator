@@ -1604,7 +1604,14 @@ void GdbImpl::insertBreakpointCommand(const BreakpointChangeRequest &request)
                                 + QString::number(params.textPosition.line)));
         cmd.flags = DebuggerCommand::NeedsTemporaryStop;
         const QString message = params.message;
-        cmd.callback = [this, requestId, message, captures](const DebuggerResponse &response) {
+        const QString command = params.command;
+        cmd.callback = [this, requestId, message, captures, command](
+                           const DebuggerResponse &response) {
+            if (!command.isEmpty() && response.resultClass == ResultDone) {
+                const GdbMi tracepoint = response.data["tracepoint"];
+                if (tracepoint.childCount() > 0)
+                    setBreakpointCommands(tracepoint.childAt(0)["number"].data(), command);
+            }
             handleTracepointInsert(requestId, response, message, captures);
         };
         runCommand(cmd);
@@ -1799,6 +1806,10 @@ void GdbImpl::handleTracepointHit(const GdbMi &data)
     emit message(formatTracepointMessage(it->message, it->captures, result["caps"],
                                          data["expressions"]),
                  LogMisc);
+
+    const QString output = tracepointCommandOutput(result);
+    if (!output.isEmpty())
+        emit message(output, LogMisc);
 }
 
 void GdbImpl::updateBreakpointCommand(const BreakpointChangeRequest &request)

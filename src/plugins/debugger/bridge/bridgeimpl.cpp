@@ -1396,6 +1396,10 @@ void BridgeImpl::handleTracepointHit(const QJsonObject &body)
     expressions.fromString(body.value("expressions").toString(), decoder);
     emit message(formatTracepointMessage(it->message, it->captures, result["caps"], expressions),
                  LogMisc);
+
+    const QString output = tracepointCommandOutput(result);
+    if (!output.isEmpty())
+        emit message(output, LogMisc);
 }
 
 // The interpreter announces a QML event by calling a hook in Qt, so the frame a

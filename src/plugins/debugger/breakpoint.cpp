@@ -589,4 +589,13 @@ QString formatTracepointMessage(const QString &message,
     return formatted;
 }
 
+// What the commands of a pseudo tracepoint printed, without the final newline.
+QString tracepointCommandOutput(const GdbMi &result)
+{
+    QString output = QString::fromUtf8(QByteArray::fromHex(result["output"].data().toLatin1()));
+    if (output.endsWith('\n'))
+        output.chop(1);
+    return output;
+}
+
 } // namespace Debugger::Internal
