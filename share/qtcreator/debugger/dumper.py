@@ -1740,13 +1740,20 @@ class DumperBase():
             return
 
         #self.warn("TEST OBJNAME: %s" % self.type_name(value.typeid))
-        self.fetchInternalFunctions()
+        raw = self.qobjectName(value)
+        if raw is None:
+            return False
+        self.putValue(raw, 'utf16', 1)
+        return True
 
+    def qobjectName(self, value_or_address):
+        # The objectName() of a QObject as hex encoded UTF-16, or None.
+        self.fetchInternalFunctions()
         try:
             # dd = value['d_ptr']['d'] is just behind the vtable.
-            (vtable, dd) = self.split('pp', value)
+            (vtable, dd) = self.split('pp', value_or_address)
             if not self.couldBeQObjectVTable(vtable):
-                return False
+                return None
 
             intSize = 4
             ptrSize = self.ptrSize()
@@ -1762,7 +1769,7 @@ class DumperBase():
                 #   - QBindingStorage bindingStorage;
                 extra = self.extract_pointer_at_address(dd + 9 * ptrSize + 2 * intSize)
                 if extra == 0:
-                    return False
+                    return None
 
                 # Offset of objectName in ExtraData: 12 pointer
                 #   - QList<QByteArray> propertyNames;
@@ -1782,7 +1789,7 @@ class DumperBase():
                 #   - QDynamicMetaObjectData *metaObject;
                 extra = self.extract_pointer_at_address(dd + 5 * ptrSize + 2 * intSize)
                 if extra == 0:
-                    return False
+                    return None
 
                 # Offset of objectName in ExtraData: 6 pointer
                 #   - QVector<QObjectUserData *> userData; only #ifndef QT_NO_USERDATA
@@ -1813,15 +1820,13 @@ class DumperBase():
             # Object names are short, and GDB can crash on to big chunks.
             # Since this here is a convenience feature only, limit it.
             if size <= 0 or size > 80:
-                return False
+                return None
 
-            raw = self.readMemory(data, 2 * size)
-            self.putValue(raw, 'utf16', 1)
-            return True
+            return self.readMemory(data, 2 * size)
 
         except Exception:
             #    warn('NO QOBJECT: %s' % value.type)
-            return False
+            return None
 
     def couldBePointer(self, p):
         if self.ptrSize() == 4:

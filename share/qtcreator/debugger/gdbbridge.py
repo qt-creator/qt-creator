@@ -1401,44 +1401,6 @@ class Dumper(DumperBase):
             self.specialBreakpoints.append(newSpecial(ns + 'qFatal'))
             self.specialBreakpoints.append(newSpecial(ns + 'QMessageLogger::fatal'))
 
-    #def threadname(self, maximalStackDepth, objectPrivateType):
-    #    e = gdb.selected_frame()
-    #    out = ''
-    #    ns = self.qtNamespace()
-    #    while True:
-    #        maximalStackDepth -= 1
-    #        if maximalStackDepth < 0:
-    #            break
-    #        e = e.older()
-    #        if e == None or e.name() == None:
-    #            break
-    #        if e.name() in (ns + 'QThreadPrivate::start', '_ZN14QThreadPrivate5startEPv@4'):
-    #            try:
-    #                thrptr = e.read_var('thr').dereference()
-    #                d_ptr = thrptr['d_ptr']['d'].cast(objectPrivateType).dereference()
-    #                try:
-    #                    objectName = d_ptr['objectName']
-    #                except: # Qt 5
-    #                    p = d_ptr['extraData']
-    #                    if not self.isNull(p):
-    #                        objectName = p.dereference()['objectName']
-    #                if not objectName is None:
-    #                    (data, size, alloc) = self.stringData(objectName)
-    #                    if size > 0:
-    #                         s = self.readMemory(data, 2 * size)
-    #
-    #                thread = gdb.selected_thread()
-    #                inner = '{valueencoded="uf16:2:0",id="'
-    #                inner += str(thread.num) + '",value="'
-    #                inner += s
-    #                #inner += self.encodeString(objectName)
-    #                inner += '"},'
-    #
-    #                out += inner
-    #            except:
-    #                pass
-    #    return out
-
     def rememberReportedBreakpointHit(self, event):
         if not isinstance(event, gdb.BreakpointEvent):
             return
@@ -1508,23 +1470,35 @@ class Dumper(DumperBase):
         self.reportResult(result + ']', args)
 
     def threadnames(self, maximalStackDepth):
-        # FIXME: This needs a proper implementation for MinGW, and only there.
         # Linux, Mac and QNX mirror the objectName() to the underlying threads,
         # so we get the names already as part of the -thread-info output.
-        return '[]'
-        #out = '['
-        #oldthread = gdb.selected_thread()
-        #if oldthread:
-        #    try:
-        #        objectPrivateType = gdb.lookup_type(ns + 'QObjectPrivate').pointer()
-        #        inferior = self.selectedInferior()
-        #        for thread in inferior.threads():
-        #            thread.switch()
-        #            out += self.threadname(maximalStackDepth, objectPrivateType)
-        #    except:
-        #        pass
-        #    oldthread.switch()
-        #return out + ']'
+        # On Windows Qt uses SetThreadDescription(), which gdb does not read.
+        if not self.isWindowsTarget():
+            return '[]'
+        starts = (self.qtNamespace() + 'QThreadPrivate::start',
+                  '_ZN14QThreadPrivate5startEPv@4')
+        out = []
+        oldthread = gdb.selected_thread()
+        oldframe = gdb.selected_frame()
+        for thread in self.selectedInferior().threads():
+            try:
+                thread.switch()
+                frame = gdb.newest_frame()
+                for _ in range(maximalStackDepth if maximalStackDepth > 0 else 10000):
+                    if frame is None:
+                        break
+                    if frame.name() in starts:
+                        name = self.qobjectName(int(frame.read_var('arg')))
+                        if name:
+                            out.append('{id="%d",value="%s",valueencoded="utf16"}'
+                                       % (thread.global_num, name))
+                        break
+                    frame = frame.older()
+            except Exception:
+                pass
+        oldthread.switch()
+        oldframe.select()
+        return '[' + ','.join(out) + ']'
 
     def importPlainDumper(self, printer):
         name = printer.name.replace('::', '__')
