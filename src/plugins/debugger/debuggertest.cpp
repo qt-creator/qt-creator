@@ -1667,12 +1667,17 @@ void DebuggerUnitTests::testInferiorStartData()
         rp.setStartMode(AttachToRemoteServer);
         rp.setRemoteChannel("192.168.1.1:1234");
         rp.setUseExtendedRemote(true);
-        rp.setInferiorExecutable("/data/tst_inferior");
+        ProcessRunData inferior;
+        inferior.command = CommandLine("/data/tst_inferior", {"abort", "x y"});
+        inferior.environment.set("TST_MARKER", "1");
+        rp.setInferior(inferior);
 
         const InferiorStartData data = inferiorStartData(rp);
         const auto *remoteData = std::get_if<AttachToRemoteServerData>(&data);
         QVERIFY(remoteData);
         QCOMPARE(remoteData->remoteExecutable, FilePath("/data/tst_inferior"));
+        QCOMPARE(remoteData->remoteArguments, inferior.command.arguments());
+        QCOMPARE(remoteData->remoteEnvironment.value("TST_MARKER"), QString("1"));
     }
     {
         DebuggerRunParameters rp;

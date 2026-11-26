@@ -1918,6 +1918,7 @@ void GenericDebuggerEngine::doUpdateLocals(const UpdateParameters &params)
                              .showQObjectNames = s.showQObjectNames(),
                              .logTimeStamps = s.logTimeStamps(),
                              .sortStructMembers = s.sortStructMembers(),
+                             .showVariablesFromAllScopes = s.showVariablesFromAllScopes(),
                              .maximalStringLength = int(s.maximalStringLength()),
                              .displayStringLimit = int(s.displayStringLimit())};
     if (s.useCodeModel()) {

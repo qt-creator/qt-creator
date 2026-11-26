@@ -5495,11 +5495,13 @@ InferiorStartData inferiorStartData(const DebuggerRunParameters &rp)
     case AttachToRemoteServer:
     case AttachToRemoteProcess:
     case StartRemoteProcess: {
-        const FilePath remoteExecutable = rp.useExtendedRemote() && !rp.attachPid().isValid()
-                                              ? rp.inferior().command.executable()
-                                              : FilePath();
-        return AttachToRemoteServerData{gdbRemoteChannel(rp), rp.symbolFile(), rp.attachPid(),
-                                        remoteExecutable};
+        AttachToRemoteServerData data{gdbRemoteChannel(rp), rp.symbolFile(), rp.attachPid()};
+        if (rp.useExtendedRemote() && !rp.attachPid().isValid()) {
+            data.remoteExecutable = rp.inferior().command.executable();
+            data.remoteArguments = rp.inferior().command.arguments();
+            data.remoteEnvironment = rp.inferior().environment;
+        }
+        return data;
     }
     default:
         break;
@@ -5585,10 +5587,28 @@ static GdbImplStartData gdbImplStartData(const DebuggerRunParameters &rp)
     setupDebugInfoDEnvironment(debuggerRunData.environment);
     if (!rp.runAsUser().isEmpty())
         RunControl::provideAskPassEntry(debuggerRunData.environment);
+    const DumperScriptsLocation dumperScripts
+        = dumperScriptsLocation(debuggerRunData.command.executable());
+    // The gdb on a device reads the extra dumper file from there too.
+    FilePath extraDumperFile = settings().extraDumperFile();
+    const FilePath extraDumperFileSource = extraDumperFile;
+    QString extraDumperFileCopyError;
+    if (dumperScripts.copy && extraDumperFile.isReadableFile()) {
+        const FilePath target = dumperScripts.dir / extraDumperFile.fileName();
+        if (const Result<> copied = extraDumperFile.copyFile(target)) {
+            extraDumperFile = target;
+        } else {
+            extraDumperFileCopyError = copied.error();
+            extraDumperFile.clear();
+        }
+    }
     return {
         .debuggerRunData = debuggerRunData,
         .inferiorStartData = inferiorStartData(rp),
-        .dumperScriptsDir = ICore::resourcePath("debugger"),
+        .dumperScriptsDir = dumperScripts.dir,
+        .pipeDumperScripts = dumperScripts.pipe,
+        .dumperScriptsCopyError = dumperScripts.copyError,
+        .dumperScriptsCopy = dumperScripts.copy,
         .mainFunctionName = QLatin1String(windowsMain ? "qMain" : "main"),
         .flags = gdbImplFlags(rp),
         .useDebugInfoD = isDebugInfoDEnabled() ? TriState::Enabled : TriState::Disabled,
@@ -5596,7 +5616,9 @@ static GdbImplStartData gdbImplStartData(const DebuggerRunParameters &rp)
         .qtVersion = rp.qtVersion(),
         .qtNamespace = rp.configuredQtNamespace(),
         .runAsUser = rp.runAsUser(),
-        .extraDumperFile = settings().extraDumperFile(),
+        .extraDumperFile = extraDumperFile,
+        .extraDumperFileSource = extraDumperFileSource,
+        .extraDumperFileCopyError = extraDumperFileCopyError,
         .extraDumperCommands = settings().extraDumperCommands(),
         .searchPaths = gdbImplSearchPaths(rp),
         .userCommands = gdbImplUserCommands(rp),

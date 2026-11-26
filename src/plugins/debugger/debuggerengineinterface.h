@@ -77,6 +77,7 @@ public:
     bool showQObjectNames = true;
     bool logTimeStamps = false;
     bool sortStructMembers = false;
+    bool showVariablesFromAllScopes = false;
     int maximalStringLength = 10000;
     int displayStringLimit = 100;
 };

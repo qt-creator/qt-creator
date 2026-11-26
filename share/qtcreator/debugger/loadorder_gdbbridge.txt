@@ -4,10 +4,10 @@ dumper
 ***bridge***
 boosttypes
 creatortypes
-libcpp_stdtypes
 misctypes
 opencvtypes
 personaltypes
-qttypes
 stdtypes
+libcpp_stdtypes
 android_stdtypes
+qttypes

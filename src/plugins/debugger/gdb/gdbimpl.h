@@ -21,6 +21,8 @@
 #include <QStringDecoder>
 #include <QTimer>
 
+namespace Utils { class TemporaryFilePath; }
+
 namespace Debugger::Internal {
 
 struct GdbImplTracepointInfo
@@ -68,6 +70,11 @@ public:
     Utils::ProcessRunData debuggerRunData;
     InferiorStartData inferiorStartData;
     Utils::FilePath dumperScriptsDir;
+    bool pipeDumperScripts = false;
+    // Why the scripts could not be copied to the debugger's device.
+    QString dumperScriptsCopyError;
+    // A copy of the scripts on the debugger's device, alive while the session is.
+    std::shared_ptr<Utils::TemporaryFilePath> dumperScriptsCopy;
     QString mainFunctionName = "main";
     GdbImplFlags flags;
     Utils::TriState useDebugInfoD;
@@ -76,6 +83,9 @@ public:
     QString qtNamespace;
     QString runAsUser;
     Utils::FilePath extraDumperFile;
+    // The file the user configured, when extraDumperFile is a copy of it.
+    Utils::FilePath extraDumperFileSource;
+    QString extraDumperFileCopyError;
     QString extraDumperCommands;
     GdbImplSearchPaths searchPaths;
     DebuggerUserCommands userCommands;
@@ -175,6 +185,7 @@ private:
     void setTokenBarrier();
     void applySearchPaths();
     void loadExtraDumpers();
+    Utils::Result<QStringList> pipeDumperScripts(DumperPipe mode);
     void createSpecialBreakpoints();
     void applyDebugInfoDSettings();
     void applyIndexCacheSetting();
@@ -183,6 +194,9 @@ private:
     void checkTargetReverseSupport();
     void restartWatchdog();
     bool usesOutputCollector() const;
+    void setInferiorEnvironment(const Utils::Environment &base,
+                                const Utils::Environment &environment, bool onHost);
+    void setExecArguments(const Utils::CommandLine &command);
     void requestInferiorInterrupt();
     void interruptProcessAsUser(qint64 pid);
     void reportInterruptFailed(const QString &errorMessage);

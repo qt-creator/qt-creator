@@ -12,6 +12,7 @@
 #include "../watchutils.h"
 
 #include <utils/algorithm.h>
+#include <utils/commandline.h>
 #include <utils/environment.h>
 #include <utils/hostosinfo.h>
 #include <utils/processinterface.h>
@@ -230,8 +231,31 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
               / "data-directory/python";
         if (uninstalledData.exists())
             runCommand({"python sys.path.append('" + uninstalledData.path() + "')"});
-        runCommand({"python sys.path.insert(1, '" + m_startData.dumperScriptsDir.path() + "')"});
-        runCommand({"python from gdbbridge import *"});
+        if (m_startData.pipeDumperScripts) {
+            if (!m_startData.dumperScriptsCopyError.isEmpty()) {
+                emit message(Tr::tr("Failed to setup remote debugger helper files: %1")
+                                 .arg(m_startData.dumperScriptsCopyError),
+                             LogWarning);
+            }
+            const Result<QStringList> typeModules = pipeDumperScripts(DumperPipe::Initial);
+            if (!typeModules) {
+                emit startFailed(Tr::tr("Cannot Set Up Debugger Helper Scripts"),
+                                 typeModules.error(), Key("GdbDumperScripts"));
+                // Setup was reported already unless this is a plain run.
+                if (m_engineSetupReported)
+                    emit inferiorEvent(InferiorEvent::EngineIll);
+                else
+                    reportEngineSetupFailed();
+                return;
+            }
+            runCommand({"python from gdbbridge import *"});
+            // The bridge looks for them beside itself, and there is no file there.
+            runCommand({"python theDumper.dumpermodules = [" + typeModules->join(',') + "]"});
+        } else {
+            runCommand({"python sys.path.insert(1, '" + m_startData.dumperScriptsDir.path()
+                        + "')"});
+            runCommand({"python from gdbbridge import *"});
+        }
         loadExtraDumpers();
         runCommand({"loadDumpers", [this, isPlainRun](const DebuggerResponse &response) {
             m_dumpersReady = true;
@@ -259,46 +283,12 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                     Constants::NO_DEBUG_HEAP,
                     m_startData.enableHeapDebugging == TriState::Enabled ? "0" : "1");
             }
-            for (const EnvironmentItem &item
-                 : m_startData.debuggerRunData.environment.diff(inferiorEnvironment)) {
-                const bool isWindowsPath = HostOsInfo::isWindowsHost()
-                    && item.name.compare("path", Qt::CaseInsensitive) == 0;
-                const QString name = isWindowsPath ? "PATH" : item.name;
-                if (item.operation == EnvironmentItem::Unset
-                        || item.operation == EnvironmentItem::SetDisabled) {
-                    runCommand({"unset environment " + name});
-                } else {
-                    if (name != item.name)
-                        runCommand({"unset environment " + item.name});
-                    runCommand({"-gdb-set environment " + name + '=' + item.value});
-                }
-            }
+            const bool onHost = true;
+            setInferiorEnvironment(m_startData.debuggerRunData.environment, inferiorEnvironment,
+                                   onHost);
             if (!inferiorRunData.workingDirectory.isEmpty())
                 runCommand({"cd " + inferiorRunData.workingDirectory.path()});
-            const QString arguments = inferiorRunData.command.arguments();
-            const QString errorChannel = usesOutputCollector()
-                    ? m_outputCollector.errorServerName() : QString();
-            if (errorChannel.isEmpty()) {
-                if (!arguments.isEmpty())
-                    runCommand({"-exec-arguments " + arguments});
-            } else {
-                // Route the inferior's stderr to a separate channel so it can be shown
-                // with error formatting (QTCREATORBUG-14675). Only gdb's startup shell
-                // applies the redirection, without it the inferior would get it as
-                // arguments.
-                runCommand({"-gdb-show startup-with-shell",
-                            [this, arguments, errorChannel](const DebuggerResponse &response) {
-                    QString allArguments = arguments;
-                    if (response.resultClass == ResultDone
-                            && response.data["value"].data() == "on") {
-                        if (!allArguments.isEmpty())
-                            allArguments += ' ';
-                        allArguments += "2> " + GdbMi::quoteCString(errorChannel);
-                    }
-                    if (!allArguments.isEmpty())
-                        runCommand({"-exec-arguments " + allArguments});
-                }});
-            }
+            setExecArguments(inferiorRunData.command);
 
             runCommand({"-file-exec-and-symbols "
                         + quotedPath(inferiorRunData.command.executable().nativePath()),
@@ -403,6 +393,14 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                                        || !remoteData->remoteExecutable.isEmpty();
             if (HostOsInfo::isWindowsHost() && m_startData.isSet(GdbImplFlag::ElfTarget))
                 runCommand({"set osabi GNU/Linux"});
+            if (!remoteData->remoteExecutable.isEmpty()) {
+                // The device's environment is unknown, so the whole run
+                // configuration environment is passed on.
+                const bool onHost = false;
+                setInferiorEnvironment({}, remoteData->remoteEnvironment, onHost);
+                setExecArguments(CommandLine(remoteData->remoteExecutable,
+                                             remoteData->remoteArguments, CommandLine::Raw));
+            }
             auto connectToTarget = [this, channel, needsFollowUp] {
                 if (!needsFollowUp)
                     m_attachPhase = AttachPhase::AwaitingConnect;
@@ -500,6 +498,71 @@ bool GdbImpl::usesOutputCollector() const
 {
     return std::holds_alternative<ProcessRunData>(m_startData.inferiorStartData)
            && m_startData.debuggerRunData.command.executable().isLocal();
+}
+
+void GdbImpl::setInferiorEnvironment(const Environment &base, const Environment &environment,
+                                     bool onHost)
+{
+    for (const EnvironmentItem &item : base.diff(environment)) {
+        // A Windows gdb spells the variable PATH, whatever the case it came in.
+        const bool isWindowsPath = onHost && HostOsInfo::isWindowsHost()
+                                   && item.name.compare("path", Qt::CaseInsensitive) == 0;
+        const QString name = isWindowsPath ? "PATH" : item.name;
+        if (item.operation == EnvironmentItem::Unset
+                || item.operation == EnvironmentItem::SetDisabled) {
+            runCommand({"unset environment " + name});
+        } else {
+            if (name != item.name)
+                runCommand({"unset environment " + item.name});
+            runCommand({"-gdb-set environment " + name + '=' + item.value});
+        }
+    }
+}
+
+void GdbImpl::setExecArguments(const CommandLine &command)
+{
+    if (command.executable().osType() == OsTypeWindows) {
+        // windows-nat passes the string to CreateProcess, whose CRT does the quoting.
+        if (!command.arguments().isEmpty())
+            runCommand({"-exec-arguments " + command.arguments()});
+        return;
+    }
+    const QString rawArguments = command.arguments();
+    const QString errorChannel = usesOutputCollector() ? m_outputCollector.errorServerName()
+                                                       : QString();
+    runCommand({"-gdb-show startup-with-shell",
+                [this, rawArguments, errorChannel](const DebuggerResponse &response) {
+        const bool withShell = response.resultClass == ResultDone
+                               && response.data["value"].data() == "on";
+        // The startup shell takes the string as it is. Without one, gdb before
+        // 17 splits the arguments at whitespace and keeps quotes and
+        // backslashes as they are.
+        QStringList allArguments;
+        if (withShell) {
+            allArguments = {rawArguments};
+        } else {
+            ProcessArgs::SplitError error = ProcessArgs::SplitOk;
+            const QStringList arguments
+                = ProcessArgs::splitArgs(rawArguments, OsTypeLinux, false, &error);
+            if (error != ProcessArgs::SplitOk) {
+                emit message(Tr::tr("Cannot split the arguments \"%1\".").arg(rawArguments),
+                             LogWarning);
+                allArguments = {rawArguments};
+            } else {
+                allArguments = m_gdbVersion >= 170000
+                    ? Utils::transform(arguments, &GdbMi::quoteCString) : arguments;
+            }
+        }
+        // Route the inferior's stderr to a separate channel so it can be shown
+        // with error formatting (QTCREATORBUG-14675). Only gdb's startup shell
+        // applies the redirection, without it the inferior would get it as
+        // arguments.
+        if (withShell && !errorChannel.isEmpty())
+            allArguments += "2> " + GdbMi::quoteCString(errorChannel);
+        allArguments.removeAll(QString());
+        if (!allArguments.isEmpty())
+            runCommand({"-exec-arguments " + allArguments.join(' ')});
+    }});
 }
 
 void GdbImpl::start()
@@ -1009,6 +1072,7 @@ void GdbImpl::refresh(const RefreshRequest &request)
         cmd.arg("autoderef", request.autoDerefPointers);
         cmd.arg("dyntype", options.useDynamicType);
         cmd.arg("qobjectnames", options.showQObjectNames);
+        cmd.arg("allscopes", options.showVariablesFromAllScopes);
         cmd.arg("timestamps", options.logTimeStamps);
         cmd.arg("stringcutoff", options.maximalStringLength);
         cmd.arg("displaystringlimit", options.displayStringLimit);
@@ -1168,11 +1232,34 @@ void GdbImpl::refresh(const RefreshRequest &request)
     case RefreshKind::StackSymbols:
         runCommand({"sharedlibrary " + dotEscape(request.path.path())});
         return;
-    case RefreshKind::DebuggingHelpers:
-        runCommand({"reloadDumpers", [this, requestId](const DebuggerResponse &response) {
+    case RefreshKind::DebuggingHelpers: {
+        QString function = "reloadDumpers";
+        if (m_startData.pipeDumperScripts) {
+            const Result<QStringList> typeModules = pipeDumperScripts(DumperPipe::Reload);
+            if (typeModules) {
+                runCommand({"python theDumper.dumpermodules = [" + typeModules->join(',')
+                            + "]"});
+            } else {
+                emit message(Tr::tr("Cannot send the dumpers to gdb: %1").arg(typeModules.error()),
+                             LogError);
+            }
+            function = "loadDumpers";
+        } else if (m_startData.dumperScriptsCopy
+                   && m_startData.extraDumperFile != m_startData.extraDumperFileSource
+                   && !m_startData.extraDumperFile.isEmpty()) {
+            const Result<> copied = m_startData.extraDumperFileSource.copyFile(
+                m_startData.extraDumperFile);
+            if (!copied) {
+                emit message(Tr::tr("Failed to setup remote debugger helper files: %1")
+                                 .arg(copied.error()),
+                             LogWarning);
+            }
+        }
+        runCommand({function, [this, requestId](const DebuggerResponse &response) {
             emit refreshDataReceived(requestId, RefreshKind::DebuggingHelpers, response.data);
         }});
         return;
+    }
     case RefreshKind::ModuleSymbols: {
         if (request.path.isEmpty()) {
             // gdb answers a fetch without an object file with every symbol it
@@ -2220,13 +2307,40 @@ void GdbImpl::createSpecialBreakpoints()
 
 void GdbImpl::loadExtraDumpers()
 {
-    if (m_startData.extraDumperFile.isReadableFile()) {
+    if (!m_startData.extraDumperFileCopyError.isEmpty()) {
+        emit message(Tr::tr("Failed to setup remote debugger helper files: %1")
+                         .arg(m_startData.extraDumperFileCopyError),
+                     LogWarning);
+    }
+    if (!m_startData.pipeDumperScripts && m_startData.extraDumperFile.isReadableFile()) {
         DebuggerCommand cmd("addDumperModule");
         cmd.arg("path", m_startData.extraDumperFile.path());
         runCommand(cmd);
     }
     if (!m_startData.extraDumperCommands.isEmpty())
         runCommand({m_startData.extraDumperCommands, DebuggerCommand::NativeCommand});
+}
+
+// A gdb on another device that the scripts could not be copied to gets them
+// through the pipe.
+Result<QStringList> GdbImpl::pipeDumperScripts(DumperPipe mode)
+{
+    const Result<PipedDumperScripts> scripts = pipedDumperScripts(
+        m_startData.dumperScriptsDir, "gdbbridge", m_startData.extraDumperFile, mode);
+    if (!scripts)
+        return ResultError(scripts.error());
+    if (!scripts->extraDumperFileError.isEmpty())
+        emit message(scripts->extraDumperFileError, LogWarning);
+    runCommand({"python import sys, types"});
+    QStringList typeModules;
+    for (const PipedDumperModule &module : scripts->modules) {
+        emit message("Reading " + module.file.toUserOutput(), LogInput);
+        for (const QString &statement : pipedDumperStatements(module, "gdbbridge", mode))
+            runCommand({"python " + statement});
+        if (module.isTypes)
+            typeModules.append(pythonStringLiteral(module.name));
+    }
+    return typeModules;
 }
 
 // 'set substitute-path' and 'directory' split their arguments the way a shell

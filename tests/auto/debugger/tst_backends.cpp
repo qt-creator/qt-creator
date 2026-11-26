@@ -2079,6 +2079,8 @@ private slots:
     void testAddWatcherWhileRunningCapability();
     void testAutoDerefPointersCapability_data() { addBackendRows(); }
     void testAutoDerefPointersCapability();
+    void reportsVariablesFromAllScopesWhenAsked_data() { addBackendRows(); }
+    void reportsVariablesFromAllScopesWhenAsked();
     void testBreakConditionCapability_data() { addBackendRows(); }
     void testBreakConditionCapability();
     void testBreakIndividualLocationsCapability_data() { addBackendRows(); }
@@ -2305,6 +2307,8 @@ private slots:
     void reportsApplicationOutput();
     void reportsApplicationOutputWithoutAStartupShell_data() { addBackendRows(); }
     void reportsApplicationOutputWithoutAStartupShell();
+    void passesArgumentsToTheInferiorUnchanged_data() { addBackendRows(); }
+    void passesArgumentsToTheInferiorUnchanged();
     void reportsTheDebugStringOutput_data() { addBackendRows(); }
     void reportsTheDebugStringOutput();
     void reportsThatTheCppRuntimeTookTheInferior_data() { addBackendRows(); }
@@ -2465,6 +2469,8 @@ private slots:
     void offersTheStringFormatsForABasicString();
     void reloadsAnExtraDumperFile_data() { addBackendRows(); }
     void reloadsAnExtraDumperFile();
+    void reloadsACopiedExtraDumperFile_data() { addBackendRows(); }
+    void reloadsACopiedExtraDumperFile();
     void pipesTheDumpersToADebuggerThatCannotReadThem_data() { addBackendRows(); }
     void pipesTheDumpersToADebuggerThatCannotReadThem();
     void reportsAPipedBridgeThatFailsToLoad_data() { addBackendRows(); }
@@ -5278,6 +5284,49 @@ void tst_backends::testAutoDerefPointersCapability()
 
     watchGlobalValuePtr(false);
     QVERIFY2(!result.contains("autoderefcount"), qPrintable("locals: " + result));
+}
+
+void tst_backends::reportsVariablesFromAllScopesWhenAsked()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only gdb reports the variables of blocks it has not entered.");
+
+    // "queried" is declared in an if block of main that has already been left.
+    std::unique_ptr<DebuggerBackend> debuggerBackend = launchAndStopAtBreakpoint(
+        backend, {}, inferiorTestData(backend).secondBreakpointLine);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    QHash<int, GdbMi> responses;
+    connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+            [&responses](quint64, RefreshKind kind, const GdbMi &data) {
+        responses[int(kind)] = data;
+    });
+
+    auto localsWithAllScopes = [&](bool allScopes) {
+        RefreshRequest request;
+        request.kind = RefreshKind::Locals;
+        request.requestId = allScopes ? 96 : 97;
+        request.dumperOptions.showVariablesFromAllScopes = allScopes;
+        responses.remove(int(RefreshKind::Locals));
+        engine->refresh(request);
+        [&] {
+            QTRY_VERIFY_WITH_TIMEOUT(responses.contains(int(RefreshKind::Locals)), s_timeout);
+        }();
+        return responses.value(int(RefreshKind::Locals));
+    };
+
+    const GdbMi withAllScopes = localsWithAllScopes(true);
+    QVERIFY(!QTest::currentTestFailed());
+    QVERIFY2(findItemByName(withAllScopes, "queried").isValid(),
+             qPrintable("no queried in locals: " + withAllScopes.toString()));
+
+    const GdbMi withoutAllScopes = localsWithAllScopes(false);
+    QVERIFY(!QTest::currentTestFailed());
+    QVERIFY2(!findItemByName(withoutAllScopes, "queried").isValid(),
+             qPrintable("queried in locals: " + withoutAllScopes.toString()));
 }
 
 void tst_backends::testBreakConditionCapability()
@@ -8829,6 +8878,86 @@ void tst_backends::reportsApplicationOutputWithoutAStartupShell()
     QVERIFY2(output.contains("argc=1\n"), qPrintable("the debuggee got arguments: " + output));
     QVERIFY2(output.contains(inferiorTestData(backend).applicationErrorMarker),
              qPrintable("the debuggee's stderr went missing: " + output));
+}
+
+void tst_backends::passesArgumentsToTheInferiorUnchanged()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only gdb quotes the arguments itself.");
+    if (auto result = checkStartMode(backend, DebuggerStartModeFlag::Launch); !result)
+        QSKIP(qPrintable(result.error()));
+
+    int gdbVersion = 0;
+    int gdbBuildVersion = -1;
+    bool isMacGdb = false;
+    bool isQnxGdb = false;
+    extractGdbVersion(inferiorTestData(backend).versionLine, &gdbVersion, &gdbBuildVersion,
+                      &isMacGdb, &isQnxGdb);
+
+    const QStringList allArguments{"two words", "q\"uote", "back\\slash",
+                                  "pa$$word", "$HOME"};
+    for (const QStringList &startupCommands : {QStringList(),
+                                               QStringList{"set startup-with-shell off"}}) {
+        // Without a shell, gdb before 17 splits the arguments at whitespace.
+        const QStringList arguments = startupCommands.isEmpty() || gdbVersion >= 170000
+            ? allArguments
+            : Utils::filtered(allArguments, [](const QString &argument) {
+                  return !argument.contains(' ');
+              });
+        std::unique_ptr<DebuggerBackend> debuggerBackend
+            = std::make_unique<DebuggerBackend>(std::make_unique<GdbImpl>(GdbImplStartData{
+                .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                                  Environment::systemEnvironment()},
+                .inferiorStartData = ProcessRunData{
+                    {inferiorTestData(backend).executable, arguments}, {},
+                    Environment::systemEnvironment()},
+                .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+                .userCommands = {.atStartup = startupCommands.join('\n')}}));
+        QStringList applicationOutput;
+        connect(debuggerBackend->engine(), &DebuggerEngineInterface::message, this,
+                [&applicationOutput](const QString &text, int channel, int) {
+            if (channel == Debugger::AppOutput || channel == Debugger::AppStuff
+                    || channel == Debugger::AppError) {
+                applicationOutput.append(text);
+            }
+        });
+        debuggerBackend->engine()->start();
+
+        for (const QString &argument : arguments) {
+            QTRY_VERIFY2_WITH_TIMEOUT(
+                applicationOutput.join('\n').contains("arg=" + argument + '\n'),
+                qPrintable(QString("\"%1\" never arrived as one argument (%2), saw: %3")
+                               .arg(argument, startupCommands.join(' '),
+                                    applicationOutput.join(' ').right(300))),
+                s_timeout);
+        }
+    }
+
+    // The startup shell gets the run configuration's string as it is.
+    std::unique_ptr<DebuggerBackend> debuggerBackend
+        = std::make_unique<DebuggerBackend>(std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = ProcessRunData{
+                {inferiorTestData(backend).executable, "x 2>/dev/null", CommandLine::Raw}, {},
+                Environment::systemEnvironment()},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    QStringList applicationOutput;
+    connect(debuggerBackend->engine(), &DebuggerEngineInterface::message, this,
+            [&applicationOutput](const QString &text, int channel, int) {
+        if (channel == Debugger::AppOutput || channel == Debugger::AppStuff
+                || channel == Debugger::AppError) {
+            applicationOutput.append(text);
+        }
+    });
+    debuggerBackend->engine()->start();
+    QTRY_VERIFY2_WITH_TIMEOUT(applicationOutput.join('\n').contains("arg=x\n"),
+                              qPrintable("the argument never arrived, saw: "
+                                         + applicationOutput.join(' ').right(300)), s_timeout);
+    QVERIFY2(applicationOutput.join('\n').contains("argc=2\n"),
+             qPrintable("the redirection reached the debuggee: " + applicationOutput.join(' ')));
 }
 
 void tst_backends::reportsTheDebugStringOutput()
@@ -15433,21 +15562,92 @@ void tst_backends::reloadsAnExtraDumperFile()
                               "reloading the helpers left the extra dumper file out", s_timeout);
 }
 
+// A gdb on another device runs a copy of the extra dumper file, which has to
+// follow the user's edits when the helpers are reloaded.
+void tst_backends::reloadsACopiedExtraDumperFile()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only gdb gets the extra dumper file copied.");
+    if (auto result = checkStartMode(backend, DebuggerStartModeFlag::Launch); !result)
+        QSKIP(qPrintable(result.error()));
+
+    const FilePath baseDir = FilePath::fromString(m_tempDir.path()) / "copiedextra";
+    const FilePath sourceDir = baseDir / "source";
+    const FilePath copyDir = baseDir / "copy";
+    QVERIFY(sourceDir.ensureWritableDir());
+    QVERIFY(copyDir.ensureWritableDir());
+    const FilePath source = sourceDir / "qtc_extra_dumper.py";
+    const FilePath copy = copyDir / "qtc_extra_dumper.py";
+    const FilePath firstTrace = baseDir / "first_loaded";
+    const FilePath editedTrace = baseDir / "edited_loaded";
+    const auto writeDumper = [](const FilePath &file, const FilePath &trace) {
+        return file.writeFileContents(
+            QString("open(r\"%1\", \"w\").close()\n").arg(trace.path()).toUtf8()).has_value();
+    };
+    QVERIFY(writeDumper(source, firstTrace));
+    QVERIFY(source.copyFile(copy));
+
+    const ProcessRunData debuggerRunData{{m_backendData[backend].path, {}}, {},
+                                         Environment::systemEnvironment()};
+    const ProcessRunData inferiorRunData{{inferiorTestData(backend).executable, {}}, {},
+                                         Environment::systemEnvironment()};
+    Result<std::unique_ptr<TemporaryFilePath>> created
+        = TemporaryFilePath::create(baseDir / "scripts-XXXXXX", true);
+    QVERIFY(created);
+    std::shared_ptr<TemporaryFilePath> scriptsCopy = std::move(*created);
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(std::make_unique<GdbImpl>(
+        GdbImplStartData{.debuggerRunData = debuggerRunData,
+                         .inferiorStartData = inferiorRunData,
+                         .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+                         .dumperScriptsCopy = std::move(scriptsCopy),
+                         .flags = GdbImplFlag::ForceTargetAsync,
+                         .extraDumperFile = copy,
+                         .extraDumperFileSource = source}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineSetupOk), s_timeout);
+    QTRY_VERIFY2_WITH_TIMEOUT(firstTrace.exists(), "the copy was never run", s_timeout);
+
+    // Copying within one device does not overwrite, a copy to a device does.
+    QVERIFY(copy.removeFile());
+    QVERIFY(writeDumper(source, editedTrace));
+    RefreshRequest request;
+    request.kind = RefreshKind::DebuggingHelpers;
+    request.requestId = 122;
+    engine->refresh(request);
+    QTRY_VERIFY2_WITH_TIMEOUT(editedTrace.exists(),
+                              "reloading ran the stale copy of the extra dumper file", s_timeout);
+}
+
 void tst_backends::pipesTheDumpersToADebuggerThatCannotReadThem()
 {
     QFETCH(Backend, backend);
 
-    if (backend != Backend::Lldb)
-        QSKIP("Only lldb takes the dumpers as source.");
+    if (backend != Backend::Lldb && backend != Backend::Gdb)
+        QSKIP("Only lldb and gdb take the dumpers as source.");
 
-    auto debuggerBackend = std::make_unique<DebuggerBackend>(
-        std::make_unique<LldbImpl>(LldbImplStartData{
-            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
-                                              Environment::systemEnvironment()},
-            .inferiorStartData = ProcessRunData{{inferiorTestData(backend).executable, {}}, {},
-                                                Environment::systemEnvironment()},
-            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
-            .pipeDumperScripts = true}));
+    const ProcessRunData debuggerRunData{{m_backendData[backend].path, {}}, {},
+                                         Environment::systemEnvironment()};
+    const ProcessRunData inferiorRunData{{inferiorTestData(backend).executable, {}}, {},
+                                         Environment::systemEnvironment()};
+    std::unique_ptr<DebuggerBackend> debuggerBackend;
+    if (backend == Backend::Gdb) {
+        debuggerBackend = std::make_unique<DebuggerBackend>(std::make_unique<GdbImpl>(
+            GdbImplStartData{.debuggerRunData = debuggerRunData,
+                             .inferiorStartData = inferiorRunData,
+                             .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+                             .pipeDumperScripts = true,
+                             .flags = GdbImplFlag::ForceTargetAsync}));
+    } else {
+        debuggerBackend = std::make_unique<DebuggerBackend>(std::make_unique<LldbImpl>(
+            LldbImplStartData{.debuggerRunData = debuggerRunData,
+                              .inferiorStartData = inferiorRunData,
+                              .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+                              .pipeDumperScripts = true}));
+    }
     DebuggerEngineInterface *engine = debuggerBackend->engine();
 
     QStringList sent;
@@ -20545,8 +20745,24 @@ void tst_backends::runsRemoteExecutableViaExtendedRemote()
                                  "is \"%2\" - see remoteAttachMinMajorVersion")
                              .arg(minMajor).arg(inferiorTestData(backend).versionLine)));
     }
-    std::unique_ptr<DebuggerBackend> debuggerBackend = createAttachEngine(backend,
-        AttachToRemoteServerData{"localhost:" + port, executable, {}, executable});
+    // Where gdb starts the executable itself, it is handed the run configuration's
+    // arguments and environment, and the inferior writes them to gdbserver's output.
+    const QString markerValue = "environment-of-the-extended-remote-run";
+    const bool checksStart = backend == Backend::Gdb && !stubHostsProcess
+                             && !inferiorTestData(backend).environmentReportPrefix.isEmpty();
+    QString inferiorOutput;
+    if (checksStart) {
+        connect(&gdbserverProcess, &Process::readyReadStandardOutput, this,
+                [&gdbserverProcess, &inferiorOutput] {
+            inferiorOutput += gdbserverProcess.readAllStandardOutput();
+        });
+    }
+    AttachToRemoteServerData remote{"localhost:" + port, executable, {}, executable};
+    if (checksStart) {
+        remote.remoteEnvironment.set("QTC_BACKEND_ENV_MARKER", markerValue);
+        remote.remoteArguments = "first-remote-argument second-remote-argument";
+    }
+    std::unique_ptr<DebuggerBackend> debuggerBackend = createAttachEngine(backend, remote);
     QVERIFY(debuggerBackend);
     DebuggerEngineInterface *engine = debuggerBackend->engine();
 
@@ -20555,6 +20771,18 @@ void tst_backends::runsRemoteExecutableViaExtendedRemote()
                              || debuggerBackend->containsAttachStop()
                              || debuggerBackend->contains(InferiorEvent::EngineIll)
                              || debuggerBackend->contains(InferiorEvent::EngineRunFailed), s_timeout);
+    if (checksStart) {
+        const QString expected = inferiorTestData(backend).environmentReportPrefix + markerValue;
+        QTRY_VERIFY2_WITH_TIMEOUT(inferiorOutput.contains(expected),
+                                  qPrintable("the inferior never reported \"" + expected
+                                             + "\" in:\n" + inferiorOutput.left(600)),
+                                  s_timeout);
+        for (const QString &argument : {"first-remote-argument", "second-remote-argument"}) {
+            QTRY_VERIFY2_WITH_TIMEOUT(inferiorOutput.contains("arg=" + argument),
+                                      qPrintable("the inferior never got " + argument),
+                                      s_timeout);
+        }
+    }
     if (stubHostsProcess) {
         // The stub hands the process over stopped, so the backend has to resume it.
         QVERIFY(debuggerBackend->containsAttachStop());
