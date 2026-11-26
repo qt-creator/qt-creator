@@ -433,7 +433,8 @@ signals:
                        NotRespondingCause cause = NotRespondingCause::Unknown);
 
     // Something the user can act on kept the session from starting. Shown once
-    // per settingsKey, so a key of its own per distinct cause.
+    // per settingsKey, so a key of its own per distinct cause. An empty key
+    // is for a cause that changes from run to run: it is always shown.
     void startFailed(const QString &title, const QString &message,
                      const Utils::Key &settingsKey);
 

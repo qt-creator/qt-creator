@@ -2658,6 +2658,16 @@ private slots:
     void attachesToRemoteProcessByPid();
     void runsRemoteExecutableViaExtendedRemote_data() { addBackendRows(); }
     void runsRemoteExecutableViaExtendedRemote();
+    void runsRemoteExecutableOnNonStopTarget_data() { addBackendRows(); }
+    void runsRemoteExecutableOnNonStopTarget();
+    void explainsARefusedRemoteConnection_data() { addBackendRows(); }
+    void explainsARefusedRemoteConnection();
+    void explainsARefusedRemoteConnectionWithoutSymbolFile_data() { addBackendRows(); }
+    void explainsARefusedRemoteConnectionWithoutSymbolFile();
+    void explainsAMissingRemoteSymbolFile_data() { addBackendRows(); }
+    void explainsAMissingRemoteSymbolFile();
+    void explainsARefusedNonStopTarget_data() { addBackendRows(); }
+    void explainsARefusedNonStopTarget();
     void attachesToQnxTarget_data() { addBackendRows(); }
     void attachesToQnxTarget();
     void attachesToCoreFile_data() { addBackendRows(); }
@@ -21046,6 +21056,238 @@ void tst_backends::runsRemoteExecutableViaExtendedRemote()
     gdbserverProcess.kill();
     gdbserverProcess.waitForFinished();
     QCOMPARE(gdbserverProcess.state(), ProcessState::NotRunning);
+}
+
+void tst_backends::runsRemoteExecutableOnNonStopTarget()
+{
+    QFETCH(Backend, backend);
+
+#ifdef Q_OS_WIN
+    QSKIP("This test fails on Win");
+#endif
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+    if (debuggerMajorVersion(inferiorTestData(backend).versionLine) < 12)
+        QSKIP("A non-stop remote target needs gdb 12 or later.");
+
+    if (!m_gdbserverPath.isExecutableFile())
+        QSKIP("gdbserver not found - set QTC_GDBSERVER_PATH_FOR_TEST to override.");
+
+    const FilePath &executable = inferiorTestData(backend).executable;
+    Process gdbserverProcess;
+    QString gdbserverOutput;
+    const QString port = startGdbserver(gdbserverProcess, {"--multi"}, {}, &gdbserverOutput);
+    QVERIFY2(!port.isEmpty(),
+             qPrintable("could not parse gdbserver's port from: " + gdbserverOutput));
+
+    std::unique_ptr<DebuggerBackend> debuggerBackend = createAttachEngine(
+        backend, AttachToRemoteServerData{"localhost:" + port, executable, {}, executable},
+        GdbImplFlag::TargetNonStop);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList log;
+    connect(engine, &DebuggerEngineInterface::message, this,
+            [&log](const QString &text, int) { log.append(text); });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::RunAndInferiorRunOk)
+                             || debuggerBackend->contains(InferiorEvent::EngineIll)
+                             || debuggerBackend->contains(InferiorEvent::EngineRunFailed), s_timeout);
+    QVERIFY(debuggerBackend->contains(InferiorEvent::RunAndInferiorRunOk));
+    QVERIFY2(std::any_of(log.cbegin(), log.cend(), [](const QString &line) {
+                 return line.endsWith("maint set target-non-stop on");
+             }),
+             qPrintable(log.join('\n')));
+    QVERIFY(!log.contains("REMOTE DOES NOT SUPPORT NON-STOP, RETRYING IN ALL-STOP MODE"));
+
+    debuggerBackend->clearEvents();
+    engine->shutdownInferior(ShutdownMode::Kill);
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::ShutdownFinished), s_timeout);
+    engine->shutdownEngine();
+
+    gdbserverProcess.kill();
+    gdbserverProcess.waitForFinished();
+    QCOMPARE(gdbserverProcess.state(), ProcessState::NotRunning);
+}
+
+void tst_backends::explainsARefusedRemoteConnection()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    quint16 port = 0;
+    {
+        QTcpServer probe;
+        QVERIFY(probe.listen(QHostAddress::LocalHost));
+        port = probe.serverPort();
+    }
+
+    // Asking for a non-stop target as well: a refused connection is not one
+    // to retry without it.
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToRemoteServerData{"127.0.0.1:" + QString::number(port),
+                                                          inferiorTestData(backend).executable},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+            .flags = GdbImplFlag::TargetNonStop,
+            // gdb would keep knocking for a while otherwise.
+            .userCommands = {.atStartup = "set tcp auto-retry off"}}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineIll), s_timeout);
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("Connecting to remote server failed"),
+             qPrintable(explanations.constFirst()));
+    QVERIFY2(!explanations.constFirst().contains("non-stop"),
+             qPrintable(explanations.constFirst()));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsARefusedRemoteConnectionWithoutSymbolFile()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    quint16 port = 0;
+    {
+        QTcpServer probe;
+        QVERIFY(probe.listen(QHostAddress::LocalHost));
+        port = probe.serverPort();
+    }
+
+    // Without a symbol file the connect has no file command to wait for, and
+    // it still has to follow the startup commands.
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToRemoteServerData{"127.0.0.1:" + QString::number(port),
+                                                          {}},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+            .userCommands = {.atStartup = "set tcp auto-retry off"}}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineIll), s_timeout);
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("Connecting to remote server failed"),
+             qPrintable(explanations.constFirst()));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsAMissingRemoteSymbolFile()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToRemoteServerData{
+                "127.0.0.1:1", FilePath::fromString("/nonexistent/symbol-file")},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineIll), s_timeout);
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("Loading the symbol file failed"),
+             qPrintable(explanations.constFirst()));
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::EngineSetupFailed));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsARefusedNonStopTarget()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+    if (debuggerMajorVersion(inferiorTestData(backend).versionLine) < 12)
+        QSKIP("A non-stop remote target needs gdb 12 or later.");
+
+    // An RSP server that supports neither non-stop nor anything else, and
+    // that takes one connection only: the retry in all-stop mode is refused.
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    QTcpSocket *socket = nullptr;
+    connect(&server, &QTcpServer::newConnection, this, [&server, &socket] {
+        socket = server.nextPendingConnection();
+        server.close();
+        connect(socket, &QTcpSocket::readyRead, socket, [socket] {
+            const QByteArray data = socket->readAll();
+            for (qsizetype pos = data.indexOf('$'); pos >= 0; pos = data.indexOf('$', pos + 1)) {
+                const QByteArray packet = data.mid(pos + 1, data.indexOf('#', pos) - pos - 1);
+                const QByteArray reply = packet.startsWith("qSupported")
+                                             ? QByteArray("PacketSize=4000")
+                                             : QByteArray();
+                int sum = 0;
+                for (const char c : reply)
+                    sum += uchar(c);
+                socket->write("+$" + reply + '#' + QByteArray::number(sum % 256, 16)
+                                                       .rightJustified(2, '0'));
+            }
+        });
+    });
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToRemoteServerData{
+                "127.0.0.1:" + QString::number(server.serverPort()),
+                inferiorTestData(backend).executable},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+            .flags = GdbImplFlag::TargetNonStop,
+            .userCommands = {.atStartup = "set tcp auto-retry off"},
+            .nonStopSettingLabel = "Use non-stop mode"}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    QStringList keys;
+    QStringList log;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations, &keys](const QString &, const QString &message, const Key &key) {
+        explanations.append(message);
+        keys.append(QString::fromUtf8(key.view()));
+    });
+    connect(engine, &DebuggerEngineInterface::message, this,
+            [&log](const QString &text, int) { log.append(text); });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineIll), s_timeout);
+    QVERIFY2(log.contains("REMOTE DOES NOT SUPPORT NON-STOP, RETRYING IN ALL-STOP MODE"),
+             qPrintable(explanations.join('|') + "##" + log.join('|')));
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("\"Use non-stop mode\""),
+             qPrintable(explanations.constFirst()));
+    QCOMPARE(keys, QStringList{QString()});
+    engine->shutdownEngine();
 }
 
 void tst_backends::attachesToQnxTarget()

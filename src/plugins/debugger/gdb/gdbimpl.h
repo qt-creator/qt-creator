@@ -52,6 +52,7 @@ enum class GdbImplFlag {
     ExitMonitorAtClose   = 1 << 17,
     ContinueInsteadOfRun = 1 << 18,
     QmlCompiledToNative  = 1 << 19,
+    TargetNonStop        = 1 << 20,
 };
 Q_DECLARE_FLAGS(GdbImplFlags, GdbImplFlag)
 
@@ -92,6 +93,8 @@ public:
     GdbImplSearchPaths searchPaths;
     DebuggerUserCommands userCommands;
     std::chrono::seconds watchdogTimeout{0};
+    // The settings label of the non-stop option, named in the advice after a refusal.
+    QString nonStopSettingLabel;
 
     bool isSet(GdbImplFlag flag) const { return flags.testFlag(flag); }
 };
@@ -153,7 +156,11 @@ private:
                                            const DebuggerResponse &response);
     void handleLocalAttach(const DebuggerResponse &response);
     void handleTerminalStubAttach(const DebuggerResponse &response, qint64 mainThreadId);
+    void startRemoteSession();
+    void connectToRemoteTarget();
     void handleTargetRemote(const DebuggerResponse &response);
+    void handleRemoteConnectFailed(const DebuggerResponse &response);
+    void reportRemoteSetupFailed(const QString &text);
     void handleExtendedRemoteAttach(const DebuggerResponse &response);
     void continueAfterAttach();
     void handleShowVersion(const DebuggerResponse &response);
@@ -239,6 +246,9 @@ private:
     bool m_expectTerminalTrap = false;
     int m_gdbVersion = 0;
     bool m_isQnxGdb = false;
+    bool m_targetNonStop = false;
+    bool m_retriedWithoutTargetNonStop = false;
+    bool m_remoteStartPending = false;
     bool m_inferiorRunning = false;
     bool m_runCommandPending = false;
     bool m_interruptOnceRunning = false;

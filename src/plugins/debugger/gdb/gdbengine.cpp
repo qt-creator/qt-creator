@@ -4627,6 +4627,14 @@ void GdbEngine::claimInitialBreakpoints()
         runCommand({command, NativeCommand});
 }
 
+// Servers behind a pipe, like vgdb, have no non-stop support.
+static bool wantsTargetNonStop(const DebuggerRunParameters &rp)
+{
+    return settings().targetNonStop() && rp.targetSupportsNonStop()
+           && rp.toolChainAbi().os() == Abi::LinuxOS
+           && !rp.remoteChannel().startsWith('|');
+}
+
 void GdbEngine::setupInferior()
 {
     CHECK_STATE(EngineSetupRequested);
@@ -4706,11 +4714,7 @@ void GdbEngine::setupInferior()
         // them, the step never finishes and the inferior cannot be interrupted.
         // A non-stop target lets gdb use displaced stepping instead, while the
         // MI keeps presenting all-stop.
-        // Servers behind a pipe, like vgdb, have no non-stop support.
-        m_targetNonStop = settings().targetNonStop() && rp.targetSupportsNonStop()
-                          && m_gdbVersion >= 120000
-                          && rp.toolChainAbi().os() == Abi::LinuxOS
-                          && !rp.remoteChannel().startsWith('|');
+        m_targetNonStop = wantsTargetNonStop(rp) && m_gdbVersion >= 120000;
         if (m_targetNonStop)
             runCommand({"maint set target-non-stop on"});
 
@@ -5565,6 +5569,7 @@ static GdbImplFlags gdbImplFlags(const DebuggerRunParameters &rp)
                   rp.closeMode() == KillAndExitMonitorAtClose);
     flags.setFlag(GdbImplFlag::ContinueInsteadOfRun, rp.useContinueInsteadOfRun());
     flags.setFlag(GdbImplFlag::QmlCompiledToNative, rp.isQmlCompiledToNative());
+    flags.setFlag(GdbImplFlag::TargetNonStop, wantsTargetNonStop(rp));
     return flags;
 }
 
@@ -5649,6 +5654,7 @@ static GdbImplStartData gdbImplStartData(const DebuggerRunParameters &rp)
         .searchPaths = gdbImplSearchPaths(rp),
         .userCommands = gdbImplUserCommands(rp),
         .watchdogTimeout = std::chrono::seconds(settings().gdbWatchdogTimeout()),
+        .nonStopSettingLabel = settings().targetNonStop.labelText(),
     };
 }
 

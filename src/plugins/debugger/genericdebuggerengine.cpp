@@ -297,7 +297,10 @@ GenericDebuggerEngine::GenericDebuggerEngine(const QString &debuggerTypeName,
     connect(m_backend.get(), &DebuggerEngineInterface::startFailed,
             this, [this](const QString &title, const QString &message, const Key &settingsKey) {
         showMessage(message, LogError);
-        CheckableMessageBox::information(title, message, settingsKey);
+        if (settingsKey.isEmpty())
+            AsynchronousMessageBox::critical(title, message);
+        else
+            CheckableMessageBox::information(title, message, settingsKey);
     });
     connect(m_backend.get(), &DebuggerEngineInterface::connectionFailed,
             this, &GenericDebuggerEngine::askToRetryConnection);

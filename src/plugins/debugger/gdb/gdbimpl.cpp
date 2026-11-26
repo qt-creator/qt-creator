@@ -208,7 +208,7 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
         // pending breakpoints for libraries that are not loaded yet, untruncated
         // values, no paging of console command output, and enough completions for
         // a gdb-multiarch to answer "complete set arch".
-        // Several decisions depend on the version, and nothing else asks for it.
+        // Several decisions depend on the version.
         runCommand({"show version", [this](const DebuggerResponse &response) {
             handleShowVersion(response);
             applyDebugInfoDSettings();
@@ -272,6 +272,10 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
             for (const DebuggerCommand &cmd : buffered)
                 runCommandNow(cmd);
 
+            if (m_remoteStartPending) {
+                m_remoteStartPending = false;
+                startRemoteSession();
+            }
             if (!isPlainRun)
                 return;
 
@@ -399,9 +403,6 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
         }
 
         if (const auto *remoteData = std::get_if<AttachToRemoteServerData>(&m_startData.inferiorStartData)) {
-            const QString channel = remoteData->channel;
-            const bool needsFollowUp = remoteData->attachPid.isValid()
-                                       || !remoteData->remoteExecutable.isEmpty();
             if (HostOsInfo::isWindowsHost() && m_startData.isSet(GdbImplFlag::ElfTarget))
                 runCommand({"set osabi GNU/Linux"});
             if (!remoteData->remoteExecutable.isEmpty()) {
@@ -412,30 +413,10 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                 setExecArguments(CommandLine(remoteData->remoteExecutable,
                                              remoteData->remoteArguments, CommandLine::Raw));
             }
-            auto connectToTarget = [this, channel, needsFollowUp] {
-                if (!needsFollowUp)
-                    m_attachPhase = AttachPhase::AwaitingConnect;
-                const QLatin1String connectCommand = m_isQnxGdb
-                    ? QLatin1String("target qnx ")
-                    : needsFollowUp ? QLatin1String("target extended-remote ")
-                                    : QLatin1String("target remote ");
-                runCommand({connectCommand + channel,
-                           [this](const DebuggerResponse &response) {
-                    handleTargetRemote(response);
-                }});
-            };
-            if (remoteData->symbolFile.isEmpty()) {
-                connectToTarget();
-            } else {
-                runCommand({"-file-exec-and-symbols "
-                            + quotedPath(remoteData->symbolFile.nativePath()),
-                           [this, connectToTarget](const DebuggerResponse &response) {
-                    if (response.resultClass == ResultDone)
-                        connectToTarget();
-                    else
-                        reportEngineSetupFailed();
-                }});
-            }
+            // The connect command depends on whether this is QNX's gdb, and a
+            // non-stop target on the version. It follows the user's startup
+            // commands, which may configure the connection.
+            m_remoteStartPending = true;
             return;
         }
 
@@ -663,6 +644,77 @@ void GdbImpl::checkTargetReverseSupport()
     }});
 }
 
+void GdbImpl::startRemoteSession()
+{
+    // In all-stop mode gdb steps over a breakpoint with all other threads
+    // stopped. If the stepped thread blocks, e.g. on a futex held by one of
+    // them, the step never finishes and the inferior cannot be interrupted.
+    // A non-stop target lets gdb use displaced stepping instead, while the
+    // MI keeps presenting all-stop.
+    m_targetNonStop = m_startData.isSet(GdbImplFlag::TargetNonStop) && m_gdbVersion >= 120000;
+    if (m_targetNonStop)
+        runCommand({"maint set target-non-stop on"});
+    const auto &remoteData = std::get<AttachToRemoteServerData>(m_startData.inferiorStartData);
+    if (remoteData.symbolFile.isEmpty()) {
+        connectToRemoteTarget();
+        return;
+    }
+    runCommand({"-file-exec-and-symbols " + quotedPath(remoteData.symbolFile.nativePath()),
+                [this](const DebuggerResponse &response) {
+        if (response.resultClass == ResultDone)
+            connectToRemoteTarget();
+        else
+            reportRemoteSetupFailed(Tr::tr("Loading the symbol file failed:\n%1")
+                                        .arg(response.data["msg"].data()));
+    }});
+}
+
+void GdbImpl::connectToRemoteTarget()
+{
+    const auto &remoteData = std::get<AttachToRemoteServerData>(m_startData.inferiorStartData);
+    const bool needsFollowUp = remoteData.attachPid.isValid()
+                               || !remoteData.remoteExecutable.isEmpty();
+    if (!needsFollowUp)
+        m_attachPhase = AttachPhase::AwaitingConnect;
+    const QLatin1String connectCommand = m_isQnxGdb ? QLatin1String("target qnx ")
+                                         : needsFollowUp
+                                             ? QLatin1String("target extended-remote ")
+                                             : QLatin1String("target remote ");
+    runCommand({connectCommand + remoteData.channel, [this](const DebuggerResponse &response) {
+        handleTargetRemote(response);
+    }});
+}
+
+void GdbImpl::handleRemoteConnectFailed(const DebuggerResponse &response)
+{
+    const QString why = response.data["msg"].data();
+    if (m_targetNonStop && why.contains("does not support non-stop")) {
+        m_targetNonStop = false;
+        m_retriedWithoutTargetNonStop = true;
+        emit message("REMOTE DOES NOT SUPPORT NON-STOP, RETRYING IN ALL-STOP MODE", LogMisc);
+        runCommand({"maint set target-non-stop off"});
+        connectToRemoteTarget();
+        return;
+    }
+    if (!m_retriedWithoutTargetNonStop) {
+        reportRemoteSetupFailed(Tr::tr("Connecting to remote server failed:\n%1").arg(why));
+        return;
+    }
+    // Some servers, like qemu-user, do not take a second connection.
+    reportRemoteSetupFailed(
+        Tr::tr("Connecting to remote server failed:\n%1").arg(why) + "\n\n"
+            + Tr::tr("The server does not support non-stop mode and did not accept "
+                     "a second connection without it. Turn off \"%1\" in the GDB "
+                     "settings to connect in all-stop mode right away.")
+                  .arg(m_startData.nonStopSettingLabel));
+}
+
+void GdbImpl::reportRemoteSetupFailed(const QString &text)
+{
+    emit startFailed(Tr::tr("Failed to Start Application"), text, {});
+    emit inferiorEvent(InferiorEvent::EngineIll);
+}
+
 void GdbImpl::handleTargetRemote(const DebuggerResponse &response)
 {
     const auto &remoteData = std::get<AttachToRemoteServerData>(m_startData.inferiorStartData);
@@ -671,7 +723,7 @@ void GdbImpl::handleTargetRemote(const DebuggerResponse &response)
         m_attachPhase = AttachPhase::Idle;
         if (response.resultClass != ResultDone) {
             if (!stoppedAlready)
-                emit inferiorEvent(InferiorEvent::EngineIll);
+                handleRemoteConnectFailed(response);
             return;
         }
         for (const QString &command : m_startData.userCommands.afterConnect)
@@ -691,7 +743,7 @@ void GdbImpl::handleTargetRemote(const DebuggerResponse &response)
     }
 
     if (response.resultClass != ResultDone) {
-        emit inferiorEvent(InferiorEvent::EngineIll);
+        handleRemoteConnectFailed(response);
         return;
     }
     for (const QString &command : m_startData.userCommands.afterConnect)
@@ -745,11 +797,14 @@ void GdbImpl::continueAfterAttach()
 
 void GdbImpl::handleExtendedRemoteAttach(const DebuggerResponse &response)
 {
+    const auto &remoteData = std::get<AttachToRemoteServerData>(m_startData.inferiorStartData);
     if (response.resultClass != ResultDone) {
-        emit inferiorEvent(InferiorEvent::EngineIll);
+        const QString why = response.data["msg"].data();
+        reportRemoteSetupFailed(remoteData.attachPid.isValid()
+                                    ? Tr::tr("Attaching to the remote process failed:\n%1").arg(why)
+                                    : Tr::tr("Setting the remote executable failed:\n%1").arg(why));
         return;
     }
-    const auto &remoteData = std::get<AttachToRemoteServerData>(m_startData.inferiorStartData);
     if (remoteData.attachPid.isValid()) {
         if (m_attachPhase != AttachPhase::AwaitingConnect)
             return;
