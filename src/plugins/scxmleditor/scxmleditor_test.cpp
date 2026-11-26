@@ -8,9 +8,12 @@
 #include "scxmldocument.h"
 #include "scxmltag.h"
 #include "stateitem.h"
+#include "textitem.h"
 
 #include <QBuffer>
+#include <QGraphicsScene>
 #include <QTest>
+#include <QTextCursor>
 
 using namespace ScxmlEditor::PluginInterface;
 
@@ -28,6 +31,8 @@ private slots:
     void testInitialMarker_data();
     void testInitialMarker();
     void testInitialFinalRename();
+    void testClearSelectionOnFocusOut();
+    void testKeepSelectionOnWindowSwitch();
 };
 
 void ScxmlEditorTest::testKeepTextContent_data()
@@ -167,6 +172,56 @@ void ScxmlEditorTest::testInitialFinalRename()
     finalItem.updateAttributes();
 
     QCOMPARE(outer->attribute("initial"), QString("g"));
+}
+
+void ScxmlEditorTest::testClearSelectionOnFocusOut()
+{
+    QGraphicsScene scene;
+    QEvent activate(QEvent::WindowActivate);
+    QCoreApplication::sendEvent(&scene, &activate);
+
+    auto first = new TextItem("first");
+    auto second = new TextItem("second");
+    scene.addItem(first);
+    scene.addItem(second);
+
+    first->setFocus();
+    QVERIFY(first->hasFocus());
+    QTextCursor cursor = first->textCursor();
+    cursor.select(QTextCursor::Document);
+    first->setTextCursor(cursor);
+    QVERIFY(first->textCursor().hasSelection());
+
+    second->setFocus();
+    QVERIFY(second->hasFocus());
+    QVERIFY(!first->textCursor().hasSelection());
+}
+
+void ScxmlEditorTest::testKeepSelectionOnWindowSwitch()
+{
+    QGraphicsScene scene;
+    QEvent activate(QEvent::WindowActivate);
+    QCoreApplication::sendEvent(&scene, &activate);
+
+    auto item = new TextItem("name");
+    scene.addItem(item);
+
+    item->setFocus();
+    QVERIFY(item->hasFocus());
+    QTextCursor cursor = item->textCursor();
+    cursor.select(QTextCursor::Document);
+    item->setTextCursor(cursor);
+    QVERIFY(item->textCursor().hasSelection());
+
+    QFocusEvent focusOut(QEvent::FocusOut, Qt::ActiveWindowFocusReason);
+    QCoreApplication::sendEvent(&scene, &focusOut);
+    QVERIFY(!item->hasFocus());
+    QVERIFY(item->textCursor().hasSelection());
+
+    QFocusEvent focusIn(QEvent::FocusIn, Qt::ActiveWindowFocusReason);
+    QCoreApplication::sendEvent(&scene, &focusIn);
+    QVERIFY(item->hasFocus());
+    QVERIFY(item->textCursor().hasSelection());
 }
 
 QObject *createScxmlEditorTest()

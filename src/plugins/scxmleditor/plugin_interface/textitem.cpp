@@ -75,6 +75,15 @@ void TextItem::focusOutEvent(QFocusEvent *event)
 {
     emit textReady(toPlainText());
     QGraphicsTextItem::focusOutEvent(event);
+
+    // The context menu's Cut, Copy and Delete act on the selection. Like
+    // QLineEdit, also keep it while another window is active.
+    const Qt::FocusReason reason = event->reason();
+    if (reason != Qt::PopupFocusReason && reason != Qt::ActiveWindowFocusReason) {
+        QTextCursor cursor = textCursor();
+        cursor.clearSelection();
+        setTextCursor(cursor);
+    }
 }
 
 void TextItem::keyPressEvent(QKeyEvent *event)
