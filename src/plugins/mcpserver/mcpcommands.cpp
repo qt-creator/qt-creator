@@ -3896,6 +3896,50 @@ void McpCommands::registerCommands()
 
     ToolRegistry::registerTool(
         Tool{}
+            .name("ui_resize_window")
+            .title("Resize a window")
+            .description(
+                "Resizes the window that is or contains the widget matching the query, and "
+                "returns the window. The size is that of the window's contents, without the "
+                "frame. It may exceed the screen: the tool also makes it the window's maximum "
+                "size, and on Windows that keeps the system from shrinking the window to fit.")
+            .annotations(ToolAnnotations{}.readOnlyHint(false))
+            .inputSchema(
+                addWidgetQueryProps(Tool::InputSchema{})
+                    .addProperty("width", QJsonObject{{"type", "integer"},
+                                                      {"description", "The new width."}})
+                    .addProperty("height", QJsonObject{{"type", "integer"},
+                                                       {"description", "The new height."}})
+                    .addRequired("width")
+                    .addRequired("height")),
+        [](const Schema::CallToolRequestParams &params) -> Utils::Result<CallToolResult> {
+            const QJsonObject p = params.argumentsAsObject();
+            const QSize size(p.value("width").toInt(), p.value("height").toInt());
+            if (size.width() <= 0 || size.height() <= 0)
+                return ResultError(QString("Give a positive width and height."));
+            const Utils::Result<QWidget *> w = resolveSingleWidget(widgetQueryFromJson(p));
+            if (!w)
+                return ResultError(w.error());
+            QWidget *window = (*w)->window();
+            if (window->layout())
+                window->layout()->activate();
+            const QSize min = window->minimumSize();
+            if (size.width() < min.width() || size.height() < min.height()) {
+                return ResultError(QString("The window cannot be smaller than %1x%2.")
+                                       .arg(min.width())
+                                       .arg(min.height()));
+            }
+            if (window->isMaximized() || window->isFullScreen())
+                window->showNormal();
+            window->setMaximumSize(size);
+            window->resize(size);
+            if (window->layout())
+                window->layout()->activate();
+            return CallToolResult{}.isError(false).structuredContent(describeWidget(window));
+        });
+
+    ToolRegistry::registerTool(
+        Tool{}
             .name("ui_type_text")
             .title("Type text into a widget")
             .description(
@@ -4841,12 +4885,25 @@ void McpCommands::registerCommands()
                 "target's top-level window is captured (for example, window_title of a dialog). "
                 "Otherwise the active window, falling back to the main window. Rendering is done "
                 "in-process with QWidget::grab(), so the image is deterministic and never blank - "
-                "no compositor or retry needed, unlike an external screen grab. Pass 'path' to "
-                "also save the PNG to disk. The base64 is embedded in the result only when no path "
-                "is given (or embed=true).")
+                "no compositor or retry needed, unlike an external screen grab. Pass 'widget' to "
+                "capture only the widget the query matches, plus 'margin' pixels of its "
+                "surroundings. Pass 'path' to also save the PNG to disk. The base64 is embedded in "
+                "the result only when no path is given (or embed=true).")
             .annotations(ToolAnnotations{}.readOnlyHint(true))
             .inputSchema(
                 addWidgetQueryProps(Tool::InputSchema{})
+                    .addProperty(
+                        "widget",
+                        QJsonObject{
+                            {"type", "boolean"},
+                            {"description", "Capture the single matched widget instead of its "
+                                            "window (default: false)."}})
+                    .addProperty(
+                        "margin",
+                        QJsonObject{
+                            {"type", "integer"},
+                            {"description", "With widget=true: pixels of the surrounding window "
+                                            "to include on each side (default: 0)."}})
                     .addProperty(
                         "path",
                         QJsonObject{
@@ -4861,8 +4918,18 @@ void McpCommands::registerCommands()
         [](const Schema::CallToolRequestParams &params) -> Utils::Result<CallToolResult> {
             const QJsonObject p = params.argumentsAsObject();
             const WidgetQuery q = widgetQueryFromJson(p);
+            const bool widgetOnly = p.value("widget").toBool(false);
             QWidget *target = nullptr;
-            if (!widgetQueryIsEmpty(q)) {
+            if (widgetOnly) {
+                const Utils::Result<QWidget *> w = resolveSingleWidget(q);
+                if (!w)
+                    return ResultError(w.error());
+                target = *w;
+                if (!target->isVisibleTo(target->window())) {
+                    return ResultError(
+                        QString("The matched widget is hidden in its window. Show it first."));
+                }
+            } else if (!widgetQueryIsEmpty(q)) {
                 // The query names a window, not a single widget, so collapse
                 // the matches to their distinct top-level windows: capturing
                 // is unambiguous as long as they all live in the same window
@@ -4890,7 +4957,17 @@ void McpCommands::registerCommands()
             }
             if (!target)
                 return ResultError(QString("No window to capture."));
-            const QPixmap pixmap = target->grab();
+            QPixmap pixmap;
+            if (widgetOnly) {
+                QWidget *window = target->window();
+                const int margin = qMax(0, p.value("margin").toInt(0));
+                const QRect rect = QRect(target->mapTo(window, QPoint(0, 0)), target->size())
+                                       .adjusted(-margin, -margin, margin, margin)
+                                       .intersected(window->rect());
+                pixmap = window->grab(rect);
+            } else {
+                pixmap = target->grab();
+            }
             if (pixmap.isNull())
                 return ResultError(QString("Captured image is null."));
             QByteArray bytes;
@@ -4903,7 +4980,7 @@ void McpCommands::registerCommands()
             QJsonObject out{
                 {"width", pixmap.width()},
                 {"height", pixmap.height()},
-                {"window_title", target->windowTitle()}};
+                {"window_title", target->window()->windowTitle()}};
             if (embed)
                 out["base64_png"] = QString::fromLatin1(bytes.toBase64());
             if (!path.isEmpty()) {

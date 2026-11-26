@@ -23,6 +23,7 @@
 #include <QEventLoop>
 #include <QGuiApplication>
 #include <QHeaderView>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
@@ -36,6 +37,8 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScreen>
+#include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QTest>
 #include <QTextCursor>
@@ -116,6 +119,10 @@ private slots:
     void testMouseEventRightClickRequestsAContextMenu();
     void testMouseEventAnswersWhileTheContextMenuRunsALoop();
     void testResizeDockResizesTheDockAroundAWidget();
+    void testResizeWindowGoesBeyondTheScreen();
+    void testResizeWindowBelowTheMinimumFails();
+    void testScreenshotOfAWidgetIncludesTheMargin();
+    void testScreenshotOfAHiddenWidgetFails();
 
 private:
     QMap<QString, bool> m_uiToolStates;
@@ -1286,6 +1293,116 @@ void McpCommandsTest::testResizeDockResizesTheDockAroundAWidget()
         QCOMPARE(dock->width(), width);
         QCOMPARE(result.value("width").toInt(), width);
     }
+}
+
+void McpCommandsTest::testResizeWindowGoesBeyondTheScreen()
+{
+    QWidget window;
+    auto child = new QLabel("child", &window);
+    child->setObjectName("mcpCommandsTestResizedChild");
+    window.resize(300, 200);
+    window.show();
+    const QScopeGuard hideWindow([&window] { window.hide(); });
+
+    const QSize size = window.screen()->availableSize() + QSize(200, 100);
+    QString error;
+    const QJsonObject result = callTool(
+        "ui_resize_window",
+        {{"object_name", "mcpCommandsTestResizedChild"},
+         {"width", size.width()},
+         {"height", size.height()}},
+        &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QVERIFY2(!result.contains("reason"), qPrintable(result.value("reason").toString()));
+    QCOMPARE(window.size(), size);
+    QCOMPARE(window.maximumSize(), size);
+    QCOMPARE(result.value("width").toInt(), size.width());
+}
+
+void McpCommandsTest::testResizeWindowBelowTheMinimumFails()
+{
+    QWidget window;
+    auto child = new QLabel("child", &window);
+    child->setObjectName("mcpCommandsTestMinimumChild");
+    window.setMinimumSize(250, 150);
+    window.resize(300, 200);
+    window.show();
+    const QScopeGuard hideWindow([&window] { window.hide(); });
+
+    QString error;
+    callTool("ui_resize_window",
+             {{"object_name", "mcpCommandsTestMinimumChild"}, {"width", 100}, {"height", 100}},
+             &error);
+    QVERIFY2(error.contains("cannot be smaller than 250x150"), qPrintable(error));
+    QCOMPARE(window.size(), QSize(300, 200));
+    QCOMPARE(window.maximumSize(), QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
+}
+
+void McpCommandsTest::testScreenshotOfAWidgetIncludesTheMargin()
+{
+    QWidget window;
+    window.setAutoFillBackground(true);
+    window.setPalette(QPalette(Qt::blue));
+    window.resize(300, 200);
+    auto child = new QWidget(&window);
+    child->setObjectName("mcpCommandsTestShotChild");
+    child->setAutoFillBackground(true);
+    child->setPalette(QPalette(Qt::red));
+    child->setGeometry(50, 40, 100, 30);
+    window.show();
+    const QScopeGuard hideWindow([&window] { window.hide(); });
+
+    const auto capture = [](int margin) {
+        QString error;
+        const QJsonObject result = callTool("ui_screenshot",
+                                            {{"object_name", "mcpCommandsTestShotChild"},
+                                             {"widget", true},
+                                             {"margin", margin},
+                                             {"embed", true}},
+                                            &error);
+        QImage image;
+        if (error.isEmpty()) {
+            image.loadFromData(
+                QByteArray::fromBase64(result.value("base64_png").toString().toLatin1()));
+        }
+        return std::make_pair(error, image.convertToFormat(QImage::Format_RGB32));
+    };
+
+    const auto [error, image] = capture(5);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const qreal dpr = window.devicePixelRatioF();
+    QCOMPARE(image.size(), (QSizeF(110, 40) * dpr).toSize());
+    QCOMPARE(QColor(image.pixel(1, 1)), QColor(Qt::blue));
+    QCOMPARE(QColor(image.pixel(qRound(6 * dpr), qRound(6 * dpr))), QColor(Qt::red));
+
+    // The margin stops at the edge of the window.
+    child->move(0, 0);
+    const auto [clippedError, clipped] = capture(5);
+    QVERIFY2(clippedError.isEmpty(), qPrintable(clippedError));
+    QCOMPARE(clipped.size(), (QSizeF(105, 35) * dpr).toSize());
+    QCOMPARE(QColor(clipped.pixel(0, 0)), QColor(Qt::red));
+}
+
+void McpCommandsTest::testScreenshotOfAHiddenWidgetFails()
+{
+    QStackedWidget stack;
+    auto current = new QWidget;
+    auto hidden = new QWidget;
+    hidden->setObjectName("mcpCommandsTestHiddenPage");
+    stack.addWidget(current);
+    stack.addWidget(hidden);
+    stack.resize(300, 200);
+    stack.show();
+    const QScopeGuard hideWindow([&stack] { stack.hide(); });
+
+    QString error;
+    callTool("ui_screenshot",
+             {{"object_name", "mcpCommandsTestHiddenPage"},
+              {"include_invisible", true},
+              {"widget", true},
+              {"embed", true}},
+             &error);
+    QVERIFY(error.contains("hidden in its window"));
 }
 
 QObject *createMcpCommandsTest()
