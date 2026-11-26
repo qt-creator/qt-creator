@@ -105,6 +105,8 @@ Project {
             name: "images"
             prefix: "images/"
             files: [
+                "centeredplus.png",
+                "centeredplus@2x.png",
                 "wizardicon-agentproject.png",
                 "wizardicon-agentproject@2x.png",
             ]

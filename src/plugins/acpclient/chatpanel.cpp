@@ -527,12 +527,12 @@ ChatPanel::ChatPanel(QWidget *parent)
     inputContainerLayout->addWidget(m_contextBar);
 
     m_inputEdit = new ChatInputEdit;
-#ifdef WITH_VOICE_INPUT
-    // Voice input goes on the line of the text it writes.
     auto inputRow = new QHBoxLayout;
     inputRow->setContentsMargins(0, 0, 0, 0);
     inputRow->setSpacing(GapHS);
     inputRow->addWidget(m_inputEdit, 1);
+#ifdef WITH_VOICE_INPUT
+    // Voice input goes on the line of the text it writes.
     auto voiceButton = new VoiceInput::VoiceInputButton;
     voiceButton->setTextEdit(m_inputEdit);
     connect(voiceButton, &VoiceInput::VoiceInputButton::errorOccurred,
@@ -540,10 +540,8 @@ ChatPanel::ChatPanel(QWidget *parent)
     inputRow->addWidget(new VoiceInput::VoiceLevelMeter(voiceButton->transcriber()), 0,
                         Qt::AlignTop);
     inputRow->addWidget(voiceButton, 0, Qt::AlignTop);
-    inputContainerLayout->addLayout(inputRow);
-#else
-    inputContainerLayout->addWidget(m_inputEdit);
 #endif
+    inputContainerLayout->addLayout(inputRow);
     inputContainer->setFocusProxy(m_inputEdit);
 
     auto *bottomRow = new QWidget;
@@ -553,7 +551,9 @@ ChatPanel::ChatPanel(QWidget *parent)
     m_bottomRowLayout = bottomRowLayout;
 
     auto addContextButton = new QtcIconButton;
-    addContextButton->setIcon(Utils::Icons::PAPERCLIP.icon());
+    addContextButton->setIcon(
+        Utils::Icon({{":/acpclient/images/centeredplus.png", Theme::PaletteText}}, Utils::Icon::Tint)
+            .icon());
     addContextButton->setToolTip(Tr::tr("Add Context"));
     connect(addContextButton, &QtcIconButton::released, this, [this, addContextButton] {
         auto menu = new QMenu(addContextButton);
@@ -641,7 +641,7 @@ ChatPanel::ChatPanel(QWidget *parent)
     m_showTokenUsage
         = Core::ICore::settings()->value(SETTINGS_TOKEN_USAGE_VISIBLE, true).toBool();
 
-    bottomRowLayout->addWidget(addContextButton);
+    inputRow->insertWidget(0, addContextButton, 0, Qt::AlignTop);
 
     m_commandsButton = new QtcIconButton;
     m_commandsButton->setIcon(Icons::SLASH.icon());

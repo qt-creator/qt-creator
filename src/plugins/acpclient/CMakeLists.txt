@@ -52,6 +52,8 @@ add_qtc_plugin(AcpClient
 qtc_add_resources(AcpClient "images"
   PREFIX "/acpclient"
   FILES
+    images/centeredplus.png
+    images/centeredplus@2x.png
     images/wizardicon-agentproject.png
     images/wizardicon-agentproject@2x.png
 )
