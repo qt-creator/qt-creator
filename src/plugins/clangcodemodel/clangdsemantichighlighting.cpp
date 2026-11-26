@@ -106,7 +106,7 @@ void doSemanticHighlighting(
                     ? C_PARAMETER : C_TEMPLATE_PARAMETER;
         } else if (token.type == "operator") {
             const int pos = Utils::Text::positionInText(&doc, token.line, token.column - 1);
-            QTC_ASSERT(pos >= 0 || pos < docContents.size(), return HighlightingResult());
+            QTC_ASSERT(pos >= 0 && pos < docContents.size(), return HighlightingResult());
             const QChar firstChar = docContents.at(pos);
             if (firstChar.isLetter())
                 styles.mainStyle = C_KEYWORD;
@@ -131,7 +131,7 @@ void doSemanticHighlighting(
             styles.mainStyle = C_PUNCTUATION;
             HighlightingResult result(token.line, token.column, token.length, styles);
             const int pos = Utils::Text::positionInText(&doc, token.line, token.column - 1);
-            QTC_ASSERT(pos >= 0 || pos < docContents.size(), return HighlightingResult());
+            QTC_ASSERT(pos >= 0 && pos < docContents.size(), return HighlightingResult());
             const char symbol = docContents.at(pos).toLatin1();
             QTC_ASSERT(symbol == '<' || symbol == '>', return HighlightingResult());
             result.kind = symbol == '<'
