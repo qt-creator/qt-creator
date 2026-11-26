@@ -206,6 +206,7 @@ private:
     void handleOutputLine(const QString &line);
     void handleResultRecord(DebuggerResponse *response);
     void handleAbortedRun(const DebuggerResponse &response);
+    void failOnStopCommands();
     void reportEngineSetupOk();
     void reportEngineSetupFailed();
 

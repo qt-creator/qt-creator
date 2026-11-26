@@ -2138,17 +2138,7 @@ void GdbImpl::runRunRequestCommand(const QString &function, int flags,
         }
         if (m_interruptOnceRunning) {
             m_interruptOnceRunning = false;
-            const QList<DebuggerCommand> commands = m_onStopCommands;
-            m_onStopCommands.clear();
-            m_onStopWantContinue = false;
-            m_temporaryStopRequested = false;
-            for (const DebuggerCommand &queuedCommand : commands) {
-                if (queuedCommand.callback) {
-                    DebuggerResponse failResponse;
-                    failResponse.resultClass = ResultFail;
-                    queuedCommand.callback(failResponse);
-                }
-            }
+            failOnStopCommands();
         }
         const bool inferiorGone = response.data["msg"].data() == "The program is not being run.";
         if (silent && !inferiorGone) {
@@ -2237,7 +2227,27 @@ void GdbImpl::requestInferiorInterrupt()
     } else if (std::holds_alternative<AttachToTerminalStubData>(m_startData.inferiorStartData)) {
         emit interruptTerminalRequested();
     } else {
-        runCommandNow({"-exec-interrupt"});
+        runCommandNow({"-exec-interrupt", [this](const DebuggerResponse &response) {
+            if (response.resultClass != ResultFail || !m_inferiorRunning)
+                return;
+            // Some gdb versions report a stop they did not announce this way.
+            const QString msg = response.data["msg"].data();
+            const bool notExecuting = msg.contains("Inferior not executing");
+            if (m_temporaryStopRequested) {
+                // The engine never asked for this stop and still thinks it runs.
+                m_interruptRequested = false;
+                if (notExecuting) {
+                    handleAbortedRun(response);
+                    return;
+                }
+                emit message(msg, LogError);
+                failOnStopCommands();
+            } else if (notExecuting) {
+                handleAbortedRun(response);
+            } else if (m_interruptRequested) {
+                reportInterruptFailed(msg);
+            }
+        }});
     }
 }
 
@@ -2672,18 +2682,8 @@ void GdbImpl::handleOutputLine(const QString &line)
 
             if (isInferiorExit) {
                 if (!m_onStopCommands.isEmpty()) {
-                    const QList<DebuggerCommand> commands = m_onStopCommands;
-                    m_onStopCommands.clear();
-                    m_onStopWantContinue = false;
                     m_interruptRequested = false;
-                    m_temporaryStopRequested = false;
-                    for (const DebuggerCommand &queuedCommand : commands) {
-                        if (queuedCommand.callback) {
-                            DebuggerResponse response;
-                            response.resultClass = ResultFail;
-                            queuedCommand.callback(response);
-                        }
-                    }
+                    failOnStopCommands();
                 }
                 const bool byRuntime = std::exchange(m_sawTerminateMessage, false);
                 if (reason == u"exited") {
@@ -2953,6 +2953,20 @@ void GdbImpl::handleResultRecord(DebuggerResponse *response)
     }
     if (cmd.callback)
         cmd.callback(*response);
+}
+
+void GdbImpl::failOnStopCommands()
+{
+    m_onStopWantContinue = false;
+    m_temporaryStopRequested = false;
+    const QList<DebuggerCommand> commands = std::exchange(m_onStopCommands, {});
+    for (const DebuggerCommand &queuedCommand : commands) {
+        if (queuedCommand.callback) {
+            DebuggerResponse failResponse;
+            failResponse.resultClass = ResultFail;
+            queuedCommand.callback(failResponse);
+        }
+    }
 }
 
 void GdbImpl::handleAbortedRun(const DebuggerResponse &response)
