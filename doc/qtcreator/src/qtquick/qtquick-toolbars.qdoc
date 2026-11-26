@@ -20,7 +20,7 @@
 
     \section1 Preview images
 
-    Edit the properties of \l {Border Image} and \l Image items
+    Edit the properties of \l {BorderImage}{Border Image} and \l Image items
     to scale and tile the images, replace them with other images,
     preview them, and change the image margins.
 

@@ -190,6 +190,6 @@
     project folder.
 
     \sa {Creating projects}, {Design Qt Quick UIs}{How to: Design Qt Quick UIs},
-    {Manage kits}{How to: Manage kits}, {Designing Qt Quick UIs},
+    {Manage kits}{How to: Manage kits},
     {Qt Quick UI design}, {Specify Qt Quick UI Prototype run settings}
 */

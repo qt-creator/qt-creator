@@ -18,10 +18,7 @@ sourcedirs = $$GENERATED_ATTRIBUTIONS_DIR \
 
 imagedirs = ../images \
             ../images/profiler \
-../../../src/libs/qmleditorwidgets/images \
-../../../src/plugins/qmldesigner/components/componentcore/images \
-../../../src/plugins/qmldesigner/componentsplugin/images \
-../../../src/plugins/qmldesigner/qtquickplugin/images
+../../../src/libs/qmleditorwidgets/images
 
 exampledirs = ../examples
 examples.fileextensions += *.qml *.svg
@@ -36,13 +33,11 @@ depends +=    qtwidgets \
               qtqmltest \
               qtquick \
               qtquickcontrols \
-              qtquickshapesdesignhelpers \
               qmake \
               qtdesigner \
               qtdoc \
               qtgui \
               qthelp \
-              qtquicktimeline \
               qtlinguist \
               qtpositioning \
               qtscxml \

@@ -13,7 +13,7 @@
     \endquotation
 
     To create intuitive, modern-looking, fluid user interfaces (UI), use
-    \l{Qt Quick} and the integrated \QMLD.
+    \l{Qt Quick}.
 
     \image {heartgame-start.webp} {Heart Rate Game}
 

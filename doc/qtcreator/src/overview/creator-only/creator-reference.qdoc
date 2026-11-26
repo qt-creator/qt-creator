@@ -118,10 +118,7 @@
 
     \brief Guidelines for designing Qt Quick based UIs.
 
-    You can use \QMLD to design Qt Quick based UIs in the \uicontrol Design mode.
-
     \annotatedlist creator-reference-ui-design-qtquick
 
-    \sa {Design Qt Quick UIs}{How to: Design Qt Quick UIs},
-    {Designing Qt Quick UIs}
+    \sa {Design Qt Quick UIs}{How to: Design Qt Quick UIs}
 */

@@ -181,8 +181,7 @@
     \l {Designing UIs}
     \endquotation
 
-    Design UIs with either \l{User Interfaces}{Qt Quick or Qt Widgets} using
-    integrated visual editors in the \uicontrol Design mode.
+    Design UIs with either \l{User Interfaces}{Qt Quick or Qt Widgets}.
 
     \details {How to design UIs}
     \generatelist creator-how-to-design
@@ -190,50 +189,11 @@
 
     \section2 Design Qt Quick UIs
 
-    \quotation
-    \l {Designing Qt Quick UIs}
-    \endquotation
-
-    \QC automatically opens UI forms (\c .ui.qml) files in the integrated \QMLD,
-    in \uicontrol Design mode.
+    Create Qt Quick applications and preview and run QML files while you
+    write the code.
 
     \details {How to design Qt Quick UIs}
     \generatelist creator-how-to-design-qtquick
-    \enddetails
-
-    \section3 Use UI components
-
-    \quotation
-    \l {Using UI components}
-    \endquotation
-
-    Import Qt QML modules to use instances of their QML types in applications.
-
-    \details {How to use UI components}
-    \generatelist creator-how-to-design-qtquick-components
-    \enddetails
-
-    \section3 Add animation
-
-    \quotation
-    \l {Adding animation}
-    \endquotation
-
-    Pick from a selection of animation techniques that are suitable for different
-    purposes
-
-    \details {How to animate UI components}
-    \generatelist creator-how-to-design-qtquick-animation
-    \enddetails
-
-    \section3 Work with states
-
-    \quotation
-    \l {Working with states}
-    \endquotation
-
-    \details {How to apply states}
-    \generatelist creator-how-to-design-qtquick-states
     \enddetails
 
     \section2 Design widget-based UIs

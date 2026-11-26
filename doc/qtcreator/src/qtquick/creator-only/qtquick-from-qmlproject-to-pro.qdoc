@@ -24,40 +24,6 @@
     For more information about integrating QML and C++, see
     \l{Overview - QML and C++ Integration}.
 
-    \section1 Build Qt Quick applications with CMake
-
-    \QDS project wizard templates can generate projects that you can build with
-    CMake. You can open the \c CMakeLists.txt project file in \QC to continue
-    developing the project.
-
-    \section1 Add Studio Components to Qt installations
-
-    In \QDS, you can use Qt Quick Studio components, which are not available in
-    Qt installations by default. To use them in \QC, you must install the module
-    manually.
-
-    For example:
-    \list 1
-        \li Clone the module repository.
-            \code [shell]
-            git clone https://code.qt.io/qt-labs/qtquickdesigner-components.git
-            \endcode
-
-        \li Install the Qt Quick Studio Components module.
-
-        \code [shell]
-        mkdir build
-        cd build
-        cmake -GNinja -DCMAKE_INSTALL_PREFIX=<path_to_qt_install_directory> <path_to_qtquickdesigner-components>
-        cmake --build .
-        cmake --install .
-        \endcode
-        \note Replace \e <path_to_qt_install_directory> and
-        \e <path_to_qtquickdesigner-components> with the real location on your
-        computer. For example, \c {/Qt/6.11.0/msvc2022_64} and
-        \c {../qtquickdesigner-components/}.
-    \endlist
-
     \section1 Handle large data files
 
     Graphical assets used in the UI, such as images, effects, or 3D scenes
@@ -73,6 +39,5 @@
     \l{The Qt Resource System}.
 
     \sa {Create Qt Quick UI Prototypes},
-    {Design Qt Quick UIs}{How to: Design Qt Quick UIs}, {Qt Quick UI design},
-    {Designing Qt Quick UIs}
+    {Design Qt Quick UIs}{How to: Design Qt Quick UIs}, {Qt Quick UI design}
 */

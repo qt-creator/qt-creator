@@ -486,45 +486,44 @@
         \li Error
         \li This type (type name) is not supported as a root element of a
             UI file (\c .ui.qml)
-        \li For more information about supported QML types, see \l{UI files}.
+        \li
 
     \row
         \li M221
         \li Error
         \li This type (type name) is not supported in a UI file (\c .ui.qml)
-        \li For more information about supported QML types, see \l{UI files}.
+        \li
 
     \row
         \li M222
         \li Error
         \li Functions are not supported in a UI file (\c .ui.qml)
-        \li For a list of supported JavaScript functions, see
-            \l{Supported Methods}.
+        \li
 
     \row
         \li M223
         \li Error
         \li JavaScript blocks are not supported in a UI file (\c .ui.qml)
-        \li For more information about supported features, see \l{UI files}.
+        \li
 
     \row
         \li M224
         \li Error
         \li Behavior type is not supported in a UI file (\c .ui.qml)
-        \li For more information about supported QML types, see \l{UI files}.
+        \li
 
     \row
         \li M225
         \li Error
         \li States are only supported in the root item in a UI file (\c .ui.qml)
-        \li For more information about supported features, see \l{UI files}.
+        \li
 
     \row
         \li M226
         \li Error
         \li Referencing the parent of the root item is not supported in a
             UI file (\c .ui.qml)
-        \li For more information about supported features, see \l{UI files}.
+        \li
 
     \row
         \li M227
@@ -532,8 +531,7 @@
         \li Do not mix translation functions in a UI file (\c .ui.qml)
         \li Even though several different translation functions, such as
             \c qsTr and \c qsTrId are supported, you should pick one and
-            use it consistently within a UI file. For more information,
-            see \l{Qt QML Methods}.
+            use it consistently within a UI file.
 
     \row
         \li M300
@@ -743,7 +741,7 @@
     \endlist
 
     To see an error message, move the mouse pointer over code that
-    \QC underlines in the code editor or when you open a QML file in \QMLD.
+    \QC underlines in the code editor.
 
     To reset the code model, select \uicontrol Tools > \uicontrol {QML/JS} >
     \uicontrol {Reset Code Model}.

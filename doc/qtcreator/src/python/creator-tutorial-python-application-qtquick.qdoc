@@ -191,8 +191,6 @@
     }
     \endcode
 
-    You can also use \QMLD or \QDS to design Qt Quick UIs.
-
     \section1 Run the application
 
     Select \imagerunsmall (\uicontrol {Run}) to run the

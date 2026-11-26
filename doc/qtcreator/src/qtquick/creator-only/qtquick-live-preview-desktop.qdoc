@@ -13,12 +13,11 @@
 
     \list
         \li Select \inlineimage {icons/live-preview.png} {Live Preview}
-            (\uicontrol {Live Preview}) on the \uicontrol Design or
-            \uicontrol Edit mode top toolbar.
+            (\uicontrol {Live Preview}) on the \uicontrol Edit mode top
+            toolbar.
             \image {qtcreator-live-preview.webp} {Application running on top of the editor view}
         \li Go to \uicontrol Build, and select \uicontrol {QML Preview}.
     \endlist
 
-    \sa {Design Qt Quick UIs}{How to: Design Qt Quick UIs}, {Qt Quick UI design},
-    {Designing Qt Quick UIs}
+    \sa {Design Qt Quick UIs}{How to: Design Qt Quick UIs}, {Qt Quick UI design}
 */

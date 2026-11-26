@@ -356,7 +356,7 @@
     \sa {Activate kits for a project}, {Deploy applications to Android},
     {Build with CMake}{How to: Build with CMake},
     {Design Qt Quick UIs}{How to: Design Qt Quick UIs},
-    {Qt Quick UI design}, {Designing Qt Quick UIs},
+    {Qt Quick UI design},
     {Getting Started programming with Qt Quick: An Alarm Application}
 
 */

@@ -33,9 +33,6 @@
     We recommend that you make image size as small as possible without
     negatively affecting image quality.
 
-    For more information about how to use images efficiently in your UI, see
-    \l{Use images in UIs}.
-
     \section1 Avoiding transparency
 
     Opaque content is generally a lot faster to draw than transparent because
@@ -46,6 +43,5 @@
     though it is mostly opaque. The same is true for a \l [QML] {BorderImage}
     {Border Image} with transparent edges.
 
-    \sa {Design Qt Quick UIs}{How to: Design Qt Quick UIs}, {Qt Quick UI design},
-    {Designing Qt Quick UIs}
+    \sa {Design Qt Quick UIs}{How to: Design Qt Quick UIs}, {Qt Quick UI design}
 */

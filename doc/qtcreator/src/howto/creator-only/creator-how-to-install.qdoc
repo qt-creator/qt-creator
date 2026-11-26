@@ -31,8 +31,6 @@
 
     \note You need a \l{Qt Account} to use \QOI.
 
-    If you develop Qt Quick applications, consider also installing \QDS.
-
     \section1 Standalone \QC
 
     You can get the open source version of \QC in the following ways:

@@ -50,16 +50,8 @@
                 \generatelist creator-how-to-debug
             \li \l{Designing UIs}
                 \list
-                    \li \l{Designing Qt Quick UIs}
+                    \li \l{Design Qt Quick UIs}
                         \generatelist creator-how-to-design-qtquick
-                        \list
-                            \li \l{Using UI components}
-                            \generatelist creator-how-to-design-qtquick-components
-                            \li \l{Adding animation}
-                            \generatelist creator-how-to-design-qtquick-animation
-                            \li \l{Working with states}
-                            \generatelist creator-how-to-design-qtquick-states
-                        \endlist
                     \li \l{Designing widget-based UIs}
                         \generatelist creator-how-to-design-widgets
                 \endlist

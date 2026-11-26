@@ -32,13 +32,6 @@
             in the module directory. For more information, see
             \l {Module Definition qmldir Files}.
 
-        \li Create a directory named \c designer in your module directory.
-
-        \li Create a \c .metainfo file for your module and place it in the
-            \c designer directory.
-            Use a metainfo file delivered with Qt, such as
-            \c qtquickcontrols2.metainfo, as an example.
-
         \li Import the module into the project, as instructed in
             \l {Importing QML modules}.
 
@@ -85,20 +78,6 @@
     \endcode
 
     The import path affects all the targets built by the CMake project.
-
-    \section1 Running QML modules in Design mode
-
-    The QML Puppet is used in the
-    \uicontrol Design mode to render and preview images and to collect
-    data. To be able to render custom components correctly from QML modules,
-    the QML Puppet must be built with the same Qt version and compiler
-    as the QML modules.
-
-    A plugin should behave differently depending on whether it is run by the
-    QML Puppet or an application. For example, animations should not be run
-    in the \uicontrol Design mode. You can use the value of the \c QML_PUPPET_MODE
-    environment variable to check whether the plugin is currently being run
-    by an application or edited in the \uicontrol Design mode.
 
     \sa {Resetting the code model}
 */
