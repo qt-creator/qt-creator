@@ -45,12 +45,15 @@ private:
 static void appendSnippets(QList<AssistProposalItemInterface *> *items,
                     const QString &groupId,
                     const QIcon &icon,
-                    int order)
+                    int order,
+                    const QString &trigger)
 {
     SnippetsCollection *collection = SnippetsCollection::instance();
     const int size = collection->totalActiveSnippets(groupId);
     for (int i = 0; i < size; ++i) {
         const Snippet &snippet = collection->snippet(i, groupId);
+        if (!trigger.isEmpty() && snippet.trigger() != trigger)
+            continue;
         auto item = new SnippetProposalItem(snippet, icon);
         item->setOrder(order);
         items->append(item);
@@ -69,6 +72,11 @@ void SnippetAssistCollector::setGroupId(const QString &gid)
     m_groupId = gid;
 }
 
+void SnippetAssistCollector::setTriggerFilter(const QString &trigger)
+{
+    m_trigger = trigger;
+}
+
 QString SnippetAssistCollector::groupId() const
 {
     return m_groupId;
@@ -79,8 +87,8 @@ QList<AssistProposalItemInterface *> SnippetAssistCollector::collect() const
     QList<AssistProposalItemInterface *> snippets;
     if (m_groupId.isEmpty())
         return snippets;
-    appendSnippets(&snippets, m_groupId, m_icon, m_order);
+    appendSnippets(&snippets, m_groupId, m_icon, m_order, m_trigger);
     if (m_groupId != Constants::TEXT_SNIPPET_GROUP_ID)
-        appendSnippets(&snippets, Constants::TEXT_SNIPPET_GROUP_ID, m_icon, m_order);
+        appendSnippets(&snippets, Constants::TEXT_SNIPPET_GROUP_ID, m_icon, m_order, m_trigger);
     return snippets;
 }

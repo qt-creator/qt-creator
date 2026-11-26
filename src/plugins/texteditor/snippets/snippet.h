@@ -28,6 +28,7 @@ public:
     void setTrigger(const QString &trigger);
     const QString &trigger() const;
     static bool isValidTrigger(const QString &trigger);
+    static bool isTriggerChar(QChar c);
 
     void setContent(const QString &content);
     const QString &content() const;

@@ -155,6 +155,10 @@
     inserts an escape character at the cursor position and moves the rest of
     the string to the next line.
 
+    Select \uicontrol {Expand snippets with Tab} to insert a snippet by
+    typing its trigger and selecting \key Tab. If several snippets have the
+    same trigger, \QC shows a list of them.
+
     \section1 Automatically inserting matching characters
 
     When you have selected code and enter brackets or quotes, the matching

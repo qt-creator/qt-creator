@@ -21,10 +21,14 @@ public:
     void setGroupId(const QString &gid);
     QString groupId() const;
 
+    // Only collect snippets whose trigger equals this. Empty means all.
+    void setTriggerFilter(const QString &trigger);
+
     QList<AssistProposalItemInterface *> collect() const;
 
 private:
     QString m_groupId;
+    QString m_trigger;
     QIcon m_icon;
     int m_order;
 };

@@ -40,6 +40,7 @@ public:
     Utils::BoolAspect partiallyComplete{this};
     Utils::BoolAspect spaceAfterFunctionName{this};
     Utils::BoolAspect autoSplitStrings{this};
+    Utils::BoolAspect expandSnippetsWithTab{this};
     Utils::BoolAspect animateAutoComplete{this};
     Utils::BoolAspect highlightAutoComplete{this};
     Utils::BoolAspect skipAutoCompletedText{this};

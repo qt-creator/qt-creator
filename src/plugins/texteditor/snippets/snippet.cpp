@@ -94,7 +94,12 @@ bool Snippet::isValidTrigger(const QString &trigger)
 {
     if (trigger.isEmpty() || trigger.at(0).isNumber())
         return false;
-    return Utils::allOf(trigger, [](const QChar &c) { return c.isLetterOrNumber() || c == '_'; });
+    return Utils::allOf(trigger, [](const QChar &c) { return isTriggerChar(c); });
+}
+
+bool Snippet::isTriggerChar(QChar c)
+{
+    return c.isLetterOrNumber() || c == '_';
 }
 
 void Snippet::setContent(const QString &content)

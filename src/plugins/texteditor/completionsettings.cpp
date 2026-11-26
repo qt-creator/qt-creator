@@ -95,6 +95,14 @@ CompletionSettings::CompletionSettings()
            "In addition, Shift+Enter inserts an escape character at the cursor position "
            "and moves the rest of the string to the next line."));
 
+    expandSnippetsWithTab.setSettingsKey("ExpandSnippetsWithTab");
+    expandSnippetsWithTab.setDefaultValue(false);
+    expandSnippetsWithTab.setLabelText(Tr::tr("Expand snippets with Tab"));
+    expandSnippetsWithTab.setLabelPlacement(BoolAspect::LabelPlacement::Compact);
+    expandSnippetsWithTab.setToolTip(
+        Tr::tr("Pressing Tab right after the trigger of a snippet inserts the snippet. "
+               "If several snippets have that trigger, a list of them is shown."));
+
     animateAutoComplete.setSettingsKey("AnimateAutoComplete");
     animateAutoComplete.setDefaultValue(true);
     animateAutoComplete.setLabelText(Tr::tr("Animate automatically inserted text"));
@@ -134,6 +142,7 @@ CompletionSettings::CompletionSettings()
                     characterThreshold, st, br,
                     Span(2, partiallyComplete), br,
                     Span(2, autoSplitStrings), br,
+                    Span(2, expandSnippetsWithTab), br,
                 }
             },
             Group {

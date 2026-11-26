@@ -10,9 +10,13 @@
 #include "circularclipboard.h"
 #include "circularclipboardassist.h"
 #include "codeassist/assistinterface.h"
+#include "codeassist/assistproposaliteminterface.h"
 #include "codeassist/codeassistant.h"
 #include "codeassist/completionassistprovider.h"
 #include "codeassist/documentcontentcompletion.h"
+#include "codeassist/genericproposal.h"
+#include "codeassist/genericproposalmodel.h"
+#include "codeassist/iassistprocessor.h"
 #include "completionsettings.h"
 #include "displaysettings.h"
 #include "editorconfig.h"
@@ -22,14 +26,17 @@
 #include "highlighterhelper.h"
 #include "highlightersettings.h"
 #include "icodestylepreferences.h"
+#include "icodestylepreferencesfactory.h"
 #include "inlayhint.h"
 #include "inlinediffdecorator.h"
 #include "linenumberfilter.h"
 #include "marginsettings.h"
 #include "mergeconflict.h"
 #include "refactoroverlay.h"
+#include "snippets/snippetassistcollector.h"
 #include "snippets/snippetchoiceassist.h"
 #include "snippets/snippetoverlay.h"
+#include "snippets/snippetscollection.h"
 #include "spellcheckmenu.h"
 #include "storagesettings.h"
 #include "tabsettings.h"
@@ -792,6 +799,54 @@ struct TextEditorPrivateHighlightBlocks
     }
 };
 
+class SnippetTriggerModel final : public GenericProposalModel
+{
+    bool supportsPrefixExpansion() const final { return false; }
+};
+
+class SnippetTriggerProcessor final : public IAssistProcessor
+{
+public:
+    SnippetTriggerProcessor(const QString &groupId, const QString &trigger, int basePosition)
+        : m_groupId(groupId)
+        , m_trigger(trigger)
+        , m_basePosition(basePosition)
+    {}
+
+private:
+    IAssistProposal *perform() final
+    {
+        SnippetAssistCollector collector(m_groupId, QIcon(":/texteditor/images/snippet.png"));
+        collector.setTriggerFilter(m_trigger);
+        auto model = GenericProposalModelPtr(new SnippetTriggerModel);
+        model->loadContent(collector.collect());
+        return new GenericProposal(m_basePosition, model);
+    }
+
+    const QString m_groupId;
+    const QString m_trigger;
+    const int m_basePosition;
+};
+
+// Offers the snippets that share the trigger in front of the cursor.
+class SnippetTriggerProvider final : public IAssistProvider
+{
+public:
+    void setGroupId(const QString &groupId) { m_groupId = groupId; }
+    void setTrigger(const QString &trigger) { m_trigger = trigger; }
+    void setBasePosition(int basePosition) { m_basePosition = basePosition; }
+
+    IAssistProcessor *createProcessor(const AssistInterface *) const final
+    {
+        return new SnippetTriggerProcessor(m_groupId, m_trigger, m_basePosition);
+    }
+
+private:
+    QString m_groupId;
+    QString m_trigger;
+    int m_basePosition = 0;
+};
+
 class TextEditorWidgetPrivate : public QObject
 {
 public:
@@ -1124,6 +1179,9 @@ public:
     void applySnippetChoice(const QString &choice);
     SnippetChoiceAssistProvider m_snippetChoiceAssistProvider{
         [this](const QString &choice) { applySnippetChoice(choice); }};
+    QString snippetGroupId() const;
+    bool expandSnippetTrigger();
+    SnippetTriggerProvider m_snippetTriggerProvider;
     QSet<int> m_foldedBlockCache;
 
     struct AnnotationRect
@@ -4450,6 +4508,11 @@ void TextEditorWidget::keyPressEvent(QKeyEvent *e)
                 return;
             }
         }
+        if (e->key() == Qt::Key_Tab && globalCompletionSettings().expandSnippetsWithTab()
+            && d->expandSnippetTrigger()) {
+            e->accept();
+            return;
+        }
         int newPosition;
         if (!hasMultipleCursors
             && d->m_document->typingSettings().tabShouldIndent(document(), cursor, &newPosition)) {
@@ -6426,6 +6489,55 @@ void TextEditorWidgetPrivate::applySnippetChoice(const QString &choice)
     cursor.insertText(choice);
     q->setTextCursor(cursor);
     m_snippetOverlay.updateEquivalentSelections(cursor);
+}
+
+QString TextEditorWidgetPrivate::snippetGroupId() const
+{
+    if (ICodeStylePreferencesFactory *factory = codeStyleFactory(m_tabSettingsId)) {
+        const QString groupId = factory->snippetGroupId();
+        if (!groupId.isEmpty())
+            return groupId;
+    }
+    return Constants::TEXT_SNIPPET_GROUP_ID;
+}
+
+bool TextEditorWidgetPrivate::expandSnippetTrigger()
+{
+    const QTextCursor cursor = q->textCursor();
+    if (cursor.hasSelection() || q->multiTextCursor().hasMultipleCursors())
+        return false;
+
+    const QTextBlock block = cursor.block();
+    const QString text = block.text();
+    const int column = cursor.positionInBlock();
+    if (column < text.size() && Snippet::isTriggerChar(text.at(column)))
+        return false;
+    int start = column;
+    while (start > 0 && Snippet::isTriggerChar(text.at(start - 1)))
+        --start;
+    if (start == column)
+        return false;
+    const QString trigger = text.mid(start, column - start);
+    const int basePosition = block.position() + start;
+
+    const QString groupId = snippetGroupId();
+    SnippetAssistCollector collector(groupId, {});
+    collector.setTriggerFilter(trigger);
+    const QList<AssistProposalItemInterface *> items = collector.collect();
+    const qsizetype count = items.size();
+    if (count == 1)
+        items.first()->apply(q, basePosition);
+    qDeleteAll(items);
+    if (count == 0)
+        return false;
+    if (count == 1)
+        return true;
+
+    m_snippetTriggerProvider.setGroupId(groupId);
+    m_snippetTriggerProvider.setTrigger(trigger);
+    m_snippetTriggerProvider.setBasePosition(basePosition);
+    q->invokeAssist(Completion, &m_snippetTriggerProvider);
+    return true;
 }
 
 // Calculate global position for a tooltip considering the left extra area.

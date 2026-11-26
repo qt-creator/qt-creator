@@ -8,6 +8,7 @@
 #include "basefilefind.h"
 #include "basehoverhandler.h"
 #include "behaviorsettings.h"
+#include "completionsettings.h"
 #include "displaysettings.h"
 #include "highlighter.h"
 #include "inlayhint.h"
@@ -15,6 +16,7 @@
 #include "marginsettings.h"
 #include "snippets/snippet.h"
 #include "snippets/snippetparser.h"
+#include "snippets/snippetscollection.h"
 #include "storagesettings.h"
 #include "syntaxhighlighter.h"
 #include "tabsettings.h"
@@ -185,6 +187,9 @@ private slots:
     void testFoldsSurviveRehighlightingInsideNestedBlock();
     void testIndentationGuides_data();
     void testIndentationGuides();
+    void testExpandSnippetWithTab_data();
+    void testExpandSnippetWithTab();
+    void testExpandSnippetWithTabSeveral();
     void testTabStopOffset_data();
     void testTabStopOffset();
     void testBlockSelectionWithTabOffset_data();
@@ -1256,6 +1261,94 @@ void TextEditorTest::testIndentationGuides()
         }
         QVERIFY2(foundGuide, qPrintable(QString("Missing guide at column %1").arg(column)));
     }
+}
+
+void TextEditorTest::testExpandSnippetWithTab_data()
+{
+    QTest::addColumn<bool>("enabled");
+    QTest::addColumn<QString>("text");
+    QTest::addColumn<int>("cursorPosition");
+    QTest::addColumn<bool>("expands");
+
+    // "global" is the built-in snippet of the "Text" group, available in all editors.
+    QTest::newRow("trigger") << true << QString("global") << 6 << true;
+    QTest::newRow("trigger after text") << true << QString("x = global") << 10 << true;
+    QTest::newRow("disabled") << false << QString("global") << 6 << false;
+    QTest::newRow("longer word") << true << QString("globals") << 7 << false;
+    QTest::newRow("inside word") << true << QString("global") << 3 << false;
+    QTest::newRow("suffix of word") << true << QString("xglobal") << 7 << false;
+}
+
+void TextEditorTest::testExpandSnippetWithTab()
+{
+    QFETCH(bool, enabled);
+    QFETCH(QString, text);
+    QFETCH(int, cursorPosition);
+    QFETCH(bool, expands);
+
+    const QString content = "// This is available in all editors.";
+    Utils::BoolAspect &setting = globalCompletionSettings().expandSnippetsWithTab;
+    const bool oldValue = setting();
+    setting.setValue(enabled);
+    const auto restore = qScopeGuard([&] { setting.setValue(oldValue); });
+
+    TextEditorWidget widget;
+    widget.setTextDocument(TextDocumentPtr(new TextDocument));
+    widget.setPlainText(text);
+    QTextCursor cursor = widget.textCursor();
+    cursor.setPosition(cursorPosition);
+    widget.setTextCursor(cursor);
+
+    QTest::keyClick(&widget, Qt::Key_Tab);
+
+    const QString expected = text.left(cursorPosition - 6) + content;
+    if (expands)
+        QCOMPARE(widget.toPlainText(), expected);
+    else
+        QVERIFY(!widget.toPlainText().contains(content));
+}
+
+void TextEditorTest::testExpandSnippetWithTabSeveral()
+{
+    Utils::BoolAspect &setting = globalCompletionSettings().expandSnippetsWithTab;
+    const bool oldValue = setting();
+    setting.setValue(true);
+    const auto restoreSetting = qScopeGuard([&] { setting.setValue(oldValue); });
+
+    SnippetsCollection *collection = SnippetsCollection::instance();
+    const QString groupId = Constants::TEXT_SNIPPET_GROUP_ID;
+    for (const QString &complement : {QString("one"), QString("one more"), QString("two")}) {
+        Snippet snippet(groupId);
+        snippet.setTrigger("qtctab");
+        snippet.setComplement(complement);
+        snippet.setContent(complement);
+        collection->insertSnippet(snippet);
+    }
+    const auto removeSnippets = qScopeGuard([&] {
+        for (int i = collection->totalActiveSnippets(groupId) - 1; i >= 0; --i) {
+            if (collection->snippet(i, groupId).trigger() == "qtctab")
+                collection->removeSnippet(i, groupId);
+        }
+    });
+
+    TextEditorWidget widget;
+    widget.setTextDocument(TextDocumentPtr(new TextDocument));
+    widget.setPlainText("qtctab");
+    widget.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&widget));
+    QTextCursor cursor = widget.textCursor();
+    cursor.setPosition(6);
+    widget.setTextCursor(cursor);
+
+    QTest::keyClick(&widget, Qt::Key_Tab);
+
+    QTRY_VERIFY(([&] {
+        const QList<QWidget *> widgets = QApplication::allWidgets();
+        return Utils::anyOf(widgets, [](QWidget *w) {
+            return w->isVisible() && w->inherits("TextEditor::IAssistProposalWidget");
+        });
+    })());
+    QCOMPARE(widget.toPlainText(), QString("qtctab"));
 }
 
 void TextEditorTest::testTabStopOffset_data()
