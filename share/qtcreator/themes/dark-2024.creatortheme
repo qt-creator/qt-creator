@@ -6,6 +6,7 @@ DefaultTextEditorColorScheme=dark-2024.xml
 DefaultToolbarStyle=Relaxed
 
 [Colors]
+PaletteHighlight=Primitive-Pine-800
 DetailsWidgetBackgroundColor=18ffffff
 IconsCodeModelKeywordColor=ff777777
 IconsCodeModelClassColor=ffc0b550
