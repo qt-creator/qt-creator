@@ -759,6 +759,8 @@ private slots:
     void testRegistryDialogAlwaysBlock();
     void testRegistryDialogCancel();
     void testRegistryBrowserAfterBlockOnce();
+    void testRegistryLaunchEscapedArchive();
+    void testRegistryTemplateWithoutLaunch();
 };
 
 // --- Tier 1a -----------------------------------------------------------------
@@ -6154,6 +6156,100 @@ static QString visibleInfoText(const QWidget *parent)
             texts.append(label->text());
     }
     return texts.join('\n');
+}
+
+// The archive URL reaches dlwrapper as it is, with its percent escapes.
+void AcpClientTest::testRegistryLaunchEscapedArchive()
+{
+    using namespace Acp::Registry;
+    const binaryTarget target
+        = binaryTarget().archive("https://example.com/agent%2B1%3A2.tar.gz").cmd("./agent");
+    const ACPAgent agent = ACPAgent().id("agent").version("1.2").distribution(
+        ACPAgent::Distribution().binary(binaryDistribution()
+                                            .darwinminusaarch64(target)
+                                            .darwinminusx86_64(target)
+                                            .linuxminusaarch64(target)
+                                            .linuxminusx86_64(target)
+                                            .windowsminusaarch64(target)
+                                            .windowsminusx86_64(target)));
+    const QList<Utils::CommandLine> candidates = registryLaunchCandidates(agent);
+    QCOMPARE(candidates.size(), 1);
+    QVERIFY2(candidates.first().arguments().startsWith(
+                 "--download https://example.com/agent%2B1%3A2.tar.gz --version 1.2 "),
+             qPrintable(candidates.first().arguments()));
+}
+
+// Selecting a template that cannot run here leaves no command of the previous
+// template behind. An update that drops the platform from the template a
+// server uses keeps what the server runs.
+void AcpClientTest::testRegistryTemplateWithoutLaunch()
+{
+    using namespace Acp::Registry;
+    const binaryDistribution elsewhere
+        = HostOsInfo::isWindowsHost()
+              ? binaryDistribution().linuxminusx86_64(
+                    binaryTarget().archive("https://example.com/a.tar.gz").cmd("./a"))
+              : binaryDistribution().windowsminusx86_64(
+                    binaryTarget().archive("https://example.com/a.zip").cmd("a.exe"));
+    const ACPAgent viaNpx = ACPAgent().id("npx-agent").name("Npx").version("1").distribution(
+        ACPAgent::Distribution()
+            .npx(packageDistribution().package("npx-agent"))
+            .uvx(packageDistribution().package("uvx-agent")));
+    const ACPAgent binaryOnly
+        = ACPAgent().id("binary-agent").name("Binary").version("1").distribution(
+            ACPAgent::Distribution().binary(elsewhere));
+    const ACPAgent npxDropped
+        = ACPAgent().id("npx-agent").name("Npx").version("2").distribution(
+            ACPAgent::Distribution().binary(elsewhere));
+    const binaryTarget anywhere
+        = binaryTarget().archive("https://example.com/r.tar.gz").cmd("./r");
+    const ACPAgent runsHere = ACPAgent().id("runs-here").name("Here").version("1").distribution(
+        ACPAgent::Distribution().binary(binaryDistribution()
+                                            .darwinminusaarch64(anywhere)
+                                            .darwinminusx86_64(anywhere)
+                                            .linuxminusaarch64(anywhere)
+                                            .linuxminusx86_64(anywhere)
+                                            .windowsminusaarch64(anywhere)
+                                            .windowsminusx86_64(anywhere)));
+
+    const auto cleanup = qScopeGuard([] { setAcpRegistry({}); });
+    setAcpRegistry(ACPAgentRegistry().agents({viaNpx, binaryOnly}));
+
+    const AcpSettings::ServerInfo switched = serverAfterTemplateUpdate(
+        "npx-agent", ACPAgentRegistry().agents({viaNpx, binaryOnly}), {"binary-agent"});
+    QVERIFY(switched.launchCommand.executable().isEmpty());
+    QCOMPARE(switched.launchCommand.arguments(), QString());
+    QVERIFY(switched.fallbackCommands.isEmpty());
+
+    const auto verifyKeepsNpx = [](const AcpSettings::ServerInfo &server) {
+        QCOMPARE(server.name, QString("Npx"));
+        QCOMPARE(server.launchCommand.executable(), Utils::FilePath::fromString("npx"));
+        QCOMPARE(server.launchCommand.arguments(), QString("npx-agent "));
+        QCOMPARE(server.fallbackCommands.size(), 1);
+        QCOMPARE(server.fallbackCommands.first().executable(),
+                 Utils::FilePath::fromString("uvx"));
+    };
+
+    setAcpRegistry(ACPAgentRegistry().agents({viaNpx, binaryOnly}));
+    verifyKeepsNpx(serverAfterTemplateUpdate(
+        "npx-agent", ACPAgentRegistry().agents({npxDropped}), {"npx-agent"}));
+    if (QTest::currentTestFailed())
+        return;
+
+    // Going back to the template of the server after selecting another one
+    // brings back what the server runs, whether the other template ran here
+    // or not.
+    setAcpRegistry(ACPAgentRegistry().agents({viaNpx, binaryOnly}));
+    verifyKeepsNpx(serverAfterTemplateUpdate("npx-agent",
+                                             ACPAgentRegistry().agents({npxDropped, runsHere}),
+                                             {"runs-here", "npx-agent"}));
+    if (QTest::currentTestFailed())
+        return;
+
+    setAcpRegistry(ACPAgentRegistry().agents({viaNpx, binaryOnly}));
+    verifyKeepsNpx(serverAfterTemplateUpdate("npx-agent",
+                                             ACPAgentRegistry().agents({npxDropped, binaryOnly}),
+                                             {"binary-agent", "npx-agent"}));
 }
 
 // A remembered denial answers at once, without asking.

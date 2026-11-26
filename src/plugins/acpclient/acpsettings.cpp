@@ -624,12 +624,23 @@ public:
 
         const QList<CommandLine> candidates = launchCandidates(*selectedAgent);
         if (candidates.isEmpty()) {
-            launchCommand.setVolatileValue({});
-            launchArguments.setVolatileValue({});
-        } else {
-            launchCommand.setVolatileValue(candidates.first().executable().toUserOutput());
-            launchArguments.setVolatileValue(candidates.first().arguments());
+            qWarning() << "No distribution of" << selectedId << "runs on this platform";
+            // A server keeps what it runs when an update of its own template
+            // drops this platform, but must not run another agent under the
+            // name of a newly selected one.
+            if (registryBrowser.volatileValue() != registryBrowser.value()) {
+                launchCommand.setVolatileValue({});
+                launchArguments.setVolatileValue({});
+                fallbackLaunches.setVolatileValue({});
+            } else {
+                launchCommand.setVolatileValue(launchCommand.value());
+                launchArguments.setVolatileValue(launchArguments.value());
+                fallbackLaunches.setVolatileValue(fallbackLaunches.value());
+            }
+            return;
         }
+        launchCommand.setVolatileValue(candidates.first().executable().toUserOutput());
+        launchArguments.setVolatileValue(candidates.first().arguments());
         // Executable and arguments of each fallback in turn, so that they do not
         // depend on the registry being loaded when the server is started.
         QStringList fallbacks;
@@ -944,6 +955,29 @@ static void emitRegistryResult(RegistryUpdate result)
 void updateAcpRegistry()
 {
     AcpManagerSettings::instance().updateRegistry();
+}
+
+void setAcpRegistry(const std::optional<Acp::Registry::ACPAgentRegistry> &registry)
+{
+    s_registry = registry;
+}
+
+AcpSettings::ServerInfo serverAfterTemplateUpdate(const QString &applied,
+                                                  const Acp::Registry::ACPAgentRegistry &update,
+                                                  const QStringList &selected)
+{
+    AcpServerAspect server;
+    server.registryBrowser.setVolatileValue(applied);
+    server.applyRegistryTemplate();
+    server.apply();
+
+    s_registry = update;
+    for (const QString &id : selected) {
+        server.registryBrowser.setVolatileValue(id);
+        server.applyRegistryTemplate();
+    }
+    server.apply();
+    return server.toServerInfo();
 }
 
 QWidget *createRegistryBrowserWidget()

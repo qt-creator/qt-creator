@@ -85,6 +85,12 @@ void updateAcpRegistryIfAllowed();
 
 #ifdef WITH_TESTS
 void updateAcpRegistry();
+void setAcpRegistry(const std::optional<Acp::Registry::ACPAgentRegistry> &registry);
+// A new server that applied the template `applied`, after the registry
+// changed to `update` and the templates in `selected` were selected in turn.
+AcpSettings::ServerInfo serverAfterTemplateUpdate(const QString &applied,
+                                                  const Acp::Registry::ACPAgentRegistry &update,
+                                                  const QStringList &selected);
 // The template selection of a server, as the ACP Servers page shows it.
 QWidget *createRegistryBrowserWidget();
 QList<Utils::CommandLine> registryLaunchCandidates(const Acp::Registry::ACPAgent &agent);
