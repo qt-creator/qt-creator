@@ -1,13 +1,10 @@
 // Copyright (C) 2026 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
-import QtQuick
+import QtQml
 
-Window {
+QtObject {
     id: root
-    visible: true
-    width: 400
-    height: 300
 
     property int counter: 0
     property string label: ""
@@ -15,7 +12,7 @@ Window {
     property int hotStart: 0
     property int hotResult: 0
 
-    QmlEntryPoint { id: backend }
+    property QmlEntryPoint backend: QmlEntryPoint {}
 
     function square(x) {
         var result = x * x
@@ -37,15 +34,14 @@ Window {
         return text + suffix
     }
 
-    Timer {
-        id: ticker
+    property Timer ticker: Timer {
         interval: 500
         running: true
         repeat: true
         onTriggered: {
             var message = "tick"
             root.counter = root.counter + 1
-            root.label = describe(message, root.counter)
+            root.label = root.describe(message, root.counter)
         }
     }
 

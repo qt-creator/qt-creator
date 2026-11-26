@@ -31,8 +31,6 @@ if (NOT QT_CREATOR_API_DEFINED)
   find_package(Qt6
     COMPONENTS
       Gui Core Widgets Network Qml Concurrent Test Xml
-    OPTIONAL_COMPONENTS
-      Quick
     MODULE)
   find_package(Threads)
 
@@ -132,11 +130,11 @@ if (TARGET qtcreatorcdbext)
     "CDBEXT_LIBRARY=\"$<TARGET_FILE:qtcreatorcdbext>\"")
 endif()
 
-if (TARGET Qt::Quick)
+if (TARGET Qt::Qml)
   qt_add_executable(qmlstack_inferior
     qmlstack_inferior.cpp qmlstack_inferior.qrc
   )
-  target_link_libraries(qmlstack_inferior PRIVATE Qt::Quick Qt::Qml)
+  target_link_libraries(qmlstack_inferior PRIVATE Qt::Qml)
   target_compile_definitions(qmlstack_inferior PRIVATE QT_QML_DEBUG)
   list(APPEND BACKENDS_TEST_DEFINES
     "QMLSTACK_INFERIOR_EXECUTABLE=\"$<TARGET_FILE_DIR:qmlstack_inferior>\"")
@@ -158,7 +156,7 @@ if (TARGET Qt::Quick)
     SOURCES qmlmix_inferior.h
   )
   target_compile_definitions(qmlmix_inferior PRIVATE QT_QML_DEBUG)
-  target_link_libraries(qmlmix_inferior PRIVATE Qt::Quick)
+  target_link_libraries(qmlmix_inferior PRIVATE Qt::Qml)
   list(APPEND BACKENDS_TEST_DEFINES
     "QMLMIX_INFERIOR_EXECUTABLE=\"$<TARGET_FILE_DIR:qmlmix_inferior>\"")
 endif()

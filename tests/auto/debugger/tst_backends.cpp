@@ -74,10 +74,10 @@ static constexpr std::chrono::seconds s_lldbStartupTimeout{15};
 // lldb builds the context for its first expression from the SDK modules, which
 // took 7.8 s on a loaded macOS host.
 static constexpr std::chrono::seconds s_lldbFirstExpressionTimeout{15};
-// Running a full Qt Quick process under a native debugger to its first C++
-// breakpoint includes loading the debug info of the whole Qt Quick stack.
+// Running a full QML process under a native debugger to its first C++
+// breakpoint includes loading the debug info of the whole Qt QML stack.
 static constexpr std::chrono::seconds s_nativeQmlStartupTimeout{60};
-// Splicing the interpreter's frames into the native ones on a full Qt Quick
+// Splicing the interpreter's frames into the native ones on a full QML
 // process is the slowest single answer the suite waits for, and slower again
 // while the rest of it runs beside this row.
 static constexpr std::chrono::seconds s_qmlStackTimeout{15};
@@ -5114,7 +5114,7 @@ void tst_backends::testAdditionalQmlStackCapability()
         QSKIP(qPrintable(result.error()));
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -16373,7 +16373,7 @@ void tst_backends::loadsAdditionalQmlStack()
         QSKIP(qPrintable(result.error()));
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -16435,7 +16435,7 @@ void tst_backends::fetchesQmlLocals()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -16521,7 +16521,7 @@ void tst_backends::insertsQmlBreakpointAndStopsAtIt()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -16744,7 +16744,7 @@ void tst_backends::updatesAQmlBreakpointThroughTheService()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -16851,7 +16851,7 @@ void tst_backends::keepsStoppingWhenAQmlStepRunsOut()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -16920,7 +16920,7 @@ void tst_backends::stepsOverOutOfACppMethodBackIntoQml()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -17026,7 +17026,7 @@ void tst_backends::stepsOverInsideACppMethodCalledFromQml()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
 
     if (HostOsInfo::isMacHost())
@@ -17118,7 +17118,7 @@ void tst_backends::takesBackAQmlStepWhenRunning()
         QSKIP("This test is flaky with lldb on mac");
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -17207,7 +17207,7 @@ void tst_backends::watchesEachInterpreterMessageLength()
         QSKIP("The message length is only watched where the hook calls are dropped.");
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -17281,7 +17281,7 @@ void tst_backends::hitsAQmlBreakpointOnEveryPass()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -17352,7 +17352,7 @@ void tst_backends::insertsAQmlBreakpointWhileTheInferiorRuns()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -17552,7 +17552,7 @@ void tst_backends::resolvesQmlBreakpointWithoutServiceDebugInfo()
     }
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -17633,7 +17633,7 @@ void tst_backends::insertsQmlBreakpointBeforeDumpersLoad()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -17749,7 +17749,7 @@ void tst_backends::splicesQmlFramesIntoPlainFullStackWhenNativeMixed()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -17824,7 +17824,7 @@ void tst_backends::stepsOutOfNativeMixedCppFrameBackIntoQml()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLSTACK_INFERIOR_EXECUTABLE)
                               / "qmlstack_inferior").withExecutableSuffix();
@@ -17960,7 +17960,7 @@ void tst_backends::stepsBackIntoQmlWithoutAQmlBreakpoint()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLSTACK_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
 
     if (HostOsInfo::isMacHost())
@@ -18064,7 +18064,7 @@ void tst_backends::stepsWithinQmlFrameAfterNativeMixedStepOut()
         QSKIP("This test is flaky on mac");
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -18199,7 +18199,7 @@ void tst_backends::continuesPastNativeMixedCppBreakpoint()
         QSKIP(qPrintable(result.error()));
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -18253,7 +18253,7 @@ void tst_backends::staysStoppedWithoutExplicitContinue()
         QSKIP(qPrintable(result.error()));
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();
@@ -18324,7 +18324,7 @@ void tst_backends::stepsFromQmlIntoNativeMixedCppFrame()
         QSKIP(s_nativeMixedMissing);
 
 #ifndef QMLMIX_INFERIOR_EXECUTABLE
-    QSKIP("Qt::Quick not available when this test binary was configured.");
+    QSKIP("Qt::Qml not available when this test binary was configured.");
 #else
     const FilePath inferior = (FilePath::fromUserInput(QMLMIX_INFERIOR_EXECUTABLE)
                               / "qmlmix_inferior").withExecutableSuffix();

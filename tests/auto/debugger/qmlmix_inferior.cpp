@@ -3,7 +3,7 @@
 
 #include "qmlmix_inferior.h"
 
-#include <QGuiApplication>
+#include <QCoreApplication>
 #include <QQmlApplicationEngine>
 
 // Out of line, and calling a second function of its own: the native mixed
@@ -22,7 +22,7 @@ Q_NEVER_INLINE int QmlEntryPoint::offset(int value) const
 
 int main(int argc, char *argv[])
 {
-    QGuiApplication app(argc, argv);
+    QCoreApplication app(argc, argv);
     QQmlApplicationEngine engine;
     engine.loadFromModule("MixTest", "Main");
     return app.exec();

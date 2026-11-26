@@ -2,9 +2,9 @@ import qbs.FileInfo
 
 QtApplication {
     name: "qmlstack_inferior"
-    condition: Qt.quick.present
+    condition: Qt.qml.present
 
-    Depends { name: "Qt.quick"; required: false }
+    Depends { name: "Qt.qml"; required: false }
     Depends { name: "bundle" }
 
     cpp.defines: ["QT_QML_DEBUG"]

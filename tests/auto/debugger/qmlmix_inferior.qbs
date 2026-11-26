@@ -4,9 +4,9 @@ import qbs.Utilities
 
 QtApplication {
     name: "qmlmix_inferior"
-    condition: Qt.quick.present
+    condition: Qt.qml.present
 
-    Depends { name: "Qt.quick"; required: false }
+    Depends { name: "Qt.qml"; required: false }
     Depends { name: "bundle" }
 
     Qt.qml.importName: "MixTest"
