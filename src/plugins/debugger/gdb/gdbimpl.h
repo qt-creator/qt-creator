@@ -157,6 +157,7 @@ private:
     void handleLocalAttach(const DebuggerResponse &response);
     void handleTerminalStubAttach(const DebuggerResponse &response, qint64 mainThreadId);
     void startRemoteSession();
+    QString targetCoreCommand(const Utils::FilePath &coreFile) const;
     void connectToRemoteTarget();
     void handleTargetRemote(const DebuggerResponse &response);
     void handleRemoteConnectFailed(const DebuggerResponse &response);
@@ -214,6 +215,7 @@ private:
     void handleResultRecord(DebuggerResponse *response);
     void handleAbortedRun(const DebuggerResponse &response);
     void failOnStopCommands();
+    void reportStartFailed(const QString &title, const QString &why, const Utils::Key &key);
     void reportEngineSetupOk();
     void reportEngineSetupFailed();
 
@@ -239,6 +241,7 @@ private:
     QStringDecoder m_errorDecoder{"UTF-8"};
     QHash<int, DebuggerCommand> m_commandForToken;
     bool m_engineSetupReported = false;
+    bool m_startFailed = false;
     // Whether the debugger process going away is the shutdown this was asked
     // for rather than one of its own.
     bool m_shuttingDown = false;

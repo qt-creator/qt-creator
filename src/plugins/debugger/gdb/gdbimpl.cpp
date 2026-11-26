@@ -20,6 +20,7 @@
 #include <utils/temporaryfile.h>
 
 #include <QFile>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QTextStream>
 #include <QTime>
@@ -231,6 +232,7 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
               / "data-directory/python";
         if (uninstalledData.exists())
             runCommand({"python sys.path.append('" + uninstalledData.path() + "')"});
+        QStringList pipedTypeModules;
         if (m_startData.pipeDumperScripts) {
             if (!m_startData.dumperScriptsCopyError.isEmpty()) {
                 emit message(Tr::tr("Failed to setup remote debugger helper files: %1")
@@ -248,16 +250,51 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                     reportEngineSetupFailed();
                 return;
             }
-            runCommand({"python from gdbbridge import *"});
-            // The bridge looks for them beside itself, and there is no file there.
-            runCommand({"python theDumper.dumpermodules = [" + typeModules->join(',') + "]"});
+            pipedTypeModules = *typeModules;
         } else {
             runCommand({"python sys.path.insert(1, '" + m_startData.dumperScriptsDir.path()
                         + "')"});
-            runCommand({"python from gdbbridge import *"});
+        }
+        runCommand({"python from gdbbridge import *", [this](const DebuggerResponse &response) {
+            if (response.resultClass != ResultDone
+                    && response.logStreamOutput.contains("no attribute 'lru_cache'")) {
+                reportStartFailed(Tr::tr("Cannot Execute Python Code"),
+                                  Tr::tr("Python 3.2 or later is required, so update GDB to a "
+                                         "version that uses it."),
+                                  Key("GdbPythonTooOld"));
+            }
+        }});
+        if (m_startData.pipeDumperScripts) {
+            // The bridge looks for them beside itself, and there is no file there.
+            runCommand({"python theDumper.dumpermodules = ["
+                        + pipedTypeModules.join(',') + "]"});
         }
         loadExtraDumpers();
         runCommand({"loadDumpers", [this, isPlainRun](const DebuggerResponse &response) {
+            if (m_startFailed)
+                return;
+            if (response.resultClass != ResultDone
+                    && response.data["msg"].data().contains(
+                        "Python scripting is not supported in this copy of GDB.")) {
+                reportStartFailed(Tr::tr("Execution Error"),
+                                  Tr::tr("The selected build of GDB does not support Python "
+                                         "scripting. It cannot be used in %1.")
+                                      .arg(QGuiApplication::applicationDisplayName()),
+                                  Key("GdbWithoutPython"));
+                return;
+            }
+            // Python 3.5.x is used in Ubuntu 16.04 and Qt 5.15.10 Boot2Qt BSPs.
+            if (const int python = response.data["python"].toInt(); python && python < 30502) {
+                emit startFailed(Tr::tr("Execution Error"),
+                                 Tr::tr("The selected build of GDB supports Python scripting, "
+                                        "but the used version %1.%2 is not sufficient for "
+                                        "%3. Python %4 or later is required.")
+                                     .arg(python / 10000)
+                                     .arg((python / 100) % 100)
+                                     .arg(QGuiApplication::applicationDisplayName())
+                                     .arg("3.7"),
+                                 Key("GdbPythonVersion"));
+            }
             m_dumpersReady = true;
             emit refreshDataReceived(0, RefreshKind::DebuggingHelpers, response.data);
             runCommand({m_startData.isSet(GdbImplFlag::LoadSystemDumpers)
@@ -298,6 +335,10 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                         + quotedPath(inferiorRunData.command.executable().nativePath()),
                        [this](const DebuggerResponse &response) {
                 if (response.resultClass != ResultDone) {
+                    QString why = response.data["msg"].data();
+                    if (!why.endsWith("File format not recognized"))
+                        why = Tr::tr("Starting executable failed:") + '\n' + why;
+                    emit startFailed(Tr::tr("Failed to Start Application"), why, {});
                     reportEngineSetupFailed();
                     return;
                 }
@@ -331,6 +372,7 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                                 }
                             }
                         } else {
+                            emit message(response.data["msg"].data(), LogError);
                             if (m_interruptOnceRunning) {
                                 m_interruptOnceRunning = false;
                                 const QList<DebuggerCommand> commands = m_onStopCommands;
@@ -423,19 +465,63 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
         if (const auto *coreData = std::get_if<AttachToCoreData>(&m_startData.inferiorStartData)) {
             if (HostOsInfo::isWindowsHost() && m_startData.isSet(GdbImplFlag::ElfTarget))
                 runCommand({"set osabi GNU/Linux"});
+            const FilePath coreFile = coreData->coreFile;
+            if (coreData->executable.isEmpty()) {
+                // Nothing to take the symbols from. Whether the file is a core at
+                // all decides what to say.
+                runCommand({"show version", [this, coreFile](const DebuggerResponse &response) {
+                    handleShowVersion(response);
+                    runCommand({targetCoreCommand(coreFile),
+                               [this](const DebuggerResponse &response) {
+                        if (m_startFailed)
+                            return;
+                        if (response.resultClass == ResultDone) {
+                            reportStartFailed(Tr::tr("Error Loading Symbols"),
+                                              Tr::tr("No executable to load symbols from "
+                                                     "specified core."),
+                                              Key("GdbCoreWithoutExecutable"));
+                        } else {
+                            reportStartFailed(Tr::tr("Error Loading Core File"),
+                                              Tr::tr("The specified file does not appear to "
+                                                     "be a core file."),
+                                              Key("GdbNotACoreFile"));
+                        }
+                    }});
+                }});
+                return;
+            }
             runCommand({"-file-exec-file " + quotedPath(coreData->executable.nativePath())});
             runCommand({"-file-symbol-file " + quotedPath(coreData->executable.nativePath()),
-                       [this, coreFile = coreData->coreFile](const DebuggerResponse &response) {
+                       [this, coreFile](const DebuggerResponse &response) {
+                if (m_startFailed)
+                    return;
                 if (response.resultClass != ResultDone) {
-                    reportEngineSetupFailed();
+                    reportStartFailed(
+                        Tr::tr("Failed to Start Application"),
+                        Tr::tr("No symbols found in the core file \"%1\".")
+                                .arg(coreFile.toUserOutput())
+                            + ' '
+                            + Tr::tr("This can be caused by a path length limitation "
+                                     "in the core file.")
+                            + ' '
+                            + Tr::tr("Try to specify the binary in "
+                                     "Debug > Start Debugging > Load Core File."),
+                        Key("GdbCoreWithoutSymbols"));
                     return;
                 }
-                // Before gdb 16, the quotes become part of the file name.
-                runCommand({"target core " + (m_gdbVersion >= 160000
-                                                  ? quotedPath(coreFile.nativePath())
-                                                  : coreFile.nativePath()),
-                           [this](const DebuggerResponse &) {
+                runCommand({targetCoreCommand(coreFile),
+                           [this, coreFile](const DebuggerResponse &response) {
+                    if (m_startFailed)
+                        return;
                     emit inferiorEvent(InferiorEvent::RunOkAndInferiorUnrunnable);
+                    // What can be read of the memory is still worth looking at.
+                    if (response.resultClass != ResultDone) {
+                        emit message(Tr::tr("Attach to core \"%1\" failed:")
+                                             .arg(coreFile.toUserOutput())
+                                         + '\n' + response.data["msg"].data() + '\n'
+                                         + Tr::tr("Continuing nevertheless."),
+                                     StatusBar);
+                    }
                 }});
             }});
             return;
@@ -460,6 +546,18 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
     connect(&m_gdbProc, &Process::done, this, [this] {
         m_watchdog.stop();
         m_outputCollector.shutdown();
+        if (m_gdbProc.result() == ProcessResult::StartFailed) {
+            const FilePath workingDirectory = m_gdbProc.workingDirectory();
+            const QString why
+                = !workingDirectory.isEmpty() && !workingDirectory.isReadableDir()
+                      ? Tr::tr("The working directory \"%1\" is not usable.")
+                            .arg(workingDirectory.toUserOutput())
+                      : m_gdbProc.errorString();
+            emit startFailed(Tr::tr("Adapter Start Failed"),
+                             Tr::tr("Unable to start GDB \"%1\": %2")
+                                 .arg(m_gdbProc.commandLine().executable().toUserOutput(), why),
+                             {});
+        }
         if (!m_engineSetupReported)
             reportEngineSetupFailed();
         // Before the process result: that one is what a caller deriving the
@@ -574,6 +672,10 @@ void GdbImpl::start()
 
 void GdbImpl::handleLocalAttach(const DebuggerResponse &response)
 {
+    if (m_startFailed) {
+        m_attachPhase = AttachPhase::Idle;
+        return;
+    }
     const bool stoppedAlready = (m_attachPhase == AttachPhase::Stopped);
     m_attachPhase = AttachPhase::Idle;
     if (stoppedAlready)
@@ -599,6 +701,10 @@ void GdbImpl::handleLocalAttach(const DebuggerResponse &response)
 
 void GdbImpl::handleTerminalStubAttach(const DebuggerResponse &response, qint64 mainThreadId)
 {
+    if (m_startFailed) {
+        m_attachPhase = AttachPhase::Idle;
+        return;
+    }
     if (response.resultClass != ResultDone && response.resultClass != ResultRunning) {
         m_attachPhase = AttachPhase::Idle;
         if (isPtraceRefusal(response.data["msg"].data())) {
@@ -661,12 +767,19 @@ void GdbImpl::startRemoteSession()
     }
     runCommand({"-file-exec-and-symbols " + quotedPath(remoteData.symbolFile.nativePath()),
                 [this](const DebuggerResponse &response) {
-        if (response.resultClass == ResultDone)
-            connectToRemoteTarget();
-        else
-            reportRemoteSetupFailed(Tr::tr("Loading the symbol file failed:\n%1")
-                                        .arg(response.data["msg"].data()));
+        // The target can be debugged without symbols, if poorly.
+        if (response.resultClass != ResultDone)
+            emit message(response.data["msg"].data(), StatusBar);
+        connectToRemoteTarget();
     }});
+}
+
+QString GdbImpl::targetCoreCommand(const FilePath &coreFile) const
+{
+    // Before gdb 16, the quotes become part of the file name.
+    return "target core "
+           + (m_gdbVersion >= 160000 ? quotedPath(coreFile.nativePath())
+                                     : coreFile.nativePath());
 }
 
 void GdbImpl::connectToRemoteTarget()
@@ -2514,6 +2627,16 @@ void GdbImpl::setTokenBarrier()
     m_oldestAcceptableToken = m_lastToken;
 }
 
+void GdbImpl::reportStartFailed(const QString &title, const QString &why, const Key &key)
+{
+    m_startFailed = true;
+    emit startFailed(title, why, key);
+    if (m_engineSetupReported)
+        emit inferiorEvent(InferiorEvent::EngineRunFailed);
+    else
+        reportEngineSetupFailed();
+}
+
 void GdbImpl::reportEngineSetupOk()
 {
     m_engineSetupReported = true;
@@ -2750,6 +2873,11 @@ void GdbImpl::handleOutputLine(const QString &line)
                     emit inferiorDone({0, InferiorExitStatus::Crash,
                                        result["signal-name"].data(), byRuntime});
                 }
+                break;
+            }
+
+            if (m_startFailed) {
+                m_attachPhase = AttachPhase::Idle;
                 break;
             }
 

@@ -2670,10 +2670,21 @@ private slots:
     void explainsARefusedRemoteConnection();
     void explainsARefusedRemoteConnectionWithoutSymbolFile_data() { addBackendRows(); }
     void explainsARefusedRemoteConnectionWithoutSymbolFile();
-    void explainsAMissingRemoteSymbolFile_data() { addBackendRows(); }
-    void explainsAMissingRemoteSymbolFile();
     void explainsARefusedNonStopTarget_data() { addBackendRows(); }
     void explainsARefusedNonStopTarget();
+    void explainsAMissingGdb();
+    void doesNotRunAfterAFailedStart_data();
+    void doesNotRunAfterAFailedStart();
+    void explainsACoreFileThatIsNone_data() { addBackendRows(); }
+    void explainsACoreFileThatIsNone();
+    void explainsACoreFileWithoutSymbols_data() { addBackendRows(); }
+    void explainsACoreFileWithoutSymbols();
+    void explainsACoreFileWithoutAnExecutable_data() { addBackendRows(); }
+    void explainsACoreFileWithoutAnExecutable();
+    void explainsAFailedExecutableLoad_data() { addBackendRows(); }
+    void explainsAFailedExecutableLoad();
+    void connectsDespiteUnreadableSymbolFile_data() { addBackendRows(); }
+    void connectsDespiteUnreadableSymbolFile();
     void attachesToQnxTarget_data() { addBackendRows(); }
     void attachesToQnxTarget();
     void attachesToCoreFile_data() { addBackendRows(); }
@@ -21359,36 +21370,6 @@ void tst_backends::explainsARefusedRemoteConnectionWithoutSymbolFile()
     engine->shutdownEngine();
 }
 
-void tst_backends::explainsAMissingRemoteSymbolFile()
-{
-    QFETCH(Backend, backend);
-
-    if (backend != Backend::Gdb)
-        QSKIP("Only the gdb backend is constructed directly here.");
-
-    auto debuggerBackend = std::make_unique<DebuggerBackend>(
-        std::make_unique<GdbImpl>(GdbImplStartData{
-            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
-                                              Environment::systemEnvironment()},
-            .inferiorStartData = AttachToRemoteServerData{
-                "127.0.0.1:1", FilePath::fromString("/nonexistent/symbol-file")},
-            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
-    DebuggerEngineInterface *engine = debuggerBackend->engine();
-    QStringList explanations;
-    connect(engine, &DebuggerEngineInterface::startFailed, this,
-            [&explanations](const QString &, const QString &message, const Key &) {
-        explanations.append(message);
-    });
-
-    engine->start();
-    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineIll), s_timeout);
-    QCOMPARE(explanations.size(), 1);
-    QVERIFY2(explanations.constFirst().contains("Loading the symbol file failed"),
-             qPrintable(explanations.constFirst()));
-    QVERIFY(!debuggerBackend->contains(InferiorEvent::EngineSetupFailed));
-    engine->shutdownEngine();
-}
-
 void tst_backends::explainsARefusedNonStopTarget()
 {
     QFETCH(Backend, backend);
@@ -21453,6 +21434,385 @@ void tst_backends::explainsARefusedNonStopTarget()
     QVERIFY2(explanations.constFirst().contains("\"Use non-stop mode\""),
              qPrintable(explanations.constFirst()));
     QCOMPARE(keys, QStringList{QString()});
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsAMissingGdb()
+{
+    const FilePath missingGdb = FilePath::fromString(m_tempDir.path()) / "no-such-gdb";
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{missingGdb, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToCoreData{missingGdb, missingGdb},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("Unable to start GDB"),
+             qPrintable(explanations.constFirst()));
+    QVERIFY2(explanations.constFirst().contains(missingGdb.toUserOutput()),
+             qPrintable(explanations.constFirst()));
+}
+
+void tst_backends::doesNotRunAfterAFailedStart_data()
+{
+    QTest::addColumn<QByteArray>("dumperReplies");
+    QTest::addColumn<QString>("explanation");
+    QTest::addColumn<bool>("startContinues");
+    QTest::addColumn<bool>("stopAfterDone");
+
+    QTest::newRow("withoutPython")
+        << QByteArray(R"sh(
+    *loadDumpers*)
+      echo "$token^error,msg=\"Python scripting is not supported in this copy of GDB.\"";;
+)sh")
+        << QString("does not support Python") << false << false;
+    // With mi-async on, gdb answers the attach before it reports the stop.
+    QTest::newRow("withoutPythonStopAfterDone")
+        << QByteArray(R"sh(
+    *loadDumpers*)
+      echo "$token^error,msg=\"Python scripting is not supported in this copy of GDB.\"";;
+)sh")
+        << QString("does not support Python") << false << true;
+    QTest::newRow("pythonTooOld")
+        << QByteArray(R"sh(
+    *gdbbridge*)
+      printf '%s\n' "&\"AttributeError: module 'functools' has no attribute 'lru_cache'\\n\""
+      echo "$token^error,msg=\"Error while executing Python code.\"";;
+    *loadDumpers*)
+      echo "$token^error,msg=\"Undefined command: loadDumpers.\"";;
+)sh")
+        << QString("Python 3.2 or later") << false << false;
+    // A warning only: the session goes on.
+    QTest::newRow("pythonTooOldForDumpers")
+        << QByteArray(R"sh(
+    *loadDumpers*)
+      echo "$token^done,python=\"30400\",dumpers=[]";;
+)sh")
+        << QString("is not sufficient") << true << false;
+}
+
+void tst_backends::doesNotRunAfterAFailedStart()
+{
+    if (HostOsInfo::isWindowsHost())
+        QSKIP("The gdb stand-in is a shell script.");
+
+    QFETCH(QByteArray, dumperReplies);
+    QFETCH(QString, explanation);
+    QFETCH(bool, startContinues);
+    QFETCH(bool, stopAfterDone);
+
+    // A gdb that cannot run the dumpers fails their load, while everything
+    // else, the attach included, is answered with success.
+    const FilePath stubDir = FilePath::fromString(m_tempDir.path()) / "pythonlessgdb";
+    QVERIFY(stubDir.ensureWritableDir());
+    const FilePath stub = stubDir / "gdb";
+    const QByteArray attachReplies = stopAfterDone ? QByteArray(R"sh(
+    *attach*)
+      echo "$token^done"
+      echo '*stopped,reason="signal-received",signal-name="SIGSTOP",thread-id="1",frame={}';;
+)sh") : QByteArray(R"sh(
+    *attach*)
+      echo '*stopped,reason="signal-received",signal-name="SIGSTOP",thread-id="1",frame={}'
+      echo "$token^done";;
+)sh");
+    const QByteArray script = QByteArray(R"sh(#!/bin/sh
+echo "(gdb)"
+while IFS= read -r line; do
+  token=${line%%[!0-9]*}
+  case "$line" in)sh") + dumperReplies + QByteArray(R"sh(    *-gdb-exit*)
+      echo "$token^exit"
+      exit 0;;)sh") + attachReplies + QByteArray(R"sh(    *"print 24"*)
+      printf '%s\n' '~"STUB-PRINT-ANSWERED\n"'
+      echo "$token^done";;
+    *)
+      echo "$token^done";;
+  esac
+  echo "(gdb)"
+done
+)sh");
+    QVERIFY(stub.writeFileContents(script));
+    QFile::setPermissions(stub.toFSPathString(),
+                          QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+
+    Process target;
+    target.setCommand({"sleep", {"60"}});
+    target.start();
+    QVERIFY(target.waitForStarted());
+    const QScopeGuard stopTarget = qScopeGuard([&target] { target.kill(); });
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{stub, {}}, {}, Environment::systemEnvironment()},
+            .inferiorStartData = AttachToProcessData{ProcessHandle(target.processId())},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    bool printAnswered = false;
+    connect(engine, &DebuggerEngineInterface::message, this,
+            [&printAnswered](const QString &text, int) {
+        if (text.contains("STUB-PRINT-ANSWERED"))
+            printAnswered = true;
+    });
+
+    engine->start();
+    if (startContinues) {
+        QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::RunAndInferiorStopOk),
+                                 s_timeout);
+        QVERIFY(!debuggerBackend->contains(InferiorEvent::EngineRunFailed));
+        QVERIFY(!debuggerBackend->contains(InferiorEvent::EngineSetupFailed));
+        QCOMPARE(explanations.size(), 1);
+        QVERIFY2(explanations.constFirst().contains(explanation),
+                 qPrintable(explanations.constFirst()));
+        engine->shutdownEngine();
+        return;
+    }
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineRunFailed)
+                             || debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    // The answer to "print 24" follows the one to the attach.
+    QTRY_VERIFY_WITH_TIMEOUT(printAnswered, s_timeout);
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::RunAndInferiorStopOk));
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::RunAndInferiorStopOkAndResuming));
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::SpontaneousStop));
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains(explanation),
+             qPrintable(explanations.constFirst()));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsACoreFileThatIsNone()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    const FilePath notACore = FilePath::fromString(m_tempDir.path()) / "not-a-core";
+    QVERIFY(notACore.writeFileContents("This is text, not a core file.\n"));
+
+    // Without an executable gdb has nothing to take symbols from, so it is
+    // the file itself that has to be judged.
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToCoreData{notACore, {}},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineRunFailed)
+                             || debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::RunOkAndInferiorUnrunnable));
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("does not appear to be a core file"),
+             qPrintable(explanations.constFirst()));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsACoreFileWithoutSymbols()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    const FilePath notACore = FilePath::fromString(m_tempDir.path()) / "not-a-core";
+    QVERIFY(notACore.writeFileContents("This is text, not a core file.\n"));
+    const FilePath notAnExecutable = FilePath::fromString(m_tempDir.path()) / "not-an-executable";
+    QVERIFY(notAnExecutable.writeFileContents("This is text, not an executable.\n"));
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToCoreData{notACore, notAnExecutable},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineRunFailed)
+                             || debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::RunOkAndInferiorUnrunnable));
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("No symbols found in the core file"),
+             qPrintable(explanations.constFirst()));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsACoreFileWithoutAnExecutable()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    const FilePath gcorePath = FilePath::fromString("gcore").searchInPath();
+    if (HostOsInfo::isWindowsHost() || HostOsInfo::isMacHost() || !gcorePath.isExecutableFile())
+        QSKIP("No gcore to generate a core file with.");
+
+    // Under Yama's ptrace_scope 1 gcore cannot attach to a plain child of this
+    // test. The test inferior allows any tracer.
+    Process target;
+    target.setCommand({inferiorTestData(backend).executable, {}});
+    target.start();
+    QVERIFY(target.waitForStarted());
+    const QScopeGuard stopTarget = qScopeGuard([&target] { target.kill(); });
+    const qint64 pid = target.processId();
+    QString targetOutput;
+    auto sawAfterBump = [&] {
+        targetOutput += target.readAllStandardOutput();
+        return targetOutput.contains("after bump");
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(sawAfterBump(), s_timeout);
+
+    const FilePath coreFileBase = FilePath::fromString(m_tempDir.path()) / "execless-core";
+    const FilePath coreFile = coreFileBase.stringAppended("." + QString::number(pid));
+    Process coreGenerator;
+    coreGenerator.setCommand({gcorePath, {"-o", coreFileBase.nativePath(), QString::number(pid)}});
+    coreGenerator.start();
+    QVERIFY2(coreGenerator.waitForFinished(), "core generator never finished");
+    if (coreGenerator.exitCode() != 0) {
+        const QString output = coreGenerator.allOutput();
+        if (output.contains("Could not attach to process")
+            || output.contains("ptrace: Operation not permitted")) {
+            QSKIP(qPrintable("This host does not allow gcore to attach: " + output));
+        }
+        QFAIL(qPrintable("gcore failed: " + output));
+    }
+    QVERIFY2(coreFile.exists(),
+             qPrintable("core generator did not produce " + coreFile.toUserOutput()));
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToCoreData{coreFile, {}},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineRunFailed)
+                             || debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::RunOkAndInferiorUnrunnable));
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("No executable to load symbols from"),
+             qPrintable(explanations.constFirst()));
+    engine->shutdownEngine();
+}
+
+void tst_backends::explainsAFailedExecutableLoad()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    const FilePath notAnExecutable = FilePath::fromString(m_tempDir.path()) / "not-an-executable";
+    QVERIFY(notAnExecutable.writeFileContents("This is text, not an executable.\n"));
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = ProcessRunData{{notAnExecutable, {}}, {},
+                                                Environment::systemEnvironment()},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR)}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    QStringList keys;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations, &keys](const QString &, const QString &message, const Key &key) {
+        explanations.append(message);
+        keys.append(QString::fromUtf8(key.view()));
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains(notAnExecutable.nativePath()),
+             qPrintable(explanations.constFirst()));
+    QVERIFY2(explanations.constFirst().startsWith("Starting executable failed:"),
+             qPrintable(explanations.constFirst()));
+    // The text is gdb's and differs from run to run, so it must not be suppressible.
+    QCOMPARE(keys, QStringList{QString()});
+    engine->shutdownEngine();
+}
+
+void tst_backends::connectsDespiteUnreadableSymbolFile()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb)
+        QSKIP("Only the gdb backend is constructed directly here.");
+
+    const FilePath notASymbolFile = FilePath::fromString(m_tempDir.path()) / "not-a-symbol-file";
+    QVERIFY(notASymbolFile.writeFileContents("This is text, not an executable.\n"));
+
+    quint16 port = 0;
+    {
+        QTcpServer probe;
+        QVERIFY(probe.listen(QHostAddress::LocalHost));
+        port = probe.serverPort();
+    }
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<GdbImpl>(GdbImplStartData{
+            .debuggerRunData = ProcessRunData{{m_backendData[backend].path, {}}, {},
+                                              Environment::systemEnvironment()},
+            .inferiorStartData = AttachToRemoteServerData{"127.0.0.1:" + QString::number(port),
+                                                          notASymbolFile},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+            .userCommands = {.atStartup = "set tcp auto-retry off"}}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    QStringList explanations;
+    connect(engine, &DebuggerEngineInterface::startFailed, this,
+            [&explanations](const QString &, const QString &message, const Key &) {
+        explanations.append(message);
+    });
+
+    engine->start();
+    // The connection is what fails here, so reaching it shows the symbol file did not stop
+    // the session.
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineIll), s_timeout);
+    QVERIFY(!debuggerBackend->contains(InferiorEvent::EngineSetupFailed));
+    QCOMPARE(explanations.size(), 1);
+    QVERIFY2(explanations.constFirst().contains("Connecting to remote server failed"),
+             qPrintable(explanations.constFirst()));
     engine->shutdownEngine();
 }
 
