@@ -58,6 +58,7 @@ const char *nameForStyle(TextStyle style)
     case C_DOXYGEN_COMMENT:     return "Doxygen.Comment";
     case C_DOXYGEN_TAG:         return "Doxygen.Tag";
     case C_VISUAL_WHITESPACE:   return "VisualWhitespace";
+    case C_TRAILING_WHITESPACE: return "TrailingWhitespace";
     case C_QML_LOCAL_ID:        return "QmlLocalId";
     case C_QML_EXTERNAL_ID:     return "QmlExternalId";
     case C_QML_TYPE_ID:         return "QmlTypeId";

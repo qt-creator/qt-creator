@@ -81,6 +81,14 @@ DisplaySettings::DisplaySettings()
     visualizeWhitespace.setLabelText(Tr::tr("&Visualize whitespace"));
     visualizeWhitespace.setToolTip(Tr::tr("Shows tabs and spaces."));
 
+
+
+    highlightTrailingWhitespace.setSettingsKey("HighlightTrailingWhitespace");
+    highlightTrailingWhitespace.setLabelText(Tr::tr("Highlight trailing whitespace"));
+    highlightTrailingWhitespace.setToolTip(Tr::tr("Shows brighter markers for trailing spaces "
+                                                  "and tabs, even when whitespace visualization "
+                                                  "is off."));
+
     visualizeIndent.setSettingsKey("VisualizeIndent");
     visualizeIndent.setDefaultValue(true);
     visualizeIndent.setLabelText(Tr::tr("Visualize indent"));
@@ -284,6 +292,7 @@ public:
                             s.displayFoldingMarkers,
                             s.markTextChanges,
                             s.visualizeWhitespace,
+                            s.highlightTrailingWhitespace,
                             s.centerCursorOnScroll,
                             s.autoFoldFirstComment,
                             s.scrollBarHighlights,
@@ -358,6 +367,7 @@ DisplaySettingsData DisplaySettings::data() const
     d.m_showBreak = showBreak();
     d.m_breakindentSbr = breakindentSbr();
     d.m_visualizeWhitespace = visualizeWhitespace();
+    d.m_highlightTrailingWhitespace = highlightTrailingWhitespace();
     d.m_visualizeIndent = visualizeIndent();
     d.m_displayFoldingMarkers = displayFoldingMarkers();
     d.m_highlightCurrentLine = highlightCurrentLine();

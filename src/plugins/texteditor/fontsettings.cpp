@@ -865,6 +865,10 @@ FormatDescriptions initialFormats()
     formatDescr.emplace_back(C_VISUAL_WHITESPACE, Tr::tr("Visual Whitespace"),
                              Tr::tr("Whitespace.\nWill not be applied to whitespace "
                                     "in comments and strings."), Qt::lightGray);
+    formatDescr.emplace_back(C_TRAILING_WHITESPACE, Tr::tr("Trailing Whitespace"),
+                             Tr::tr("Spaces and tabs at the end of a line."),
+                             Utils::creatorColor(Theme::Token_Text_Accent),
+                             FormatDescription::ShowForegroundControl);
     formatDescr.emplace_back(C_DISABLED_CODE, Tr::tr("Disabled Code"),
                              Tr::tr("Code disabled by preprocessor directives."));
     formatDescr.emplace_back(C_INLAY_TEXT, Tr::tr("Inlay Text"),

@@ -45,6 +45,7 @@ public:
     QString m_showBreak;
     bool m_breakindentSbr = false;
     bool m_visualizeWhitespace = false;
+    bool m_highlightTrailingWhitespace = false;
     bool m_visualizeIndent = true;
     bool m_displayFoldingMarkers = true;
     bool m_highlightCurrentLine = false;
@@ -88,6 +89,7 @@ public:
     Utils::StringAspect showBreak{this};
     Utils::BoolAspect breakindentSbr{this};
     Utils::BoolAspect visualizeWhitespace{this};
+    Utils::BoolAspect highlightTrailingWhitespace{this};
     Utils::BoolAspect visualizeIndent{this};
     Utils::BoolAspect displayFoldingMarkers{this};
     Utils::BoolAspect highlightCurrentLine{this};

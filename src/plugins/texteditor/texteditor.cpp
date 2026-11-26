@@ -731,6 +731,8 @@ struct PaintEventData
         , searchScopeFormat(fontSettings.toTextCharFormat(C_SEARCH_SCOPE))
         , searchResultFormat(fontSettings.toTextCharFormat(C_SEARCH_RESULT))
         , visualWhitespaceFormat(fontSettings.toTextCharFormat(C_VISUAL_WHITESPACE))
+        , trailingWhitespaceColor(fontSettings.colorScheme().formatFor(C_TRAILING_WHITESPACE)
+                                      .foreground())
         , ifdefedOutFormat(fontSettings.toTextCharFormat(C_DISABLED_CODE))
         , inlayTextFormat(fontSettings.toTextCharFormat(C_INLAY_TEXT))
         , suppressSyntaxInIfdefedOutBlock(ifdefedOutFormat.foreground()
@@ -752,6 +754,7 @@ struct PaintEventData
     const QTextCharFormat searchScopeFormat;
     const QTextCharFormat searchResultFormat;
     const QTextCharFormat visualWhitespaceFormat;
+    const QColor trailingWhitespaceColor;
     const QTextCharFormat ifdefedOutFormat;
     const QTextCharFormat inlayTextFormat;
     const bool suppressSyntaxInIfdefedOutBlock;
@@ -7386,10 +7389,66 @@ void TextEditorWidgetPrivate::paintAdditionalVisualWhitespaces(PaintEventData &d
                                                                QPainter &painter,
                                                                qreal top) const
 {
+    if (!m_displaySettings.m_visualizeWhitespace
+        && !m_displaySettings.m_highlightTrailingWhitespace) {
+        return;
+    }
+
+    QTextLayout *layout = q->editorLayout()->blockLayout(data.block);
+    if (m_displaySettings.m_highlightTrailingWhitespace
+        && !TextBlockUserData::suggestion(data.block)) {
+        const QString text = data.block.text();
+        qsizetype trailingStart = text.size();
+        while (trailingStart > 0
+               && (text.at(trailingStart - 1) == ' ' || text.at(trailingStart - 1) == '\t')) {
+            --trailingStart;
+        }
+
+        if (trailingStart < text.size()) {
+            painter.save();
+            painter.setPen(data.trailingWhitespaceColor.isValid()
+                               ? data.trailingWhitespaceColor
+                               : creatorColor(Theme::Token_Text_Accent));
+            const QChar spaceMarker(0x00b7);
+            const QChar tabMarker(QChar::VisualTabCharacter);
+            const int tabMarkerWidth = painter.fontMetrics().horizontalAdvance(tabMarker);
+            for (int i = 0; i < layout->lineCount(); ++i) {
+                const QTextLine line = layout->lineAt(i);
+                const int start = qMax(line.textStart(), trailingStart);
+                const int end = qMin(line.textStart() + line.textLength(), text.size());
+                if (start >= end)
+                    continue;
+
+                const qreal baseline = top + line.y() + line.ascent();
+                for (int pos = start; pos < end; ++pos) {
+                    const bool isTab = text.at(pos) == '\t';
+                    const qreal startX = line.cursorToX(pos);
+                    const qreal endX = line.cursorToX(pos + 1);
+                    const qreal left = data.mainLayoutOffset.x() + qMin(startX, endX);
+                    if (!isTab) {
+                        painter.drawText(QPointF(left, baseline), spaceMarker);
+                        continue;
+                    }
+
+                    // Match QTextLine's tab marker placement, including narrow tab cells.
+                    const qreal width = qAbs(endX - startX);
+                    const qreal extraWidth = width - tabMarkerWidth;
+                    painter.save();
+                    if (extraWidth < 0)
+                        painter.setClipRect(QRectF(left, top + line.y(), width, line.height()),
+                                            Qt::IntersectClip);
+                    const qreal offset = extraWidth < 0 ? extraWidth : extraWidth / 2;
+                    painter.drawText(QPointF(left + offset, baseline), tabMarker);
+                    painter.restore();
+                }
+            }
+            painter.restore();
+        }
+    }
+
     if (!m_displaySettings.m_visualizeWhitespace)
         return;
 
-    QTextLayout *layout = q->editorLayout()->blockLayout(data.block);
     const bool nextBlockIsValid = data.block.next().isValid();
     int lineCount = layout->lineCount();
     if (lineCount >= 2 || !nextBlockIsValid) {

@@ -131,6 +131,8 @@ enum TextStyle : quint8 {
     C_MARKDOWN_RULE,
     C_MARKDOWN_TABLE,
 
+    C_TRAILING_WHITESPACE,
+
     C_LAST_STYLE_SENTINEL
 };
 
