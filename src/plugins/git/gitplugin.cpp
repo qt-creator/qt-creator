@@ -2231,7 +2231,8 @@ void GitPluginPrivate::vcsFillFileActionMenu(QMenu *menu,
 {
     auto addAction = [&menu, topLevel, relativePath, this]
         (const QString &title, IVersionControl::FileAction action, const QString &prompt = {}) {
-            const QString fileName = relativePath.fileName();
+            // Untracked directories come with a trailing slash.
+            const QString fileName = relativePath.cleanPath().fileName();
             const QString text = title.contains("%1") ? title.arg(fileName) : title;
             QAction *act = menu->addAction(text);
             connect(act, &QAction::triggered, this, [=, this] {
@@ -2252,8 +2253,12 @@ void GitPluginPrivate::vcsFillFileActionMenu(QMenu *menu,
         addAction(Tr::tr("Stage \"%1\""), IVersionControl::FileStage);
         menu->addSeparator();
         addAction(Tr::tr("Remove \"%1\"..."), IVersionControl::FileRemove,
-                  Tr::tr("<p>Permanently remove the file \"%1\"?</p>"
-                         "<p>Note: The deletion cannot be undone.</p>"));
+                  topLevel.resolvePath(relativePath).isDir()
+                      ? Tr::tr("<p>Permanently remove the directory \"%1\" and all its "
+                               "contents?</p>"
+                               "<p>Note: The deletion cannot be undone.</p>")
+                      : Tr::tr("<p>Permanently remove the file \"%1\"?</p>"
+                               "<p>Note: The deletion cannot be undone.</p>"));
         menu->addSeparator();
         const char message[] = "Add to gitignore \"%1\"";
         addAction(Tr::tr(message).arg("/" + relativePath.path()), IVersionControl::FileIgnore);
@@ -2359,10 +2364,12 @@ bool GitPluginPrivate::vcsFileAction(const FilePath &topLevel, const FilePath &f
     }
 
     case FileRemove: {
-        const Result<> success = fullPath.removeFile();
+        const bool isFile = fullPath.isFile();
+        const Result<> success = isFile ? fullPath.removeFile() : fullPath.removeRecursively();
         if (!success) {
-            const QString message = Tr::tr("Error removing file: \"%1\": %2")
-            .arg(filePath.toUserOutput(), success.error());
+            const QString message = (isFile ? Tr::tr("Error removing file: \"%1\": %2")
+                                            : Tr::tr("Error removing directory: \"%1\": %2"))
+                                        .arg(filePath.toUserOutput(), success.error());
             VcsOutputWindow::appendError(topLevel, message);
         }
         return true;
