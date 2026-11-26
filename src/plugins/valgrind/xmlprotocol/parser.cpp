@@ -206,14 +206,15 @@ static qint64 parseInt64(const QString &str, const QString &context)
 
 // Valgrind 3.26.0 omits </still_reachable> in <leak_summary> when its counts
 // are zero, producing malformed XML. Fix by inserting the missing closing tag.
-// Only memcheck emits <leak_summary>, so other tools are not affected.
+// Only memcheck emits <leak_summary>, so other tools are not affected. The tool
+// is still unknown for the first chunk. For a log file, that chunk is all data.
 // m_xmlFixTail retains the last 12 bytes of the previous chunk so that a
 // pattern split across a TCP chunk boundary is caught too. The tail length
 // of 12 equals the insertion offset within the broken pattern minus one,
 // which guarantees the insertion point always falls within the new data.
 QByteArray ParserThread::applyXmlFix(const QByteArray &data)
 {
-    if (m_tool != Tool::Memcheck)
+    if (m_tool != Tool::Unknown && m_tool != Tool::Memcheck)
         return data;
     static const QByteArray broken = "</blocks>\n  <suppressed>";
     static const QByteArray fixed  = "</blocks>\n  </still_reachable>\n  <suppressed>";

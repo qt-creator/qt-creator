@@ -50,6 +50,7 @@ extend_qtc_plugin(Valgrind
   SOURCES
     unit_testdata/helgrind-output-sample1.xml
     unit_testdata/memcheck-output-charm.xml
+    unit_testdata/memcheck-output-leak-3.26.xml
     unit_testdata/memcheck-output-sample1.xml
     unit_testdata/memcheck-output-sample2.xml
     unit_testdata/memcheck-output-sample3.xml

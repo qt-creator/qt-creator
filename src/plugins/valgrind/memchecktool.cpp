@@ -154,12 +154,14 @@ public:
     void setAcceptedKinds(const QList<int> &acceptedKinds);
     void setFilterableKinds(const QList<int> &filterableKinds);
     void setFilterExternalIssues(bool filter);
+    void setShowingLogFile(bool showing);
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const final;
 
 private:
     QList<int> m_acceptedKinds;
     QList<int> m_filterableKinds;
     bool m_filterExternalIssues = false;
+    bool m_showingLogFile = false;
 };
 
 void MemcheckErrorFilterProxyModel::setAcceptedKinds(const QList<int> &acceptedKinds)
@@ -180,6 +182,14 @@ void MemcheckErrorFilterProxyModel::setFilterExternalIssues(bool filter)
 {
     if (m_filterExternalIssues != filter) {
         m_filterExternalIssues = filter;
+        invalidateFilter();
+    }
+}
+
+void MemcheckErrorFilterProxyModel::setShowingLogFile(bool showing)
+{
+    if (m_showingLogFile != showing) {
+        m_showingLogFile = showing;
         invalidateFilter();
     }
 }
@@ -205,7 +215,7 @@ bool MemcheckErrorFilterProxyModel::filterAcceptsRow(int sourceRow, const QModel
         return false;
 
     // Filter non-project stuff
-    if (m_filterExternalIssues && !error.stacks().isEmpty()) {
+    if (m_filterExternalIssues && !m_showingLogFile && !error.stacks().isEmpty()) {
         // ALGORITHM: look at last five stack frames, if none of these is inside any open projects,
         // assume this error was created by an external library
         QSet<QString> validFolders;
@@ -293,6 +303,7 @@ public:
     void loadXmlLogFile(const FilePath &filePath);
 
     void setBusyCursor(bool busy);
+    void setShowingLogFile(bool showing);
 
     void clearErrorView();
     void updateFromSettings();
@@ -847,7 +858,8 @@ void MemcheckTool::updateFromSettings()
         action->setChecked(contained);
     }
 
-    m_filterProjectAction->setChecked(!m_settings->filterExternalIssues());
+    m_filterProjectAction->setChecked(
+        !m_filterProjectAction->isEnabled() || !m_settings->filterExternalIssues());
     m_errorView->settingsChanged(m_settings);
 
     m_errorProxyModel.setAcceptedKinds(m_settings->visibleErrorKinds());
@@ -905,6 +917,7 @@ void MemcheckTool::setupRunControl(RunControl *runControl)
         updateRunActions();
         setBusyCursor(true);
         clearErrorView();
+        setShowingLogFile(false);
         m_loadExternalLogFile->setDisabled(true);
         PerspectivesView::instance()->showPermanentStatusMessage(
             helgrind ? Tr::tr("Starting Thread Analyzer...")
@@ -938,8 +951,6 @@ void MemcheckTool::setupSuppressionFiles(const FilePaths &suppressionFiles)
 void MemcheckTool::loadShowXmlLogFile(const QString &filePath, const QString &exitMsg)
 {
     clearErrorView();
-    m_settings->filterExternalIssues.setValue(false);
-    m_filterProjectAction->setChecked(true);
     m_perspective.select();
     Core::ModeManager::activateMode(Debugger::Constants::MODE_DEBUG);
 
@@ -974,6 +985,7 @@ void MemcheckTool::loadXmlLogFile(const FilePath &filePath)
 
     setBusyCursor(true);
     clearErrorView();
+    setShowingLogFile(true);
     m_loadExternalLogFile->setDisabled(true);
 
     if (!m_settings || m_settings != &globalSettings()) {
@@ -993,6 +1005,16 @@ void MemcheckTool::loadXmlLogFile(const FilePath &filePath)
 
     m_logParser->setData(logFile.readAll());
     m_logParser->start();
+}
+
+void MemcheckTool::setShowingLogFile(bool showing)
+{
+    m_errorProxyModel.setShowingLogFile(showing);
+    m_filterProjectAction->setEnabled(!showing);
+    if (showing)
+        m_filterProjectAction->setChecked(true);
+    else if (m_settings)
+        m_filterProjectAction->setChecked(!m_settings->filterExternalIssues());
 }
 
 void MemcheckTool::parserError(const Error &error)
@@ -1021,7 +1043,8 @@ void MemcheckTool::updateErrorFilter()
     QTC_ASSERT(m_errorView, return);
     QTC_ASSERT(m_settings, return);
 
-    m_settings->filterExternalIssues.setValue(!m_filterProjectAction->isChecked());
+    if (m_filterProjectAction->isEnabled())
+        m_settings->filterExternalIssues.setValue(!m_filterProjectAction->isChecked());
 
     QList<int> errorKinds;
     for (QAction *a : std::as_const(m_errorFilterActions)) {

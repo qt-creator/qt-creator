@@ -14,6 +14,7 @@
 #include <utils/qtcprocess.h>
 #include <utils/processinterface.h>
 
+#include <QFile>
 #include <QFileInfo>
 #include <QStringList>
 #include <QTcpServer>
@@ -56,6 +57,7 @@ private slots:
     void testMemcheckSample2();
     void testMemcheckSample3();
     void testMemcheckCharm();
+    void testMemcheckLeakSummaryFromFile();
     void testHelgrindSample1();
     void testHelgrindKindsDistinct();
 
@@ -468,6 +470,23 @@ void ValgrindMemcheckParserTest::testMemcheckCharm()
     const QList<Error> errors = rec.errors;
     QCOMPARE(errors.size(), 102);
     QVERIFY2(parser.errorString().isEmpty(), qPrintable(parser.errorString()));
+}
+
+void ValgrindMemcheckParserTest::testMemcheckLeakSummaryFromFile()
+{
+    // Valgrind 3.26 omits </still_reachable>. A loaded log file arrives in one piece.
+    QFile file(dataFile("memcheck-output-leak-3.26.xml"));
+    QVERIFY(file.open(QIODevice::ReadOnly | QIODevice::Text));
+
+    Parser parser;
+    Recorder rec(&parser);
+    parser.setData(file.readAll());
+    const Result<> result = parser.runBlocking();
+    if (!result)
+        QFAIL(qPrintable(result.error()));
+
+    QCOMPARE(rec.errors.size(), 1);
+    QCOMPARE(rec.errors.first().kind(), Leak_DefinitelyLost);
 }
 
 void ValgrindMemcheckParserTest::testValgrindCrash()
