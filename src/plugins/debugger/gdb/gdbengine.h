@@ -108,6 +108,9 @@ private: ////////// General Interface //////////
     // known function return value.
     QString m_resultVarName;
 
+    // The function the program enters at, once the executable is loaded.
+    QString m_mainFunction;
+
     ////////// Gdb Command Management //////////
 
     void runCommand(const DebuggerCommand &command);

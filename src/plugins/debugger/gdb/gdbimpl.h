@@ -76,7 +76,8 @@ public:
     QString dumperScriptsCopyError;
     // A copy of the scripts on the debugger's device, alive while the session is.
     std::shared_ptr<Utils::TemporaryFilePath> dumperScriptsCopy;
-    QString mainFunctionName = "main";
+    QString mainFunctionName; // Empty: let gdb tell qMain from main in a plain run.
+    QString mainFunctionGuess = "main"; // Stands where gdb is not asked or has no executable.
     GdbImplFlags flags;
     Utils::TriState useDebugInfoD;
     Utils::TriState enableHeapDebugging;

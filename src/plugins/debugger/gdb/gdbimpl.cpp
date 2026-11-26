@@ -298,42 +298,53 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
                     return;
                 }
 
-                reportEngineSetupOk();
+                DebuggerCommand cmd("breakOnMain");
+                cmd.arg("tbreak", m_startData.isSet(GdbImplFlag::BreakOnMain));
+                if (m_startData.mainFunctionName.isEmpty())
+                    cmd.arg("fallback", m_startData.mainFunctionGuess);
+                else
+                    cmd.arg("name", m_startData.mainFunctionName);
+                cmd.callback = [this](const DebuggerResponse &response) {
+                    if (response.resultClass == ResultDone) {
+                        const QString name = response.data["name"].data();
+                        if (!name.isEmpty())
+                            m_startData.mainFunctionName = name;
+                    }
+                    reportEngineSetupOk();
 
-                if (m_startData.isSet(GdbImplFlag::BreakOnMain))
-                    runCommand({"tbreak " + m_startData.mainFunctionName});
-
-                m_runCommandPending = true;
-                runCommand({"-exec-run", [this](const DebuggerResponse &response) {
-                    m_runCommandPending = false;
-                    if (response.resultClass == ResultRunning) {
-                        m_inferiorRunning = true;
-                        runPostAttachCommands();
-                        emit inferiorEvent(InferiorEvent::RunAndInferiorRunOk);
-                        if (m_interruptOnceRunning) {
-                            m_interruptOnceRunning = false;
-                            if (!m_interruptRequested) {
-                                m_interruptRequested = true;
-                                requestInferiorInterrupt();
-                            }
-                        }
-                    } else {
-                        if (m_interruptOnceRunning) {
-                            m_interruptOnceRunning = false;
-                            const QList<DebuggerCommand> commands = m_onStopCommands;
-                            m_onStopCommands.clear();
-                            m_onStopWantContinue = false;
-                            for (const DebuggerCommand &queuedCommand : commands) {
-                                if (queuedCommand.callback) {
-                                    DebuggerResponse failResponse;
-                                    failResponse.resultClass = ResultFail;
-                                    queuedCommand.callback(failResponse);
+                    m_runCommandPending = true;
+                    runCommand({"-exec-run", [this](const DebuggerResponse &response) {
+                        m_runCommandPending = false;
+                        if (response.resultClass == ResultRunning) {
+                            m_inferiorRunning = true;
+                            runPostAttachCommands();
+                            emit inferiorEvent(InferiorEvent::RunAndInferiorRunOk);
+                            if (m_interruptOnceRunning) {
+                                m_interruptOnceRunning = false;
+                                if (!m_interruptRequested) {
+                                    m_interruptRequested = true;
+                                    requestInferiorInterrupt();
                                 }
                             }
+                        } else {
+                            if (m_interruptOnceRunning) {
+                                m_interruptOnceRunning = false;
+                                const QList<DebuggerCommand> commands = m_onStopCommands;
+                                m_onStopCommands.clear();
+                                m_onStopWantContinue = false;
+                                for (const DebuggerCommand &queuedCommand : commands) {
+                                    if (queuedCommand.callback) {
+                                        DebuggerResponse failResponse;
+                                        failResponse.resultClass = ResultFail;
+                                        queuedCommand.callback(failResponse);
+                                    }
+                                }
+                            }
+                            emit inferiorEvent(InferiorEvent::EngineRunFailed);
                         }
-                        emit inferiorEvent(InferiorEvent::EngineRunFailed);
-                    }
-                }});
+                    }});
+                };
+                runCommand(cmd);
             }});
         }});
 
@@ -1472,7 +1483,7 @@ static QString gdbBreakpointLocation(const BreakpointParameters &params, const Q
     case BreakpointAtCatch:
         return "__cxa_begin_catch";
     case BreakpointAtMain:
-        return mainFunction;
+        return mainFunction.isEmpty() ? QString("main") : mainFunction;
     case BreakpointByFunction:
         return "--function \"" + params.functionName + '"';
     case BreakpointByAddress:
@@ -1636,7 +1647,9 @@ void GdbImpl::insertBreakpointCommand(const BreakpointChangeRequest &request)
         QString condition = params.condition;
         function += " -c \"" + condition.replace('"', "\\\"") + "\" ";
     }
-    function += gdbBreakpointLocation(params, m_startData.mainFunctionName);
+    function += gdbBreakpointLocation(params, m_startData.mainFunctionName.isEmpty()
+                                                  ? m_startData.mainFunctionGuess
+                                                  : m_startData.mainFunctionName);
 
     const bool restrictToModule = params.type == BreakpointByFunction
                                   && !params.module.isEmpty();

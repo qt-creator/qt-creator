@@ -195,6 +195,8 @@ private slots:
     void testConsoleStartupFocus();
     void testGdbConsoleCommands();
     void testGdbConsoleFinish();
+    void testGdbBreakOnMain_data();
+    void testGdbBreakOnMain();
     void testGdbConsoleBreakpointCommands_data();
     void testGdbConsoleBreakpointCommands();
     void testGdbConsoleInterrupt();
@@ -6371,13 +6373,19 @@ public:
             }
         }
 
-        BreakpointParameters params;
-        params.type = BreakpointByFileAndLine;
-        params.fileName = m_source;
-        params.textPosition = {m_line, -1};
-        params.enabled = true;
-        params.condition = m_breakpointCondition;
-        m_breakpoint = BreakpointManager::createBreakpoint(params);
+        if (m_breakpointAtMain) {
+            BreakpointParameters params(BreakpointAtMain);
+            params.enabled = true;
+            m_breakpoint = BreakpointManager::createBreakpoint(params);
+        } else if (!m_breakOnMain) {
+            BreakpointParameters params;
+            params.type = BreakpointByFileAndLine;
+            params.fileName = m_source;
+            params.textPosition = {m_line, -1};
+            params.enabled = true;
+            params.condition = m_breakpointCondition;
+            m_breakpoint = BreakpointManager::createBreakpoint(params);
+        }
 
         QString channel;
         if (m_startServer) {
@@ -6402,6 +6410,7 @@ public:
             rp.setRemoteChannel(channel);
             rp.setSymbolFile(m_executable);
         }
+        rp.setBreakOnMain(m_breakOnMain);
         QObject::connect(m_runControl, &RunControl::stopped,
                          &QTestEventLoop::instance(), &QTestEventLoop::exitLoop);
         m_stoppedConnection = QObject::connect(m_runControl, &RunControl::stopped,
@@ -6456,6 +6465,10 @@ public:
     bool hasEnded() const { return m_stopped; }
     // Puts the breakpoint start() runs to under a condition.
     void setBreakpointCondition(const QString &condition) { m_breakpointCondition = condition; }
+    // Stops at the main function instead of a breakpoint on the marked line.
+    void breakOnMain() { m_breakOnMain = true; }
+    // The same through a "Break at main" breakpoint of the view.
+    void breakpointAtMain() { m_breakpointAtMain = true; }
     // Why start() did not get to a session that it could test.
     QString skipReason() const { return m_skipReason; }
 
@@ -6486,6 +6499,8 @@ private:
     bool m_gdbDap = false;
     std::function<Result<QString>(const FilePath &)> m_startServer;
     QString m_breakpointCondition;
+    bool m_breakOnMain = false;
+    bool m_breakpointAtMain = false;
     QString m_skipReason;
     int m_line = 0;
 };
@@ -6977,6 +6992,66 @@ static void addBackendRows()
     QTest::addColumn<bool>("generic");
     QTest::newRow("engine") << false;
     QTest::newRow("generic") << true;
+}
+
+static const char s_plainMainSource[] = R"(
+int main()
+{
+    return 0; // MARKER: main
+}
+)";
+
+static const char s_qMainSource[] = R"(
+int qMain(int, char **)
+{
+    return 0; // MARKER: main
+}
+
+int main(int argc, char **argv)
+{
+    return qMain(argc, argv);
+}
+)";
+
+void DebuggerUnitTests::testGdbBreakOnMain_data()
+{
+    QTest::addColumn<bool>("generic");
+    QTest::addColumn<QByteArray>("source");
+    QTest::addColumn<QString>("function");
+    QTest::addColumn<bool>("breakpoint");
+    QTest::newRow("engine, main") << false << QByteArray(s_plainMainSource) << "main" << false;
+    QTest::newRow("engine, qMain") << false << QByteArray(s_qMainSource) << "qMain" << false;
+    QTest::newRow("generic, main") << true << QByteArray(s_plainMainSource) << "main" << false;
+    QTest::newRow("generic, qMain") << true << QByteArray(s_qMainSource) << "qMain" << false;
+    QTest::newRow("engine, qMain, breakpoint")
+        << false << QByteArray(s_qMainSource) << "qMain" << true;
+    QTest::newRow("generic, qMain, breakpoint")
+        << true << QByteArray(s_qMainSource) << "qMain" << true;
+}
+
+void DebuggerUnitTests::testGdbBreakOnMain()
+{
+    QFETCH(bool, generic);
+    QFETCH(QByteArray, source);
+    QFETCH(QString, function);
+    QFETCH(bool, breakpoint);
+    Kit *kit = nullptr;
+    if (const QString reason = preCheckStepTests(&kit); !reason.isEmpty())
+        QSKIP(qPrintable(reason));
+    if (DebuggerKitAspect::engineType(kit) != GdbEngineType)
+        QSKIP("The debugger of the selected kit is not gdb.");
+    const BackendUnderTest backend(generic);
+    if (const QString reason = backend.reasonItIsNotUnderTest(); !reason.isEmpty())
+        QSKIP(qPrintable(reason));
+
+    SteppingSession session(source.constData());
+    if (breakpoint)
+        session.breakpointAtMain();
+    else
+        session.breakOnMain();
+    const QString problem = session.start("MARKER: main");
+    QVERIFY2(problem.isEmpty(), qPrintable(problem));
+    QVERIFY(session.engine()->stackHandler()->currentFrame().function.startsWith(function));
 }
 
 // The engines that report the threads of a stop one by one, after its stack.

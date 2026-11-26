@@ -1350,6 +1350,25 @@ class Dumper(DumperBase):
             return None
 
 
+    def breakOnMain(self, args):
+        # A name the caller gives is used as it is. Otherwise: a Qt application
+        # built with MinGW enters through qMain(), Qt's entry point renames
+        # main() to that. Without an executable there is nothing to inspect,
+        # so the caller's guess stands.
+        name = args.get('name', '')
+        known = name != '' or gdb.current_progspace().filename is not None
+        if name == '':
+            name = args.get('fallback', 'main')
+            if known:
+                try:
+                    gdb.parse_and_eval('&qMain')
+                    name = 'qMain'
+                except gdb.error:
+                    name = 'main'
+        if args.get('tbreak', 0):
+            gdb.execute('tbreak ' + name)
+        self.reportResult('name="%s"' % (name if known else ''), args)
+
     def createSpecialBreakpoints(self, args):
         self.specialBreakpoints = []
 

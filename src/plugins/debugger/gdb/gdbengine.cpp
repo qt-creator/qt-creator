@@ -4426,8 +4426,16 @@ void GdbEngine::handleInferiorPrepared()
 {
     CHECK_STATE(EngineSetupRequested);
 
-    notifyEngineSetupOk();
-    runEngine();
+    DebuggerCommand cmd("breakOnMain");
+    cmd.arg("tbreak", runParameters().breakOnMain());
+    cmd.arg("fallback", mainFunction());
+    cmd.callback = [this](const DebuggerResponse &response) {
+        if (response.resultClass == ResultDone)
+            m_mainFunction = response.data["name"].data();
+        notifyEngineSetupOk();
+        runEngine();
+    };
+    runCommand(cmd);
 }
 
 void GdbEngine::handleDebugInfoLocation(const DebuggerResponse &response)
@@ -4617,8 +4625,6 @@ void GdbEngine::setupInferior()
     const DebuggerRunParameters &rp = runParameters();
 
     //runCommand("set follow-exec-mode new");
-    if (rp.breakOnMain())
-        runCommand({"tbreak " + mainFunction()});
 
     if (!rp.solibSearchPath().isEmpty()) {
         DebuggerCommand cmd("appendSolibSearchPath");
@@ -5465,6 +5471,8 @@ QString GdbEngine::msgPtraceError(DebuggerStartMode sm)
 
 QString GdbEngine::mainFunction() const
 {
+    if (!m_mainFunction.isEmpty())
+        return m_mainFunction;
     const DebuggerRunParameters &rp = runParameters();
     return QLatin1String(rp.toolChainAbi().os() == Abi::WindowsOS && !usesTerminal() ? "qMain" : "main");
 }
@@ -5618,7 +5626,7 @@ static GdbImplStartData gdbImplStartData(const DebuggerRunParameters &rp)
         .pipeDumperScripts = dumperScripts.pipe,
         .dumperScriptsCopyError = dumperScripts.copyError,
         .dumperScriptsCopy = dumperScripts.copy,
-        .mainFunctionName = QLatin1String(windowsMain ? "qMain" : "main"),
+        .mainFunctionGuess = QLatin1String(windowsMain ? "qMain" : "main"),
         .flags = gdbImplFlags(rp),
         .useDebugInfoD = isDebugInfoDEnabled() ? TriState::Enabled : TriState::Disabled,
         .enableHeapDebugging = gdbHeapDebugging(rp),
