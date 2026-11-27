@@ -11,7 +11,7 @@ QtcPlugin {
     Depends { name: "QtSupport" }
     Depends { name: "Qt"; submodules: ["widgets", "xml", "network"] }
 
-    cpp.frameworks: base.concat(qbs.targetOS.contains("macos") ? ["CoreFoundation", "IOKit"] : [])
+    cpp.frameworks: base.concat(qbs.targetOS.contains("macos") ? ["AppKit", "CoreFoundation", "Foundation", "IOKit", "IOSurface"] : [])
 
     files: [
         "devicectlutils.cpp",
@@ -52,6 +52,29 @@ QtcPlugin {
     ]
 
     Group {
+        name: "Simulator screen"
+        condition: qbs.targetOS.contains("macos")
+        files: [
+            "devicechrome.h",
+            "devicechrome.mm",
+            "simulatordevice.h",
+            "simulatordevice.mm",
+            "simulatorscreen.cpp",
+            "simulatorscreen.h",
+            "simulatorview.cpp",
+            "simulatorview.h",
+        ]
+    }
+
+    QtcTestFiles {
+        condition: qtc.withPluginTests && qbs.targetOS.contains("macos")
+        files: [
+            "simulator_test.cpp",
+            "simulator_test.h",
+        ]
+    }
+
+    Group {
         name: "images"
         fileTags: "qt.core.resource_data"
         files: [
@@ -59,6 +82,12 @@ QtcPlugin {
             "images/iosdevice@2x.png",
             "images/iosdevicesmall.png",
             "images/iosdevicesmall@2x.png",
+            "images/simulator_fold.png",
+            "images/simulator_fold@2x.png",
+            "images/simulator_keyboardlock.png",
+            "images/simulator_keyboardlock@2x.png",
+            "images/simulator_unfold.png",
+            "images/simulator_unfold@2x.png",
         ]
     }
 }

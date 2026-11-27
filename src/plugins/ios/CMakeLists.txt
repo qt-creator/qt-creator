@@ -26,7 +26,17 @@ add_qtc_plugin(Ios
 
 extend_qtc_plugin(Ios
   CONDITION APPLE
-  DEPENDS ${FWCoreFoundation} ${FWIOKit}
+  DEPENDS ${FWAppKit} ${FWCoreFoundation} ${FWFoundation} ${FWIOKit} ${FWIOSurface}
+  SOURCES
+    devicechrome.h devicechrome.mm
+    simulatordevice.h simulatordevice.mm
+    simulatorscreen.cpp simulatorscreen.h
+    simulatorview.cpp simulatorview.h
+)
+
+extend_qtc_plugin(Ios
+  CONDITION APPLE AND WITH_TESTS
+  SOURCES simulator_test.cpp simulator_test.h
 )
 
 qtc_add_resources(Ios "images"
@@ -36,4 +46,10 @@ qtc_add_resources(Ios "images"
     images/iosdevice@2x.png
     images/iosdevicesmall.png
     images/iosdevicesmall@2x.png
+    images/simulator_fold.png
+    images/simulator_fold@2x.png
+    images/simulator_keyboardlock.png
+    images/simulator_keyboardlock@2x.png
+    images/simulator_unfold.png
+    images/simulator_unfold@2x.png
 )

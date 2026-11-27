@@ -62,6 +62,8 @@ public:
 };
 
 void startSimulator(QPromise<SimulatorControl::Response> &promise, const QString &simUdid);
+void bootSimulator(QPromise<SimulatorControl::Response> &promise, const QString &simUdid);
+void shutdownSimulator(QPromise<Utils::Result<>> &promise, const QString &simUdid);
 void installApp(QPromise<SimulatorControl::Response> &promise, const QString &simUdid,
                 const Utils::FilePath &bundlePath);
 void launchApp(QPromise<SimulatorControl::Response> &promise, const QString &simUdid,

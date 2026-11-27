@@ -15,6 +15,8 @@
 #include "iostoolhandler.h"
 #include "iostr.h"
 #include "iosrunconfiguration.h"
+#include "simulator_test.h"
+#include "simulatorview.h"
 
 #include <extensionsystem/iplugin.h>
 
@@ -75,6 +77,12 @@ class IosPlugin final : public ExtensionSystem::IPlugin
         addTestCreator(createIosDeviceTypeAspectTest);
 #endif
         setupIosSettingsPage();
+#ifdef Q_OS_MACOS
+        setupIosSimulatorView();
+#ifdef WITH_TESTS
+        addTestCreator(createSimulatorTest);
+#endif
+#endif
 
         d = new IosPluginPrivate;
         setupIosFactories();

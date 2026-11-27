@@ -97,28 +97,35 @@ static Result<> runSimCtlCommand(
     return runCommand({xcrun, {"simctl", args}}, output, shouldStop);
 }
 
-static Result<> launchSimulator(const QString &simUdid, std::function<bool()> shouldStop)
+enum class SimulatorApp { Show, Hide };
+
+static QStringList simulatorAppOpenArguments()
 {
-    QTC_ASSERT(!simUdid.isEmpty(), return make_unexpected(Tr::tr("Invalid Empty UDID.")));
     const FilePath simulatorAppPath = IosConfigurations::developerPath() / "Applications"
                                       / "Simulator.app";
     // or for Xcode 27+:
     const FilePath deviceHubAppPath = IosConfigurations::developerPath().parentDir()
                                       / "Applications" / "DeviceHub.app";
 
-    const QStringList openArguments = simulatorAppPath.isDir()
-                                          ? QStringList({simulatorAppPath.nativePath()})
-                                      : deviceHubAppPath.isDir()
-                                          ? QStringList({deviceHubAppPath.nativePath()})
-                                          : QStringList({"-a", "DeviceHub"});
+    return simulatorAppPath.isDir()  ? QStringList({simulatorAppPath.nativePath()})
+           : deviceHubAppPath.isDir() ? QStringList({deviceHubAppPath.nativePath()})
+                                      : QStringList({"-a", "DeviceHub"});
+}
+
+static Result<> launchSimulator(const QString &simUdid,
+                                SimulatorApp simulatorApp,
+                                std::function<bool()> shouldStop)
+{
+    QTC_ASSERT(!simUdid.isEmpty(), return make_unexpected(Tr::tr("Invalid Empty UDID.")));
     // boot the requested simulator device
     const Result<> bootResult = runSimCtlCommand({"boot", simUdid}, nullptr, shouldStop);
-    if (!bootResult)
+    if (!bootResult || simulatorApp == SimulatorApp::Hide)
         return bootResult;
 
     // open Simulator.app if not running yet
-    return runCommand({"/usr/bin/open", openArguments}, nullptr);
+    return runCommand({"/usr/bin/open", simulatorAppOpenArguments()}, nullptr);
 }
+
 
 static bool isAvailable(const QJsonObject &object)
 {
@@ -278,7 +285,9 @@ QString bundleIdentifier(const Utils::FilePath &bundlePath)
     return bundleID;
 }
 
-void startSimulator(QPromise<SimulatorControl::Response> &promise, const QString &simUdid)
+static void startSimulatorDevice(QPromise<SimulatorControl::Response> &promise,
+                                 const QString &simUdid,
+                                 SimulatorApp simulatorApp)
 {
     SimulatorControl::ResponseData response(simUdid);
     SimulatorInfo simInfo = deviceInfo(simUdid);
@@ -318,8 +327,8 @@ void startSimulator(QPromise<SimulatorControl::Response> &promise, const QString
         return;
     }
 
-    Result<> result = launchSimulator(simUdid,
-                                                [&promise] { return promise.isCanceled(); });
+    Result<> result = launchSimulator(simUdid, simulatorApp,
+                                      [&promise] { return promise.isCanceled(); });
     if (!result) {
         promise.addResult(make_unexpected(result.error()));
         return;
@@ -347,6 +356,26 @@ void startSimulator(QPromise<SimulatorControl::Response> &promise, const QString
     }
 
     promise.addResult(response);
+}
+
+void startSimulator(QPromise<SimulatorControl::Response> &promise, const QString &simUdid)
+{
+    startSimulatorDevice(promise, simUdid, SimulatorApp::Show);
+}
+
+void bootSimulator(QPromise<SimulatorControl::Response> &promise, const QString &simUdid)
+{
+    startSimulatorDevice(promise, simUdid, SimulatorApp::Hide);
+}
+
+void shutdownSimulator(QPromise<Result<>> &promise, const QString &simUdid)
+{
+    Result<> result = runSimCtlCommand({"shutdown", simUdid}, nullptr,
+                                       [&promise] { return promise.isCanceled(); });
+    if (result)
+        promise.addResult({});
+    else
+        promise.addResult(make_unexpected(result.error()));
 }
 
 void installApp(QPromise<SimulatorControl::Response> &promise,
