@@ -20,7 +20,9 @@
 #ifdef WITH_TESTS
 #include <utils/temporarydirectory.h>
 
+#include <QLineEdit>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QTest>
 #endif
 
@@ -246,6 +248,24 @@ NavigationWidget::~NavigationWidget()
 
 QWidget *NavigationWidget::activateSubWidget(Id factoryId, Side fallbackSide)
 {
+    return showSubWidget(factoryId, fallbackSide, Activation::FocusAndRaise);
+}
+
+/*!
+    Shows the view of the factory \a factoryId where it was shown last, or in
+    the side bar on \a fallbackSide, like activateSubWidget() does, but leaves
+    the keyboard focus where it is and does not raise the main window. This is
+    for views that show something the user did not just ask for.
+
+    Returns the view, or \c nullptr if the side bar cannot show it.
+*/
+QWidget *NavigationWidget::showSubWidget(Id factoryId, Side fallbackSide)
+{
+    return showSubWidget(factoryId, fallbackSide, Activation::ShowOnly);
+}
+
+QWidget *NavigationWidget::showSubWidget(Id factoryId, Side fallbackSide, Activation activation)
+{
     NavigationWidget *navigationWidget = instance(fallbackSide);
     int preferredPosition = -1;
 
@@ -254,7 +274,7 @@ QWidget *NavigationWidget::activateSubWidget(Id factoryId, Side fallbackSide)
         preferredPosition = it->position;
     }
 
-    return navigationWidget->activateSubWidget(factoryId, preferredPosition);
+    return navigationWidget->showSubWidget(factoryId, preferredPosition, activation);
 }
 
 void NavigationWidget::addMissingFactories()
@@ -450,11 +470,21 @@ Internal::NavigationSubWidget *NavigationWidget::insertSubItem(int position,
 
 QWidget *NavigationWidget::activateSubWidget(Id factoryId, int preferredPosition)
 {
+    return showSubWidget(factoryId, preferredPosition, Activation::FocusAndRaise);
+}
+
+QWidget *NavigationWidget::showSubWidget(Id factoryId, int preferredPosition, Activation activation)
+{
     setShown(true);
-    for (Internal::NavigationSubWidget *subWidget : std::as_const(d->m_subWidgets)) {
-        if (subWidget->factory() && subWidget->factory()->id() == factoryId) {
+    const auto activate = [this, activation](Internal::NavigationSubWidget *subWidget) {
+        if (activation == Activation::FocusAndRaise) {
             subWidget->setFocusWidget();
             ICore::raiseWindow(this);
+        }
+    };
+    for (Internal::NavigationSubWidget *subWidget : std::as_const(d->m_subWidgets)) {
+        if (subWidget->factory() && subWidget->factory()->id() == factoryId) {
+            activate(subWidget);
             return subWidget->widget();
         }
     }
@@ -465,8 +495,7 @@ QWidget *NavigationWidget::activateSubWidget(Id factoryId, int preferredPosition
         const int activationIndex = preferredIndexValid ? preferredPosition : 0;
         Internal::NavigationSubWidget *subWidget = d->m_subWidgets.at(activationIndex);
         subWidget->setFactoryIndex(index);
-        subWidget->setFocusWidget();
-        ICore::raiseWindow(this);
+        activate(subWidget);
         return subWidget->widget();
     }
     return nullptr;
@@ -919,6 +948,34 @@ private slots:
         QVERIFY(!ActionManager::command(actionId));
         QVERIFY(shown);
         QCOMPARE(NavigationWidget::activateSubWidget(shownId, Side::Left), shown.data());
+    }
+
+    // Once for a view that has to be put into a sub widget, once for one that is shown already.
+    void testShowingLeavesTheFocus()
+    {
+        QVERIFY(instance(Side::Left));
+        // A hidden widget takes the focus only once it is shown.
+        QWidget *mainWindow = ICore::mainWindow();
+        const bool wasVisible = mainWindow->isVisible();
+        mainWindow->show();
+        QVERIFY(QTest::qWaitForWindowExposed(mainWindow));
+        const auto restore = qScopeGuard([mainWindow, wasVisible] {
+            mainWindow->setVisible(wasVisible);
+        });
+        QLineEdit outside(mainWindow);
+        outside.show();
+        outside.setFocus();
+        QTRY_COMPARE(mainWindow->focusWidget(), &outside);
+
+        const Id id("Test.ShownNavigationView");
+        const TestNavigationWidgetFactory factory(id);
+        QTRY_VERIFY(rowOf(id) >= 0);
+        const QPointer<QWidget> shown = NavigationWidget::showSubWidget(id, Side::Left);
+        QVERIFY(shown);
+        QTRY_VERIFY(shown->isVisible());
+        QCOMPARE(mainWindow->focusWidget(), &outside);
+        QCOMPARE(NavigationWidget::showSubWidget(id, Side::Left), shown.data());
+        QCOMPARE(mainWindow->focusWidget(), &outside);
     }
 
     void testRemovingTheShownFactory()

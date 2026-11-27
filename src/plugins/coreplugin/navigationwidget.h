@@ -83,6 +83,7 @@ public:
     void setShown(bool b);
 
     static QWidget *activateSubWidget(Utils::Id factoryId, Side fallbackSide);
+    static QWidget *showSubWidget(Utils::Id factoryId, Side fallbackSide);
 
     int storedWidth();
 
@@ -96,6 +97,9 @@ protected:
     void resizeEvent(QResizeEvent *) override;
 
 private:
+    enum class Activation { FocusAndRaise, ShowOnly };
+    static QWidget *showSubWidget(Utils::Id factoryId, Side fallbackSide, Activation activation);
+    QWidget *showSubWidget(Utils::Id factoryId, int preferredPosition, Activation activation);
     void switchModeLayout(Utils::Id mode);
     void storeLayout();
     void applyLayout();
