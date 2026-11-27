@@ -96,6 +96,17 @@
     Select \uicontrol {External errors} to also show issues from external
     libraries.
 
+    \section1 Detect thread errors with Helgrind
+
+    With the \l{https://valgrind.org/docs/manual/hg-manual.html}{Helgrind}
+    tool, you can detect data races, lock order violations, and misuses of the
+    POSIX threads API in multithreaded applications.
+
+    To detect thread errors, go to \uicontrol Analyze >
+    \uicontrol {Valgrind Thread Analyzer}. \QC shows the results in
+    \uicontrol {Memory Issues} in the \uicontrol Memcheck view. The
+    \uicontrol {External errors} filter applies to thread errors, too.
+
     \sa {Analyze}{How to: Analyze}, {Profile function execution},
     {Run Valgrind tools on external applications},
     {Specify Valgrind settings for a project}, {Analyzers}, {Valgrind Callgrind},
@@ -124,6 +135,11 @@
 
     In \uicontrol {Extra Memcheck arguments}, specify additional arguments
     for launching the executable.
+
+    In \uicontrol {Helgrind Thread Error Detection Options} >
+    \uicontrol {Extra Helgrind arguments}, specify additional arguments for
+    the \l{Detect thread errors with Helgrind}{Helgrind} tool. Helgrind also
+    uses the backtrace frame count and the suppression files set for Memcheck.
 
     \section1 Setting stack trace length
 
@@ -391,8 +407,8 @@
 
     \title Run Valgrind tools on external applications
 
-    With \l{Valgrind's Tool Suite}, you can detect memory leaks and profile
-    function execution.
+    With \l{Valgrind's Tool Suite}, you can detect memory leaks and thread
+    errors, and profile function execution.
 
     To run the Valgrind tools to analyze external applications for which
     you do not have a \QC project:
@@ -400,7 +416,8 @@
     \list 1
 
         \li Go to \uicontrol Analyze > \uicontrol {Valgrind Memory Analyzer (External
-            Application)} or \uicontrol {Valgrind Function Profiler (External Application)}.
+            Application)}, \uicontrol {Valgrind Thread Analyzer (External Application)},
+            or \uicontrol {Valgrind Function Profiler (External Application)}.
 
             \image {qtcreator-valgrind-remote-settings.png} {Start Remote Analysis dialog}
 

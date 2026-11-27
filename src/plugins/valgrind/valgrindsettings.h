@@ -87,6 +87,9 @@ public:
 
     void setVisibleErrorKinds(const QList<int> &);
 
+    // Helgrind
+    Utils::StringAspect helgrindArguments{this};
+
     // Callgrind
     Utils::StringAspect callgrindArguments{this};
     Utils::FilePathAspect kcachegrindExecutable{this};

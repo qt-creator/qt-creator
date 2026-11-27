@@ -238,6 +238,10 @@ ValgrindSettings::ValgrindSettings(bool global)
     memcheckArguments.setDisplayStyle(StringAspect::LineEditDisplay);
     memcheckArguments.setLabelText(Tr::tr("Extra Memcheck arguments:"));
 
+    helgrindArguments.setSettingsKey(base + "Helgrind.Arguments");
+    helgrindArguments.setDisplayStyle(StringAspect::LineEditDisplay);
+    helgrindArguments.setLabelText(Tr::tr("Extra Helgrind arguments:"));
+
     filterExternalIssues.setSettingsKey(base + "FilterExternalIssues");
     filterExternalIssues.setDefaultValue(true);
     filterExternalIssues.setIcon(Icons::FILTER.icon());
@@ -403,6 +407,8 @@ ValgrindSettings::ValgrindSettings(bool global)
         return Column {
             Group { title(Tr::tr("Valgrind Generic Settings")), generic },
             Group { title(Tr::tr("Memcheck Memory Analysis Options")), memcheck },
+            Group { title(Tr::tr("Helgrind Thread Error Detection Options")),
+                    Grid { helgrindArguments } },
             Group { title(Tr::tr("Callgrind Profiling Options")), callgrind },
             st,
         };

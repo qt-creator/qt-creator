@@ -11,6 +11,7 @@ Project {
         "leak3/leak3.qbs",
         "leak4/leak4.qbs",
         "overlap/overlap.qbs",
+        "race1/race1.qbs",
         "syscall/syscall.qbs",
         "uninit1/uninit1.qbs",
         "uninit2/uninit2.qbs",

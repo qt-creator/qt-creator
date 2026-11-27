@@ -57,6 +57,7 @@ private slots:
     void testMemcheckSample3();
     void testMemcheckCharm();
     void testHelgrindSample1();
+    void testHelgrindKindsDistinct();
 
     void testValgrindCrash();
     void testValgrindGarbage();
@@ -193,6 +194,14 @@ void ValgrindMemcheckParserTest::cleanup()
 {
     m_socket.reset();
     m_process.reset();
+}
+
+void ValgrindMemcheckParserTest::testHelgrindKindsDistinct()
+{
+    const QMetaEnum memcheck = QMetaEnum::fromType<MemcheckError>();
+    const QMetaEnum helgrind = QMetaEnum::fromType<HelgrindError>();
+    for (int i = 0; i < helgrind.keyCount(); ++i)
+        QVERIFY2(!memcheck.valueToKey(helgrind.value(i)), helgrind.key(i));
 }
 
 void ValgrindMemcheckParserTest::testHelgrindSample1()

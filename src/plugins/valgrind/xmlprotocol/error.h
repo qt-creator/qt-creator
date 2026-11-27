@@ -61,9 +61,10 @@ enum PtrcheckError
 };
 Q_ENUM_NS(PtrcheckError);
 
+// Distinct from MemcheckError values, the error filter sees both kinds in one list.
 enum HelgrindError
 {
-    Race,
+    Race = 100,
     UnlockUnlocked,
     UnlockForeign,
     UnlockBogus,

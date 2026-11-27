@@ -62,6 +62,8 @@ private slots:
     void testSyscall();
     void testOverlap();
 
+    void testRace1();
+
     void logMessageReceived(const QByteArray &message);
     void internalError(const QString &error);
     void error(const Valgrind::XmlProtocol::Error &error);
@@ -93,7 +95,10 @@ QString ValgrindTestRunnerTest::runTestBinary(const QString &binary, const QStri
     debuggee.environment = Utils::Environment::systemEnvironment();
 
     m_runner->setLocalServerAddress(QHostAddress::LocalHost);
-    m_runner->setValgrindCommand({"valgrind", {"--num-callers=50", "--track-origins=yes", vArgs}});
+    QStringList args{"--num-callers=50"};
+    if (!vArgs.contains("--tool=helgrind"))
+        args << "--track-origins=yes";
+    m_runner->setValgrindCommand({"valgrind", {args, vArgs}});
     m_runner->setDebuggee(debuggee);
     m_runner->runBlocking();
     return binPath;
@@ -820,6 +825,28 @@ void ValgrindTestRunnerTest::testOverlap()
         QCOMPARE(frame.fileName(), QLatin1String("main.cpp"));
         QCOMPARE(QDir::cleanPath(frame.directory()), srcDir);
     }
+}
+
+void ValgrindTestRunnerTest::testRace1()
+{
+    const QString app("race1");
+    const QString binary = runTestBinary(app + '/' + app, {"--tool=helgrind"});
+    if (binary.isEmpty())
+        QSKIP("You need to pass BUILD_TESTS when building Qt Creator or build valgrind testapps "
+              "manually before executing this test.");
+    const QString srcDir = srcDirForApp(app);
+
+    QVERIFY(m_logMessages.isEmpty());
+    QVERIFY(!m_errors.isEmpty());
+
+    for (const Error &error : std::as_const(m_errors))
+        QCOMPARE(error.kind(), int(Race));
+
+    const QList<Frame> frames = m_errors.constFirst().stacks().constFirst().frames();
+    const bool inMainCpp = Utils::anyOf(frames, [&srcDir](const Frame &frame) {
+        return frame.fileName() == "main.cpp" && QDir::cleanPath(frame.directory()) == srcDir;
+    });
+    QVERIFY(inMainCpp);
 }
 
 QObject *createValgrindTestRunnerTest()

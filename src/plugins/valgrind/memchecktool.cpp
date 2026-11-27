@@ -96,6 +96,7 @@ namespace Valgrind::Internal {
 
 const char MEMCHECK_RUN_MODE[] = "MemcheckTool.MemcheckRunMode";
 const char MEMCHECK_WITH_GDB_RUN_MODE[] = "MemcheckTool.MemcheckWithGdbRunMode";
+const char HELGRIND_RUN_MODE[] = "MemcheckTool.HelgrindRunMode";
 
 static ErrorListModel::RelevantFrameFinder makeFrameFinder(const QStringList &projectFiles)
 {
@@ -140,11 +141,13 @@ class MemcheckErrorFilterProxyModel final : public QSortFilterProxyModel
 {
 public:
     void setAcceptedKinds(const QList<int> &acceptedKinds);
+    void setFilterableKinds(const QList<int> &filterableKinds);
     void setFilterExternalIssues(bool filter);
     bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const final;
 
 private:
     QList<int> m_acceptedKinds;
+    QList<int> m_filterableKinds;
     bool m_filterExternalIssues = false;
 };
 
@@ -154,6 +157,12 @@ void MemcheckErrorFilterProxyModel::setAcceptedKinds(const QList<int> &acceptedK
         m_acceptedKinds = acceptedKinds;
         invalidateFilter();
     }
+}
+
+void MemcheckErrorFilterProxyModel::setFilterableKinds(const QList<int> &filterableKinds)
+{
+    m_filterableKinds = filterableKinds;
+    invalidateFilter();
 }
 
 void MemcheckErrorFilterProxyModel::setFilterExternalIssues(bool filter)
@@ -180,8 +189,8 @@ bool MemcheckErrorFilterProxyModel::filterAcceptsRow(int sourceRow, const QModel
 
     const Error error = sourceIndex.data(ErrorListModel::ErrorRole).value<Error>();
 
-    // Filter on kind
-    if (!m_acceptedKinds.contains(error.kind()))
+    // Filter on kind, but only on kinds the filter menu offers
+    if (m_filterableKinds.contains(error.kind()) && !m_acceptedKinds.contains(error.kind()))
         return false;
 
     // Filter non-project stuff
@@ -241,6 +250,7 @@ public:
         setRecipeProducer(memcheckRecipe);
         addSupportedRunMode(MEMCHECK_RUN_MODE);
         addSupportedRunMode(MEMCHECK_WITH_GDB_RUN_MODE);
+        addSupportedRunMode(HELGRIND_RUN_MODE);
 
         setExecutionType(ProjectExplorer::Constants::STDPROCESS_EXECUTION_TYPE_ID);
         // FIXME: https://github.com/nihui/valgrind-android suggests this could work for android
@@ -299,6 +309,7 @@ private:
     QAction *m_goBack;
     QAction *m_goNext;
     bool m_toolBusy = false;
+    bool m_runningHelgrind = false;
 
     std::unique_ptr<Parser> m_logParser;
     QString m_exitMsg;
@@ -492,6 +503,14 @@ MemcheckTool::MemcheckTool(QObject *parent)
     m_filterButton.setPopupMode(QToolButton::InstantPopup);
     m_filterButton.setProperty(StyleHelper::C_NO_ARROW, true);
 
+    QList<int> filterableKinds;
+    for (QAction *filterAction : std::as_const(m_errorFilterActions)) {
+        const QVariantList kinds = filterAction->data().toList();
+        for (const QVariant &kind : kinds)
+            filterableKinds << kind.toInt();
+    }
+    m_errorProxyModel.setFilterableKinds(filterableKinds);
+
     m_filterMenu = new QMenu(&m_filterButton);
     for (QAction *filterAction : std::as_const(m_errorFilterActions))
         m_filterMenu->addAction(filterAction);
@@ -540,6 +559,24 @@ MemcheckTool::MemcheckTool(QObject *parent)
         QObject::connect(m_startWithGdbAction, &QAction::changed, action, [action, this] {
             action->setEnabled(m_startWithGdbAction->isEnabled());
         });
+
+        action = new QAction(this);
+        action->setText(Tr::tr("Valgrind Thread Analyzer"));
+        action->setToolTip(Tr::tr("Valgrind Thread Analyzer uses the Helgrind tool to find "
+                                  "data races, lock order violations, and misuses of the "
+                                  "POSIX threads API."));
+        menu->addAction(ActionManager::registerAction(action, "Helgrind.Local"),
+                        Core::Constants::G_ANALYZER_TOOLS);
+        QObject::connect(action, &QAction::triggered, this, [this, action] {
+            if (!wantRunTool(DebugMode, action->text()))
+                return;
+            TaskHub::clearTasks(Core::Constants::ANALYZERTASK_ID);
+            m_perspective.select();
+            ProjectExplorerPlugin::runStartupProject(HELGRIND_RUN_MODE);
+        });
+        QObject::connect(m_startAction, &QAction::changed, action, [action, this] {
+            action->setEnabled(m_startAction->isEnabled());
+        });
     } else {
         action = new QAction(Tr::tr("Heob"), this);
         Core::Command *cmd = Core::ActionManager::registerAction(action, "Memcheck.Local");
@@ -557,6 +594,15 @@ MemcheckTool::MemcheckTool(QObject *parent)
     menu->addAction(ActionManager::registerAction(action, "Memcheck.Remote"),
                     Core::Constants::G_ANALYZER_REMOTE_TOOLS);
     setupExternalAnalyzer(action, &m_perspective, MEMCHECK_RUN_MODE);
+
+    action = new QAction(this);
+    action->setText(Tr::tr("Valgrind Thread Analyzer (External Application)"));
+    action->setToolTip(Tr::tr("Valgrind Thread Analyzer uses the Helgrind tool to find "
+                              "data races, lock order violations, and misuses of the "
+                              "POSIX threads API."));
+    menu->addAction(ActionManager::registerAction(action, "Helgrind.Remote"),
+                    Core::Constants::G_ANALYZER_REMOTE_TOOLS);
+    setupExternalAnalyzer(action, &m_perspective, HELGRIND_RUN_MODE);
 
     m_perspective.addToolBarAction(m_startAction);
     //toolbar.addAction(m_startWithGdbAction);
@@ -839,16 +885,21 @@ void MemcheckTool::setupRunControl(RunControl *runControl)
     m_errorModel.setRelevantFrameFinder(makeFrameFinder(projectFiles));
     connect(runControl, &RunControl::stopped,
             this, &MemcheckTool::engineFinished);
-    connect(runControl, &RunControl::aboutToStart, this, [this] {
+    const bool helgrind = runControl->runMode() == HELGRIND_RUN_MODE;
+    connect(runControl, &RunControl::aboutToStart, this, [this, helgrind] {
         m_toolBusy = true;
+        m_runningHelgrind = helgrind;
         updateRunActions();
         setBusyCursor(true);
         clearErrorView();
         m_loadExternalLogFile->setDisabled(true);
-        PerspectivesView::instance()->showPermanentStatusMessage(Tr::tr("Starting Memory Analyzer..."));
+        PerspectivesView::instance()->showPermanentStatusMessage(
+            helgrind ? Tr::tr("Starting Thread Analyzer...")
+                     : Tr::tr("Starting Memory Analyzer..."));
     });
-    connect(runControl, &RunControl::started, this, [] {
-        PerspectivesView::instance()->showPermanentStatusMessage(Tr::tr("Memory Analyzer running..."));
+    connect(runControl, &RunControl::started, this, [helgrind] {
+        PerspectivesView::instance()->showPermanentStatusMessage(
+            helgrind ? Tr::tr("Thread Analyzer running...") : Tr::tr("Memory Analyzer running..."));
     });
 
     m_stopAction->disconnect();
@@ -994,7 +1045,9 @@ void MemcheckTool::engineFinished()
     updateRunActions();
 
     const int issuesFound = updateUiAfterFinishedHelper();
-    QString msg = Tr::tr("Memory Analyzer Tool finished. %n issue(s) found.", nullptr, issuesFound);
+    QString msg = m_runningHelgrind
+        ? Tr::tr("Thread Analyzer Tool finished. %n issue(s) found.", nullptr, issuesFound)
+        : Tr::tr("Memory Analyzer Tool finished. %n issue(s) found.", nullptr, issuesFound);
     if (const int hidden = issuesFound - m_errorProxyModel.rowCount(); hidden > 0)
         msg += ' ' + Tr::tr("%n issue(s) hidden by the current filter.", nullptr, hidden);
     PerspectivesView::instance()->showPermanentStatusMessage(msg);
@@ -1039,6 +1092,20 @@ static CommandLine memcheckCommand(RunControl *runControl, const ValgrindSetting
         cmd << "--vgdb=yes" << "--vgdb-error=0";
 
     cmd.addArgs(settings.memcheckArguments(), CommandLine::Raw);
+    return cmd;
+}
+
+static CommandLine helgrindCommand(RunControl *runControl, const ValgrindSettings &settings)
+{
+    CommandLine cmd = defaultValgrindCommand(runControl, settings);
+    cmd << "--tool=helgrind" << "--gen-suppressions=all";
+
+    for (const FilePath &file : settings.suppressions())
+        cmd << QString("--suppressions=%1").arg(file.path());
+
+    cmd << QString("--num-callers=%1").arg(settings.numCallers());
+
+    cmd.addArgs(settings.helgrindArguments(), CommandLine::Raw);
     return cmd;
 }
 
@@ -1109,7 +1176,10 @@ static Group memcheckRecipe(RunControl *runControl)
                              dd, &MemcheckTool::internalParserError);
         }
 
-        setupValgrindProcess(&process, runControl, memcheckCommand(runControl, *storage));
+        const CommandLine cmd = runControl->runMode() == HELGRIND_RUN_MODE
+                                    ? helgrindCommand(runControl, *storage)
+                                    : memcheckCommand(runControl, *storage);
+        setupValgrindProcess(&process, runControl, cmd);
         process.setLocalServerAddress(*hostStorage);
     };
 
