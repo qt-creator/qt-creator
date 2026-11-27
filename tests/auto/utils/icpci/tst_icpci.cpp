@@ -184,4 +184,4 @@ void tst_IndexedContainerProxyConstIterator::testIteration()
 
 QTEST_GUILESS_MAIN(tst_IndexedContainerProxyConstIterator)
 
-#include "tst_indexedcontainerproxyconstiterator.moc"
+#include "tst_icpci.moc"
