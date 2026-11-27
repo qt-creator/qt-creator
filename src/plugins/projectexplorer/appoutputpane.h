@@ -80,6 +80,7 @@ public:
     Utils::SelectionAspect debugOutputMode{this};
     Utils::BoolAspect cleanOldOutput{this};
     Utils::BoolAspect mergeChannels{this};
+    Utils::BoolAspect forceStderrLogging{this};
     Utils::BoolAspect wrapOutput{this};
     Utils::BoolAspect discardExcessiveOutput{this};
     OutputMaxCharCountAspect maxCharCount{this};

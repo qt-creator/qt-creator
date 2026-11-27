@@ -966,6 +966,7 @@ Result<> ProjectExplorerPlugin::initialize(const QStringList &arguments)
     addTestCreator(createRunControlOutputPaneTest);
     addTestCreator(createRunControlStandardInputTest);
     addTestCreator(createRunControlOutputEncodingTest);
+    addTestCreator(createRunControlStderrLoggingTest);
     addTestCreator(createSanitizerOutputParserTest);
     addTestCreator(createProjectWindowTest);
     addTestCreator(createSelectableFilesWidgetTest);

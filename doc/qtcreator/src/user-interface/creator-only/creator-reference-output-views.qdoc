@@ -260,6 +260,12 @@
     running or debugging applications, to clear old output on a new run,
     to word-wrap output, and to limit output to the specified number of lines.
 
+    On Linux, \uicontrol {Force Qt logging to stderr} makes Qt applications
+    write their messages to \c stderr, so that they appear in
+    \uicontrol {Application Output}. Without it, a Qt built with journald
+    support sends the messages to the system journal when \QC was not started
+    from a terminal.
+
     \sa {View output}
 */
 

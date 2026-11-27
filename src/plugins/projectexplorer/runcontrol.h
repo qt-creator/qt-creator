@@ -359,6 +359,7 @@ QObject *createRunWorkerConflictTest();
 QObject *createRunControlOutputPaneTest();
 QObject *createRunControlStandardInputTest();
 QObject *createRunControlOutputEncodingTest();
+QObject *createRunControlStderrLoggingTest();
 } // Internal
 #endif
 

@@ -1156,6 +1156,21 @@ ProcessTask RunControl::processTask(const std::function<SetupResult(Process &)> 
         if (auto terminalAspect = aspectData<TerminalAspect>())
             useTerminal = terminalAspect->useTerminal;
 
+        // Without a controlling terminal, a Qt built with journald support logs to the
+        // journal instead of stderr, and the application output stays empty.
+        if (isDesktop && !useTerminal && command.executable().osType() == OsTypeLinux
+            && appOutputPane().settings().forceStderrLogging()) {
+            // Process starts the application with the system environment if env is empty.
+            // Setting the variable alone would remove all others.
+            Environment env = process.environment();
+            if (!env.hasChanges())
+                env = Environment::systemEnvironment();
+            if (!env.hasKey("QT_FORCE_STDERR_LOGGING")) {
+                env.set("QT_FORCE_STDERR_LOGGING", "1");
+                process.setEnvironment(env);
+            }
+        }
+
         const Environment environment = process.environment();
         process.setTerminalMode(useTerminal ? Utils::TerminalMode::Run : Utils::TerminalMode::Off);
         const IDeviceConstPtr dev = device();
@@ -1633,6 +1648,67 @@ private slots:
 QObject *createRunControlOutputEncodingTest()
 {
     return new RunControlOutputEncodingTest;
+}
+
+class RunControlStderrLoggingTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+
+    void testForceStderrLogging_data()
+    {
+        QTest::addColumn<bool>("enabled");
+        QTest::addColumn<bool>("emptyEnvironment");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("enabled") << true << false << "force:[1]";
+        QTest::newRow("disabled") << false << false << "force:[]";
+        QTest::newRow("empty-environment") << true << true << "home:[/";
+    }
+
+    void testForceStderrLogging()
+    {
+        QFETCH(bool, enabled);
+        QFETCH(bool, emptyEnvironment);
+        QFETCH(QString, expected);
+
+        const FilePath sh = Environment::systemEnvironment().searchInPath("sh");
+        if (sh.isEmpty() || !HostOsInfo::isLinuxHost())
+            QSKIP("The variable is only set for applications on Linux.");
+
+        BoolAspect &setting = appOutputPane().settings().forceStderrLogging;
+        const bool oldValue = setting();
+        const auto restore = qScopeGuard([&setting, oldValue] { setting.setValue(oldValue); });
+        setting.setValue(enabled);
+
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setDeviceForTest(DeviceManager::defaultDesktopDevice());
+        Environment env = Environment::systemEnvironment();
+        env.unset("QT_FORCE_STDERR_LOGGING");
+        runControl.setEnvironment(emptyEnvironment ? Environment() : env);
+        runControl.setCommandLine(
+            {sh, {"-c", "echo force:[$QT_FORCE_STDERR_LOGGING] home:[$HOME]"}});
+        runControl.setRunRecipe(runControl.processRecipe(runControl.processTask()));
+
+        QString output;
+        QString messages;
+        connect(&runControl, &RunControl::appendMessage,
+                [&output, &messages](const QString &msg, OutputFormat format) {
+            messages += msg;
+            if (format == StdOutFormat)
+                output += msg;
+        });
+
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        runControl.initiateStart();
+        QTRY_VERIFY2(!stoppedSpy.isEmpty(), qPrintable(messages));
+        QVERIFY2(output.contains(expected), qPrintable(messages));
+    }
+};
+
+QObject *createRunControlStderrLoggingTest()
+{
+    return new RunControlStderrLoggingTest;
 }
 
 } // ProjectExplorer::Internal

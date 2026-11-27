@@ -34,6 +34,7 @@
 #include <utils/algorithm.h>
 #include <utils/async.h>
 #include <utils/basetreeview.h>
+#include <utils/hostosinfo.h>
 #include <utils/layoutbuilder.h>
 #include <utils/outputformatter.h>
 #include <utils/qtcassert.h>
@@ -1504,6 +1505,15 @@ AppOutputSettings::AppOutputSettings()
     mergeChannels.setDefaultValue(false);
     mergeChannels.setLabelText(Tr::tr("Merge stderr and stdout"));
 
+    forceStderrLogging.setSettingsKey("ProjectExplorer/Settings/ForceStderrLogging");
+    forceStderrLogging.setDefaultValue(true);
+    forceStderrLogging.setLabelText(Tr::tr("Force Qt logging to stderr"));
+    forceStderrLogging.setToolTip(
+        Tr::tr("Sets QT_FORCE_STDERR_LOGGING=1 for applications that are not run in a "
+               "terminal, unless their run environment sets it. Without it, a Qt built with "
+               "journald support can send its messages to the system journal."));
+    forceStderrLogging.setVisible(HostOsInfo::isLinuxHost());
+
     wrapOutput.setSettingsKey("ProjectExplorer/Settings/WrapAppOutput");
     wrapOutput.setDefaultValue(true);
     wrapOutput.setLabelText(Tr::tr("Word-wrap output"));
@@ -1536,6 +1546,7 @@ AppOutputSettings::AppOutputSettings()
             cleanOldOutput,
             discardExcessiveOutput,
             mergeChannels,
+            forceStderrLogging,
             Form {
                 runOutputMode, br,
                 debugOutputMode, br,
