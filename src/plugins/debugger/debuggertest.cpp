@@ -371,6 +371,7 @@ private slots:
     void testACoreSessionReadsModulesAndSources();
     void testModulesPointToTheDebuggersDevice();
     void testMoreFetchesTheStackAStepAtATime();
+    void testStackMoreRowIsEnabled();
     void testAQmlStackWaitsOnlyForTheQmlEngineOfItsOwnSession();
     void testAFailedSubBreakpointToggleRestoresItsState();
     void testARefusedResumeReadsTheAttachStopAfterAll();
@@ -10213,6 +10214,26 @@ void DebuggerUnitTests::testMoreFetchesTheStackAStepAtATime()
     engine->activateFrame(stack->stackSize());
     QVERIFY2(backend->lastStackRequest.stackDepthLimit > firstLimit,
              "<More> on a collapsed stack does not fetch more frames");
+}
+
+void DebuggerUnitTests::testStackMoreRowIsEnabled()
+{
+    auto engine = new GenericDebuggerEngine("test", new RecordingBackend);
+    const QScopeGuard deleteEngine([engine] { delete engine; });
+    engine->setRunParameters({});
+    engine->setDevice({});
+
+    StackFrame frame;
+    frame.level = "0";
+    frame.function = "main";
+    frame.usable = true;
+    StackHandler *handler = engine->stackHandler();
+    handler->setFrames({frame}, true);
+
+    const QModelIndex thread = handler->index(0, 0);
+    const QModelIndex more = handler->index(1, StackFunctionNameColumn, thread);
+    QCOMPARE(more.data().toString(), QString("<More>"));
+    QVERIFY(more.flags() & Qt::ItemIsEnabled);
 }
 
 // Creating a QML stack while the QML engine of the same session is stopped

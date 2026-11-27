@@ -53,6 +53,7 @@ public:
     {}
 
     QVariant data(int column, int role) const override;
+    Qt::ItemFlags flags(int column) const override;
 };
 
 // FIXME: Move ThreadItem over here.

@@ -70,6 +70,11 @@ QVariant SpecialStackItem::data(int column, int role) const
     return {};
 }
 
+Qt::ItemFlags SpecialStackItem::flags(int column) const
+{
+    return handler->isContentsValid() ? TreeItem::flags(column) : Qt::ItemFlags();
+}
+
 QVariant StackFrameItem::data(int column, int role) const
 {
     if (role == Qt::DisplayRole) {
