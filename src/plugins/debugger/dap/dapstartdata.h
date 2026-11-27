@@ -137,6 +137,7 @@ public:
     bool breakOnAbort = false;
     bool breakOnWarning = false;
     bool breakOnFatal = false;
+    bool breakOnSanitizer = false;
     bool continueAfterAttach = false;
     bool continueInsteadOfRun = false;
     // Shutting a debug monitor (gdbserver --multi) down with the session.

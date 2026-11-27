@@ -42,6 +42,7 @@ enum class GdbImplFlag {
     BreakOnAbort         = 1 << 7,
     BreakOnWarning       = 1 << 8,
     BreakOnFatal         = 1 << 9,
+    BreakOnSanitizer     = 1 << 10,
     SkipKnownFrames      = 1 << 11,
     LogTimeStamps        = 1 << 12,
     BreakOnMain          = 1 << 13,

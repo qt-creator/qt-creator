@@ -210,6 +210,11 @@
         \li \uicontrol {Stop when abort() is called}
         \li Adds a breakpoint on each \c abort() function.
     \row
+        \li \uicontrol {Stop when a sanitizer reports an error}
+        \li Stops the application when AddressSanitizer detects an error,
+            before it prints the report, or after UndefinedBehaviorSanitizer
+            prints a report.
+    \row
         \li \uicontrol {Enable reverse debugging}
         \li Enables stepping backwards. This feature is very slow and unstable
             on the GDB side. It exhibits unpredictable behavior when steapping

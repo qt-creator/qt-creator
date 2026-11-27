@@ -77,6 +77,7 @@ public:
     Utils::BoolAspect &breakOnWarning;
     Utils::BoolAspect &breakOnFatal;
     Utils::BoolAspect &breakOnAbort;
+    Utils::BoolAspect &breakOnSanitizer;
     Utils::BoolAspect &enableReverseDebugging;
     Utils::BoolAspect &multiInferior;
 

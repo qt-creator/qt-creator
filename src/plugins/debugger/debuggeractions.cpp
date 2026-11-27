@@ -111,6 +111,7 @@ DebuggerSettings::DebuggerSettings() :
     breakOnWarning{gdbSettings().breakOnWarning},
     breakOnFatal{gdbSettings().breakOnFatal},
     breakOnAbort{gdbSettings().breakOnAbort},
+    breakOnSanitizer{gdbSettings().breakOnSanitizer},
     enableReverseDebugging{gdbSettings().enableReverseDebugging},
     multiInferior{gdbSettings().multiInferior},
 

@@ -1401,6 +1401,11 @@ class Dumper(DumperBase):
             self.specialBreakpoints.append(newSpecial(ns + 'qFatal'))
             self.specialBreakpoints.append(newSpecial(ns + 'QMessageLogger::fatal'))
 
+        # ASan calls its hook when it detects an error, UBSan after printing a report.
+        if args.get('breakonsanitizer', 0):
+            self.specialBreakpoints.append(newSpecial('__asan_on_error'))
+            self.specialBreakpoints.append(newSpecial('__ubsan_on_report'))
+
     def rememberReportedBreakpointHit(self, event):
         if not isinstance(event, gdb.BreakpointEvent):
             return

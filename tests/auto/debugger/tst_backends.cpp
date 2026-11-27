@@ -2461,6 +2461,8 @@ private slots:
     void disassemblesInTheConfiguredFlavor();
     void breaksBeforeTheInferiorAborts_data() { addBackendRows(); }
     void breaksBeforeTheInferiorAborts();
+    void breaksOnASanitizerReport_data() { addBackendRows(); }
+    void breaksOnASanitizerReport();
     void readsTheDebuggerInitFileWhenConfigured_data() { addBackendRows(); }
     void readsTheDebuggerInitFileWhenConfigured();
     void refreshesPeripherals_data() { addBackendRows(); }
@@ -3027,7 +3029,8 @@ std::unique_ptr<DebuggerBackend> tst_backends::createFullyConfiguredEngine(
             .flags = GdbImplFlag::LoadGdbInit | GdbImplFlag::LoadSystemDumpers
                      | GdbImplFlag::UseIndexCache | GdbImplFlag::MultiInferior
                      | GdbImplFlag::ForceTargetAsync | GdbImplFlag::BreakOnAbort
-                     | GdbImplFlag::BreakOnWarning | GdbImplFlag::BreakOnFatal,
+                     | GdbImplFlag::BreakOnWarning | GdbImplFlag::BreakOnFatal
+                     | GdbImplFlag::BreakOnSanitizer,
             .useDebugInfoD = TriState(TriState::EnabledValue),
             .extraDumperFile = existingDir / "qtc_extra_dumper.py",
             .extraDumperCommands = "echo QTCEXTRADUMPERCOMMAND\\n",
@@ -3063,6 +3066,7 @@ std::unique_ptr<DebuggerBackend> tst_backends::createFullyConfiguredEngine(
             .breakOnAbort = true,
             .breakOnWarning = true,
             .breakOnFatal = true,
+            .breakOnSanitizer = true,
             .loadSystemDumpers = true,
             .useIndexCache = true,
             .multiInferior = true}));
@@ -3115,6 +3119,7 @@ std::unique_ptr<DebuggerBackend> tst_backends::createFullyConfiguredEngine(
         startData.breakOnAbort = true;
         startData.breakOnWarning = true;
         startData.breakOnFatal = true;
+        startData.breakOnSanitizer = true;
         startData.useDebugInfoD = true;
         startData.sysroot = FilePath::fromUserInput("/qtc-test-sysroot");
         startData.sourceDirectories = {existingDir};
@@ -4189,6 +4194,17 @@ void tst_backends::initTestCase()
         "    return 1 + recurse(depth - 1); // recursive call line",
         "}",
         "",
+        "// Stand-ins for the hooks a sanitizer runtime calls when it reports an error.",
+        "extern \"C\" void __asan_on_error()",
+        "{",
+        "    printf(\"asan report\\n\");",
+        "}",
+        "",
+        "extern \"C\" void __ubsan_on_report()",
+        "{",
+        "    printf(\"ubsan report\\n\");",
+        "}",
+        "",
         "extern \"C\" void crash()",
         "{",
         "    volatile int *p = nullptr;",
@@ -4223,6 +4239,14 @@ void tst_backends::initTestCase()
         "        crash();",
         "    if (argc > 1 && strcmp(argv[1], \"abort\") == 0)",
         "        abort();",
+        "    if (argc > 1 && strcmp(argv[1], \"asan-report\") == 0) {",
+        "        __asan_on_error();",
+        "        return 0;",
+        "    }",
+        "    if (argc > 1 && strcmp(argv[1], \"ubsan-report\") == 0) {",
+        "        __ubsan_on_report();",
+        "        return 0;",
+        "    }",
         "    if (argc > 2 && strcmp(argv[1], \"crash-on-file\") == 0) {",
         "        while (true) {",
         "            if (FILE *trigger = fopen(argv[2], \"r\")) {",
@@ -15394,6 +15418,56 @@ void tst_backends::breaksBeforeTheInferiorAborts()
              qPrintable("the inferior ran into abort() instead of stopping before it: "
                         + receivedSignals.join(", ")));
     QVERIFY2(debuggerBackend->inferiorResults().isEmpty(), "the inferior did not survive");
+}
+
+void tst_backends::breaksOnASanitizerReport()
+{
+    QFETCH(Backend, backend);
+
+    if (backend == Backend::Lldb)
+        QSKIP("LLDB stops on sanitizer reports by itself, but not in the stand-in hooks.");
+    if (auto result = checkStartMode(backend, DebuggerStartModeFlag::Launch); !result)
+        QSKIP(qPrintable(result.error()));
+    using Debugger::DebuggerExtraCapability;
+    if (auto result = checkExtraCapability(backend, DebuggerExtraCapability::SpecialBreakpoints);
+        !result) {
+        QSKIP(qPrintable(result.error()));
+    }
+
+    const FilePath existingDir = FilePath::fromString(m_tempDir.path()) / "sanitizerreport";
+    QVERIFY(existingDir.ensureWritableDir());
+    for (const auto &[argument, hook] : {std::pair("asan-report", "__asan_on_error"),
+                                         std::pair("ubsan-report", "__ubsan_on_report")}) {
+        std::unique_ptr<DebuggerBackend> debuggerBackend = createFullyConfiguredEngine(
+            backend, Environment::systemEnvironment(), existingDir, argument, false);
+        QVERIFY(debuggerBackend);
+        DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+        QString stack;
+        connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+                [&stack](quint64, RefreshKind kind, const GdbMi &data) {
+            if (kind == RefreshKind::FullStack)
+                stack = data.toString();
+        });
+
+        engine->start();
+        QTRY_VERIFY2_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::SpontaneousStop)
+                                      || !debuggerBackend->inferiorResults().isEmpty()
+                                      || debuggerBackend->contains(
+                                          InferiorEvent::EngineSpontaneousShutdown),
+                                  qPrintable(QString("nothing happened on ") + argument),
+                                  s_timeout);
+        QVERIFY2(debuggerBackend->contains(InferiorEvent::SpontaneousStop),
+                 qPrintable(QString("the inferior ran through ") + hook));
+
+        RefreshRequest stackRequest;
+        stackRequest.kind = RefreshKind::FullStack;
+        stackRequest.requestId = 62;
+        engine->refresh(stackRequest);
+        QTRY_VERIFY_WITH_TIMEOUT(!stack.isEmpty(), s_timeout);
+        QVERIFY2(stackHasFunction(stack, hook),
+                 qPrintable(QString("the stop was not in ") + hook + ": " + stack.left(400)));
+    }
 }
 
 void tst_backends::readsTheDebuggerInitFileWhenConfigured()

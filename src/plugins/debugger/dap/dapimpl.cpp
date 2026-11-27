@@ -2957,6 +2957,10 @@ void DapImpl::handleEvent(DapEventType type, const QJsonObject &event)
             addInternalFunctionBreakpoint("qFatal", false);
             addInternalFunctionBreakpoint("QMessageLogger::fatal", false);
         }
+        if (m_startData.breakOnSanitizer && !restarted) {
+            addInternalFunctionBreakpoint("__asan_on_error", false);
+            addInternalFunctionBreakpoint("__ubsan_on_report", false);
+        }
         for (auto it = m_sourceBreakpoints.cbegin(); it != m_sourceBreakpoints.cend(); ++it)
             sendBreakpointsFor(it.key());
         if (!m_functionBreakpoints.isEmpty())

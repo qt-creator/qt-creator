@@ -297,12 +297,15 @@ void BridgeImpl::createSpecialBreakpoints()
     // A core file has nothing to break in.
     if (std::holds_alternative<AttachToCoreData>(m_startData.inferiorStartData))
         return;
-    if (!m_startData.breakOnAbort && !m_startData.breakOnWarning && !m_startData.breakOnFatal)
+    if (!m_startData.breakOnAbort && !m_startData.breakOnWarning && !m_startData.breakOnFatal
+        && !m_startData.breakOnSanitizer) {
         return;
+    }
     postRequest("qtc/createSpecialBreakpoints",
                 QJsonObject{{"breakonabort", m_startData.breakOnAbort},
                             {"breakonwarning", m_startData.breakOnWarning},
-                            {"breakonfatal", m_startData.breakOnFatal}});
+                            {"breakonfatal", m_startData.breakOnFatal},
+                            {"breakonsanitizer", m_startData.breakOnSanitizer}});
 }
 
 void BridgeImpl::runPostAttachCommands()

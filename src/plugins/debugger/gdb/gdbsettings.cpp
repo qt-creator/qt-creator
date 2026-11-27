@@ -93,6 +93,12 @@ GdbSettings::GdbSettings()
     breakOnAbort.setLabelText(msgSetBreakpointAtFunction("abort"));
     breakOnAbort.setToolTip(msgSetBreakpointAtFunctionToolTip("abort"));
 
+    breakOnSanitizer.setSettingsKey(debugModeGroup, "BreakOnSanitizer");
+    breakOnSanitizer.setLabelText(Tr::tr("Stop when a sanitizer reports an error"));
+    breakOnSanitizer.setToolTip(Tr::tr(
+        "Always adds breakpoints on the hooks that AddressSanitizer and "
+        "UndefinedBehaviorSanitizer call when they report an error."));
+
     loadGdbInit.setSettingsKey(debugModeGroup, "LoadGdbInit");
     loadGdbInit.setDefaultValue(true);
     loadGdbInit.setLabelText(Tr::tr("Load .gdbinit file on startup"));
@@ -310,6 +316,7 @@ GdbSettings::GdbSettings()
                 breakOnWarning,
                 breakOnFatal,
                 breakOnAbort,
+                breakOnSanitizer,
                 enableReverseDebugging,
                 multiInferior,
                 st

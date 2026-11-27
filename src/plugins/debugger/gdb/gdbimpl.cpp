@@ -2307,12 +2307,14 @@ void GdbImpl::createSpecialBreakpoints()
     const bool onAbort = m_startData.isSet(GdbImplFlag::BreakOnAbort);
     const bool onWarning = m_startData.isSet(GdbImplFlag::BreakOnWarning);
     const bool onFatal = m_startData.isSet(GdbImplFlag::BreakOnFatal);
-    if (!onAbort && !onWarning && !onFatal)
+    const bool onSanitizer = m_startData.isSet(GdbImplFlag::BreakOnSanitizer);
+    if (!onAbort && !onWarning && !onFatal && !onSanitizer)
         return;
     DebuggerCommand cmd("createSpecialBreakpoints");
     cmd.arg("breakonabort", onAbort);
     cmd.arg("breakonwarning", onWarning);
     cmd.arg("breakonfatal", onFatal);
+    cmd.arg("breakonsanitizer", onSanitizer);
     runCommand(cmd);
 }
 

@@ -1365,6 +1365,7 @@ DebuggerEngine *createBridgeEngine(const DebuggerRunParameters &rp)
             .breakOnAbort = settings().breakOnAbort(),
             .breakOnWarning = settings().breakOnWarning(),
             .breakOnFatal = settings().breakOnFatal(),
+            .breakOnSanitizer = settings().breakOnSanitizer(),
             .continueAfterAttach = rp.continueAfterAttach(),
             .continueInsteadOfRun = rp.useContinueInsteadOfRun(),
             .exitMonitorAtClose = rp.closeMode() == KillAndExitMonitorAtClose,

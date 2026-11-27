@@ -40,6 +40,7 @@ public:
     Utils::BoolAspect breakOnWarning{this};
     Utils::BoolAspect breakOnFatal{this};
     Utils::BoolAspect breakOnAbort{this};
+    Utils::BoolAspect breakOnSanitizer{this};
     Utils::BoolAspect enableReverseDebugging{this};
     Utils::BoolAspect multiInferior{this};
 };

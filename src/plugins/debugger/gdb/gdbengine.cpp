@@ -4589,11 +4589,13 @@ void GdbEngine::claimInitialBreakpoints()
         const bool onAbort = s.breakOnAbort();
         const bool onWarning = s.breakOnWarning();
         const bool onFatal = s.breakOnFatal();
-        if (onAbort || onWarning || onFatal) {
+        const bool onSanitizer = s.breakOnSanitizer();
+        if (onAbort || onWarning || onFatal || onSanitizer) {
             DebuggerCommand cmd("createSpecialBreakpoints");
             cmd.arg("breakonabort", onAbort);
             cmd.arg("breakonwarning", onWarning);
             cmd.arg("breakonfatal", onFatal);
+            cmd.arg("breakonsanitizer", onSanitizer);
             runCommand(cmd);
         }
     }
@@ -5535,6 +5537,7 @@ static GdbImplFlags gdbImplFlags(const DebuggerRunParameters &rp)
     flags.setFlag(GdbImplFlag::BreakOnAbort, settings().breakOnAbort());
     flags.setFlag(GdbImplFlag::BreakOnWarning, settings().breakOnWarning());
     flags.setFlag(GdbImplFlag::BreakOnFatal, settings().breakOnFatal());
+    flags.setFlag(GdbImplFlag::BreakOnSanitizer, settings().breakOnSanitizer());
     flags.setFlag(GdbImplFlag::SkipKnownFrames, settings().skipKnownFrames());
     flags.setFlag(GdbImplFlag::LogTimeStamps, settings().logTimeStamps());
     flags.setFlag(GdbImplFlag::BreakOnMain, rp.breakOnMain());
