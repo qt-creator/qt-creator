@@ -197,6 +197,12 @@ public:
     void setDeviceUuid(const QString &uuid) { m_deviceUuid = uuid; }
     QString deviceUuid() const { return m_deviceUuid; }
 
+    // Creates a view of the device the inferior runs on, such as the screen
+    // of a simulator, which the debugger shows next to its own views.
+    using DeviceViewFactory = std::function<QWidget *()>;
+    void setDeviceViewFactory(const DeviceViewFactory &factory) { m_deviceViewFactory = factory; }
+    DeviceViewFactory deviceViewFactory() const { return m_deviceViewFactory; }
+
     void setCoreFilePath(const Utils::FilePath &coreFile) { m_coreFile = coreFile; }
     Utils::FilePath coreFile() const { return m_coreFile; }
 
@@ -371,6 +377,7 @@ private:
     QString m_lldbPlatform;
     QString m_deviceSymbolsRoot;
     QString m_deviceUuid; // iOS 17+
+    DeviceViewFactory m_deviceViewFactory;
     QString m_additionalStartupCommands; // Macro-expanded and passed to debugger startup
     QString m_version;
     QString m_runAsUser;

@@ -883,6 +883,7 @@ public:
         delete m_sourceFilesWindow;
         delete m_stackWindow;
         delete m_threadsWindow;
+        delete m_deviceViewWindow;
 
         delete m_breakView;
         delete m_returnView;
@@ -1061,6 +1062,7 @@ public:
     QPointer<BaseTreeView> m_stackView;
     QPointer<BaseTreeView> m_threadsView;
     QPointer<QWidget> m_breakWindow;
+    QPointer<QWidget> m_deviceViewWindow;
     QPointer<QWidget> m_returnWindow;
     QPointer<QWidget> m_localsWindow;
     QPointer<QWidget> m_watchersWindow;
@@ -1448,6 +1450,15 @@ void DebuggerEnginePrivate::setupViews()
     m_perspective->addWindow(m_registerWindow, Perspective::AddToTab, m_localsAndInspectorWindow, false, Qt::RightDockWidgetArea);
     m_perspective->addWindow(m_peripheralRegisterWindow, Perspective::AddToTab, m_localsAndInspectorWindow, false, Qt::RightDockWidgetArea);
     m_perspective->addWindow(m_logWindow, Perspective::AddToTab, nullptr, false, Qt::TopDockWidgetArea);
+
+    if (const DebuggerRunParameters::DeviceViewFactory factory = rp.deviceViewFactory()) {
+        m_deviceViewWindow = factory();
+        if (m_deviceViewWindow) {
+            m_deviceViewWindow->setObjectName("Debugger.Dock.DeviceView." + engineId);
+            m_perspective->addWindow(m_deviceViewWindow, Perspective::SplitHorizontal,
+                                     m_localsAndInspectorWindow, true, Qt::RightDockWidgetArea);
+        }
+    }
 
     m_perspective->select();
     m_watchHandler.loadSessionDataForEngine();
