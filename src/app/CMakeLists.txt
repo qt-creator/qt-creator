@@ -71,6 +71,14 @@ if (OHOS)
     USED_SCENE_WHEN always
   )
 
+  set(QTC_HARMONYOS_TARGET_SDK_VERSION "" CACHE STRING
+    "targetSdkVersion of Qt Creator's HarmonyOS package, as build-profile.json5 names it, \
+for example 6.1.0(23) or 26.0.0")
+  if (QTC_HARMONYOS_TARGET_SDK_VERSION)
+    set_target_properties(qtcreator PROPERTIES
+      QT_HARMONYOS_TARGET_SDK_VERSION "${QTC_HARMONYOS_TARGET_SDK_VERSION}")
+  endif()
+
   set(QTC_HARMONYOS_NATIVE_PACKAGE_FILES "" CACHE STRING
     "Files to put into the native package of Qt Creator's HarmonyOS package, \
 for example an ssh client and its libraries")

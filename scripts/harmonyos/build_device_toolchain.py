@@ -10,9 +10,9 @@ the device-hosted native SDK, bmake as the make that runs qmake's Makefiles,
 and lldb with the Python it embeds, beside the lldb-server of the SDK given
 as --sdk.
 
-The device-hosted native SDK is the one published as "native-ohos-x64", whose
-payload is for arm64 despite the name. Without --device-sdk, it is taken from
-a pinned OpenHarmony SDK build. It has no make and no lldb, so those are
+The device-hosted native SDK is the "native" directory of the command-line
+tools for HarmonyOS hosts. Without --device-sdk, those are downloaded in a
+pinned version. It has no make and no lldb with Python, so those are
 cross-built here with the clang of the SDK given as --sdk:
 
 - bmake, from its release tarball.
@@ -70,14 +70,11 @@ SOURCES = {
              "llvm-project-7283f48a05de46fe8721ee6c29b1b6427e7d1a33"),
 }
 
-# The OpenHarmony SDK build that carries the device-hosted native SDK, and the
-# zip of it inside.
-DEVICE_SDK = ("https://cidownload.openharmony.cn/version/Master_Version/"
-              "ohos-sdk-public_ohos/20260330_020501/"
-              "version-Master_Version-ohos-sdk-public_ohos-20260330_020501-"
-              "ohos-sdk-public_ohos.tar.gz",
-              "191094c9efcc4c0a6874aadaec5a1bf8b16f09f60c8f34a828d4ab0007356248",
-              "ohos/native-ohos-x64-26.0.0.18-Beta.zip")
+# The command-line tools for HarmonyOS hosts, which carry the device-hosted native SDK.
+DEVICE_SDK = ("https://hunyuan.ci.qt.io/huawei_download/commandlinetools/"
+              "commandline-tools-harmonyos-26.0.0.201.tar.gz",
+              "60929c00ae486cc038ea48145497ad34dbd4ac6a25c3f2fa895ce74afb4607f5")
+DEVICE_NATIVE = "command-line-tools/sdk/default/openharmony/native"
 
 PYTHON = "python3.10"
 
@@ -235,42 +232,48 @@ def source(name: str, work: Path) -> Path:
     return unpacked
 
 
-def device_sdk_zip(work: Path) -> Path:
-    """The zip of the device-hosted native SDK, from the pinned SDK build."""
-    url, sha256, member = DEVICE_SDK
-    target = work / "downloads" / Path(member).name
-    if target.is_file():
-        return target
-    archive = download(url, sha256, work)
-    print("Extracting {}".format(member), flush=True)
-    staging = work / "downloads" / "sdk"
-    with tarfile.open(archive) as tar:
-        tar.extract(member, staging, filter="tar")
-    (staging / member).rename(target)
-    shutil.rmtree(staging)
-    # The rest of the SDK build is not needed, and the zip alone is kept.
-    archive.unlink()
-    return target
+def has_clang(native: Path) -> bool:
+    return (native / "llvm" / "bin" / "clang").is_file()
 
 
 def device_native(device_sdk: Path | None, work: Path) -> Path:
-    """The "native" directory of the device-hosted SDK, unpacked from its zip if need be."""
-    if not device_sdk:
-        device_sdk = device_sdk_zip(work)
-    if device_sdk.is_dir():
-        for candidate in [device_sdk / "native", device_sdk]:
-            if (candidate / "llvm" / "bin" / "clang").is_file():
+    """The "native" directory of the device-hosted SDK, unpacked from its archive if need be."""
+    if device_sdk and device_sdk.is_dir():
+        for candidate in [device_sdk / DEVICE_NATIVE,
+                          device_sdk / DEVICE_NATIVE.split("/", 1)[1],
+                          device_sdk / "native", device_sdk]:
+            if has_clang(candidate):
                 return candidate
         raise SystemExit("No native SDK with llvm/bin/clang in {}".format(device_sdk))
+    downloaded = not device_sdk
+    if downloaded:
+        device_sdk = work / "downloads" / DEVICE_SDK[0].rsplit("/", 1)[1]
     native = work / "device-sdk" / "native"
-    if (native / "llvm" / "bin" / "clang").is_file():
+    origin = work / "device-sdk" / "origin"
+    if has_clang(native) and origin.is_file() and origin.read_text() == device_sdk.name:
         return native
     shutil.rmtree(native.parent, ignore_errors=True)
+    if downloaded:
+        device_sdk = download(*DEVICE_SDK, work)
     print("Unpacking {}".format(device_sdk), flush=True)
-    # zipfile drops the permission bits, unzip keeps them.
-    run(["unzip", "-q", device_sdk, "-d", native.parent])
-    if not (native / "llvm" / "bin" / "clang").is_file():
+    if device_sdk.suffix == ".zip":
+        # zipfile drops the permission bits, unzip keeps them.
+        run(["unzip", "-q", device_sdk, "-d", native.parent])
+    else:
+        staging = work / "device-sdk" / "unpacking"
+        with tarfile.open(device_sdk) as tar:
+            members = [member for member in tar
+                       if (member.name + "/").startswith(DEVICE_NATIVE + "/")]
+            tar.extractall(staging, members=members, filter="tar")
+        if (staging / DEVICE_NATIVE).is_dir():
+            (staging / DEVICE_NATIVE).rename(native)
+        shutil.rmtree(staging)
+    if not has_clang(native):
         raise SystemExit("{} has no native/llvm/bin/clang".format(device_sdk))
+    origin.write_text(device_sdk.name)
+    # The rest of the tools are not needed.
+    if downloaded:
+        device_sdk.unlink()
     return native
 
 
@@ -501,8 +504,9 @@ def main() -> int:
                         help="HarmonyOS SDK for the host, whose clang cross-builds bmake, "
                              "Python and lldb")
     parser.add_argument("--device-sdk", type=absolute,
-                        help="the device-hosted native SDK, either its native-ohos-x64 zip or "
-                             "the directory it was unpacked into. Downloaded by default")
+                        help="the device-hosted native SDK: the tarball of the command-line "
+                             "tools for HarmonyOS hosts, a native-ohos-x64 zip, or the "
+                             "directory either was unpacked into. Downloaded by default")
     parser.add_argument("--path", type=absolute, required=True,
                         help="directory to lay the toolchain out in, replaced")
     parser.add_argument("--work-path", type=absolute,

@@ -10,11 +10,11 @@ host tools only and is built locally. The inputs are mounted read-only:
 - the installer's Qt for HarmonyOS, with the desktop Qt of the same version
   beside it,
 - the HarmonyOS command-line tools, of the SDK version that Qt's application
-  template names, unpacked or as the zip they are downloaded as, which is
+  template names or a later one, unpacked or as the zip they are downloaded as, which is
   unpacked into --path once,
-- optionally the device-hosted native SDK ("native-ohos-x64"), for the
-  toolchain that lets the device build. Without it, the toolchain stage
-  downloads a pinned one,
+- optionally the device-hosted native SDK, for the toolchain that lets the
+  device build: the command-line tools for HarmonyOS hosts as a tarball or
+  unpacked. Without it, the toolchain stage downloads a pinned version,
 - optionally the signing profile, certificate and keystore, and a file with
   the passphrase of the keystore, and the profile and certificate for the
   runner, whose bundle name is a different one. The runner uses the same
@@ -79,8 +79,9 @@ def main() -> int:
                         help="HarmonyOS command-line tools, the directory or the zip they "
                              "are downloaded as")
     parser.add_argument("--device-sdk", type=absolute,
-                        help="the device-hosted native SDK, its native-ohos-x64 zip or the "
-                             "directory it was unpacked into. Downloaded by default")
+                        help="the device-hosted native SDK, the tarball of the command-line "
+                             "tools for HarmonyOS hosts or the directory it was unpacked "
+                             "into. Downloaded by default")
     parser.add_argument("--path", type=absolute, required=True,
                         help="directory for everything the stages produce and their work "
                              "trees")

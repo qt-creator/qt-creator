@@ -76,9 +76,34 @@ def openharmony_path(sdk: Path) -> Path:
 
 
 def sdk_version(sdk: Path) -> str:
-    """The SDK version as build-profile.json5 names it, such as "6.1.0(23)"."""
+    """The SDK version as build-profile.json5 names it.
+
+    That is "6.1.0(23)" up to API 25 and "26.0.0" from API 26 on, and hvigor refuses
+    the other notation.
+    """
     package = json.loads((sdk / "sdk/default/sdk-pkg.json").read_text())["data"]
+    if int(package["apiVersion"]) >= 26:
+        return package["platformVersion"]
     return "{}({})".format(package["platformVersion"], package["apiVersion"])
+
+
+def api_level(version: str) -> int:
+    """The API level of a version as build-profile.json5 names it."""
+    match = re.fullmatch(r"[\d.]+\((\d+)\)", version)
+    return int(match.group(1)) if match else int(version.split(".")[0])
+
+
+def check_sdk(qt: Path, sdk: Path) -> None:
+    """Refuse an SDK older than the one the application template of Qt is compatible with.
+
+    harmonydeployqt runs hvigor on the project as that template has it.
+    """
+    version = sdk_version(sdk)
+    template = (qt / "src/harmonyos/templates/build-profile.json5").read_text()
+    wanted = re.search(r'"compatibleSdkVersion"\s*:\s*"([^"]*)"', template)
+    if wanted and api_level(version) < api_level(wanted.group(1)):
+        raise SystemExit("{} needs SDK {} or later, {} is {}".format(qt, wanted.group(1),
+                                                                     sdk, version))
 
 
 def needed(readelf: Path, library: Path) -> list[str]:
@@ -117,7 +142,7 @@ def stage_libraries(project: Path, build: Path, search: list[Path], readelf: Pat
         print("   {} libraries staged in {}".format(len(list(arch.glob("*.so"))), arch))
 
 
-def adjust_project(project: Path, bundle: str, version: str, arguments: list[str]) -> None:
+def adjust_project(project: Path, bundle: str, arguments: list[str]) -> None:
     stage = project / ABILITY_STAGE
     block = ("  private static appArgs?: Array<string> = [\n"
              + "".join("    {},\n".format(", ".join("'{}'".format(part) for part in group))
@@ -134,11 +159,6 @@ def adjust_project(project: Path, bundle: str, version: str, arguments: list[str
     app.write_text(re.sub(r'("bundleName"\s*:\s*")[^"]*(")',
                           lambda match: match.group(1) + bundle + match.group(2),
                           app.read_text(), count=1))
-
-    profile = project / "build-profile.json5"
-    profile.write_text(re.sub(r'("compatibleSdkVersion"\s*:\s*")[^"]*(")',
-                              lambda match: match.group(1) + version + match.group(2),
-                              profile.read_text(), count=1))
 
     # hvigor rejects a user_grant permission that does not say why it is needed.
     strings = project / "entry/src/main/resources/base/element/string.json"
@@ -323,14 +343,7 @@ def main() -> int:
     if os.environ.get("JAVA_HOME"):
         environment["PATH"] = "{}/bin:{}".format(os.environ["JAVA_HOME"], environment["PATH"])
 
-    # harmonydeployqt runs hvigor on the project as Qt's template has it, and hvigor
-    # finds no SDK of another version.
-    version = sdk_version(args.sdk)
-    template = (args.qt / "src/harmonyos/templates/build-profile.json5").read_text()
-    wanted = re.search(r'"compatibleSdkVersion"\s*:\s*"([^"]*)"', template)
-    if wanted and wanted.group(1) != version:
-        raise SystemExit("{} is for SDK {}, {} is {}".format(args.qt, wanted.group(1),
-                                                             args.sdk, version))
+    check_sdk(args.qt, args.sdk)
 
     # What an earlier run adjusted would be taken over as it is.
     shutil.rmtree(project, ignore_errors=True)
@@ -383,7 +396,7 @@ def main() -> int:
     if args.packages:
         search.append(args.packages / "lib")
     stage_libraries(project, args.build, search, readelf)
-    adjust_project(project, args.bundle, version, arguments)
+    adjust_project(project, args.bundle, arguments)
     if args.profile:
         check_profile_acls(args.profile, project / "entry/src/main/module.json5", toolchains)
 

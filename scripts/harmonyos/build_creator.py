@@ -29,6 +29,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from build_hap import sdk_version
+
 CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
     "-DWITH_TESTS=OFF",
@@ -149,7 +151,11 @@ def main() -> int:
                    args.qt / "lib" / "cmake" / "Qt6" / "qt.toolchain.cmake"),
                "-DQT_HOST_PATH={}".format(host_path),
                "-DQT_CHAINLOAD_TOOLCHAIN_FILE={}".format(toolchain),
-               "-DOHOS_SDK_ROOT={}".format(openharmony)] + CONFIGURE_ARGUMENTS
+               "-DOHOS_SDK_ROOT={}".format(openharmony),
+               # Qt 6.12.1 defaults to the SDK version in the notation of API 25,
+               # which hvigor refuses from API 26 on.
+               "-DQTC_HARMONYOS_TARGET_SDK_VERSION={}".format(sdk_version(args.sdk))
+               ] + CONFIGURE_ARGUMENTS
     if args.packages:
         command.append("-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH={}".format(args.packages))
     run(command + args.cmake_arguments)

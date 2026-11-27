@@ -38,8 +38,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from build_hap import (absolute, check_profile_acls, check_profile_bundle, openharmony_path,
-                       run, sdk_version, sign, without_daemon)
+from build_hap import (absolute, check_profile_acls, check_profile_bundle, check_sdk,
+                       openharmony_path, run, sdk_version, sign, without_daemon)
 
 APPLICATION = "runnerapp"
 BUNDLE = "org.qtproject.qtcrunner"
@@ -49,6 +49,7 @@ project({name} LANGUAGES CXX)
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 qt_add_executable({name} main.cpp)
 target_link_libraries({name} PRIVATE Qt6::Widgets)
+set_target_properties({name} PROPERTIES QT_HARMONYOS_TARGET_SDK_VERSION "{target}")
 """
 MAIN = """\
 #include <QApplication>
@@ -161,19 +162,15 @@ def main() -> int:
     if os.environ.get("JAVA_HOME"):
         environment["PATH"] = "{}/bin:{}".format(os.environ["JAVA_HOME"], environment["PATH"])
 
-    version = sdk_version(args.sdk)
-    template = (args.qt / "src/harmonyos/templates/build-profile.json5").read_text()
-    wanted = re.search(r'"compatibleSdkVersion"\s*:\s*"([^"]*)"', template)
-    if wanted and wanted.group(1) != version:
-        raise SystemExit("{} is for SDK {}, {} is {}".format(args.qt, wanted.group(1),
-                                                             args.sdk, version))
+    check_sdk(args.qt, args.sdk)
 
     # What an earlier run left would be taken over as it is.
     shutil.rmtree(args.path, ignore_errors=True)
     application = args.path / "src"
     build = args.path / "build"
     application.mkdir(parents=True)
-    (application / "CMakeLists.txt").write_text(PROJECT.format(name=APPLICATION))
+    (application / "CMakeLists.txt").write_text(PROJECT.format(name=APPLICATION,
+                                                                 target=sdk_version(args.sdk)))
     (application / "main.cpp").write_text(MAIN)
 
     command = [args.cmake, "-S", application, "-B", build, "-GNinja",
