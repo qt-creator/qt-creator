@@ -43,6 +43,7 @@
 
 #include <utils/algorithm.h>
 #include <utils/async.h>
+#include <utils/expected.h>
 #include <utils/filepath.h>
 #include <utils/filesearch.h>
 #include <utils/globaltasktree.h>
@@ -1433,22 +1434,17 @@ static QJsonArray getRunConfigurations()
     return result;
 }
 
-static QJsonObject configureRunConfig(const QString &idOrName,
-                                      const QString &executable,
-                                      const std::optional<QString> &arguments,
-                                      const std::optional<QString> &workingDirectory,
-                                      bool setActive)
+// The run configuration \a idOrName names in the startup project's active build
+// configuration, or the reply that says why there is none. \a parameter is the tool's
+// parameter that named it.
+static Utils::expected<RunConfiguration *, QJsonObject> findRunConfig(const QString &idOrName,
+                                                                      const QString &parameter)
 {
-    Project *project = ProjectManager::startupProject();
-    if (!project)
-        return {{"success", false}, {"reason", "no_project"}, {"message", "No startup project."}};
-    Target *target = project->activeTarget();
-    if (!target)
-        return {{"success", false}, {"reason", "no_target"}, {"message", "No active target."}};
-    BuildConfiguration *bc = target->activeBuildConfiguration();
+    BuildConfiguration * const bc = activeBuildConfigForActiveProject();
     if (!bc) {
-        return {{"success", false}, {"reason", "no_build_config"},
-                {"message", "No active build configuration."}};
+        return Utils::make_unexpected(
+            QJsonObject{{"success", false}, {"reason", "no_build_config"},
+                        {"message", "No active build configuration."}});
     }
     // A type id is shared by every run configuration its factory created, so it
     // can match several; the display name is the selector that identifies one.
@@ -1462,20 +1458,34 @@ static QJsonObject configureRunConfig(const QString &idOrName,
     }
     const QList<RunConfiguration *> &matches = byName.isEmpty() ? byId : byName;
     if (matches.isEmpty()) {
-        return {{"success", false}, {"reason", "not_found"},
-                {"message", QString("No run configuration matching \"%1\".").arg(idOrName)}};
+        return Utils::make_unexpected(QJsonObject{
+            {"success", false}, {"reason", "not_found"},
+            {"message", QString("No run configuration matching \"%1\".").arg(idOrName)}});
     }
     if (matches.size() > 1) {
         QJsonArray candidates;
         for (RunConfiguration *rc : matches)
             candidates.append(rc->expandedDisplayName());
-        return {{"success", false}, {"reason", "ambiguous"},
-                {"candidates", candidates},
-                {"message", QString("\"%1\" matches %2 run configurations. Pass one of "
-                                    "\"candidates\" as \"id\" instead.")
-                                .arg(idOrName).arg(matches.size())}};
+        return Utils::make_unexpected(QJsonObject{
+            {"success", false}, {"reason", "ambiguous"},
+            {"candidates", candidates},
+            {"message", QString("\"%1\" matches %2 run configurations. Pass one of "
+                                "\"candidates\" as \"%3\" instead.")
+                            .arg(idOrName).arg(matches.size()).arg(parameter)}});
     }
-    RunConfiguration *match = matches.first();
+    return matches.first();
+}
+
+static QJsonObject configureRunConfig(const QString &idOrName,
+                                      const QString &executable,
+                                      const std::optional<QString> &arguments,
+                                      const std::optional<QString> &workingDirectory,
+                                      bool setActive)
+{
+    const Utils::expected<RunConfiguration *, QJsonObject> found = findRunConfig(idOrName, "id");
+    if (!found)
+        return found.error();
+    RunConfiguration *match = *found;
     if (!executable.isEmpty()) {
         auto aspect = match->aspect<ExecutableAspect>();
         if (!aspect) {
@@ -1505,12 +1515,12 @@ static QJsonObject configureRunConfig(const QString &idOrName,
                                         : FilePath::fromUserInput(*workingDirectory));
     }
     if (setActive)
-        bc->setActiveRunConfiguration(match);
+        match->buildConfiguration()->setActiveRunConfiguration(match);
     return {{"success", true},
             {"reason", "ok"},
             {"id", match->id().toString()},
             {"name", match->expandedDisplayName()},
-            {"active", match == target->activeRunConfiguration()},
+            {"active", match == match->target()->activeRunConfiguration()},
             {"executable", match->runnable().command.executable().toUserOutput()},
             {"arguments", match->runnable().command.arguments()},
             {"workingDirectory", match->runnable().workingDirectory.toUserOutput()}};
@@ -2451,7 +2461,33 @@ void registerMcpTools()
                 return ResultOk;
             }
 
-            const Utils::Result<> canRun = ProjectExplorerPlugin::canRunStartupProject(runMode);
+            RunConfiguration *runConfig = activeRunConfigForActiveProject();
+            // Another one is run without making it the active one, as the "rr" locator
+            // filter does.
+            const QString runConfigArg = params.argumentsAsObject().value("run_config").toString();
+            if (!runConfigArg.isEmpty()) {
+                const Utils::expected<RunConfiguration *, QJsonObject> found
+                    = findRunConfig(runConfigArg, "run_config");
+                if (!found) {
+                    QString message = found.error().value("message").toString();
+                    const QJsonArray candidates = found.error().value("candidates").toArray();
+                    if (!candidates.isEmpty()) {
+                        QStringList names;
+                        for (const QJsonValue &candidate : candidates)
+                            names.append(candidate.toString());
+                        message += " Candidates: " + names.join(", ");
+                    }
+                    toolInterface.finish(CallToolResult{}.isError(true).addContent(
+                        Schema::TextContent{}.text(message)));
+                    return ResultOk;
+                }
+                runConfig = *found;
+            }
+
+            // Without one, the startup project's check says why.
+            const Utils::Result<> canRun
+                = runConfig ? ProjectExplorerPlugin::canRunRunConfiguration(runConfig, runMode)
+                            : ProjectExplorerPlugin::canRunStartupProject(runMode);
             if (!canRun) {
                 toolInterface.finish(
                     CallToolResult{}.isError(true).addContent(
@@ -2587,7 +2623,7 @@ void registerMcpTools()
                 },
                 Qt::SingleShotConnection);
 
-            ProjectExplorerPlugin::runStartupProject(runMode, false);
+            ProjectExplorerPlugin::runRunConfiguration(runConfig, runMode);
             return ResultOk;
         };
     };
@@ -2597,35 +2633,45 @@ void registerMcpTools()
             .name("run_project")
             .title("Run project")
             .description(
-                "Runs the current startup project and waits for it to finish. "
+                "Runs the startup project's active run configuration, or the one run_config "
+                "names, and waits for it to finish. "
                 "Progress messages from the application are streamed during execution. "
                 "On success, returns the full output plus the run outcome: exitCode (absent "
                 "if the process crashed or the terminal launch failed) and succeeded (exit "
                 "code 0). "
                 "On build failure, returns isError=true with structured content in the same "
                 "shape as the Issues pane's tasks (issues array + summary). "
-                "By default this is a normal run. Pass run_mode to run the project under a "
-                "different run mode such as an analyzer. The run has to end on its own, since "
-                "this tool waits for it. To drive a session and stop it yourself, use the "
+                "By default this is a normal run. Pass run_mode to run under a different run "
+                "mode such as an analyzer. The run has to end on its own, since this tool waits "
+                "for it. To drive a session and stop it yourself, use the "
                 "dedicated tools instead: debugger_start for debugging, profiler_qml_start and "
                 "profiler_perf_start for the profilers, which return immediately and come with "
                 "status and stop tools. "
                 "Returns an error if there is no startup project, no active build configuration, "
                 "or the project cannot currently be run in the requested mode.")
             .inputSchema(
-                Tool::InputSchema{}.addProperty(
-                    "run_mode",
-                    QJsonObject{
-                        {"type", "string"},
-                        {"description",
-                         "Run-mode ID to run the startup project under. Defaults to the normal "
-                         "run mode (\"RunConfiguration.NormalRunMode\"). Examples: "
-                         "\"PerfProfiler.RunMode\", \"MemcheckTool.MemcheckRunMode\". The mode "
-                         "must have a run worker registered for the project's device and run to "
-                         "completion. The debug run modes, including "
-                         "\"MemcheckTool.MemcheckWithGdbRunMode\", are rejected here. Use "
-                         "debugger_start for \"RunConfiguration.DebugRunMode\", the other debug "
-                         "modes have no tool."}}))
+                Tool::InputSchema{}
+                    .addProperty(
+                        "run_mode",
+                        QJsonObject{
+                            {"type", "string"},
+                            {"description",
+                             "Run-mode ID to run the run configuration under. Defaults to the "
+                             "normal run mode (\"RunConfiguration.NormalRunMode\"). Examples: "
+                             "\"PerfProfiler.RunMode\", \"MemcheckTool.MemcheckRunMode\". The "
+                             "mode must have a run worker registered for the project's device and "
+                             "run to completion. The debug run modes, including "
+                             "\"MemcheckTool.MemcheckWithGdbRunMode\", are rejected here. Use "
+                             "debugger_start for \"RunConfiguration.DebugRunMode\", the other "
+                             "debug modes have no tool."}})
+                    .addProperty(
+                        "run_config",
+                        QJsonObject{
+                            {"type", "string"},
+                            {"description",
+                             "Run configuration to run instead of the active one, by display "
+                             "name, or by type ID when it is unique (see run_list_configs). It "
+                             "does not become the active one."}}))
             .execution(ToolExecution().taskSupport(ToolExecution::TaskSupport::optional))
             .outputSchema(runToolOutputSchema),
         makeRunCallback(Utils::Id(Constants::NORMAL_RUN_MODE), "Run finished"));

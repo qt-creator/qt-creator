@@ -133,6 +133,7 @@ public:
                                      const Utils::FilePaths &files, bool preferLowerCaseFileNames);
 
     static Utils::Result<> canRunStartupProject(Utils::Id runMode);
+    static Utils::Result<> canRunRunConfiguration(RunConfiguration *rc, Utils::Id runMode);
     static void runProject(Project *pro, Utils::Id, const bool forceSkipDeploy = false);
     static void runStartupProject(Utils::Id runMode, bool forceSkipDeploy = false);
     // Called before the run control starts, or with nullptr if startup fails or is cancelled.

@@ -3776,8 +3776,16 @@ Result<> ProjectExplorerPlugin::canRunStartupProject(Utils::Id runMode)
                 .arg(kit->displayName(), project->displayName()));
     }
 
-    if (!activeRC->isEnabled(runMode))
-        return ResultError(activeRC->disabledReason(runMode));
+    return canRunRunConfiguration(activeRC, runMode);
+}
+
+Result<> ProjectExplorerPlugin::canRunRunConfiguration(RunConfiguration *rc, Id runMode)
+{
+    QTC_ASSERT(rc, return ResultError(Tr::tr("No run configuration.")));
+    Project * const project = rc->project();
+
+    if (!rc->isEnabled(runMode))
+        return ResultError(rc->disabledReason(runMode));
 
     if (globalProjectExplorerSettings().buildBeforeDeploy() != BuildBeforeRunMode::Off
             && globalProjectExplorerSettings().deployBeforeRun()
@@ -3791,10 +3799,10 @@ Result<> ProjectExplorerPlugin::canRunStartupProject(Utils::Id runMode)
             return ResultError(Tr::tr("A build is still in progress."));
     }
 
-    const Id deviceTypeId = RunDeviceTypeKitAspect::deviceTypeId(kit);
+    const Id deviceTypeId = RunDeviceTypeKitAspect::deviceTypeId(rc->kit());
     // shouldn't actually be shown to the user...
-    if (!RunControl::canRun(runMode, deviceTypeId, activeRC->id(), activeRC->executionType()))
-        return ResultError(Tr::tr("Cannot run \"%1\".").arg(activeRC->expandedDisplayName()));
+    if (!RunControl::canRun(runMode, deviceTypeId, rc->id(), rc->executionType()))
+        return ResultError(Tr::tr("Cannot run \"%1\".").arg(rc->expandedDisplayName()));
 
     if (dd->m_delayedRunConfiguration && dd->m_delayedRunConfiguration->project() == project)
         return ResultError(Tr::tr("A run action is already scheduled for the active project."));
