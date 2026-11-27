@@ -117,6 +117,8 @@ QtcPlugin {
         files: [
             "emulatorconnection.cpp",
             "emulatorconnection.h",
+            "emulatormcp.cpp",
+            "emulatormcp.h",
             "emulatorscreen.cpp",
             "emulatorscreen.h",
             "emulatorskin.cpp",

@@ -107,6 +107,7 @@ extend_qtc_plugin(Android
   DEFINES ANDROID_EMULATOR_VIEW
   SOURCES
     emulatorconnection.cpp emulatorconnection.h
+    emulatormcp.cpp emulatormcp.h
     emulatorscreen.cpp emulatorscreen.h
     emulatorskin.cpp emulatorskin.h
     emulatorview.cpp emulatorview.h

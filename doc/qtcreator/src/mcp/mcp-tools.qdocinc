@@ -11,6 +11,106 @@
     \li Tool
     \li Description
 \row
+    \li \c {android_emulator_boot}
+        \target mcp-android_emulator_boot
+    \li Starts the emulator for the AVD without a window of its own and returns once Android has booted, which can take minutes. If the AVD already runs, waits for it to finish booting. Use \l {mcp-android_emulator_screenshot}{android_emulator_screenshot} to see the screen.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+        \endlist
+\row
+    \li \c {android_emulator_list}
+        \target mcp-android_emulator_list
+    \li Lists the Android Virtual Devices (AVDs) with whether an emulator runs them and, if so, its adb serial number. Only running emulators can be driven by the other android_emulator_ tools.
+\row
+    \li \c {android_emulator_press_button}
+        \target mcp-android_emulator_press_button
+    \li Presses one of the device's navigation or hardware buttons and releases it after \c {duration_ms} (default 100). Holding it for 500 or more is a long press. What that does depends on the device; for "power" it is usually the power menu or the assistant. Returns once the button is released.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {button} (string, required)
+            \li \c {duration_ms} (integer) - How long the button stays down.
+        \endlist
+\row
+    \li \c {android_emulator_press_buttons}
+        \target mcp-android_emulator_press_buttons
+    \li Presses the buttons together, in the given order, holds them for \c {duration_ms} (default 100) and releases them in the reverse order, like a key chord on a phone. What a chord does depends on the device; usually ["power", \c {volume_down}] takes a screenshot, and on Pixels ["power", \c {volume_up}] held for 1000 ms or more brings up the power menu. Returns once the buttons are released.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {buttons} (array, required)
+            \li \c {duration_ms} (integer) - How long the buttons stay down.
+        \endlist
+\row
+    \li \c {android_emulator_press_key}
+        \target mcp-android_emulator_press_key
+    \li Presses and releases one key, on the emulator's hardware keyboard or, if the AVD has none, through the device's input command. The key is named as browsers name key values, for example "Enter", "Backspace", "Tab", "Escape", \c {ArrowLeft}, \c {ArrowDown}, "Home", \c {PageDown} or a single character, or is one of the phone keys \c {GoBack}, \c {GoHome}, \c {AppSwitch}, "Power", \c {AudioVolumeUp} and \c {AudioVolumeDown}.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {key} (string, required)
+        \endlist
+\row
+    \li \c {android_emulator_rotate}
+        \target mcp-android_emulator_rotate
+    \li Turns the device to the given orientation, as if the user turned it, and returns once the screen has followed. \c {landscape_left} is the device turned counter-clockwise. Screens that do not support the orientation, like the home screen of most phones, stay as they are relative to the device, and then appear sideways.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {orientation} (string, required)
+        \endlist
+\row
+    \li \c {android_emulator_screenshot}
+        \target mcp-android_emulator_screenshot
+    \li Captures the emulator's screen as a PNG, turned the way the device is held. Its pixels are the coordinate system of \l {mcp-android_emulator_tap}{android_emulator_tap} and \l {mcp-android_emulator_swipe}{android_emulator_swipe}. With \c {device_frame} the image shows the device in the frame of its AVD's skin instead; such an image is for looking at, not for coordinates, and the call fails for an AVD without a skin. The result carries avd, serial, width, height and orientation, plus \c {base64_png} when embedded and path when saved.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {device_frame} (boolean) - Draw the device frame around the screen. Defaults to false.
+            \li \c {embed} (boolean) - Return the PNG as \c {base64_png}. Defaults to true unless path is given.
+            \li \c {path} (string) - File to save the PNG to.
+        \endlist
+\row
+    \li \c {android_emulator_set_posture}
+        \target mcp-android_emulator_set_posture
+    \li Folds or unfolds a foldable device and returns once the emulator shows the screen that goes with the posture: the fold posture shows the folded screen, the others the main one. The fold posture is "closed" for a device that folds in and usually "flipped" for one that folds out. The state of a foldable, as every android_emulator_ tool returns it, lists the postures the device supports, its fold_posture and whether it is folded. Fails for a device that does not fold or does not support the posture.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {posture} (string, required)
+        \endlist
+\row
+    \li \c {android_emulator_shutdown}
+        \target mcp-android_emulator_shutdown
+    \li Shuts the emulator down cleanly and returns once it has deregistered, which it does as it exits.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+        \endlist
+\row
+    \li \c {android_emulator_swipe}
+        \target mcp-android_emulator_swipe
+    \li Drags a finger in a straight line from \c {from_x}, \c {from_y} to \c {to_x}, \c {to_y} over \c {duration_ms} (default 300) and lifts it. Returns once the finger is lifted. Coordinates are pixels of the image that \l {mcp-android_emulator_screenshot}{android_emulator_screenshot} returns, with the origin at its top left, so they follow the device's orientation.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {duration_ms} (integer) - How long the movement takes.
+            \li \c {from_x} (integer, required) - Start, horizontal.
+            \li \c {from_y} (integer, required) - Start, vertical.
+            \li \c {to_x} (integer, required) - End, horizontal.
+            \li \c {to_y} (integer, required) - End, vertical.
+        \endlist
+\row
+    \li \c {android_emulator_tap}
+        \target mcp-android_emulator_tap
+    \li Touches the screen at x, y and lifts the finger after \c {duration_ms} (default 50; use 600 or more for a long press). Returns once the finger is lifted. Coordinates are pixels of the image that \l {mcp-android_emulator_screenshot}{android_emulator_screenshot} returns, with the origin at its top left, so they follow the device's orientation.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {duration_ms} (integer) - How long the finger stays down.
+            \li \c {x} (integer, required) - Horizontal pixel position.
+            \li \c {y} (integer, required) - Vertical pixel position.
+        \endlist
+\row
+    \li \c {android_emulator_type_text}
+        \target mcp-android_emulator_type_text
+    \li Types the text into whatever has keyboard focus; tap a text field first. The text goes through the emulator's hardware keyboard, or through the device's input command if the AVD has no keyboard (hw.keyboard). Only printable ASCII characters can be typed; the call fails before typing anything if the text has others. Use \l {mcp-android_emulator_press_key}{android_emulator_press_key} with "Enter" for a new line.
+        \list
+            \li \c {avd} (string, required) - Name of the Android Virtual Device, as \l {mcp-android_emulator_list}{android_emulator_list} reports it.
+            \li \c {text} (string, required)
+        \endlist
+\row
     \li \c {android_setup}
         \target mcp-android_setup
     \li Runs Android auto-configuration - the same action as applying the Android SDK preferences page - which registers the NDK toolchains and (re)creates the automatic Android kits from the configured SDK/NDK and the installed Qt-for-Android versions. Use after the Android SDK location and a Qt-for-Android version are configured to obtain a usable Android kit without driving the preferences GUI. Returns all kits present afterwards, each with the ID of its run device type, so that the Android ones can be told apart, plus the Android Qt versions and Android toolchains that the kit creation had to work with. Fails if the configured Android SDK is not usable, which is otherwise indistinguishable from having no NDK and no Qt-for-Android version.

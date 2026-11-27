@@ -21,6 +21,7 @@
 #include "androidtr.h"
 #ifdef ANDROID_EMULATOR_VIEW
 #  include "emulatorconnection.h"
+#  include "emulatormcp.h"
 #  include "emulatorskin.h"
 #  include "emulatorview.h"
 #endif
@@ -134,6 +135,7 @@ class AndroidPlugin final : public ExtensionSystem::IPlugin
         registerAndroidMcpTools();
 #ifdef ANDROID_EMULATOR_VIEW
         setupAndroidEmulatorView();
+        registerEmulatorMcpTools();
 #endif
 
 #ifdef WITH_TESTS
