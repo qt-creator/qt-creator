@@ -89,8 +89,12 @@ private:
 
 void setupDevicesWatcher();
 void updateAvdList();
+enum class AvdWindow { Own, EmulatorView };
+
 QtTaskTree::ExecutableItem startAvdRecipe(
-    const QString &avdName, const QtTaskTree::Storage<QString> &serialNumberStorage);
+    const QString &avdName, const QtTaskTree::Storage<QString> &serialNumberStorage,
+    AvdWindow window = AvdWindow::Own);
+bool showsEmulatorInCreator(const QString &avdName);
 QtTaskTree::Group createAvdRecipe(const QtTaskTree::Storage<std::optional<QString>> &errorStorage,
                                const CreateAvdInfo &info, bool force);
 

@@ -10,6 +10,9 @@
 #include "androidrunnerworker.h"
 #include "androidtr.h"
 #include "androidutils.h"
+#ifdef ANDROID_EMULATOR_VIEW
+#include "emulatorview.h"
+#endif
 
 #include <debugger/debuggerrunconfigurationaspect.h>
 
@@ -63,7 +66,7 @@ Group androidKicker(const QStoredBarrier &barrier, RunControl *runControl,
 
             avdRecipe = Group {
                 serialNumberStorage,
-                startAvdRecipe(info.avdName, serialNumberStorage)
+                startAvdRecipe(info.avdName, serialNumberStorage, AvdWindow::EmulatorView)
             }.withCancel([glueStorage] {
                 return makeObjectSignal(glueStorage.activeStorage(), &RunnerInterface::canceled);
             });
@@ -140,6 +143,11 @@ Group androidRecipe(RunControl *runControl)
 {
     QObject::connect(runControl, &RunControl::aboutToStart, runControl, [runControl] {
         adoptRunControlForLogcat(runControl);
+#ifdef ANDROID_EMULATOR_VIEW
+        const auto device = static_cast<const AndroidDevice *>(runControl->device().get());
+        if (device && !device->avdName().isEmpty() && showsEmulatorInCreator(device->avdName()))
+            showAndroidEmulator(device->avdName());
+#endif
     });
     const auto kicker = [runControl](const QStoredBarrier &barrier) {
         return androidKicker(barrier, runControl);

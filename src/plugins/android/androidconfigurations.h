@@ -69,6 +69,9 @@ void setEmulatorArgs(const QString &args);
 bool automaticKitCreation();
 void setAutomaticKitCreation(bool b);
 
+bool showEmulatorsInCreator();
+void setShowEmulatorsInCreator(bool show);
+
 Utils::FilePath defaultSdkPath();
 Utils::FilePath adbToolPath();
 Utils::FilePath emulatorToolPath();

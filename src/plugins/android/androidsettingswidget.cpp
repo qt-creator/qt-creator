@@ -102,6 +102,7 @@ private:
     QListWidget *m_ndkListWidget;
     QComboBox *m_jdkComboBox;
     QCheckBox *m_createKitCheckBox;
+    QCheckBox *m_showEmulatorsCheckBox;
     PathChooser *m_openSslPathChooser;
 };
 
@@ -235,6 +236,14 @@ AndroidSettingsWidget::AndroidSettingsWidget()
 
     m_createKitCheckBox = new QCheckBox(Tr::tr("Automatically create kits for Android tool chains"));
     m_createKitCheckBox->setChecked(true);
+    m_showEmulatorsCheckBox = new QCheckBox(
+        Tr::tr("Show emulators in Qt Creator when running applications"));
+    m_showEmulatorsCheckBox->setToolTip(
+        Tr::tr("Shows the emulator in the Android Emulator view, or among the debugger views when "
+               "debugging, instead of in a window of its own."));
+#ifndef ANDROID_EMULATOR_VIEW
+    m_showEmulatorsCheckBox->setVisible(false);
+#endif
 
     auto openSslDetailsWidget = new DetailsWidget;
 
@@ -288,6 +297,7 @@ AndroidSettingsWidget::AndroidSettingsWidget()
     m_openSslPathChooser->setFilePath(AndroidConfig::openSslLocation());
 
     m_createKitCheckBox->setChecked(AndroidConfig::automaticKitCreation());
+    m_showEmulatorsCheckBox->setChecked(AndroidConfig::showEmulatorsInCreator());
 
     downloadNdkToolButton->setIcon(downloadIcon);
 
@@ -325,7 +335,8 @@ AndroidSettingsWidget::AndroidSettingsWidget()
 
                 Span(4, androidDetailsWidget), br,
 
-                Span(4, m_createKitCheckBox)
+                Span(4, m_createKitCheckBox), br,
+                Span(4, m_showEmulatorsCheckBox)
             }
         },
         Layouting::Group {
@@ -379,6 +390,8 @@ AndroidSettingsWidget::AndroidSettingsWidget()
 
     connect(m_createKitCheckBox, &QAbstractButton::toggled,
             this, &AndroidSettingsWidget::createKitToggled);
+    connect(m_showEmulatorsCheckBox, &QAbstractButton::toggled,
+            this, &AndroidConfig::setShowEmulatorsInCreator);
     connect(downloadNdkToolButton, &QAbstractButton::clicked,
             this, &AndroidSettingsWidget::openNDKDownloadUrl);
     connect(downloadSdkToolButton, &QAbstractButton::clicked,
@@ -401,6 +414,7 @@ AndroidSettingsWidget::AndroidSettingsWidget()
         removeCustomNdkButton,
         m_makeDefaultNdkButton,
         m_createKitCheckBox,
+        m_showEmulatorsCheckBox,
         m_openSslPathChooser->lineEdit(),
     };
     for (QWidget *widget : dirtyTriggerWidgets)

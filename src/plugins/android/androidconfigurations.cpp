@@ -141,6 +141,7 @@ const char OpenJDKLocationKey[] = "OpenJDKLocation";
 const char OpenSslPriLocationKey[] = "OpenSSLPriLocation";
 const char AutomaticKitCreationKey[] = "AutomatiKitCreation";
 const char EmulatorArgsKey[] = "EmulatorArgs";
+const char ShowEmulatorsInCreatorKey[] = "ShowEmulatorsInCreator";
 
 const QLatin1String ArmToolsPrefix ("arm-linux-androideabi");
 const QLatin1String X86ToolsPrefix("i686-linux-android");
@@ -245,6 +246,7 @@ struct AndroidConfigData
     FilePath m_openSslLocation;
     QString m_emulatorArgs;
     bool m_automaticKitCreation = true;
+    bool m_showEmulatorsInCreator = true;
     QUrl m_sdkToolsUrl;
     QByteArray m_sdkToolsSha256;
     QStringList m_commonEssentialPkgs;
@@ -325,6 +327,7 @@ void AndroidConfigData::load()
     m_openJDKLocation = FilePath::fromSettings(settings.value(OpenJDKLocationKey)).cleanPath();
     m_openSslLocation = FilePath::fromSettings(settings.value(OpenSslPriLocationKey));
     m_automaticKitCreation = settings.value(AutomaticKitCreationKey, true).toBool();
+    m_showEmulatorsInCreator = settings.value(ShowEmulatorsInCreatorKey, true).toBool();
     m_sdkFullyConfigured = settings.value(SdkFullyConfiguredKey, false).toBool();
 
     PersistentSettingsReader reader;
@@ -374,6 +377,7 @@ void AndroidConfigData::save() const
     settings.setValue(OpenSslPriLocationKey, m_openSslLocation.toSettings());
     settings.setValue(EmulatorArgsKey, m_emulatorArgs);
     settings.setValue(AutomaticKitCreationKey, m_automaticKitCreation);
+    settings.setValue(ShowEmulatorsInCreatorKey, m_showEmulatorsInCreator);
     settings.setValue(SdkFullyConfiguredKey, m_sdkFullyConfigured);
 
     settings.endGroup();
@@ -1107,6 +1111,21 @@ void setEmulatorArgs(const QString &args) { config().m_emulatorArgs = args; }
 bool automaticKitCreation() { return config().m_automaticKitCreation; }
 
 void setAutomaticKitCreation(bool b) { config().m_automaticKitCreation = b; }
+
+/*!
+    Returns whether running an application on an AVD shows the emulator in
+    Qt Creator, instead of in a window of its own.
+*/
+bool showEmulatorsInCreator()
+{
+#ifdef ANDROID_EMULATOR_VIEW
+    return config().m_showEmulatorsInCreator;
+#else
+    return false;
+#endif
+}
+
+void setShowEmulatorsInCreator(bool show) { config().m_showEmulatorsInCreator = show; }
 
 FilePath defaultSdkPath()
 {

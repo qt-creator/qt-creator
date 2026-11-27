@@ -11,6 +11,9 @@
 #include "androidtr.h"
 #include "androidqtversion.h"
 #include "androidutils.h"
+#ifdef ANDROID_EMULATOR_VIEW
+#include "emulatorview.h"
+#endif
 
 #include <debugger/debuggerkitaspect.h>
 #include <debugger/debuggerruncontrol.h>
@@ -96,6 +99,14 @@ static DebuggerRunParameters debuggerRunParameters(RunControl *runControl)
     rp.setupPortsGatherer(runControl);
     rp.setSkipDebugServer(true);
     rp.setLldbPlatform("remote-android");
+#ifdef ANDROID_EMULATOR_VIEW
+    const auto device = static_cast<const AndroidDevice *>(runControl->device().get());
+    if (device && !device->avdName().isEmpty() && showsEmulatorInCreator(device->avdName())) {
+        rp.setDeviceViewFactory([avdName = device->avdName()] {
+            return createAndroidEmulatorDeviceView(avdName);
+        });
+    }
+#endif
 
     BuildConfiguration *bc = runControl->buildConfiguration();
     Kit *kit = runControl->kit();

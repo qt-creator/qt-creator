@@ -10,6 +10,10 @@
 #include "androidutils.h"
 #include "avdcreatordialog.h"
 #include "avdmanageroutputparser.h"
+#ifdef ANDROID_EMULATOR_VIEW
+#include "emulatorconnection.h"
+#include "emulatorview.h"
+#endif
 
 #include <coreplugin/icore.h>
 
@@ -741,7 +745,8 @@ QString AndroidDevice::openGLStatus() const
     return openGL.isEmpty() ? Tr::tr("Unknown") : openGL;
 }
 
-static ExecutableItem startAvdAsyncRecipe(const QString &avdName);
+static ExecutableItem startAvdAsyncRecipe(const QString &avdName,
+                                          AvdWindow window = AvdWindow::Own);
 
 void AndroidDevice::startAvd()
 {
@@ -967,17 +972,19 @@ static void startAvdDetached(QPromise<void> &promise, const CommandLine &avdComm
         promise.future().cancel();
 }
 
-static CommandLine avdCommand(const QString &avdName, bool is32BitUserSpace)
+static CommandLine avdCommand(const QString &avdName, bool is32BitUserSpace, AvdWindow window)
 {
     CommandLine cmd(AndroidConfig::emulatorToolPath());
     if (is32BitUserSpace)
         cmd.addArg("-force-32bit");
     cmd.addArgs(AndroidConfig::emulatorArgs(), CommandLine::Raw);
+    if (window == AvdWindow::EmulatorView)
+        cmd.addArg("-no-window");
     cmd.addArgs({"-avd", avdName});
     return cmd;
 }
 
-static ExecutableItem startAvdAsyncRecipe(const QString &avdName)
+static ExecutableItem startAvdAsyncRecipe(const QString &avdName, AvdWindow window)
 {
     const Storage<bool> is32Storage;
 
@@ -1007,8 +1014,13 @@ static ExecutableItem startAvdAsyncRecipe(const QString &avdName)
         return true;
     };
 
-    const auto onAvdSetup = [avdName, is32Storage](Async<void> &async) {
-        async.setConcurrentCallData(startAvdDetached, avdCommand(avdName, *is32Storage));
+    const auto onAvdSetup = [avdName, is32Storage, window](Async<void> &async) {
+        async.setConcurrentCallData(startAvdDetached, avdCommand(avdName, *is32Storage, window));
+#ifdef ANDROID_EMULATOR_VIEW
+        setLaunchedWithoutWindow(avdName, window == AvdWindow::EmulatorView);
+        if (window == AvdWindow::EmulatorView)
+            showAndroidEmulator(avdName);
+#endif
     };
     const auto onAvdDone = [avdName] {
         QMessageBox::critical(Core::ICore::dialogParent(), Tr::tr("AVD Start Error"),
@@ -1078,8 +1090,33 @@ static ExecutableItem waitForAvdRecipe(const QString &avdName, const Storage<QSt
     };
 }
 
-ExecutableItem startAvdRecipe(const QString &avdName, const Storage<QString> &serialNumberStorage)
+/*!
+    Returns whether a run on the AVD \a avdName shows its emulator in Qt
+    Creator: when the Android settings ask for that, and when Qt Creator
+    started the emulator without a window of its own, which it then has
+    nowhere else.
+*/
+bool showsEmulatorInCreator(const QString &avdName)
 {
+#ifdef ANDROID_EMULATOR_VIEW
+    return AndroidConfig::showEmulatorsInCreator() || wasLaunchedWithoutWindow(avdName);
+#else
+    Q_UNUSED(avdName)
+    return false;
+#endif
+}
+
+/*!
+    Starts the emulator for \a avdName unless it is running, and waits until it
+    has booted. With \a window set to \c AvdWindow::EmulatorView, the emulator
+    shows its screen in the emulator view instead of in a window of its own,
+    if the Android settings ask for that.
+*/
+ExecutableItem startAvdRecipe(const QString &avdName, const Storage<QString> &serialNumberStorage,
+                              AvdWindow window)
+{
+    if (!AndroidConfig::showEmulatorsInCreator())
+        window = AvdWindow::Own;
     const auto onDone = [avdName, serialNumberStorage] {
         if (serialNumberStorage->isEmpty())
             return;
@@ -1090,7 +1127,8 @@ ExecutableItem startAvdRecipe(const QString &avdName, const Storage<QString> &se
         routeEmulatorEvent(*serialNumberStorage, avdId, IDevice::DeviceReadyToUse);
     };
     return Group {
-        If (serialNumberRecipe(avdName, serialNumberStorage) || startAvdAsyncRecipe(avdName)) >> Then {
+        If (serialNumberRecipe(avdName, serialNumberStorage)
+            || startAvdAsyncRecipe(avdName, window)) >> Then {
             waitForAvdRecipe(avdName, serialNumberStorage)
         } >> Else {
             errorItem

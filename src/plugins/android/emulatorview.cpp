@@ -9,6 +9,7 @@
 
 #include <coreplugin/icore.h>
 #include <coreplugin/inavigationwidgetfactory.h>
+#include <coreplugin/navigationwidget.h>
 
 #include <projectexplorer/devicesupport/devicemanager.h>
 
@@ -633,6 +634,29 @@ private:
 void setupAndroidEmulatorView()
 {
     static EmulatorViewFactory theEmulatorViewFactory;
+}
+
+/*!
+    Shows the emulator of the AVD \a avdName in the emulator view in the
+    navigation side bar, as when an application is run on it.
+*/
+void showAndroidEmulator(const QString &avdName)
+{
+    auto widget = qobject_cast<DetachableWidget *>(
+        NavigationWidget::showSubWidget(emulatorViewId, Side::Right));
+    if (auto view = widget ? qobject_cast<EmulatorView *>(widget->content()) : nullptr)
+        view->selectAvd(avdName);
+}
+
+/*!
+    Creates an emulator view that shows the emulator of the AVD \a avdName,
+    for the views of the debugger while an application is debugged on it.
+*/
+QWidget *createAndroidEmulatorDeviceView(const QString &avdName)
+{
+    DetachableWidget *widget = createDetachableEmulatorView();
+    static_cast<EmulatorView *>(widget->content())->selectAvd(avdName);
+    return widget;
 }
 
 } // Android::Internal

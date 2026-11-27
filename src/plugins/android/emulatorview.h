@@ -25,6 +25,8 @@ namespace Android::Internal {
 class EmulatorScreen;
 
 void setupAndroidEmulatorView();
+void showAndroidEmulator(const QString &avdName);
+QWidget *createAndroidEmulatorDeviceView(const QString &avdName);
 
 class EmulatorView final : public QWidget
 {

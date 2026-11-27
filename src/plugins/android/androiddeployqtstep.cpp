@@ -312,7 +312,7 @@ GroupItem AndroidDeployQtStep::runRecipe()
     return Group {
         If (!QSyncTask(isAvdNameEmpty)) >> Then {
             serialNumberStorage,
-            startAvdRecipe(m_avdName, serialNumberStorage),
+            startAvdRecipe(m_avdName, serialNumberStorage, AvdWindow::EmulatorView),
             onGroupDone(onSerialNumberDone)
         },
         deployRecipe()
