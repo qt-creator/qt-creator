@@ -13,6 +13,7 @@
 #include <projectexplorer/projectmacro.h>
 #include <projectexplorer/project.h>
 
+#include <utils/appinfo.h>
 #include <utils/fileutils.h>
 #include <utils/temporarydirectory.h>
 
@@ -436,10 +437,7 @@ QList<CPlusPlus::Document::Ptr> Utils::snapshotToList(const CPlusPlus::Snapshot 
 Dumper::Dumper(const CPlusPlus::Snapshot &globalSnapshot, const QString &logFileId)
     : m_globalSnapshot(globalSnapshot), m_out(stderr)
 {
-    QString ideRevision;
-#ifdef IDE_REVISION
-     ideRevision = QString::fromLatin1(Core::Constants::IDE_REVISION_STR).left(10);
-#endif
+    const QString ideRevision = ::Utils::appInfo().revision.left(10);
     QString ideRevision_ = ideRevision;
     if (!ideRevision_.isEmpty())
         ideRevision_.prepend(QLatin1Char('_'));
