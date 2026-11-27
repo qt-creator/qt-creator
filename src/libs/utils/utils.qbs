@@ -111,6 +111,8 @@ QtcLibrary {
         "datafromprocess.cpp",
         "delegates.cpp",
         "delegates.h",
+        "detachablewidget.cpp",
+        "detachablewidget.h",
         "detailswidget.cpp",
         "detailswidget.h",
         "devicefileaccess.cpp",

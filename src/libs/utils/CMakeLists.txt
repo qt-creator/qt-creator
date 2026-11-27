@@ -48,6 +48,7 @@ add_qtc_library(Utils
     crumblepath.cpp crumblepath.h
     datafromprocess.cpp datafromprocess.h
     delegates.cpp delegates.h
+    detachablewidget.cpp detachablewidget.h
     detailswidget.cpp detailswidget.h
     devicefileaccess.cpp devicefileaccess.h
     dialogtask.h

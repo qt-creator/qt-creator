@@ -9,6 +9,7 @@ Project {
         "async/async.qbs",
         "basetreeview/basetreeview.qbs",
         "commandline/commandline.qbs",
+        "detachablewidget/detachablewidget.qbs",
         "covariantcallback/covariantcallback.qbs",
         "dialogtask/dialogtask.qbs",
         "displayname/displayname.qbs",
