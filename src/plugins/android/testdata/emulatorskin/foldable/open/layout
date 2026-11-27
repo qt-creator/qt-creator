@@ -1,0 +1,31 @@
+# A skin layout as the emulator's skins have them, cut down.
+parts {
+    device {
+        display {
+            width 100
+            height 90
+            x 0
+            y 0
+        }
+    }
+    portrait {
+        background {
+            image back.png
+        }
+    }
+}
+layouts {
+    portrait {
+        width 120
+        height 230
+        color 0xff202020
+        part1 {
+            name portrait
+            x 0
+            y 0
+        }
+        part2 {
+            name device  x 5  y 20
+        }
+    }
+}

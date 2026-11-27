@@ -10089,6 +10089,103 @@
          transform="matrix(0.63636364,0,0,1.7142857,291.63636,-295)" />
     </g>
     <g
+       id="src/plugins/android/images/emulator_overview">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="emulator_overview_background"
+         transform="translate(396,-99)"
+         style="display:inline" />
+      <rect
+         id="emulator_overview_square"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         width="9"
+         height="9"
+         x="383.5"
+         y="340.5" />
+    </g>
+    <g
+       id="src/plugins/android/images/emulator_volumeup">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="emulator_volumeup_background"
+         transform="translate(430,-99)"
+         style="display:inline" />
+      <path
+         id="emulator_volumeup_speaker"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 415.5,342.5 H 418.5 L 421.5,339.5 V 349.5 L 418.5,346.5 H 415.5 Z" />
+      <path
+         id="emulator_volumeup_plus"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 424,344.5 H 429 M 426.5,342 V 347" />
+    </g>
+    <g
+       id="src/plugins/android/images/emulator_volumedown">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="emulator_volumedown_background"
+         transform="translate(447,-99)"
+         style="display:inline" />
+      <path
+         id="emulator_volumedown_speaker"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 432.5,342.5 H 435.5 L 438.5,339.5 V 349.5 L 435.5,346.5 H 432.5 Z" />
+      <path
+         id="emulator_volumedown_minus"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 441,344.5 H 446" />
+    </g>
+    <g
+       id="src/plugins/android/images/emulator_powervolumeup">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="emulator_powervolumeup_background"
+         transform="translate(413,-116)"
+         style="display:inline" />
+      <path
+         id="emulator_powervolumeup_ring"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 403.5,326.25 A 3 3 0 1 1 399.5,326.25" />
+      <path
+         id="emulator_powervolumeup_line"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 401.5,323 V 327" />
+      <path
+         id="emulator_powervolumeup_sign"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 407,327.5 H 412 M 409.5,325 V 330" />
+    </g>
+    <g
+       id="src/plugins/android/images/emulator_powervolumedown">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="emulator_powervolumedown_background"
+         transform="translate(430,-116)"
+         style="display:inline" />
+      <path
+         id="emulator_powervolumedown_ring"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 420.5,326.25 A 3 3 0 1 1 416.5,326.25" />
+      <path
+         id="emulator_powervolumedown_line"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 418.5,323 V 327" />
+      <path
+         id="emulator_powervolumedown_sign"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 424,327.5 H 429" />
+    </g>
+    <g
        transform="translate(-503,-249)"
        style="display:inline"
        id="src/plugins/projectexplorer/images/devicestatusindicator">

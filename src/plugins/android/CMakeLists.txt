@@ -58,4 +58,62 @@ qtc_add_resources(Android "images"
     images/androiddevice@2x.png
     images/androiddevicesmall.png
     images/androiddevicesmall@2x.png
+    images/emulator_overview.png
+    images/emulator_overview@2x.png
+    images/emulator_powervolumedown.png
+    images/emulator_powervolumedown@2x.png
+    images/emulator_powervolumeup.png
+    images/emulator_powervolumeup@2x.png
+    images/emulator_volumedown.png
+    images/emulator_volumedown@2x.png
+    images/emulator_volumeup.png
+    images/emulator_volumeup@2x.png
+)
+
+find_package(Qt6 OPTIONAL_COMPONENTS Protobuf ProtobufWellKnownTypes Grpc QUIET)
+
+if (TARGET Android AND TARGET Qt6::Grpc AND TARGET Qt6::ProtobufWellKnownTypes
+    AND TARGET WrapProtoc::WrapProtoc AND Qt6_VERSION VERSION_GREATER_EQUAL 6.10.0)
+  set(ANDROID_EMULATOR_VIEW ON)
+endif()
+
+extend_qtc_plugin(Android
+  CONDITION ANDROID_EMULATOR_VIEW
+  DEPENDS Qt6::Grpc Qt6::Protobuf Qt6::ProtobufWellKnownTypes
+  DEFINES ANDROID_EMULATOR_VIEW
+  SOURCES
+    emulatorconnection.cpp emulatorconnection.h
+    emulatorscreen.cpp emulatorscreen.h
+    emulatorskin.cpp emulatorskin.h
+    emulatorview.cpp emulatorview.h
+)
+
+if (ANDROID_EMULATOR_VIEW)
+  qt_add_protobuf(Android
+    PROTO_FILES emulator/emulator_controller.proto
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/emulator"
+  )
+  qt_add_grpc(Android CLIENT
+    PROTO_FILES emulator/emulator_controller.proto
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/emulator"
+  )
+endif()
+
+qtc_add_resources(Android "emulatorskin_testdata"
+  CONDITION WITH_TESTS AND ANDROID_EMULATOR_VIEW
+  PREFIX "/android"
+  FILES
+    testdata/emulatorskin/foldable/closed/back.png
+    testdata/emulatorskin/foldable/closed/layout
+    testdata/emulatorskin/foldable/default/back.png
+    testdata/emulatorskin/foldable/default/layout
+    testdata/emulatorskin/foldable/open/back.png
+    testdata/emulatorskin/foldable/open/layout
+    testdata/emulatorskin/malformed/layout
+    testdata/emulatorskin/noimages/layout
+    testdata/emulatorskin/phone/back.png
+    testdata/emulatorskin/phone/layout
+    testdata/emulatorskin/phone/mask.png
+    testdata/emulatorskin/rotated/back.png
+    testdata/emulatorskin/rotated/layout
 )

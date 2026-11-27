@@ -800,5 +800,21 @@
         "License": "MIT License",
         "LicenseFile": "@SOURCE_DIR@/src/libs/3rdparty/whisper.cpp/LICENSE",
         "Copyright": "Copyright (c) 2023-2026 The ggml authors"
+    },
+    {
+        "Id": "android-emulator-controller-proto",
+        "Name": "Android Emulator gRPC Interface",
+        "QDocModule": "qtcreator",
+        "QtParts": ["tools"],
+        "QtUsage": "Used for showing and controlling Android emulators in the Android Emulator view.",
+        "Path": "@SOURCE_DIR@/src/plugins/android/emulator",
+        "Files": "emulator_controller.proto",
+        "Description": "The protocol buffer definition of the gRPC service with which the Android emulator is controlled. It is shipped with the emulator in the Android SDK.",
+        "Homepage": "https://developer.android.com/studio/run/emulator",
+        "Version": "37.2.13",
+        "License": "Apache License 2.0",
+        "LicenseId": "Apache-2.0",
+        "LicenseFile": "@SOURCE_DIR@/doc/qtcreator/src/overview/license-Apache-2.0.txt",
+        "Copyright": "Copyright (C) 2018 The Android Open Source Project"
     }
 ]

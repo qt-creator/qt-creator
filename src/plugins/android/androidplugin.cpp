@@ -19,6 +19,11 @@
 #include "androidtoolchain.h"
 #include "androidtoolmenu.h"
 #include "androidtr.h"
+#ifdef ANDROID_EMULATOR_VIEW
+#  include "emulatorconnection.h"
+#  include "emulatorskin.h"
+#  include "emulatorview.h"
+#endif
 
 #ifdef WITH_TESTS
 #  include "androidmanifestutils.h"
@@ -127,6 +132,9 @@ class AndroidPlugin final : public ExtensionSystem::IPlugin
                 Qt::SingleShotConnection);
 
         registerAndroidMcpTools();
+#ifdef ANDROID_EMULATOR_VIEW
+        setupAndroidEmulatorView();
+#endif
 
 #ifdef WITH_TESTS
         addTestCreator(createAndroidSdkManagerTest);
@@ -138,6 +146,10 @@ class AndroidPlugin final : public ExtensionSystem::IPlugin
         addTestCreator(createAndroidMcpSupportTest);
         addTestCreator(createAndroidManifestUtilsTest);
         addTestCreator(createAndroidJavaClassPathTest);
+#  ifdef ANDROID_EMULATOR_VIEW
+        addTestCreator(createEmulatorConnectionTest);
+        addTestCreator(createEmulatorSkinTest);
+#  endif
 #endif
     }
 
