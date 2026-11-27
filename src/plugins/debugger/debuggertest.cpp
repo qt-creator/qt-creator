@@ -133,6 +133,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 //#define WITH_BENCHMARK
 #ifdef WITH_BENCHMARK
@@ -7037,7 +7038,7 @@ void DebuggerUnitTests::testReplayTargetRunsBackwards()
         static const QRegularExpression listening("Listening on port (\\d+)");
         QString output;
         QRegularExpressionMatch match;
-        QTest::qWaitFor([&] {
+        std::ignore = QTest::qWaitFor([&] {
             output += server.readAllStandardError();
             match = listening.match(output);
             return match.hasMatch() || server.state() == ProcessState::NotRunning;
