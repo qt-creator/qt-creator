@@ -2049,33 +2049,6 @@ Le chemin doit être relatif.</translation>
     </message>
 </context>
 <context>
-    <name>BrandBar</name>
-    <message>
-        <source>Welcome to</source>
-        <translation>Bienvenue dans</translation>
-    </message>
-    <message>
-        <source>Qt Design Studio</source>
-        <translation>Qt Design Studio</translation>
-    </message>
-    <message>
-        <source>Lite QML Designer</source>
-        <translation>Lite QML Designer</translation>
-    </message>
-    <message>
-        <source>Community Edition</source>
-        <translation>Édition communautaire</translation>
-    </message>
-    <message>
-        <source>Enterprise Edition</source>
-        <translation>Édition entreprise</translation>
-    </message>
-    <message>
-        <source>Professional Edition</source>
-        <translation>Édition professionnelle</translation>
-    </message>
-</context>
-<context>
     <name>BrightnessContrastEffectSpecifics</name>
     <message>
         <source>Brightness and Contrast</source>
@@ -3880,45 +3853,6 @@ Les matériaux «&#xa0;unshaded&#xa0;» ne sont pas affectés par l&apos;environ
     </message>
 </context>
 <context>
-    <name>DSStore</name>
-    <message>
-        <source>Can not locate design system module</source>
-        <translatorcomment>Design system ?</translatorcomment>
-        <translation>Impossible de trouver le module de l&apos;apparence système</translation>
-    </message>
-    <message>
-        <source>Can not read Design System qmldir</source>
-        <translation>Impossible de lire le fichier qmldir pour l&apos;apparence système</translation>
-    </message>
-    <message>
-        <source>Can not create design system module directory %1.</source>
-        <translation>Impossible de créer le répertoire du module de l&apos;apparance système %1.</translation>
-    </message>
-    <message>
-        <source>Can not write design system qmldir. %1</source>
-        <translation>Impossible d&apos;écrire le fichier qmldir de l&apos;apparance système. %1</translation>
-    </message>
-    <message>
-        <source>Can not write theme interface %1.
-%2</source>
-        <translation>Impossible d&apos;écrire le thème de l&apos;interface %1.
-%2</translation>
-    </message>
-    <message>
-        <source>Can not write collection %1.
-%2</source>
-        <translation>Impossible d&apos;écrire la collection %1.
-%2</translation>
-    </message>
-</context>
-<context>
-    <name>DSThemeManager</name>
-    <message>
-        <source>No themes objects in the collection.</source>
-        <translation>Aucun élément de thème dans la collection.</translation>
-    </message>
-</context>
-<context>
     <name>DashPatternEditor</name>
     <message>
         <source>Dash</source>
@@ -4355,57 +4289,6 @@ Une valeur de 0 n&apos;enveloppe pas la lumière, tandis qu&apos;une valeur de 1
     </message>
 </context>
 <context>
-    <name>Details</name>
-    <message>
-        <source>Details</source>
-        <translation>Détails</translation>
-    </message>
-    <message>
-        <source>Use as default project location</source>
-        <translation>Utiliser comme emplacement par défaut pour les projets</translation>
-    </message>
-    <message>
-        <source>Width</source>
-        <translation>Largeur</translation>
-    </message>
-    <message>
-        <source>Height</source>
-        <translation>Hauteur</translation>
-    </message>
-    <message>
-        <source>Orientation</source>
-        <translation>Orientation</translation>
-    </message>
-    <message>
-        <source>Use Qt Virtual Keyboard</source>
-        <translation>Utiliser le clavier virtuel Qt</translation>
-    </message>
-    <message>
-        <source>Enable Cmake Generation</source>
-        <translation>Activer la génération CMake</translation>
-    </message>
-    <message>
-        <source>Target Qt Version:</source>
-        <translation>Version de Qt cible&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Save Custom Preset</source>
-        <translation>Enregistrer le préréglage personnalisé</translation>
-    </message>
-    <message>
-        <source>Save Preset</source>
-        <translation>Enregistrer le préréglage</translation>
-    </message>
-    <message>
-        <source>Preset name</source>
-        <translation>Nom du préréglage</translation>
-    </message>
-    <message>
-        <source>MyPreset</source>
-        <translation>MonPréréglage</translation>
-    </message>
-</context>
-<context>
     <name>DialSpecifics</name>
     <message>
         <source>Dial</source>
@@ -4697,25 +4580,6 @@ définit par la&lt;b&gt;taille du pas&lt;/b&gt;.</translation>
     </message>
 </context>
 <context>
-    <name>DownloadButton</name>
-    <message>
-        <source>Update available.</source>
-        <translation>Mise à jour disponible.</translation>
-    </message>
-    <message>
-        <source>Example was already downloaded.</source>
-        <translation>L&apos;exemple est déjà téléchargé.</translation>
-    </message>
-    <message>
-        <source>Network or example is not available or the link is broken.</source>
-        <translation>Le réseau ou l&apos;exemple n&apos;est pas disponible ou le lien est cassé.</translation>
-    </message>
-    <message>
-        <source>Download the example.</source>
-        <translation>Télécharger l&apos;exemple.</translation>
-    </message>
-</context>
-<context>
     <name>DownloadPane</name>
     <message>
         <source>Downloading...</source>
@@ -4728,21 +4592,6 @@ définit par la&lt;b&gt;taille du pas&lt;/b&gt;.</translation>
     <message>
         <source>%</source>
         <translation>%</translation>
-    </message>
-</context>
-<context>
-    <name>DownloadPanel</name>
-    <message>
-        <source>Progress:</source>
-        <translation>Progression&#xa0;:</translation>
-    </message>
-    <message>
-        <source>%</source>
-        <translation>%</translation>
-    </message>
-    <message>
-        <source>Open</source>
-        <translation>Ouvrir</translation>
     </message>
 </context>
 <context>
@@ -6174,31 +6023,6 @@ Les composants au premier plan doivent être transparents et le composant en arr
     </message>
 </context>
 <context>
-    <name>FeedbackPopup</name>
-    <message>
-        <source>Enjoying Qt Design Studio?</source>
-        <translation>Appréciez-vous Qt&#xa0;Design&#xa0;Studio&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Select your satisfaction level.</source>
-        <translation>Partagez votre niveau de satisfaction.</translation>
-    </message>
-    <message>
-        <source>We highly appreciate additional feedback.
-Bouquets, brickbats, or suggestions, all feedback is welcome!</source>
-        <translation>Nous apprécions énormément les retours.
-Fleurs, coup de gueule ou suggestions, tout retour est bienvenu&#xa0;!</translation>
-    </message>
-    <message>
-        <source>Skip</source>
-        <translation>Passer</translation>
-    </message>
-    <message>
-        <source>Submit</source>
-        <translation>Envoyer</translation>
-    </message>
-</context>
-<context>
     <name>FileInstancingSection</name>
     <message>
         <source>File Instancing</source>
@@ -6226,9 +6050,12 @@ Fleurs, coup de gueule ou suggestions, tout retour est bienvenu&#xa0;!</translat
         <source>empty</source>
         <translation>vide</translation>
     </message>
-    <message>
-        <source>%1 items selected</source>
-        <translation>%1 éléments sélectionnés</translation>
+    <message numerus="yes">
+        <source>%n item(s) selected</source>
+        <translation>
+            <numerusform>%n élément sélectionné</numerusform>
+            <numerusform>%n éléments sélectionnés</numerusform>
+        </translation>
     </message>
     <message>
         <source>Select All</source>
@@ -8279,21 +8106,6 @@ ajouter un composant en surbrillance.</translation>
     </message>
 </context>
 <context>
-    <name>IssuesOutputPanel</name>
-    <message>
-        <source>Issues</source>
-        <translation>Problèmes</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Sortie</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Nettoyer</translation>
-    </message>
-</context>
-<context>
     <name>ItemDelegateSection</name>
     <message>
         <source>Item Delegate</source>
@@ -9159,113 +8971,6 @@ ajouter un composant en surbrillance.</translation>
         <translation>Afficher les changements de propriété</translation>
     </message>
     <message>
-        <source>Set runtime configuration for the project.</source>
-        <translation>Définit la configuration d&apos;exécution pour le projet.</translation>
-    </message>
-    <message>
-        <source>Kit</source>
-        <translation>Kit</translation>
-    </message>
-    <message>
-        <source>Choose a predefined kit for the runtime configuration of the project.</source>
-        <translation>Choisissez un kit prédéfini pour la configuration d&apos;exécution du projet.</translation>
-    </message>
-    <message>
-        <source>Style</source>
-        <translation>Style</translation>
-    </message>
-    <message>
-        <source>Choose a style for the Qt Quick Controls of the project.</source>
-        <translation>Choisissez un style pour les contrôles Qt Quick du projet.</translation>
-    </message>
-    <message>
-        <source>Show issues.</source>
-        <translation>Afficher les problèmes.</translation>
-    </message>
-    <message>
-        <source>Show application output.</source>
-        <translation>Afficher la sortie de l&apos;application.</translation>
-    </message>
-    <message>
-        <source>Switch to Design Mode.</source>
-        <translation>Basculer vers le mode Design.</translation>
-    </message>
-    <message>
-        <source>Switch to Welcome Mode.</source>
-        <translation>Basculer vers le mode Bienvenue.</translation>
-    </message>
-    <message>
-        <source>Return to Design</source>
-        <translation>Retourner au Design</translation>
-    </message>
-    <message>
-        <source>Go Back</source>
-        <translation>Précédent</translation>
-    </message>
-    <message>
-        <source>Go Forward</source>
-        <translation>Suivant</translation>
-    </message>
-    <message>
-        <source>Sets the visible &lt;b&gt;Views&lt;/b&gt; to immovable across the Workspaces.</source>
-        <translatorcomment>Vues ?</translatorcomment>
-        <translation>Rend les &lt;b&gt;Vues&lt;/b&gt; visibles fixes à travers les espaces de travail.</translation>
-    </message>
-    <message>
-        <source> Workspace</source>
-        <translation> Espace de travail</translation>
-    </message>
-    <message>
-        <source>You can share your project to Qt Design Viewer web service.&lt;br&gt;&lt;br&gt;To be able to use the sharing service, you need to sign in with your Qt Account details.</source>
-        <translation>Vous pouvez partager votre projet sur le service Internet Qt&#xa0;Design&#xa0;Viewer. &lt;br&gt;&lt;br&gt;Afin de pouvoir utiliser ce service de partage, vous devez vous identifier avec votre compte Qt.</translation>
-    </message>
-    <message>
-        <source>Sign in</source>
-        <translation>S&apos;identifier</translation>
-    </message>
-    <message>
-        <source>Upload succeeded.</source>
-        <translatorcomment>Téléversement ?</translatorcomment>
-        <translation>Mise en ligne réussie.</translation>
-    </message>
-    <message>
-        <source>Upload failed. Please check your internet connection.</source>
-        <translation>Échec de la mise en ligne. Vérifiez votre connexion Internet.</translation>
-    </message>
-    <message>
-        <source>Packing</source>
-        <translatorcomment>Empaquetage ? Mise en paquet ?</translatorcomment>
-        <translation>Archivage</translation>
-    </message>
-    <message>
-        <source>Packing failed.</source>
-        <translation>Archivage échoué.</translation>
-    </message>
-    <message>
-        <source>Uploading</source>
-        <translation>Mise en ligne en cours</translation>
-    </message>
-    <message>
-        <source>Manage shared projects</source>
-        <translation>Gérer les projets partagés</translation>
-    </message>
-    <message>
-        <source>Sign out</source>
-        <translation>Déconnexion</translation>
-    </message>
-    <message>
-        <source>Edit Annotations</source>
-        <translation>Éditer les annotations</translation>
-    </message>
-    <message>
-        <source>Share</source>
-        <translation>Partager</translation>
-    </message>
-    <message>
-        <source>More Items</source>
-        <translation>Plus d&apos;éléments</translation>
-    </message>
-    <message>
         <source>Connections</source>
         <translation>Connexions</translation>
     </message>
@@ -9292,207 +8997,6 @@ ajouter un composant en surbrillance.</translation>
     <message>
         <source>Adds a Connection, Binding, or Custom Property to the components.</source>
         <translation>Ajoute une connexion, liaison ou une propriété personnalisée aux composants.</translation>
-    </message>
-    <message>
-        <source>Rename</source>
-        <translation>Renommer</translation>
-    </message>
-    <message>
-        <source>Delete</source>
-        <translation>Supprimer</translation>
-    </message>
-    <message>
-        <source>Create collection</source>
-        <translation>Créer une collection</translation>
-    </message>
-    <message>
-        <source>Invalid binding. Please use a valid non-cyclic binding.</source>
-        <translation>Liaison invalide. Veuillez utilisez une valeur de liaison non cyclique.</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation>Avertissement</translation>
-    </message>
-    <message>
-        <source>Rename collection</source>
-        <translation>Renommer la collection</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Créer</translation>
-    </message>
-    <message>
-        <source>Remove collection</source>
-        <translation>Supprimer la collection</translation>
-    </message>
-    <message>
-        <source>Are you sure? The action cannot be undone.</source>
-        <translation>Voulez-vous vraiment supprimer la collection&#xa0;? Cette action ne peut être annulée.</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Supprimer</translation>
-    </message>
-    <message>
-        <source>More options</source>
-        <translation>Plus d&apos;options</translation>
-    </message>
-    <message>
-        <source>NewCollection</source>
-        <translatorcomment>Probablement le nom par défaut de la nouvelle collection</translatorcomment>
-        <translation>NouvelleCollection</translation>
-    </message>
-    <message>
-        <source>Refresh</source>
-        <translation>Rafraîchir</translation>
-    </message>
-    <message>
-        <source>Invalid binding. Cyclic binding is not allowed.</source>
-        <translation>Liaison invalide. Les liaisons cycliques ne sont pas autorisées.</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Réinitialiser</translation>
-    </message>
-    <message>
-        <source>Set Binding</source>
-        <translation>Définir la liaison</translation>
-    </message>
-    <message>
-        <source>Duplicate mode</source>
-        <translation>Dupliquer le nœud</translation>
-    </message>
-    <message>
-        <source>Rename mode</source>
-        <translation>Renommer le nœud</translation>
-    </message>
-    <message>
-        <source>Delete mode</source>
-        <translation>Supprimer le nœud</translation>
-    </message>
-    <message>
-        <source>Duplicate variable</source>
-        <translation>Dupliquer la variable</translation>
-    </message>
-    <message>
-        <source>Rename variable</source>
-        <translation>Renommer la variable</translation>
-    </message>
-    <message>
-        <source>Delete variable</source>
-        <translation>Supprimer la variable</translation>
-    </message>
-    <message>
-        <source>No name found, please enter a valid name.</source>
-        <translation>Aucun nom trouvé, veuillez insérer un nom valide.</translation>
-    </message>
-    <message>
-        <source>This name is already in use, please use a different name.</source>
-        <translation>Ce nom est déjà utilisé, veuillez utiliser un nom différent.</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Nom</translation>
-    </message>
-    <message>
-        <source>Create mode</source>
-        <translation>Créer un mode</translation>
-    </message>
-    <message>
-        <source>Create variable</source>
-        <translation>Créer une variable</translation>
-    </message>
-    <message>
-        <source>Color</source>
-        <translation>Couleur</translation>
-    </message>
-    <message>
-        <source>Number</source>
-        <translation>Nombre</translation>
-    </message>
-    <message>
-        <source>String</source>
-        <translation>Chaîne de caractères</translation>
-    </message>
-    <message>
-        <source>Boolean</source>
-        <translation>Booléen</translation>
-    </message>
-</context>
-<context>
-    <name>MainGridStack</name>
-    <message>
-        <source>Create a new project using the &quot;&lt;b&gt;Create Project&lt;/b&gt;&quot; or open an existing project using the &quot;&lt;b&gt;Open Project&lt;/b&gt;&quot; option. </source>
-        <translation>Créer un nouveau projet avec «&#xa0;&lt;b&gt;Créer un projet&lt;/b&gt;&#xa0;» ou ouvrir un projet existant avec l&apos;option «&#xa0;&lt;b&gt;Ouvrir un projet&lt;/b&gt;&#xa0;». </translation>
-    </message>
-    <message>
-        <source>Remove Project from Recent Projects</source>
-        <translation>Supprimer le projet des projets récents</translation>
-    </message>
-    <message>
-        <source>Clear Recent Project List</source>
-        <translation>Effacer la liste des projets récents</translation>
-    </message>
-</context>
-<context>
-    <name>MainScreen</name>
-    <message>
-        <source>Create Project ...</source>
-        <translation>Créer un projet…</translation>
-    </message>
-    <message>
-        <source>Open Project ...</source>
-        <translation>Ouvrir un projet…</translation>
-    </message>
-    <message>
-        <source>New to Qt?</source>
-        <translation>Nouveau sur Qt&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Get Started</source>
-        <translatorcomment>Pour démarrer?</translatorcomment>
-        <translation>Démarrer</translation>
-    </message>
-    <message>
-        <source>Recent Projects</source>
-        <translation>Projets récents</translation>
-    </message>
-    <message>
-        <source>Examples</source>
-        <translation>Exemples</translation>
-    </message>
-    <message>
-        <source>UI Tour</source>
-        <translation>Visite guidée de l&apos;interface utilisateur</translation>
-    </message>
-    <message>
-        <source>User Guide</source>
-        <translation>Guide utilisateur</translation>
-    </message>
-    <message>
-        <source>Qt Academy</source>
-        <translatorcomment>À traduire ?</translatorcomment>
-        <translation>Qt&#xa0;Academy</translation>
-    </message>
-    <message>
-        <source>Blog</source>
-        <translation>Blog</translation>
-    </message>
-    <message>
-        <source>Forums</source>
-        <translation>Forums</translation>
-    </message>
-    <message>
-        <source>Account</source>
-        <translation>Compte</translation>
-    </message>
-    <message>
-        <source>Get Qt</source>
-        <translation>Obtenir Qt</translation>
     </message>
 </context>
 <context>
@@ -10240,33 +9744,6 @@ Celle-ci remplacera la sonde de lumière de la scène.</translation>
     <message>
         <source>New folder</source>
         <translation>Nouveau dossier</translation>
-    </message>
-</context>
-<context>
-    <name>NewProjectDialog</name>
-    <message>
-        <source>Let&apos;s create something wonderful with </source>
-        <translation>Créons quelque chose de super avec </translation>
-    </message>
-    <message>
-        <source>Qt Design Studio!</source>
-        <translation>Qt Design Studio&#xa0;!</translation>
-    </message>
-    <message>
-        <source>Create new project by selecting a suitable Preset and then adjust details.</source>
-        <translation>Créez un nouveau projet en sélectionnant un préréglage approprié, puis ajustez les détails.</translation>
-    </message>
-    <message>
-        <source>Presets</source>
-        <translation>Préréglages</translation>
-    </message>
-    <message>
-        <source>Cancel</source>
-        <translation>Annuler</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Créer</translation>
     </message>
 </context>
 <context>
@@ -11616,13 +11093,6 @@ ajouter un composant en surbrillance.</translation>
     </message>
 </context>
 <context>
-    <name>PresetView</name>
-    <message>
-        <source>Delete Custom Preset</source>
-        <translation>Supprimer le préréglage personnalisé</translation>
-    </message>
-</context>
-<context>
     <name>Preview</name>
     <message>
         <source>Select preview environment.</source>
@@ -12382,6 +11852,19 @@ est en cours.</translation>
     </message>
 </context>
 <context>
+    <name>QFileDialog</name>
+    <message>
+        <source>All files (*)</source>
+        <translation>Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>%1 already exists.
+Do you want to replace it?</source>
+        <translation>%1 existe déjà.
+Souhaitez-vous le remplacer&#xa0;?</translation>
+    </message>
+</context>
+<context>
     <name>QKeychain::DeletePasswordJobPrivate</name>
     <message>
         <source>Unknown error</source>
@@ -12391,13 +11874,91 @@ est en cours.</translation>
         <source>Could not open wallet: %1; %2</source>
         <translation>Impossible d&apos;ouvrir le portefeuille&#xa0;: %1; %2</translation>
     </message>
+    <message>
+        <source>Password not found</source>
+        <translation>Mot de passe introuvable</translation>
+    </message>
+</context>
+<context>
+    <name>QKeychain::Job</name>
+    <message>
+        <source>Both service name and key are empty</source>
+        <translation>Le nom et la clé du service sont tous les deux vides</translation>
+    </message>
+    <message>
+        <source>No error</source>
+        <translation>Aucune erreur</translation>
+    </message>
+    <message>
+        <source>The specified item could not be found in the keychain</source>
+        <translation>L&apos;élément spécifié ne peut être trouvé dans le trousseau de clés</translation>
+    </message>
+    <message>
+        <source>User canceled the operation</source>
+        <translation>L&apos;utilisateur a annulé l&apos;opération</translation>
+    </message>
+    <message>
+        <source>User interaction is not allowed</source>
+        <translation>L&apos;interaction utilisateur n&apos;est pas permise</translation>
+    </message>
+    <message>
+        <source>No keychain is available. You may need to restart your computer</source>
+        <translation>Aucun trousseau de clés n&apos;est disponible. Vous devez peut-être redémarrer votre ordinateur</translation>
+    </message>
+    <message>
+        <source>The user name or passphrase you entered is not correct</source>
+        <translation>Le nom d&apos;utilisateur ou la phrase de passe saisi est incorrect</translation>
+    </message>
+    <message>
+        <source>A cryptographic verification failure has occurred</source>
+        <translation>Un échec de vérification cryptographique s&apos;est produit</translation>
+    </message>
+    <message>
+        <source>Function or operation not implemented</source>
+        <translation>La fonction ou l&apos;opération n&apos;est pas implémentée</translation>
+    </message>
+    <message>
+        <source>I/O error</source>
+        <translation>Erreur d&apos;E/S</translation>
+    </message>
+    <message>
+        <source>Already open with with write permission</source>
+        <translation>Déjà ouvert avec la permission d&apos;écriture</translation>
+    </message>
+    <message>
+        <source>Invalid parameters passed to a function</source>
+        <translation>Les paramètres passés à la fonction sont invalides</translation>
+    </message>
+    <message>
+        <source>Failed to allocate memory</source>
+        <translation>Échec lors de l&apos;allocation de la mémoire</translation>
+    </message>
+    <message>
+        <source>Bad parameter or invalid state for operation</source>
+        <translation>Paramètre incorrect ou état invalide pour l&apos;opération</translation>
+    </message>
+    <message>
+        <source>An internal component failed</source>
+        <translation>Un composant interne a échoué</translation>
+    </message>
+    <message>
+        <source>The specified item already exists in the keychain</source>
+        <translation>L&apos;élément spécifié existe déjà dans le trousseau de clés</translation>
+    </message>
+    <message>
+        <source>Unable to decode the provided data</source>
+        <translation>Impossible de décoder les données fournies</translation>
+    </message>
+    <message>
+        <source>Unknown error</source>
+        <translation>Erreur inconnue</translation>
+    </message>
 </context>
 <context>
     <name>QKeychain::JobPrivate</name>
     <message>
         <source>Access to keychain denied</source>
-        <translatorcomment>keychain ?</translatorcomment>
-        <translation>Accès refusé au porte-clés</translation>
+        <translation>Accès refusé au trousseau de clés</translation>
     </message>
 </context>
 <context>
@@ -12435,7 +11996,7 @@ est en cours.</translation>
     </message>
     <message>
         <source>No keychain service available</source>
-        <translation>Aucun service de porte-clés disponible</translation>
+        <translation>Aucun service de trousseau de clés disponible</translation>
     </message>
     <message>
         <source>Could not open wallet: %1; %2</source>
@@ -12443,7 +12004,7 @@ est en cours.</translation>
     </message>
     <message>
         <source>Access to keychain denied</source>
-        <translation>Accès au porte-clés refusé</translation>
+        <translation>Accès au trousseau de clés refusé</translation>
     </message>
     <message>
         <source>Could not determine data type: %1; %2</source>
@@ -12454,12 +12015,16 @@ est en cours.</translation>
         <translation>Entrée introuvable</translation>
     </message>
     <message>
-        <source>Unsupported entry type &apos;Map&apos;</source>
-        <translation>Type d&apos;entrée &apos;Map&apos; non pris en charge</translation>
-    </message>
-    <message>
         <source>Unknown kwallet entry type &apos;%1&apos;</source>
         <translation>Type d&apos;entrée kwallet inconnu &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>Password not found</source>
+        <translation>Mot de passe introuvable</translation>
+    </message>
+    <message>
+        <source>The entry carries no secret</source>
+        <translation>L&apos;entrée ne recèle aucun secret</translation>
     </message>
 </context>
 <context>
@@ -12504,6 +12069,11 @@ est en cours.</translation>
     <message>
         <source>Minimize</source>
         <translation>Minimiser</translation>
+    </message>
+    <message>
+        <source>Asset store error %1</source>
+        <translatorcomment>%1 est un nombre</translatorcomment>
+        <translation>Erreur %1 du magasin de ressources</translation>
     </message>
 </context>
 <context>
@@ -12921,23 +12491,6 @@ est en cours.</translation>
     <message>
         <source>Do you want to continue by removing the item (Delete) or removing it and copying it to the clipboard (Cut)?</source>
         <translation>Souhaitez-vous vraiment continuer en supprimant l&apos;élément ou en le coupant/collant dans le presse papiers&#xa0;?</translation>
-    </message>
-</context>
-<context>
-    <name>QmlDesigner::DesignSystemWidget</name>
-    <message>
-        <source>Design Tokens</source>
-        <comment>Title of Editor widget</comment>
-        <translatorcomment>Ou jeton de conception?</translatorcomment>
-        <translation>Jetons d&apos;apparence</translation>
-    </message>
-    <message>
-        <source>Cannot Create QtQuick View</source>
-        <translation>Impossible de créer une vue QtQuick</translation>
-    </message>
-    <message>
-        <source>DesignSystemWidget: %1 cannot be created.%2</source>
-        <translation>DesignSystemWidget&#xa0;: impossible de créer %1. %2</translation>
     </message>
 </context>
 <context>
@@ -15537,18 +15090,38 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Erreur de session&#xa0;: réponse invalide.</translation>
     </message>
     <message>
+        <source>Failed to delete session: %1</source>
+        <translation>Échec lors de la suppression de la session&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Failed to close session: %1</source>
+        <translation>Échec lors de la fermeture de la session&#xa0;: %1</translation>
+    </message>
+    <message>
         <source>Prompt error: %1</source>
         <translatorcomment>ou garder prompt</translatorcomment>
         <translation>Erreur d&apos;invite&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Failed to set mode: %1</source>
+        <translation>Échec lors de la définition du mode&#xa0;: %1</translation>
     </message>
     <message>
         <source>Failed to set config option: %1</source>
         <translation>Échec lors de la définition d&apos;une option de configuration&#xa0;: %1</translation>
     </message>
     <message>
+        <source>Permission required</source>
+        <translation>Autorisation nécessaire</translation>
+    </message>
+    <message>
         <source>Failed to list sessions: %1</source>
         <translatorcomment>Trop long?</translatorcomment>
         <translation>Échec lors de l&apos;établissement de la liste des sessions&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <translation>Mode</translation>
     </message>
     <message>
         <source>Failed to list sessions: invalid response.</source>
@@ -15559,13 +15132,37 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Échec lors du chargement de la session&#xa0;: %1</translation>
     </message>
     <message>
+        <source>Initialization failed: %1</source>
+        <translation>Échec lors de l&apos;initialisation&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Initialization failed: invalid response.</source>
+        <translation>Échec lors de l&apos;initialisation&#xa0;: réponse invalide.</translation>
+    </message>
+    <message>
+        <source>The agent did not report an ACP protocol version.</source>
+        <translation>L&apos;agent n&apos;a pas communiqué de version du protocole ACP.</translation>
+    </message>
+    <message>
+        <source>Unsupported ACP protocol version: %1</source>
+        <translation>Version du protocole ACP non prise en charge&#xa0;: %1</translation>
+    </message>
+    <message>
         <source>New Chat</source>
         <translatorcomment>Ou garder chat?</translatorcomment>
         <translation>Nouvelle discussion</translation>
     </message>
     <message>
-        <source>No ACP servers configured. Add a server in the settings to get started.</source>
-        <translation>Aucun serveur ACP n&apos;est configuré. Ajoutez un serveur depuis les paramètres pour pouvoir démarrer.</translation>
+        <source>Add Agent</source>
+        <translation>Ajouter un agent</translation>
+    </message>
+    <message>
+        <source>Add an agent from the ACP registry.</source>
+        <translation>Ajoute un agent depuis le registre ACP.</translation>
+    </message>
+    <message>
+        <source>No ACP servers configured. Add an agent to get started.</source>
+        <translation>Aucun serveur ACP n&apos;est configuré. Ajoutez un agent pour démarrer.</translation>
     </message>
     <message>
         <source>Manage Agents...</source>
@@ -15579,6 +15176,14 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <source>Choose AI Agent</source>
         <translatorcomment>Label titre</translatorcomment>
         <translation>Sélectionner un agent IA</translation>
+    </message>
+    <message>
+        <source>Add AI Agent</source>
+        <translation>Ajouter un agent IA</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Précédent</translation>
     </message>
     <message>
         <source>Authentication Required</source>
@@ -15597,16 +15202,64 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>S&apos;authentifier</translation>
     </message>
     <message>
+        <source>Hide Input</source>
+        <translation>Masquer la saisie</translation>
+    </message>
+    <message>
+        <source>Do not show what is typed, for a password or a token.</source>
+        <translation>N&apos;affiche pas le texte qui est tapé, par exemple, pour un mot de passe ou un jeton.</translation>
+    </message>
+    <message>
+        <source>Server Output</source>
+        <translation>Sortie du serveur</translation>
+    </message>
+    <message>
         <source>Authentication failed: %1</source>
         <translation>Échec de l&apos;authentification&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Error:</source>
+        <translation>Erreur&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Current Document (%1)</source>
+        <translation>Document actuel (%1)</translation>
+    </message>
+    <message>
+        <source>Startup Project (%1)</source>
+        <translation>Projet de démarrage (%1)</translation>
+    </message>
+    <message>
+        <source>Current Working Directory (%1)</source>
+        <translation>Répertoire de travail actuel (%1)</translation>
     </message>
     <message>
         <source>Connecting to %1</source>
         <translation>En cours de connexion à %1</translation>
     </message>
     <message>
+        <source>Fetching the agent registry...</source>
+        <translation>Récupération du registre des agents…</translation>
+    </message>
+    <message>
+        <source>All agents of the registry are already configured.</source>
+        <translation>Tous les agents du registre sont déjà configurés.</translation>
+    </message>
+    <message>
+        <source>Downloading the agent registry is blocked. Use &quot;Update Agent Registry&quot; in the ACP server settings to allow it, or configure an agent there.</source>
+        <translation>Le téléchargement du registre des agents est bloqué. Utilisez le bouton «&#xa0;Mettre à jour le registre des agents&#xa0;» ou configurez un agent dans les paramètres du serveur ACP.</translation>
+    </message>
+    <message>
+        <source>The agent registry could not be fetched. Check the network connection and try again, or configure an agent in the ACP server settings.</source>
+        <translation>Le registre des agents n&apos;a pas pu être récupéré. Vérifiez la connexion Internet et réessayez, ou configurez un agent dans les paramètres du serveur ACP.</translation>
+    </message>
+    <message>
         <source>Add Chat</source>
         <translation>Ajouter une discussion</translation>
+    </message>
+    <message>
+        <source>Close Chat</source>
+        <translation>Fermer la discussion</translation>
     </message>
     <message>
         <source>Close</source>
@@ -15625,64 +15278,40 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Inspecter le client ACP…</translation>
     </message>
     <message>
-        <source>Expand All</source>
-        <translation>Tout développer</translation>
-    </message>
-    <message>
-        <source>Client Message</source>
-        <translation>Message du client</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation>Messages</translation>
-    </message>
-    <message>
-        <source>Server Message</source>
-        <translation>Message du serveur</translation>
-    </message>
-    <message>
-        <source>Log File</source>
-        <translation>Fichier journal</translation>
-    </message>
-    <message>
         <source>ACP Inspector</source>
         <translation>Inspecteur de l&apos;ACP</translation>
     </message>
     <message>
-        <source>&lt;Select&gt;</source>
-        <translation>&lt;Sélectionner&gt;</translation>
+        <source>Agent Capabilities</source>
+        <translation>Capacités de l&apos;agent</translation>
     </message>
     <message>
-        <source>Clear</source>
-        <translation>Effacer</translation>
+        <source>Capabilities</source>
+        <translation>Capacités</translation>
     </message>
     <message>
         <source>ACP Client:</source>
         <translation>Client ACP&#xa0;:</translation>
     </message>
     <message>
-        <source>Unknown</source>
-        <translation>Inconnu</translation>
-    </message>
-    <message>
-        <source>Allow</source>
-        <translation>Autoriser</translation>
+        <source>Allow Once</source>
+        <translation>Permettre une seule fois</translation>
     </message>
     <message>
         <source>Allow Always</source>
         <translation>Toujours autoriser</translation>
     </message>
     <message>
-        <source>Reject</source>
-        <translation>Rejeter</translation>
+        <source>Reject Once</source>
+        <translation>Rejeter une seule fois</translation>
+    </message>
+    <message>
+        <source>Permission required:</source>
+        <translation>Autorisation nécessaire&#xa0;:</translation>
     </message>
     <message>
         <source>Reject Always</source>
         <translation>Toujours rejeter</translation>
-    </message>
-    <message>
-        <source>Permission Request</source>
-        <translation>Demande de permission</translation>
     </message>
     <message>
         <source>Authenticated</source>
@@ -15694,17 +15323,131 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Refuser</translation>
     </message>
     <message>
+        <source>Terminal %1</source>
+        <translation>Terminal %1</translation>
+    </message>
+    <message>
+        <source>Exited (%1)</source>
+        <translation>Fermé (%1)</translation>
+    </message>
+    <message>
+        <source>Exited</source>
+        <translation>Fermé</translation>
+    </message>
+    <message>
+        <source>Input Requested</source>
+        <translation>Entrée demandée</translation>
+    </message>
+    <message>
+        <source>Submit</source>
+        <translation>Envoyer</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Fait</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Refuser</translation>
+    </message>
+    <message>
+        <source>Next</source>
+        <translation>Suivant</translation>
+    </message>
+    <message>
+        <source>A required field has an unsupported type.</source>
+        <translation>Un champ obligatoire possède un type non pris en charge.</translation>
+    </message>
+    <message>
+        <source>Submitted</source>
+        <translation>Envoyé</translation>
+    </message>
+    <message>
+        <source>Declined</source>
+        <translation>Refusé</translation>
+    </message>
+    <message>
+        <source>Question %1 of %2</source>
+        <translation>Question %1 sur %2</translation>
+    </message>
+    <message>
+        <source>Required: %1</source>
+        <translation>Obligatoire&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Unsupported field type</source>
+        <translation>Type de champ non pris en charge</translation>
+    </message>
+    <message>
+        <source>%1M</source>
+        <extracomment>%1 is a token count in millions, e.g. &quot;1.2M&quot;</extracomment>
+        <translation>%1&#xa0;M</translation>
+    </message>
+    <message>
+        <source>%1k</source>
+        <extracomment>%1 is a token count in thousands, e.g. &quot;12.5k&quot;</extracomment>
+        <translation>%1&#xa0;k</translation>
+    </message>
+    <message>
+        <source>%1 context</source>
+        <translation>%1 de contexte</translation>
+    </message>
+    <message>
         <source>Denied</source>
         <translation>Refusé</translation>
+    </message>
+    <message>
+        <source>Cancelled</source>
+        <translation>Annulé</translation>
+    </message>
+    <message>
+        <source>Completed</source>
+        <translation>Terminé</translation>
     </message>
     <message>
         <source>%1:%2 minutes</source>
         <translatorcomment>%1 le nombre de minutes et %2 le nombre de seconde</translatorcomment>
         <translation>%1:%2 minutes</translation>
     </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n seconde</numerusform>
+            <numerusform>%n secondes</numerusform>
+        </translation>
+    </message>
     <message>
-        <source>%1 seconds</source>
-        <translation>%1 secondes</translation>
+        <source>Download Agent Registry</source>
+        <translatorcomment>Titre de fenêtre</translatorcomment>
+        <translation>Téléchargement du registre des agents</translation>
+    </message>
+    <message>
+        <source>To list the available agents, Qt Creator downloads the agent registry from &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt;.</source>
+        <translation>Pour lister les agents disponibles, Qt&#xa0;Creator télécharge le registre des agents depuis &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt;.</translation>
+    </message>
+    <message>
+        <source>Always allow, including automatic updates of the configured agents</source>
+        <translation>Toujours permettre, y compris les mises à jour automatiques des agents configurés</translation>
+    </message>
+    <message>
+        <source>Allow once</source>
+        <translation>Permettre une seule fois</translation>
+    </message>
+    <message>
+        <source>Block once</source>
+        <translation>Bloquer une seule fois</translation>
+    </message>
+    <message>
+        <source>Always block</source>
+        <translation>Toujours bloquer</translation>
+    </message>
+    <message>
+        <source>Failed to download the agent registry.</source>
+        <translation>Échec lors du téléchargement du registre des agents.</translation>
+    </message>
+    <message>
+        <source>The agent registry has not been fetched yet.</source>
+        <translation>Le registre des agents n&apos;a pas encore été récupéré.</translation>
     </message>
     <message>
         <source>&lt;Custom&gt;</source>
@@ -15771,6 +15514,14 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Assurez-vous que UV est installé et que uvx est disponible dans la variable d&apos;environnement PATH. Consultez &lt;a href=&quot;%1&quot;&gt;%1&lt;/a&gt; pour plus d&apos;informations sur l&apos;installation.</translation>
     </message>
     <message>
+        <source>Update Agent Registry</source>
+        <translation>Mettre à jour le registre des agents</translation>
+    </message>
+    <message>
+        <source>Download the list of available agents again.</source>
+        <translation>Télécharge à nouveau la liste des agents disponibles.</translation>
+    </message>
+    <message>
         <source>ACP Servers</source>
         <translation>Serveurs ACP</translation>
     </message>
@@ -15787,6 +15538,10 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>La commande n&apos;a pas été trouvée&#xa0;: «&#xa0;%1&#xa0;». Vérifiez que le programme est exécutable et qu&apos;il est dans la variable d&apos;environnement PATH.</translation>
     </message>
     <message>
+        <source>The server exited before it answered.</source>
+        <translation>Le serveur s&apos;est arrêté avant d&apos;avoir répondu.</translation>
+    </message>
+    <message>
         <source>Cannot send data: process has not been started (%1).</source>
         <translation>Impossible d&apos;envoyer les données&#xa0;: le processus n&apos;a pas été démarré (%1).</translation>
     </message>
@@ -15795,8 +15550,20 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Impossible d&apos;envoyer les données&#xa0;: le processus «&#xa0;%1&#xa0;» n&apos;est pas en cours d&apos;exécution (code de sortie %2).</translation>
     </message>
     <message>
+        <source>The server&apos;s input was closed, so the connection cannot be established.</source>
+        <translation>L&apos;entrée du serveur a été fermée et la connexion n&apos;a donc pas pu être établie.</translation>
+    </message>
+    <message>
         <source>JSON parse error: %1</source>
         <translation>Erreur d&apos;analyse JSON&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Empty JSON-RPC batch.</source>
+        <translation>Batch JSON RPC vide.</translation>
+    </message>
+    <message>
+        <source>Expected JSON object in batch.</source>
+        <translation>Objet JSON attendu dans le batch.</translation>
     </message>
     <message>
         <source>Expected JSON object.</source>
@@ -15808,8 +15575,72 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Tapez votre message…</translation>
     </message>
     <message>
+        <source>Clear History</source>
+        <translation>Nettoyer l&apos;historique</translation>
+    </message>
+    <message>
         <source>Remove Context</source>
-        <translation>Supprimer le contexte</translation>
+        <translation>Supprime le contexte</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Previously Entered Contexts</source>
+        <translation>Les contextes des discussions précédentes</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>Contexte</translation>
+    </message>
+    <message>
+        <source>Controls whether and where this context is remembered.</source>
+        <translation>Détermine si le contexte est gardé et où.</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Enregistrer</translation>
+    </message>
+    <message>
+        <source>Do Not Remember</source>
+        <translation>Ne pas garder</translation>
+    </message>
+    <message>
+        <source>Remember for This Session</source>
+        <translation>Se rappeler de cette session</translation>
+    </message>
+    <message>
+        <source>Remember for This Agent</source>
+        <translation>Se rappeler pour cet agent</translation>
+    </message>
+    <message>
+        <source>Remember for All Agents</source>
+        <translation>Se rappeler pour tous les agents</translation>
+    </message>
+    <message>
+        <source>Use this context only for the current chat session and do not store it.</source>
+        <translation>Utilise le contexte seulement pour la session de discussion en cours et ne l&apos;enregistre pas.</translation>
+    </message>
+    <message>
+        <source>Remember this context for this chat and restore it when the session is reopened.</source>
+        <translation>Se rappelle du contexte pour cette discussion et le restaure lorsque la session est rouverte.</translation>
+    </message>
+    <message>
+        <source>Remember this context for every chat with the current agent.</source>
+        <translation>Se rappelle du contexte pour toutes les discussions avec l&apos;agent actuel.</translation>
+    </message>
+    <message>
+        <source>Remember this context for every chat with any agent.</source>
+        <translation>Se rappelle du contexte pour toutes les discussions avec n&apos;importe quel agent.</translation>
+    </message>
+    <message>
+        <source>No Previous Contexts</source>
+        <translation>Aucun contexte précédent</translation>
+    </message>
+    <message>
+        <source>Switch Session</source>
+        <translation>Changer de session</translation>
     </message>
     <message>
         <source>Show Thoughts</source>
@@ -15832,8 +15663,16 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Ajouter un fichier distant…</translation>
     </message>
     <message>
+        <source>Add Text...</source>
+        <translation>Ajouter du texte…</translation>
+    </message>
+    <message>
         <source>Current Editor</source>
         <translation>Éditeur actuel</translation>
+    </message>
+    <message>
+        <source>Context usage</source>
+        <translation>Utilisation du contexte</translation>
     </message>
     <message>
         <source>Insert Command</source>
@@ -15847,6 +15686,50 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
     <message>
         <source>Send</source>
         <translation>Envoyer</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Texte</translation>
+    </message>
+    <message>
+        <source>%1...</source>
+        <translation>%1…</translation>
+    </message>
+    <message>
+        <source>Show Token Usage</source>
+        <translation>Afficher l&apos;utilisation des jetons</translation>
+    </message>
+    <message>
+        <source>Clear Chat Input History</source>
+        <translation>Nettoyer l&apos;historique des saisies de la discussion</translation>
+    </message>
+    <message>
+        <source>Context usage: %1 / %2 tokens (%3%)</source>
+        <translation>Utilisation du contexte&#xa0;: %1&#xa0;/&#xa0;%2 jetons (%3%)</translation>
+    </message>
+    <message>
+        <source>Cost: %1 %2</source>
+        <translation>Coût&#xa0;: %1 %2</translation>
+    </message>
+    <message>
+        <source>Click to choose a different one.</source>
+        <translation>Cliquez pour choisir un autre.</translation>
+    </message>
+    <message>
+        <source>Mode: %1</source>
+        <translation>Mode&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Model: %1</source>
+        <translation>Modèle&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>This agent does not support images.</source>
+        <translation>Cet agent ne prend pas en charge les images.</translation>
+    </message>
+    <message>
+        <source>Image %1</source>
+        <translation>Image %1</translation>
     </message>
     <message>
         <source>just now</source>
@@ -15874,6 +15757,10 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         </translation>
     </message>
     <message>
+        <source>Delete Session</source>
+        <translation>Supprimer la session</translation>
+    </message>
+    <message>
         <source>No sessions available</source>
         <translation>Aucune session n&apos;est disponible</translation>
     </message>
@@ -15882,8 +15769,8 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
         <translation>Charger plus…</translation>
     </message>
     <message>
-        <source>New Session for %1</source>
-        <translation>Nouvelle session pour %1</translation>
+        <source>New Session in %1</source>
+        <translation>Nouvelle session dans %1</translation>
     </message>
     <message>
         <source>New Session in Directory...</source>
@@ -15904,6 +15791,66 @@ Les composants verrouillés ne peuvent être ni modifiés ni sélectionnés.</tr
     <message>
         <source>Raw Input</source>
         <translation>Entrée brute</translation>
+    </message>
+    <message>
+        <source>Failed to resume session: %1</source>
+        <translation>Échec lors du rétablissement de la session&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Method not available in ACP v2: %1</source>
+        <translation>La méthode n&apos;est pas disponible dans ACP v2&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Terms and Conditions</source>
+        <translation>Termes et conditions</translation>
+    </message>
+    <message>
+        <source>Using the Agentic AI Chat requires you to accept the following terms and conditions:</source>
+        <translation>L&apos;utilisation de la fonctionnalité de discussion avec une IA agentique nécessite que vous acceptiez les termes et conditions suivants&#xa0;:</translation>
+    </message>
+    <message>
+        <source>I confirm that I have reviewed and accept the terms and conditions of this extension. I confirm that I have the authority and ability to accept the terms and conditions of this extension for the customer. I acknowledge that if the customer and the Qt Company already have a valid agreement in place, that agreement shall apply, but these terms shall govern the use of this extension.</source>
+        <translation>Je confirme avoir lu et accepté les termes et conditions de cette extension. Je confirme que j&apos;ai l&apos;autorité et la capacité nécessaires pour accepter les conditions de cette extension au nom du client. Je reconnais que si le client et la Qt&#xa0;Company ont déjà conclu un accord valide, que cet accord s&apos;appliquera, mais que les présentes conditions régiront l&apos;utilisation de cette extension.</translation>
+    </message>
+    <message>
+        <source>Accept the terms and conditions</source>
+        <translation>Accepter les termes et conditions</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Accepter</translation>
+    </message>
+    <message>
+        <source>Zoom: %1%</source>
+        <translation>Zoom&#xa0;: %1%</translation>
+    </message>
+    <message>
+        <source>Increase Font Size</source>
+        <translation>Augmenter la taille de la police</translation>
+    </message>
+    <message>
+        <source>Decrease Font Size</source>
+        <translation>Diminuer la taille de la police</translation>
+    </message>
+    <message>
+        <source>Reset Font Size</source>
+        <translation>Réinitialiser la taille de la police</translation>
+    </message>
+    <message>
+        <source>Filter</source>
+        <translation>Filtre</translation>
+    </message>
+    <message>
+        <source>Favorites</source>
+        <translation>Favoris</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tout</translation>
+    </message>
+    <message>
+        <source>No matching entries</source>
+        <translation>Aucune entrée correspondante</translation>
     </message>
 </context>
 <context>
@@ -16662,6 +16609,10 @@ Le kit supporte «&#xa0;%2&#xa0;», mais le périphérique utilise «&#xa0;%3&#x
         <translation>Impossible de trouver l&apos;outil androiddeployqt.</translation>
     </message>
     <message>
+        <source>Cannot find the package name from the app&apos;s metadata nor the Gradle project&apos;s files at &quot;%1&quot;.</source>
+        <translation>Impossible de trouver le nom du paquet dans les métadonnées de l&apos;application ni dans les fichiers de projet Gradle à l&apos;emplacement «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
         <source>Uninstalling the previous package &quot;%1&quot;.</source>
         <translation>Désinstallation du paquet précédent «&#xa0;%1&#xa0;».</translation>
     </message>
@@ -16682,8 +16633,18 @@ Le kit supporte «&#xa0;%2&#xa0;», mais le périphérique utilise «&#xa0;%3&#x
         <translation>Le processus «&#xa0;%1&#xa0;» a planté.</translation>
     </message>
     <message>
+        <source>Installing the app failed: none of the package&apos;s ABIs is supported by the device.
+The kit supports &quot;%1&quot;, but the device uses &quot;%2&quot;.</source>
+        <translation>L&apos;installation de l&apos;application a échoué&#xa0;: aucune des ABI du paquet n&apos;est prise en charge par le périphérique.
+Le kit supporte «&#xa0;%1&#xa0;», mais le périphérique utilise «&#xa0;%2&#xa0;».</translation>
+    </message>
+    <message>
         <source>Installing the app failed even after uninstalling the previous one.</source>
         <translation>Échec de l&apos;installation de l&apos;application, même après la désinstallation de l&apos;application précédente.</translation>
+    </message>
+    <message>
+        <source>Install Failed</source>
+        <translation>Échec de l&apos;installation</translation>
     </message>
     <message>
         <source>Installing the app failed with an unknown error.</source>
@@ -16696,10 +16657,6 @@ Le kit supporte «&#xa0;%2&#xa0;», mais le périphérique utilise «&#xa0;%3&#x
     <message>
         <source>Do you want to uninstall the existing package?</source>
         <translation>Voulez-vous désinstaller le paquet existant&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Install failed</source>
-        <translation>Échec de l&apos;installation</translation>
     </message>
     <message>
         <source>The deployment AVD &quot;%1&quot; cannot be started.</source>
@@ -16720,10 +16677,6 @@ Le kit supporte «&#xa0;%2&#xa0;», mais le périphérique utilise «&#xa0;%3&#x
     <message>
         <source>Deploy to Android device</source>
         <translation>Déployer sur périphérique Android</translation>
-    </message>
-    <message>
-        <source>Cannot find the package name from AndroidManifest.xml nor build.gradle files at &quot;%1&quot;.</source>
-        <translation>Impossible de trouver le nom du paquet dans les fichiers AndroidManifest.xml ou build.gradle présents dans le répertoire «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Deployment failed with the following errors:</source>
@@ -16937,6 +16890,10 @@ Cela ne peut être annulé.</translation>
         <translation>Échec du transfert des ports de débogage %1.</translation>
     </message>
     <message>
+        <source>Timed out waiting for the debugger handshake in logcat.</source>
+        <translation>Attente de la confirmation du débogueur dans logcat expirée.</translation>
+    </message>
+    <message>
         <source>Activity Manager error: %1</source>
         <translation>Erreur du gestionnaire d&apos;activités&#xa0;: %1</translation>
     </message>
@@ -17029,12 +16986,12 @@ Sélectionnez-le manuellement ou créez-le depuis l&apos;assistant.</translation
         <translation>Éditeur de manifest Android</translation>
     </message>
     <message>
-        <source>No Project</source>
-        <translation>Aucun projet</translation>
+        <source>Logcat</source>
+        <translation>Logcat</translation>
     </message>
     <message>
-        <source>First open a project.</source>
-        <translation>Ouvrez d&apos;abord un projet.</translation>
+        <source>No Connected Android Devices</source>
+        <translation>Aucun périphérique Android n&apos;est connecté</translation>
     </message>
     <message>
         <source>Manifest XML Source</source>
@@ -17641,8 +17598,8 @@ Définissez la propriété «&#xa0;%2&#xa0;» manuellement.</translation>
         <translation>Modifier les attributs</translation>
     </message>
     <message>
-        <source>Permission: &lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>Permission&#xa0;: &lt;b&gt;%1&lt;/b&gt;</translation>
+        <source>Permission: %1</source>
+        <translation>Permission&#xa0;: %1</translation>
     </message>
     <message>
         <source>Remove Selected</source>
@@ -17655,6 +17612,34 @@ Définissez la propriété «&#xa0;%2&#xa0;» manuellement.</translation>
     <message>
         <source>Value:</source>
         <translation>Valeur&#xa0;:</translation>
+    </message>
+    <message>
+        <source>No Android device is available.</source>
+        <translation>Aucun périphérique Android n&apos;est disponible.</translation>
+    </message>
+    <message>
+        <source>SDK level: %1</source>
+        <translation>Niveau du SDK&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Serial number: %1</source>
+        <translation>Numéro de série&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Logcat: device &quot;%1&quot; is no longer available.</source>
+        <translation>Logcat&#xa0;: le périphérique «&#xa0;%1&#xa0;» n&apos;est plus disponible.</translation>
+    </message>
+    <message>
+        <source>Native crash detected in Android app.</source>
+        <translation>Plantage natif détecté dans l&apos;application Android.</translation>
+    </message>
+    <message>
+        <source>Android low-memory killer terminated &quot;%1&quot; (PID %2).</source>
+        <translation>Le mécanisme Android de gestion de la mémoire insuffisante a mis fin à «&#xa0;%1&#xa0;» (PID %2).</translation>
+    </message>
+    <message>
+        <source>Native crash detected in Android app (%1).</source>
+        <translation>Plantage natif détecté dans l&apos;application Android (%1).</translation>
     </message>
 </context>
 <context>
@@ -17847,6 +17832,38 @@ Définissez la propriété «&#xa0;%2&#xa0;» manuellement.</translation>
         <translation>Alt+Maj+T,Alt+W</translation>
     </message>
     <message>
+        <source>&amp;Debug All Tests</source>
+        <translation>&amp;Déboguer tous les tests</translation>
+    </message>
+    <message>
+        <source>Debug All Tests</source>
+        <translation>Lance le débogueur pour tous les tests</translation>
+    </message>
+    <message>
+        <source>De&amp;bug All Tests Without Deployment</source>
+        <translation>Dé&amp;boguer tous les tests sans déploiement</translation>
+    </message>
+    <message>
+        <source>Debug All Tests Without Deployment</source>
+        <translation>Lance le débogueur pour tous les tests sans déploiement</translation>
+    </message>
+    <message>
+        <source>De&amp;bug Selected Tests</source>
+        <translation>Dé&amp;boguer les tests sélectionnés</translation>
+    </message>
+    <message>
+        <source>Debug Selected Tests</source>
+        <translation>Lance le débogueur pour les tests sélectionnés</translation>
+    </message>
+    <message>
+        <source>De&amp;bug Selected Tests Without Deployment</source>
+        <translation>Dé&amp;boguer les tests sélectionnés sans déploiement</translation>
+    </message>
+    <message>
+        <source>Debug Selected Tests Without Deployment</source>
+        <translation>Lance le débogueur pour les tests sélectionnés sans déploiement</translation>
+    </message>
+    <message>
         <source>Run &amp;Failed Tests</source>
         <translation>Exécuter les tests en é&amp;chec</translation>
     </message>
@@ -17920,7 +17937,7 @@ Définissez la propriété «&#xa0;%2&#xa0;» manuellement.</translation>
     </message>
     <message>
         <source>Re&amp;scan Tests</source>
-        <translation>Rescanner les tests</translation>
+        <translation>Re&amp;scanner les tests</translation>
     </message>
     <message>
         <source>Ctrl+Meta+T, Ctrl+Meta+S</source>
@@ -17973,9 +17990,12 @@ Définissez la propriété «&#xa0;%2&#xa0;» manuellement.</translation>
             <numerusform>%n échecs détectés dans %1.</numerusform>
         </translation>
     </message>
-    <message>
-        <source>%1 tests passed.</source>
-        <translation>%1 tests réussis.</translation>
+    <message numerus="yes">
+        <source>%n test(s) passed.</source>
+        <translation>
+            <numerusform>%n test réussi.</numerusform>
+            <numerusform>%n tests réussis.</numerusform>
+        </translation>
     </message>
     <message>
         <source>No errors detected.</source>
@@ -18403,10 +18423,6 @@ Voir la documentation de Google Test pour plus d&apos;informations sur les filtr
         <translation>Sélectionné</translation>
     </message>
     <message>
-        <source>Apply path filters before scanning for tests.</source>
-        <translation>Appliquer les filtres de chemin avant la recherche des tests.</translation>
-    </message>
-    <message>
         <source>Wildcard expressions for filtering:</source>
         <translation>Expressions joker pour le filtrage&#xa0;:</translation>
     </message>
@@ -18677,6 +18693,10 @@ Voir la documentation de Google Test pour plus d&apos;informations sur les filtr
         <translation>L’exécutable du test a planté.</translation>
     </message>
     <message>
+        <source>... (output truncated)</source>
+        <translation>… (sortie tronquée)</translation>
+    </message>
+    <message>
         <source>Stop Test Run</source>
         <translation>Arrêter l’exécution du test</translation>
     </message>
@@ -18841,10 +18861,6 @@ Configuration d&apos;exécution&#xa0;: «&#xa0;%1&#xa0;»</translation>
         <translation>Les variables d&apos;environnement suivantes ont été omises pour «&#xa0;%1&#xa0;»&#xa0;:</translation>
     </message>
     <message>
-        <source>Executable path is empty. (%1)</source>
-        <translation>Le chemin de l&apos;exécutable est vide. (%1)</translation>
-    </message>
-    <message>
         <source>Current kit has changed. Canceling test run.</source>
         <translation>Le kit actuel a été modifié. Annulation de l&apos;exécution du test.</translation>
     </message>
@@ -18853,6 +18869,10 @@ Configuration d&apos;exécution&#xa0;: «&#xa0;%1&#xa0;»</translation>
 Maybe raise the timeout?</source>
         <translation>Cas de test annulé à cause d&apos;un dépassement de délai.
 Augmenter le délai&#xa0;?</translation>
+    </message>
+    <message>
+        <source>The executable path is empty for test &quot;%1&quot;.</source>
+        <translation>Le chemin de l&apos;exécutable pour le test «&#xa0;%1&#xa0;» est vide.</translation>
     </message>
     <message>
         <source>Failed to start test for project &quot;%1&quot;.</source>
@@ -18907,16 +18927,36 @@ Cela peut provoquer des problèmes lors de l&apos;exécution.
         <translation>Exécution en cours des tests</translation>
     </message>
     <message>
-        <source>Failed to get run configuration.</source>
-        <translation>Échec de récupération de la configuration de l&apos;exécution.</translation>
+        <source>Cannot create a recipe for running test &quot;%1&quot;.</source>
+        <translation>Impossible de créer une recette pour l&apos;exécution du test «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
-        <source>Could not find command &quot;%1&quot;. (%2)</source>
-        <translation>Impossible de trouver la commande «&#xa0;%1&#xa0;». (%2)</translation>
+        <source>Cannot get the run configuration for test &quot;%1&quot;.</source>
+        <translation>Impossible d&apos;obtenir la configuration d&apos;exécution du test «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot get the original run configuration for test &quot;%1&quot;.</source>
+        <translation>Impossible d&apos;obtenir la configuration d&apos;exécution d&apos;origine pour le test «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Debugging is not supported for test &quot;%1&quot;.</source>
+        <translation>Le débogage n&apos;est pas pris en charge pour le test «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot create a run configuration for test &quot;%1&quot;.</source>
+        <translation>Impossible de créer une configuration d&apos;exécution pour le test «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Unexpected test configuration type: %1.</source>
+        <translation>Type de configuration de test inattendu&#xa0;: %1.</translation>
     </message>
     <message>
         <source>Unable to display test results when using CDB.</source>
         <translation>Impossible d&apos;afficher les résultats de test lors de l&apos;utilisation de CDB.</translation>
+    </message>
+    <message>
+        <source>Unable to display test results when debugging on device.</source>
+        <translation>Impossible d&apos;afficher les résultats du test lors du débogage sur le périphérique.</translation>
     </message>
     <message>
         <source>Build failed. Canceling test run.</source>
@@ -19381,6 +19421,14 @@ Tableau de bord&#xa0;: %1
 Utilisateur&#xa0;: %2</translation>
     </message>
     <message>
+        <source>Dashboard returned project &quot;%1&quot; instead of &quot;%2&quot;.</source>
+        <translation>Le tableau de bord a renvoyé le projet «&#xa0;%1&#xa0;» au lieu de «&#xa0;%2&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Project &quot;%1&quot; not found on the dashboard.</source>
+        <translation>Le projet «&#xa0;%1&#xa0;» n&apos;a pas été trouvé sur le tableau de bord.</translation>
+    </message>
+    <message>
         <source>Axivion Server Password</source>
         <translation>Mot de passe du serveur Axivion</translation>
     </message>
@@ -19467,17 +19515,6 @@ Définissez cette valeur pour remplacer la variable d&apos;environnement ou si A
     <message>
         <source>Project name as it appears in the global dashboard.</source>
         <translation>Le nom du projet apparaît sur le tableau de bord global.</translation>
-    </message>
-    <message>
-        <source>Root path of the analyzed project relative to the usedproject path inside the dashboard.
-Leave empty if the analyzed project refers to the basepath of the analyzed project.</source>
-        <translatorcomment>Fait référence?</translatorcomment>
-        <translation>Le chemin racine du projet analysé relatif au chemin du projet utilisé dans le tableau de bord.
-Laissez ce champ vide si le projet analysé correspond au chemin de base du projet analysé.</translation>
-    </message>
-    <message>
-        <source>Local directory path corresponding to the analyis path.</source>
-        <translation>Le chemin du répertoire local correspondant au chemin analysé.</translation>
     </message>
     <message>
         <source>Add...</source>
@@ -19594,8 +19631,18 @@ Il peut aussi être nécessaire de changer l&apos;ordre des correspondances.</tr
         <translation>Emplacement à analyser&#xa0;:</translation>
     </message>
     <message>
+        <source>Root path of the analyzed project relative to the used project path inside the dashboard.
+Leave empty if the analyzed project refers to the basepath of the analyzed project.</source>
+        <translation>Le chemin racine du projet analysé relatif au chemin du projet utilisé dans le tableau de bord.
+Laissez ce champ vide si le projet analysé correspond au chemin de base du projet analysé.</translation>
+    </message>
+    <message>
         <source>Local path:</source>
         <translation>Emplacement local&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Local directory path corresponding to the analysis path.</source>
+        <translation>Le chemin du répertoire local correspondant au chemin analysé.</translation>
     </message>
     <message>
         <source>Project Name</source>
@@ -19787,6 +19834,10 @@ Compilation incrémentale&#xa0;: définissez la variable d&apos;environnement AX
         <translation>ou un script shell/batch empêche l&apos;exécution des commandes cafeCC / axivion_analysis.</translation>
     </message>
     <message>
+        <source>Leave empty to derive from the active project. The file to analyze must be part of the active project.</source>
+        <translation>Laissez vide pour déduire depuis le projet actif. Le fichier à analyser doit faire partie du projet actif.</translation>
+    </message>
+    <message>
         <source>BAUHAUS_CONFIG Directory</source>
         <translation>Répertoire BAUHAUS_CONFIG</translation>
     </message>
@@ -19825,6 +19876,12 @@ Définissez le dans Préférences &gt; Analyseurs &gt; Axivion pour démarrer un
         <translation>Démarrage de l&apos;analyse d&apos;un unique fichier (%1)</translation>
     </message>
     <message>
+        <source>Cannot derive the commands for single file analysis automatically.
+Specify the commands manually.</source>
+        <translation>Impossible de déduire automatiquement les commandes pour l&apos;analyse d&apos;un fichier unique.
+Indiquez les commandes manuellement.</translation>
+    </message>
+    <message>
         <source>There already is a single file analysis running for &quot;%1&quot;.
 Try again when it has finished.</source>
         <translation>Il y a déjà une analyse d&apos;un unique fichier en cours pour «&#xa0;%1&#xa0;».
@@ -19851,7 +19908,7 @@ Ré-essayez lorsque l&apos;analyse sera terminée.</translation>
     </message>
     <message>
         <source>New Bare Metal Device Configuration Setup</source>
-        <translation>Nouveau paramètres de configuration du périphérique Bare Metal</translation>
+        <translation>Configuration d&apos;un nouveau périphérique Bare Metal distant</translation>
     </message>
     <message>
         <source>Unknown</source>
@@ -20071,8 +20128,12 @@ Ré-essayez lorsque l&apos;analyse sera terminée.</translation>
         <translation>Démarrage en mode pipe</translation>
     </message>
     <message>
-        <source>Enter GDB commands to reset the board and to write the nonvolatile memory.</source>
-        <translation>Entrez les commandes GDB pour réinitialiser la carte et écrire dans la mémoire non-volatile.</translation>
+        <source>Enter GDB commands to reset the board and to write the nonvolatile memory.
+
+GDB runs them after it has connected to the debug server, which is what lets them use &quot;monitor&quot; and &quot;load&quot;. To set up the debug server itself, use its own configuration file or command line, as it starts before GDB.</source>
+        <translation>Entrez les commandes GDB pour réinitialiser la carte et écrire dans la mémoire non-volatile.
+
+Les commandes sont exécutées après que GDB se soit connecté au serveur de débogage, ce qui permet d&apos;utiliser «&#xa0;monitor&#xa0;» et «&#xa0;load&#xa0;». Pour configurer le serveur de débogage, utlisez son propre fichier de configuration ou la ligne de commande, car il démarre avant GDB.</translation>
     </message>
     <message>
         <source>Enter GDB commands to reset the hardware. The MCU should be halted after these commands.</source>
@@ -20516,12 +20577,20 @@ Ré-essayez lorsque l&apos;analyse sera terminée.</translation>
         <translation>&amp;ABI&#xa0;:</translation>
     </message>
     <message>
+        <source>The debug server has not announced that it is ready. Starting the debugger anyway.</source>
+        <translation>Le serveur de débogage n&apos;a pas annoncé qu&apos;il était prêt. Démarrage du débogueur quand même.</translation>
+    </message>
+    <message>
         <source>Enter the name of the debugger server provider.</source>
         <translation>Entrer le nom du fournisseur de serveur de débogage.</translation>
     </message>
     <message>
-        <source>Enter TCP/IP hostname of the debug server, like &quot;localhost&quot; or &quot;192.0.2.1&quot;.</source>
-        <translation>Entre le nom d&apos;hôte TCP/IP du serveur de débogage, tel que «&#xa0;localhost&#xa0;» ou «&#xa0;192.0.2.1&#xa0;».</translation>
+        <source>The TCP/IP host name of the debug server, such as &quot;localhost&quot; or &quot;192.0.2.1&quot;.
+
+The debugger connects to this address itself, so it must be valid where the debugger runs. That is not necessarily the computer that starts the debug server.</source>
+        <translation>Le nom d&apos;hôte TCP/IP du serveur de débogage, tel que «&#xa0;localhost&#xa0;» ou «&#xa0;192.0.2.1&#xa0;».
+
+L&apos;adresse doit être valide pour la machine où le débogueur est exécuté et pas nécessairement pour l&apos;ordinateur qui démarre le serveur de débogage.</translation>
     </message>
     <message>
         <source>Enter TCP/IP port which will be listened by the debug server.</source>
@@ -21203,16 +21272,16 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Utiliser le fichier uncrustify.cfg défini dans les fichiers du projet</translation>
     </message>
     <message>
-        <source>Use file specific uncrustify.cfg</source>
-        <translation>Utiliser un fichier uncrustify.cfg spécifique</translation>
-    </message>
-    <message>
         <source>Uncrustify file (*.cfg)</source>
         <translation>Fichier Uncrustify (*.cfg)</translation>
     </message>
     <message>
         <source>Use file uncrustify.cfg in HOME</source>
         <translation>Utiliser le fichier uncrustify.cfg dans HOME</translation>
+    </message>
+    <message>
+        <source>Use specific uncrustify.cfg file</source>
+        <translation>Utiliser un fichier uncrustify.cfg spécifique</translation>
     </message>
     <message>
         <source>Format entire file if no text was selected</source>
@@ -21246,8 +21315,28 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Mémoire à 0x%1</translation>
     </message>
     <message>
+        <source>Decimal unsigned value:</source>
+        <translation>Valeur décimale non signée&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Decimal signed value:</source>
+        <translation>Valeur décimale signée&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Previous decimal unsigned value:</source>
+        <translation>Valeur décimale non signée précédente&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Previous decimal signed value:</source>
+        <translation>Valeur décimale signée précédente&#xa0;:</translation>
+    </message>
+    <message>
+        <source>%1-bit Integer Type</source>
+        <translatorcomment>de N bits ou sur N bits?</translatorcomment>
+        <translation>Type entier sur %1 bits</translation>
+    </message>
+    <message>
         <source>Little Endian</source>
-        <translatorcomment>remettre endian ?</translatorcomment>
         <translation>Petit boutiste</translation>
     </message>
     <message>
@@ -21255,56 +21344,34 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Grand boutiste</translation>
     </message>
     <message>
-        <source>Decimal&amp;nbsp;unsigned&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;décimale&amp;nbsp;non signée :</translation>
+        <source>Binary value:</source>
+        <translation>Valeur binaire&#xa0;:</translation>
     </message>
     <message>
-        <source>Decimal&amp;nbsp;signed&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;décimale&amp;nbsp;signée :</translation>
+        <source>Octal value:</source>
+        <translation>Valeur octale&#xa0;:</translation>
     </message>
     <message>
-        <source>Previous&amp;nbsp;decimal&amp;nbsp;unsigned&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;décimale&amp;nbsp;non signée&amp;nbsp;précédente :</translation>
+        <source>Previous binary value:</source>
+        <translation>Valeur binaire précédente&#xa0;:</translation>
     </message>
     <message>
-        <source>Previous&amp;nbsp;decimal&amp;nbsp;signed&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;décimale&amp;nbsp;signée&amp;nbsp;précédente :</translation>
+        <source>Previous octal value:</source>
+        <translation>Valeur octale précédente&#xa0;:</translation>
     </message>
     <message>
-        <source>%1-bit&amp;nbsp;Integer&amp;nbsp;Type</source>
-        <translation>Type&amp;nbsp;entier&amp;nbsp;de&amp;nbsp;%1&amp;nbsp;bits</translation>
+        <source>%1 value:</source>
+        <extracomment>%1 - double
+----------
+%1 - float</extracomment>
+        <translation>Valeur %1&#xa0;:</translation>
     </message>
     <message>
-        <source>Binary&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;binaire :</translation>
-    </message>
-    <message>
-        <source>Octal&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;octale :</translation>
-    </message>
-    <message>
-        <source>Previous&amp;nbsp;binary&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;binaire&amp;nbsp;précédente :</translation>
-    </message>
-    <message>
-        <source>Previous&amp;nbsp;octal&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;octale&amp;nbsp;précédente :</translation>
-    </message>
-    <message>
-        <source>&lt;i&gt;double&lt;/i&gt;&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;&lt;i&gt;double&lt;/i&gt; :</translation>
-    </message>
-    <message>
-        <source>Previous &lt;i&gt;double&lt;/i&gt;&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;&lt;i&gt;double&lt;/i&gt;&amp;nbsp;précédente :</translation>
-    </message>
-    <message>
-        <source>&lt;i&gt;float&lt;/i&gt;&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;&lt;i&gt;float&lt;/i&gt; :</translation>
-    </message>
-    <message>
-        <source>Previous &lt;i&gt;float&lt;/i&gt;&amp;nbsp;value:</source>
-        <translation>Valeur&amp;nbsp;&lt;i&gt;float&lt;/i&gt;&amp;nbsp;précédente :</translation>
+        <source>Previous %1 value:</source>
+        <extracomment>%1 - double
+----------
+%1 - float</extracomment>
+        <translation>Valeur %1 précédente&#xa0;:</translation>
     </message>
     <message>
         <source>Zoom: %1%</source>
@@ -21347,6 +21414,29 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Copier la valeur</translation>
     </message>
     <message>
+        <source>Group Bytes</source>
+        <translation>Grouper les octets</translation>
+    </message>
+    <message>
+        <source>Single Bytes</source>
+        <translation>Octets seuls</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n Bytes</source>
+        <translation>
+            <numerusform>%n octet</numerusform>
+            <numerusform>%n octets</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Little-Endian Byte Order</source>
+        <translation>Ordre petit boutisme des octets</translation>
+    </message>
+    <message>
+        <source>Color Bytes by Value</source>
+        <translation>Colorer les octets par valeur</translation>
+    </message>
+    <message>
         <source>Jump to Address 0x%1 in This Window</source>
         <translation>Aller à l’adresse 0x%1 dans cette fenêtre</translation>
     </message>
@@ -21355,8 +21445,8 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Aller à l’adresse 0x%1 dans une nouvelle fenêtre</translation>
     </message>
     <message>
-        <source>Cannot open &quot;%1&quot;.</source>
-        <translation>Impossible d&apos;ouvrir «&#xa0;%1&#xa0;».</translation>
+        <source>File &quot;%1&quot; does not exist.</source>
+        <translation>Le fichier «&#xa0;%1&#xa0;» n&apos;existe pas.</translation>
     </message>
     <message>
         <source>Binary Editor</source>
@@ -21678,40 +21768,8 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Commencer le débogage CMake</translation>
     </message>
     <message>
-        <source>Build</source>
-        <translation>Compilation</translation>
-    </message>
-    <message>
-        <source>Build File</source>
-        <translation>Compiler le fichier</translation>
-    </message>
-    <message>
-        <source>Build File &quot;%1&quot;</source>
-        <translation>Compiler le fichier «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Ctrl+Alt+B</source>
-        <translation>Ctrl+Alt+B</translation>
-    </message>
-    <message>
-        <source>Build &amp;Subproject &quot;%1&quot;</source>
-        <translation>Compiler le &amp;sous-projet «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Build &amp;Subproject</source>
-        <translation>Compiler le &amp;sous-projet</translation>
-    </message>
-    <message>
-        <source>Rebuild</source>
-        <translation>Recompiler</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Nettoyer</translation>
-    </message>
-    <message>
-        <source>Re-generates the kits that were created for CMake presets. All manual modifications to the CMake project settings will be lost.</source>
-        <translation>Régénère les kits qui ont été créés pour les préréglages CMake. Toutes modifications manuelles aux paramètres du projet CMake sera perdue.</translation>
+        <source>Regenerates the kits that were created for the CMake presets of &quot;%1&quot;. All manual modifications to the CMake project settings will be lost.</source>
+        <translation>Régénère les kits qui ont été créés pour les préréglages CMake de «&#xa0;%1&#xa0;». Toutes les modifications manuelles aux paramètres du projet CMake seront perdues.</translation>
     </message>
     <message>
         <source>Reload</source>
@@ -21726,6 +21784,10 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>CMake</translation>
     </message>
     <message>
+        <source>Cannot create the probe directory of CMake Preset &quot;%1&quot;: %2</source>
+        <translation>Impossible de créer le répertoire de sondage du préréglage CMake «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
         <source>%1: %2 %3 Debugger</source>
         <extracomment>%1=project name, %2=CMake preset name, %3=debugger base name</extracomment>
         <translation>%1&#xa0;: %2 Débogueur %3</translation>
@@ -21733,6 +21795,19 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
     <message>
         <source>&lt;No CMake Tool available&gt;</source>
         <translation>&lt;Aucun outil CMake disponible&gt;</translation>
+    </message>
+    <message>
+        <source>Cannot discard the stale compiler probe of CMake Preset &quot;%1&quot;: %2</source>
+        <translation>Impossible de supprimer la sonde du compilateur obsolète dans le préréglage CMake «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Cannot prepare the Qt probe of CMake Preset &quot;%1&quot;: %2</source>
+        <translation>Impossible de préparer le sondage de Qt pour le préréglage CMake&#xa0;: «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>%1: %2 (%3)</source>
+        <extracomment>%1=project name, %2=CMake preset name, %3=device type display name</extracomment>
+        <translation>%1&#xa0;: %2 (%3)</translation>
     </message>
     <message>
         <source>Cannot set up compiler for CMake Preset &quot;%1&quot;.</source>
@@ -21764,11 +21839,7 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
     </message>
     <message>
         <source>Found CMake tool: &quot;%1&quot;.</source>
-        <translation>Outil CMake trouvé&#xa0;: «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>CMake tool: %1.</source>
-        <translation>Outil CMake&#xa0;: %1.</translation>
+        <translation>Outil CMake trouvé&#xa0;: «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Expected JSON Object, got: &quot;%1&quot;.</source>
@@ -21932,8 +22003,38 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Compiler la cible CMake</translation>
     </message>
     <message>
-        <source>Builds a target of any open CMake project.</source>
-        <translation>Compile une cible de n’importe quel projet CMake ouvert.</translation>
+        <source>Could not find %1 executable.</source>
+        <translation>Impossible de trouver l&apos;exécutable %1.</translation>
+    </message>
+    <message>
+        <source>Running %1 %2 in %3.</source>
+        <translation>Exécution de %1 %2 dans %3.</translation>
+    </message>
+    <message>
+        <source>Running %1</source>
+        <translation>Exécution de %1</translation>
+    </message>
+    <message>
+        <source>Kill Previous Process?</source>
+        <translation>Tuer le processus précédent&#xa0;?</translation>
+    </message>
+    <message>
+        <source>The previous %1 command is still running.
+Kill it?</source>
+        <translation>La commande %1 précédente est toujours en cours d&apos;exécution.
+Tuer&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Kill</source>
+        <translation>Tuer</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <translation>Mettre en file d&apos;attente</translation>
+    </message>
+    <message>
+        <source>Builds a target of any open CMake project or runs cmake commands.</source>
+        <translation>Construit une cible de n&apos;importe quel projet CMake ouvert ou exécute des commandes cmake.</translation>
     </message>
     <message>
         <source>Open CMake Target</source>
@@ -21948,8 +22049,8 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Exécuter les tests CTest</translation>
     </message>
     <message>
-        <source>Runs a CTest test of the current active CMake project.</source>
-        <translation>Exécute un test CTest du projet CMake actuellement actif.</translation>
+        <source>Runs a CTest test of the active CMake project or runs ctest commands.</source>
+        <translation>Exécute un test CTest du projet CMake actif ou exécute les commandes ctest.</translation>
     </message>
     <message>
         <source>AutoTest plugin needs to be loaded in order to execute tests.</source>
@@ -21992,6 +22093,14 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Scanner l’arbre du projet «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
+        <source>CMake failed, using data from previous successful run.</source>
+        <translation>CMake a échoué, utilisation des données d&apos;une précédente exécution réussie.</translation>
+    </message>
+    <message>
+        <source>The initial configuration uses the &quot;%1&quot; generator, while the kit provides &quot;%2&quot;. Change CMAKE_GENERATOR in Projects &gt; Build &gt; Initial Configuration and re-configure with initial parameters to use the generator of the kit.</source>
+        <translation>La configuration initiale utilise le générateur «&#xa0;%1&#xa0;» alors que le kit fournit «&#xa0;%2&#xa0;». Changez CMAKE_GENERATOR dans Projet &gt; Paramètres de compilation &gt; Configuration initiale et reconfigurez avec les paramètres initiaux pour utiliser le générateur du kit.</translation>
+    </message>
+    <message>
         <source>Failed to create build directory &quot;%1&quot;.</source>
         <translation>Échec de la création du répertoire de compilation «&#xa0;%1&#xa0;».</translation>
     </message>
@@ -22002,6 +22111,10 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
     <message>
         <source>The remote CMake executable cannot write to the local build directory.</source>
         <translation>L’exécutable CMake distant ne peut pas écrire dans le répertoire de compilation local.</translation>
+    </message>
+    <message>
+        <source>For CMake projects, add install(TARGETS ...) rules so that Qt Creator adds a CMake Install deploy step.</source>
+        <translation>Pour les projets CMake, ajoutez des règles install(TARGETS …) afin que Qt&#xa0;Creator ajoute une étape de déploiement CMake Install.</translation>
     </message>
     <message>
         <source>%1 (via CMake)</source>
@@ -22048,6 +22161,26 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Restreindre aux fichiers contenus dans le projet en cours</translation>
     </message>
     <message>
+        <source>Formatter:</source>
+        <translation>Formateur&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Built-in</source>
+        <translation>Intégré</translation>
+    </message>
+    <message>
+        <source>Formats the file in the style of Qt&apos;s CMake files. Requires no external tool.</source>
+        <translation>Met en forme le fichier dans le style des fichiers CMake de Qt. Ne nécessite aucun outil externe.</translation>
+    </message>
+    <message>
+        <source>CMakeFormat</source>
+        <translation>CMakeFormat</translation>
+    </message>
+    <message>
+        <source>Formats the file with the cmake-format command below.</source>
+        <translation>Met en forme le fichier avec le commande cmake-format ci-dessous.</translation>
+    </message>
+    <message>
         <source>&lt;a href=&quot;%1&quot;&gt;CMakeFormat&lt;/a&gt; command:</source>
         <translation>Commande &lt;a href=&quot;%1&quot;&gt;CMakeFormat&lt;/a&gt;&#xa0;:</translation>
     </message>
@@ -22092,7 +22225,6 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
     </message>
     <message>
         <source>The %1 installation is missing the &quot;cmake-helper&quot; directory. It was expected here: &quot;%2&quot;.</source>
-        <extracomment>%1 applicationDisplayName</extracomment>
         <translation>L&apos;installation de %1 ne dispose pas d&apos;un répertoire «&#xa0;cmake-helper&#xa0;». Ce répertoire devrait se trouver à l&apos;emplacement&#xa0;: «&#xa0;%2&#xa0;».</translation>
     </message>
     <message>
@@ -22108,16 +22240,16 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Configuration de «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
+        <source>CMake executable:</source>
+        <translation>Exécutable CMake&#xa0;:</translation>
+    </message>
+    <message>
         <source>No cmake tool set.</source>
         <translation>Pas d’ensemble d&apos;outils cmake.</translation>
     </message>
     <message>
         <source>No compilers set in kit.</source>
         <translation>Pas d’ensemble de compilation dans le kit.</translation>
-    </message>
-    <message>
-        <source>CMakeUserPresets.json cannot re-define the %1 preset: %2</source>
-        <translation>CMakeUserPresets.json ne peut pas redéfinir la présélection %1 : %2</translation>
     </message>
     <message>
         <source>Build preset %1 is missing a corresponding configure preset.</source>
@@ -22154,10 +22286,6 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
     <message>
         <source>Build artifacts:</source>
         <translation>Compiler les artefacts :</translation>
-    </message>
-    <message>
-        <source>Build &quot;%1&quot;</source>
-        <translation>Compiler «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>CMake</source>
@@ -22311,6 +22439,14 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Afficher les sous-dossiers à l’intérieur des dossiers du groupe source</translation>
     </message>
     <message>
+        <source>Find header files by asking the compiler</source>
+        <translation>Trouver les fichiers d&apos;en-têtes en demandant au compilateur</translation>
+    </message>
+    <message>
+        <source>Run the compiler in dependency mode over every source file to find the headers it includes, so that headers that are not listed in add_executable() or add_library() still reach the code model.&lt;br&gt;&lt;br&gt;The result is stored in the build directory and only sources whose headers changed are scanned again. The first scan after configuring runs over the whole project and takes a while on a large one.</source>
+        <translation>Lance le compilateur en mode dépendance pour tous les fichiers sources afin de trouver les en-têtes inclus. De cette manière, ceux qui ne sont pas listés dans add_executable() ou add_library() seront tout de même intégrés au modèle de code.&lt;br&gt;&lt;br&gt;Le résultat est stocké dans le répertoire de compilation et seuls les fichiers sources dont les en-têtes ont changé sont à nouveau analysés. La première analyse après la configuration de la compilation s&apos;exécute sur l&apos;ensemble du projet et prend un certain temps sur un grand projet.</translation>
+    </message>
+    <message>
         <source>Show advanced options by default</source>
         <translation>Afficher les options avancées par défaut</translation>
     </message>
@@ -22337,6 +22473,18 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
     <message>
         <source>System CMake at %1</source>
         <translation>Cmake du système à %1</translation>
+    </message>
+    <message>
+        <source>Searching for CMake...</source>
+        <translation>Recherche de CMake en cours…</translation>
+    </message>
+    <message>
+        <source>Found CMake: %1</source>
+        <translation>CMake trouvé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>No new CMake found.</source>
+        <translation>Aucun nouveau CMake n&apos;a été trouvé.</translation>
     </message>
     <message>
         <source>Key</source>
@@ -22383,6 +22531,10 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>&lt;Répertoire de compilation&gt;</translation>
     </message>
     <message>
+        <source>&lt;Interfaces&gt;</source>
+        <translation>&lt;Interfaces&gt;</translation>
+    </message>
+    <message>
         <source>&lt;Other Locations&gt;</source>
         <translation>&lt;Autres emplacements&gt;</translation>
     </message>
@@ -22395,8 +22547,16 @@ Par exemple, «&#xa0;Revision&#xa0;: 15&#xa0;» laissera la branche à la révis
         <translation>Échec de la configuration de la prise en charge de l’API de fichiers CMake. %1 ne peut pas extraire les informations du projet.</translation>
     </message>
     <message>
-        <source>Invalid reply file created by CMake.</source>
-        <translation>Fichier de réponse invalide créé par CMake.</translation>
+        <source>Invalid or incomplete reply file created by CMake. The build directory may be corrupt or stale. Try clearing the CMake configuration and reconfiguring the project.</source>
+        <translation>Fichier de réponse créé par CMake invalide ou incomplet. Le répertoire de compilation est peut-être corrompu ou obsolète. Essayez de nettoyer la configuration CMake et de reconfigurer le projet.</translation>
+    </message>
+    <message>
+        <source>Invalid toolchains file generated by CMake.</source>
+        <translation>Fichier de chaîne de compilation généré par CMake invalide.</translation>
+    </message>
+    <message>
+        <source>Invalid configureLog file generated by CMake.</source>
+        <translation>Fichier configureLog généré par CMake invalide.</translation>
     </message>
     <message>
         <source>Invalid cache file generated by CMake.</source>
@@ -22480,10 +22640,6 @@ Make sure that CMAKE_BUILD_TYPE variable matches the &quot;Build type&quot; fiel
 Assurez-vous que la variable CMAKE_BUILD_TYPE contient le champ «&#xa0;Build type&#xa0;».</translation>
     </message>
     <message>
-        <source>CMake returned error code: %1</source>
-        <translation>CMake a renvoyé le code d’erreur : %1</translation>
-    </message>
-    <message>
         <source>Failed to rename &quot;%1&quot; to &quot;%2&quot;.</source>
         <translation>Impossible de renommer «&#xa0;%1&#xa0;» en «&#xa0;%2&#xa0;».</translation>
     </message>
@@ -22532,12 +22688,114 @@ Assurez-vous que la variable CMAKE_BUILD_TYPE contient le champ «&#xa0;Build ty
         <translation>Section «&#xa0;vendor&#xa0;» invalide dans le fichier «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
+        <source>%1 cannot define the %2 preset twice: %3</source>
+        <translation>%1 ne peut définir deux fois la préconfiguration %2&#xa0;: %3</translation>
+    </message>
+    <message>
+        <source>Invalid %1 preset &quot;%2&quot;: Cannot not find inherited preset &quot;%3&quot;.</source>
+        <translatorcomment>%1 est un type de préréglage, %2 est son nom.</translatorcomment>
+        <translation>Préréglage %1 invalide «&#xa0;%2&#xa0;»&#xa0;: impossible de trouver le préréglage hérité «&#xa0;%3&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cyclic inheritance in the %1 preset: %2</source>
+        <translation>Héritage cyclique dans le préréglage %1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>%1 cannot redefine the %2 preset &quot;%3&quot;.</source>
+        <extracomment>%1 = file path, %2 = preset type, %3 = preset name</extracomment>
+        <translation>%1 ne peut redéfinir le préréglage %2 «&#xa0;%3&#xa0;».</translation>
+    </message>
+    <message>
         <source>CMake Editor</source>
         <translation>Éditeur CMake</translation>
     </message>
     <message>
         <source>Removing CMake tool &quot;%1&quot;.</source>
         <translation>Suppression de l&apos;outil CMake «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>The cmake-format command formats files according to its own configuration files, not according to the style below. The style is still used for indenting typed text and files that wizards create.</source>
+        <translation>La commande cmake-format met en forme les fichiers selon ses propres fichiers de configuration et non suivant le style ci-dessous. Le style est tout de même utilisé pour l&apos;indentation du texte et des fichiers créés par l&apos;assistant.</translation>
+    </message>
+    <message>
+        <source>Space between a control keyword and &quot;(&quot;</source>
+        <translation>Espace entre un mot-clé de contrôle et «&#xa0;(&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Writes if (WIN32) rather than if(WIN32), and the same for elseif(), else(), endif(), foreach(), while(), function(), macro() and block().</source>
+        <translation>Écrit if (WIN32) plutôt que if(WIN32), de même que pour elseif(), else(), endif(), foreach(), while(), function(), macro() et block().</translation>
+    </message>
+    <message>
+        <source>Space between a command name and &quot;(&quot;</source>
+        <translation>Espace entre un nom de commande et «&#xa0;(&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Writes message (STATUS &quot;...&quot;) rather than message(STATUS &quot;...&quot;).</source>
+        <translation>Écrit message (STATUS &quot;...&quot;) plutôt que message(STATUS &quot;...&quot;).</translation>
+    </message>
+    <message>
+        <source>Indent values below a keyword on its own line</source>
+        <translation>Indenter les valeurs en dessous d&apos;un mot-clé sur sa propre ligne</translation>
+    </message>
+    <message>
+        <source>Indents the values that follow a line that contains only a keyword of the command by one more level, as in the SOURCES lists of Qt&apos;s CMake files.</source>
+        <translation>Indente d&apos;un niveau supplémentaire les valeurs suivant une ligne contenant un mot-clé de commande seul, comme pour les listes SOURCES des fichiers CMake de Qt.</translation>
+    </message>
+    <message>
+        <source>Keep the column of a comment at the end of a line</source>
+        <translation>Conserver la colonne d&apos;un commentaire à la fin de la ligne</translation>
+    </message>
+    <message>
+        <source>Leaves the whitespace before such a comment as it is, so that comments lined up in a column stay lined up. When off, a single space is placed before each comment.</source>
+        <translation>Conserve tels quels, les espaces avant un tel commentaire, de sorte que les commentaires restent alignés verticalement. Lorsque cette option est désactivée, un seul espace est inséré avant chaque commentaire.</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Appels</translation>
+    </message>
+    <message>
+        <source>Qt</source>
+        <translation>Qt</translation>
+    </message>
+    <message>
+        <source>Code Style</source>
+        <translation>Style de code</translation>
+    </message>
+    <message>
+        <source>Create File &quot;%1&quot;</source>
+        <translation>Créer le fichier «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Failed to create &quot;%1&quot;.</source>
+        <translation>Échec lors de la création de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Install Qt Component &quot;%1&quot;</source>
+        <translation>Installation du composant Qt «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>CMake Usages:</source>
+        <translation>Utilisations de CMake&#xa0;:</translation>
+    </message>
+    <message>
+        <source>No symbol of this project under the cursor.</source>
+        <translation>Aucun symbole de ce projet sous le curseur.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a header dependency store.</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas un recueil de dépendance d&apos;en-têtes.</translation>
+    </message>
+    <message>
+        <source>The header dependency store &quot;%1&quot; has version %2, but version %3 was expected.</source>
+        <translation>Le recueil de dépendances d&apos;en-têtes «&#xa0;%1&#xa0;» contient la version %2, mais la version %3 était attendue.</translation>
+    </message>
+    <message>
+        <source>The header dependency store &quot;%1&quot; is truncated or corrupt.</source>
+        <translation>Le recueil de dépendances d&apos;en-têtes «&#xa0;%1&#xa0;» est tronquée ou corrompue.</translation>
+    </message>
+    <message>
+        <source>Scanning Header Dependencies</source>
+        <translation>Analyse des dépendances des en-têtes</translation>
     </message>
 </context>
 <context>
@@ -23125,6 +23383,10 @@ L&apos;indentation sera prise en charge par l&apos;indenteur de code intégré.<
         <translation>Utiliser des paramètres personnalisés</translation>
     </message>
     <message>
+        <source>Use ClangFormat</source>
+        <translation>Utiliser ClangFormat</translation>
+    </message>
+    <message>
         <source>Use global settings</source>
         <translation>Utiliser les paramètres globaux</translation>
     </message>
@@ -23133,20 +23395,12 @@ L&apos;indentation sera prise en charge par l&apos;indenteur de code intégré.<
         <translation>Veuillez noter que le projet actuel dispose d&apos;un fichier .clang-format qui sera utilisé pour l&apos;indentation et la mise en forme du code.</translation>
     </message>
     <message>
-        <source>ClangFormat Settings</source>
-        <translation>Paramètres de ClangFormat</translation>
-    </message>
-    <message>
         <source>Indenting only</source>
         <translation>Indentation seule</translation>
     </message>
     <message>
         <source>Full formatting</source>
         <translation>Mise en forme complète</translation>
-    </message>
-    <message>
-        <source>Use built-in indenter</source>
-        <translation>Utiliser l&apos;indenteur intégré</translation>
     </message>
     <message>
         <source>The current project has its own .clang-format file which can be overridden by the settings below.</source>
@@ -23159,6 +23413,11 @@ L&apos;indentation sera prise en charge par l&apos;indenteur de code intégré.<
     <message>
         <source>Open Used .clang-format Configuration File</source>
         <translation>Ouvrir le fichier de configuration .clang-format utilisé</translation>
+    </message>
+    <message>
+        <source>Disable</source>
+        <translatorcomment>Pour désigner le mode de mise en forme à appliquer.</translatorcomment>
+        <translation>Désactivée</translation>
     </message>
 </context>
 <context>
@@ -23381,7 +23640,7 @@ L&apos;indentation sera prise en charge par l&apos;indenteur de code intégré.<
     </message>
     <message>
         <source>Note: You might need to build the project to generate or update source files. To build automatically, enable &quot;Build the project before analysis&quot;.</source>
-        <translation>Remarque : il se peut que vous deviez compiler le projet pour générer ou mettre à jour les fichiers sources. Pour construire automatiquement le projet, activez l’option «&#xa0;Compiler le projet avant l’analyse&#xa0;».</translation>
+        <translation>Remarque&#xa0;: il se peut que vous deviez compiler le projet pour générer ou mettre à jour les fichiers sources. Pour construire automatiquement le projet, activez l’option «&#xa0;Compiler le projet avant l’analyse&#xa0;».</translation>
     </message>
     <message>
         <source>%1 finished: Processed %2 files successfully, %3 failed.</source>
@@ -23796,7 +24055,7 @@ Définissez d’abord un exécutable valide.</translation>
     </message>
     <message>
         <source>&amp;Checkout comment:</source>
-        <translation>Commentaire d’&amp;importation :</translation>
+        <translation>&amp;Commentaire d&apos;importation&#xa0;:</translation>
     </message>
     <message>
         <source>&amp;Reserved</source>
@@ -23842,10 +24101,6 @@ Définissez d’abord un exécutable valide.</translation>
     <message>
         <source>Do &amp;not prompt for comment during checkout or check-in</source>
         <translation>&amp;Ne pas ouvrir d&apos;invite pour commenter lors d&apos;un check-out ou check-in</translation>
-    </message>
-    <message>
-        <source>Check out or check in files with no comment (-nc/omment).</source>
-        <translation>Check-out ou check-in des fichiers sans commentaires (-nc/omment).</translation>
     </message>
     <message>
         <source>Arg&amp;uments:</source>
@@ -23896,6 +24151,10 @@ Définissez d’abord un exécutable valide.</translation>
     <message>
         <source>Di&amp;sable indexer</source>
         <translation>Dé&amp;sactiver l’indexeur</translation>
+    </message>
+    <message>
+        <source>Checks out or checks in files without a comment (-nc, -ncomment).</source>
+        <translation>Importe ou exporte les fichiers sans commentaire (-nc, -ncomment).</translation>
     </message>
     <message>
         <source>&amp;Index only VOBs:</source>
@@ -23983,11 +24242,11 @@ Définissez d’abord un exécutable valide.</translation>
     </message>
     <message>
         <source>Check Out...</source>
-        <translation>Exporter…</translation>
+        <translation>Importer…</translation>
     </message>
     <message>
         <source>Check &amp;Out &quot;%1&quot;...</source>
-        <translation>Exp&amp;orter «&#xa0;%1&#xa0;»…</translation>
+        <translation>Imp&amp;orter «&#xa0;%1&#xa0;»…</translation>
     </message>
     <message>
         <source>Meta+L,Meta+O</source>
@@ -24152,8 +24411,8 @@ Définissez d’abord un exécutable valide.</translation>
     </message>
     <message>
         <source>Check In</source>
-        <extracomment>Name of the &quot;commit&quot; action of the VCS</extracomment>
-        <translation>Importer</translation>
+        <extracomment>Name of the &quot;commit&quot; action of the version control system</extracomment>
+        <translation>Exporter</translation>
     </message>
     <message>
         <source>Close Check In Editor</source>
@@ -24165,11 +24424,11 @@ Définissez d’abord un exécutable valide.</translation>
     </message>
     <message>
         <source>Cannot check in.</source>
-        <translation>Check-in impossible.</translation>
+        <translation>Exportation impossible.</translation>
     </message>
     <message>
         <source>Cannot check in: %1.</source>
-        <translation>Check-in impossible dans&#xa0;: %1.</translation>
+        <translation>Exportation impossible&#xa0;: %1.</translation>
     </message>
     <message>
         <source>Do you want to undo the check out of &quot;%1&quot;?</source>
@@ -24219,7 +24478,7 @@ Oui :)</translatorcomment>
     </message>
     <message>
         <source>Another check in is currently being executed.</source>
-        <translation>Une autre vérification est actuellement en cours. </translation>
+        <translation>Une autre exportation est actuellement en cours.</translation>
     </message>
     <message>
         <source>There are no modified files.</source>
@@ -24235,7 +24494,7 @@ Oui :)</translatorcomment>
     </message>
     <message>
         <source>File is already checked out.</source>
-        <translation>Le fichier est déjà exporté.</translation>
+        <translation>Le fichier est déjà importé.</translation>
     </message>
     <message>
         <source>Set current activity failed: %1</source>
@@ -24275,15 +24534,15 @@ Oui :)</translatorcomment>
     </message>
     <message>
         <source>ClearCase Check In</source>
-        <translation>Import ClearCase</translation>
+        <translation>Export ClearCase</translation>
     </message>
     <message>
         <source>Chec&amp;k in even if identical to previous version</source>
-        <translation>Importer même si identique à la version précédente (&amp;K)</translation>
+        <translation>Exporter même si identique à la version précédente (&amp;K)</translation>
     </message>
     <message>
         <source>&amp;Check In</source>
-        <translation>Importer (&amp;C)</translation>
+        <translation>Exporter (&amp;C)</translation>
     </message>
     <message>
         <source>ClearCase Command</source>
@@ -24293,12 +24552,27 @@ Oui :)</translatorcomment>
 <context>
     <name>QtC::CmdBridge</name>
     <message>
-        <source>Command &quot;%1&quot; failed with exit code %2: %3</source>
-        <translation>L commande «&#xa0;%1&#xa0;» a échoué avec le code de sortie %2&#xa0;: %3</translation>
-    </message>
-    <message>
         <source>Could not start cmdbridge: %1</source>
         <translation>Impossible de démarrer cmdbridge&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The bridge did not answer: %1</source>
+        <translation>La liaison n&apos;a pas donné de réponse&#xa0;: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>The bridge did not answer within %n second(s).</source>
+        <translation>
+            <numerusform>La liaison n&apos;a pas donné de réponse dans un délai d&apos;une seconde.</numerusform>
+            <numerusform>La liaison n&apos;a pas donné de réponse dans un délai de %n secondes.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The bridge did not answer.</source>
+        <translation>La liaison n&apos;a pas donné de réponse.</translation>
+    </message>
+    <message>
+        <source>The bridge exited without answering.</source>
+        <translation>La liaison s&apos;est terminée sans donner de réponse.</translation>
     </message>
     <message>
         <source>The remote root path is empty.</source>
@@ -24425,8 +24699,16 @@ Oui :)</translatorcomment>
         <translation>Impossible de créer le fichier temporaire pour «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
     </message>
     <message>
+        <source>Could not iterate the directory &quot;%1&quot;: %2</source>
+        <translation>Impossible de parcourir le répertoire «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
         <source>The bridge is not initialized.</source>
         <translation>La liaison n&apos;a pas été initialisée.</translation>
+    </message>
+    <message>
+        <source>The bridge was shut down.</source>
+        <translation>La liaison a été coupée.</translation>
     </message>
     <message>
         <source>Cannot start bridge process.</source>
@@ -24435,6 +24717,10 @@ Oui :)</translatorcomment>
     <message>
         <source>Cannot start bridge process: %1</source>
         <translation>Impossible de démarrer le processus de liaison&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Bridge process exited immediately: %1</source>
+        <translation>Le processus de liaison s&apos;est interrompu immédiatement&#xa0;: %1</translation>
     </message>
     <message>
         <source>The bridge process is not running.</source>
@@ -25362,6 +25648,10 @@ Sinon, vous devez spécifier le chemin vers le fichier %2 du module Copilot Neov
         <translation>Enregistrer &amp;sous…</translation>
     </message>
     <message>
+        <source>Diff Against Current Editor</source>
+        <translation>Diff par rapport à l&apos;éditeur actuel</translation>
+    </message>
+    <message>
         <source>Properties...</source>
         <translation>Propriétés…</translation>
     </message>
@@ -25490,10 +25780,6 @@ Sinon, vous devez spécifier le chemin vers le fichier %2 du module Copilot Neov
         <translation>Épingler l’éditeur</translation>
     </message>
     <message>
-        <source>Diff Against Current File</source>
-        <translation>Diff par rapport au fichier actuel</translation>
-    </message>
-    <message>
         <source>Open With</source>
         <translation>Ouvrir avec</translation>
     </message>
@@ -25520,6 +25806,18 @@ Sinon, vous devez spécifier le chemin vers le fichier %2 du module Copilot Neov
     <message>
         <source>Ctrl+Meta+Right</source>
         <translation>Ctrl&#xa0;+&#xa0;Meta&#xa0;+&#xa0;Droite</translation>
+    </message>
+    <message>
+        <source>Move Document to Previous Split or Window</source>
+        <translation>Déplacer le document dans la séparation ou dans la fenêtre précédente</translation>
+    </message>
+    <message>
+        <source>Move Document to Next Split or Window</source>
+        <translation>Déplacer le document dans la séparation ou dans la fenêtre suivante</translation>
+    </message>
+    <message>
+        <source>Equally Distribute Splits</source>
+        <translation>Répartir équitablement les séparations</translation>
     </message>
     <message>
         <source>Y-coordinate of the current editor&apos;s upper left corner, relative to screen.</source>
@@ -25554,8 +25852,36 @@ Poursuivre&#xa0;?</translation>
         <translation>Recharger %1</translation>
     </message>
     <message>
+        <source>Cannot open the file for editing with version control.</source>
+        <translation>Impossible d&apos;ouvrir le fichier en édition avec le contrôle de version.</translation>
+    </message>
+    <message>
+        <source>Save Externally Modified File</source>
+        <translation>Enregistrer les fichiers modifiés en dehors de Qt&#xa0;Creator</translation>
+    </message>
+    <message>
+        <source>The file &quot;%1&quot; is modified externally. Saving it will discard all external changes.
+
+Save anyhow?</source>
+        <translation>Le fichier «&#xa0;%1&#xa0;» a été modifié en dehors de Qt&#xa0;Creator. L&apos;enregistrer entraînera la perte des changements externes.
+
+L&apos;enregistrer tout de même&#xa0;?</translation>
+    </message>
+    <message>
         <source>Cancel &amp;&amp; &amp;Diff</source>
         <translation>Annuler et &amp;diff</translation>
+    </message>
+    <message>
+        <source>Error reloading file: %1</source>
+        <translation>Erreur lors du rechargement du fichier&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Copy Relative Path</source>
+        <translation>Copier le chemin relatif</translation>
+    </message>
+    <message>
+        <source>Copy Relative Path and Line Number</source>
+        <translation>Copier le chemin relatif et le numéro de ligne</translation>
     </message>
     <message>
         <source>Close &quot;%1&quot;</source>
@@ -25573,6 +25899,17 @@ Poursuivre&#xa0;?</translation>
         <source>Close Other Editors</source>
         <translation>Fermer les autres éditeurs</translation>
     </message>
+    <message numerus="yes">
+        <source>Open %n Files</source>
+        <translation>
+            <numerusform>Ouvrir un fichier</numerusform>
+            <numerusform>Ouvrir %n fichiers</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Error opening file: %1</source>
+        <translation>Erreur lors de l&apos;ouverture du fichier&#xa0;: %1</translation>
+    </message>
     <message>
         <source>File Error</source>
         <translation>Erreur de fichier</translation>
@@ -25582,20 +25919,12 @@ Poursuivre&#xa0;?</translation>
         <translation>Impossible d’ouvrir un fichier</translation>
     </message>
     <message>
-        <source>Cannot open the file for editing with VCS.</source>
-        <translation>Impossible d’ouvrir le fichier pour édition avec VCS.</translation>
-    </message>
-    <message>
         <source>Make Writable</source>
         <translation>Rendre inscriptible</translation>
     </message>
     <message>
         <source>Save %1 &amp;As...</source>
         <translation>Enregistrer %1 &amp;sous…</translation>
-    </message>
-    <message>
-        <source>Opening File</source>
-        <translation>Ouverture du Fichier</translation>
     </message>
     <message>
         <source>&lt;b&gt;Warning:&lt;/b&gt; This file was not opened in %1 yet.</source>
@@ -25785,6 +26114,30 @@ Si les curseurs de redimensionnement des vues du système ne s&apos;affichent pa
         <translation>Avertir avant d’ouvrir des fichiers texte plus grands que</translation>
     </message>
     <message>
+        <source>When %1 is or becomes active, ask what to do when open files are changed externally regardless of whether they have unsaved changes or not.</source>
+        <translation>Lorsque %1 est ou devient actif, l&apos;éditeur demande ce qu&apos;il faut faire si des fichiers ont été modifiés hors de Qt&#xa0;Creator, peu importe s&apos;ils ont des modifications non enregistrées ou pas.</translation>
+    </message>
+    <message>
+        <source>Reload All Unchanged Editors when Active</source>
+        <translation>Recharger tous les éditeurs sans modifications en cours lorsqu&apos;il est actif</translation>
+    </message>
+    <message>
+        <source>When %1 is or becomes active, ask what to do with editors with unsaved changes when their files are changed externally. Automatically reload all other files.</source>
+        <translation>Lorsque %1 est ou devient actif, l&apos;éditeur demande ce qu&apos;il faut faire si des fichiers ont été modifiés hors de Qt&#xa0;Creator alors qu&apos;ils ont aussi été modifiés dans Qt&#xa0;Creator. Les autres fichiers sont automatiquement rechargés.</translation>
+    </message>
+    <message>
+        <source>Reload All Unchanged Editors Immediately</source>
+        <translation>Recharger tous les éditeurs sans modification en cours immédiatement</translation>
+    </message>
+    <message>
+        <source>Ask what to do with editors with unsaved changes when their files are changed externally. Automatically reload all other files.</source>
+        <translation>L&apos;éditeur demande ce qu&apos;il faut faire avec les fichiers modifiés hors de Qt&#xa0;Creator ayant aussi été modifiés dans Qt&#xa0;Creator. Tous les autres fichiers sont automatiquement rechargés.</translation>
+    </message>
+    <message>
+        <source>Ignore external changes of files that are open in editors.</source>
+        <translation>Ignorer les changements externes des fichiers ouverts dans les éditeurs.</translation>
+    </message>
+    <message>
         <source>Ask for confirmation before exiting</source>
         <translation>Demander une confirmation avant de quitter</translation>
     </message>
@@ -25819,6 +26172,14 @@ Si les curseurs de redimensionnement des vues du système ne s&apos;affichent pa
 </translation>
     </message>
     <message>
+        <source>Disable atomic saving of files</source>
+        <translation>Désactiver la sauvegarde atomique des fichiers</translation>
+    </message>
+    <message>
+        <source>Writes files directly instead of saving to a temporary file and renaming it over the original. The file keeps its inode, and with it any file-system metadata that a freshly created file would not inherit, but changes might be lost if the system crashes or power fails.</source>
+        <translation>Écrit directement les fichiers, sans utiliser de fichier temporaire qui est ensuite renommé pour écraser l&apos;original. Le fichier garde son inode ainsi que n&apos;importe quelle métadonnée du système de fichiers, au contraire d&apos;un nouveau fichier. Par contre, les changements pourraient être perdus en cas de plantage du système ou de panne d&apos;alimentation.</translation>
+    </message>
+    <message>
         <source>Enable crash reporting</source>
         <translation>Activer les rapports de plantage</translation>
     </message>
@@ -25833,10 +26194,6 @@ Si les curseurs de redimensionnement des vues du système ne s&apos;affichent pa
     <message>
         <source>Number of &quot;Recent Files&quot;:</source>
         <translation>Nombre de «&#xa0;fichiers récents&#xa0;»&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Reload All Unchanged Editors</source>
-        <translation>Recharger tous les éditeurs inchangés</translation>
     </message>
     <message>
         <source>Ignore Modifications</source>
@@ -25953,6 +26310,66 @@ provided they were unmodified before the refactoring.</source>
     <message>
         <source>Save As...</source>
         <translation>Enregistrer sous…</translation>
+    </message>
+    <message>
+        <source>The unsaved file &quot;%1&quot; has been changed on disk. Do you want to reload it and discard your changes?</source>
+        <translation>Le fichier non enregistré «&#xa0;%1&#xa0;» a été modifié sur le disque. Voulez-vous le recharger et annuler vos modifications&#xa0;?</translation>
+    </message>
+    <message>
+        <source>The file &quot;%1&quot; has been changed on disk. Do you want to reload it?</source>
+        <translation>Le fichier «&#xa0;%1&#xa0;» a été modifié sur le disque. Voulez-vous le recharger&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Discard external changes.</source>
+        <translation>Annuler les changements externes.</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Recharger</translation>
+    </message>
+    <message>
+        <source>Discard local changes.</source>
+        <translation>Annuler les changements locaux.</translation>
+    </message>
+    <message>
+        <source>Close this file and discard the contents.</source>
+        <translation>Fermer ce fichier et perdre le contenu.</translation>
+    </message>
+    <message>
+        <source>Diff</source>
+        <translation>Diff</translation>
+    </message>
+    <message>
+        <source>Diff all changed files against the version on disk.</source>
+        <translation>Comparer tous les fichiers modifiés avec leur version sur le disque.</translation>
+    </message>
+    <message>
+        <source>Ignore All</source>
+        <translation>Tout ignorer</translation>
+    </message>
+    <message>
+        <source>Discard all external changes.</source>
+        <translation>Annuler tous les changements externes.</translation>
+    </message>
+    <message>
+        <source>Reload All</source>
+        <translation>Recharger tout</translation>
+    </message>
+    <message>
+        <source>Discard all local changes.</source>
+        <translation>Annuler tous les changements locaux.</translation>
+    </message>
+    <message>
+        <source>Save the local file changes with another name.</source>
+        <translation>Enregistrer les changements du fichier local sous un autre nom.</translation>
+    </message>
+    <message>
+        <source>The file &quot;%1&quot; has been removed from disk. Save it under a different name or close the editor?</source>
+        <translation>Le fichier «&#xa0;%1&#xa0;» a été supprimé du disque. Voulez-vous l’enregistrer sous un autre nom ou fermer l’éditeur&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Save the file contents with another name.</source>
+        <translation>Enregistrer le contenu du fichier sous un autre nom.</translation>
     </message>
     <message>
         <source>Save A&amp;ll</source>
@@ -26112,6 +26529,10 @@ provided they were unmodified before the refactoring.</source>
         <translation>Caché</translation>
     </message>
     <message>
+        <source>Switch to %1 Mode</source>
+        <translation>Basculer vers le mode %1</translation>
+    </message>
+    <message>
         <source>Show %1</source>
         <extracomment>%1 = name of a mode</extracomment>
         <translation>Afficher %1</translation>
@@ -26160,6 +26581,14 @@ provided they were unmodified before the refactoring.</source>
     <message>
         <source>Could not find %1 executable in %2</source>
         <translation>Impossible de trouver l&apos;exécutable %1 dans %2</translation>
+    </message>
+    <message>
+        <source>Restart %1 Now</source>
+        <translation>Redémarrer %1 maintenant</translation>
+    </message>
+    <message>
+        <source>From revision %1</source>
+        <translation>Depuis la révision %1</translation>
     </message>
     <message>
         <source>Built on %1 %2 based on Qt %3 (%4, %5)</source>
@@ -26549,6 +26978,10 @@ provided they were unmodified before the refactoring.</source>
         <translation>Enregistrer automatiquement tous les fichiers avant de compiler</translation>
     </message>
     <message>
+        <source>Some files were modified externally. Saving them will discard the external changes.</source>
+        <translation>Certains fichiers ont été modifiés en dehors de Qt&#xa0;Creator. Les réenregistrer entraînera la perte des changements effectués en dehors de Qt&#xa0;Creator.</translation>
+    </message>
+    <message>
         <source>&amp;Diff</source>
         <translation>&amp;Diff</translation>
     </message>
@@ -26639,10 +27072,6 @@ provided they were unmodified before the refactoring.</source>
     <message>
         <source>Export Keyboard Mapping Scheme</source>
         <translation>Exporter les raccourcis clavier</translation>
-    </message>
-    <message>
-        <source>Switch to &lt;b&gt;%1&lt;/b&gt; mode</source>
-        <translation>Basculer vers le mode &lt;b&gt;%1&lt;/b&gt;</translation>
     </message>
     <message>
         <source>Search for...</source>
@@ -27205,6 +27634,10 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
         <translation>Boucler sur le prochain éditeur</translation>
     </message>
     <message>
+        <source>Discard</source>
+        <translation>Abandonner</translation>
+    </message>
+    <message>
         <source>Sort categories</source>
         <translation>Trier les catégories</translation>
     </message>
@@ -27350,12 +27783,19 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
         <translation>Nouveau fichier</translation>
     </message>
     <message>
-        <source>New Folder</source>
-        <translation>Nouveau dossier</translation>
+        <source>Remove Items</source>
+        <translation>Supprimer les éléments</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove these %n items from the file system?</source>
+        <translation>
+            <numerusform>Supprimer l&apos;élément du système de fichiers&#xa0;?</numerusform>
+            <numerusform>Supprimer les %n éléments du système de fichiers&#xa0;?</numerusform>
+        </translation>
     </message>
     <message>
-        <source>Remove Folder...</source>
-        <translation>Supprimer le dossier…</translation>
+        <source>New Folder</source>
+        <translation>Nouveau dossier</translation>
     </message>
     <message>
         <source>Meta+Y,Meta+F</source>
@@ -27402,6 +27842,22 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
         <translation>Sortie :</translation>
     </message>
     <message>
+        <source>Ignore: Do nothing with it.</source>
+        <translation>Ignorer&#xa0;: ne rien faire avec.</translation>
+    </message>
+    <message>
+        <source>Show in General Messages: Show it in the General Messages view.</source>
+        <translation>Afficher dans messages généraux&#xa0;: l&apos;afficher dans la sortie des messages généraux.</translation>
+    </message>
+    <message>
+        <source>Replace Selection: Replace the current selection in the current document with it.</source>
+        <translation>Remplacer la sélection&#xa0;: remplace la sélection actuelle dans le document actuel par celle-ci.</translation>
+    </message>
+    <message>
+        <source>What to do with the executable&apos;s standard output?</source>
+        <translation>Que faire avec la sortie standard de l&apos;exécutable&#xa0;?</translation>
+    </message>
+    <message>
         <source>Ignore</source>
         <translation>Ignorer</translation>
     </message>
@@ -27412,6 +27868,10 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
     <message>
         <source>Error output:</source>
         <translation>Sortie d’erreur :</translation>
+    </message>
+    <message>
+        <source>What to do with the executable&apos;s standard error output?</source>
+        <translation>Que faire avec la sortie des erreurs de l&apos;exécutable&#xa0;?</translation>
     </message>
     <message>
         <source>Text to pass to the executable via standard input. Leave empty if the executable should not receive any input.</source>
@@ -27443,32 +27903,8 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
         <translation>Rétablir l’outil par défaut.</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;
-&lt;p&gt;What to do with the executable&apos;s standard output.
-&lt;ul&gt;&lt;li&gt;Ignore: Do nothing with it.&lt;/li&gt;&lt;li&gt;Show in General Messages.&lt;/li&gt;&lt;li&gt;Replace selection: Replace the current selection in the current document with it.&lt;/li&gt;&lt;/ul&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;
-</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;
-&lt;p&gt;Que faire de la sortie standard de l’exécutable&#xa0;?
-&lt;ul&gt;&lt;li&gt;Ignorer : ne rien faire.&lt;/li&gt;&lt;li&gt;Afficher dans les messages généraux.&lt;/li&gt;&lt;li&gt;Remplacer la sélection : remplacer la sélection actuelle dans le document actuel par celle-ci.&lt;/li&gt;&lt;/ul&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;
-</translation>
-    </message>
-    <message>
         <source>Show in General Messages</source>
         <translation>Afficher dans les messages généraux</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head&gt;&lt;body&gt;
-&lt;p &gt;What to do with the executable&apos;s standard error output.&lt;/p&gt;
-&lt;ul&gt;&lt;li&gt;Ignore: Do nothing with it.&lt;/li&gt;
-&lt;li&gt;Show in General Messages.&lt;/li&gt;
-&lt;li&gt;Replace selection: Replace the current selection in the current document with it.&lt;/li&gt;
-&lt;/ul&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;
-&lt;p&gt;Que faire de la sortie standard de l’exécutable&#xa0;?&lt;/p&gt;
-&lt;ul&gt;&lt;li&gt;Ignorer : ne rien faire.&lt;/li&gt;
-&lt;li&gt;Afficher dans les messages généraux.&lt;/li&gt;
-&lt;li&gt;Remplacer la sélection : remplacer la sélection actuelle dans le document actuel par celle-ci.&lt;/li&gt;
-&lt;/ul&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>Change...</source>
@@ -27599,8 +28035,8 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
         <translation>Type</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;MIME magic data is interpreted as defined by the Shared MIME-info Database specification from &lt;a href=&quot;https://www.freedesktop.org/wiki/Specifications/shared-mime-info-spec/&quot;&gt;freedesktop.org&lt;/a&gt;.&lt;hr/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Les données magiques MIME sont interprétées conformément à la spécification de la base de données partagée d’informations MIME fournie par &lt;a href=&quot;https://www.freedesktop.org/wiki/Specifications/shared-mime-info-spec/&quot;&gt;freedesktop.org&lt;/a&gt;.&lt;hr/&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>MIME magic data is interpreted as defined by the Shared MIME-info Database specification from %1.</source>
+        <translation>Les données magiques MIME sont interprétées comme définies dans la spécification de la base de données de MIME partagée de %1.</translation>
     </message>
     <message>
         <source>String</source>
@@ -27643,8 +28079,8 @@ To do this, you type this shortcut and a space in the Locator entry field, and t
         <translation>Utiliser le paramètre recommandé</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Note: Wide range values might impact performance when opening files.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Remarque : des valeurs élevées peuvent avoir un impact sur les performances lors de l’ouverture de fichiers.&lt;/span&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>Note: Wide range values might impact performance when opening files.</source>
+        <translation>Remarque&#xa0;: des plages de valeurs étendues peuvent impacter les performances lors de l&apos;ouverture des fichiers.</translation>
     </message>
     <message>
         <source>Range start:</source>
@@ -27750,7 +28186,7 @@ au gestionnaire de versions (%2)&#xa0;?</translation>
         <source>Could not add the following files to version control (%1)
 %2
 ... and %n more.</source>
-        <extracomment>%1 = name of VCS system, %2 = lines with file paths</extracomment>
+        <extracomment>%1 = name of version control system, %2 = lines with file paths</extracomment>
         <translation>
             <numerusform>Impossible d&apos;ajouter les fichiers suivants au contrôle de version (%1)
 %2
@@ -27763,7 +28199,7 @@ au gestionnaire de versions (%2)&#xa0;?</translation>
     <message>
         <source>Could not add the following files to version control (%1)
 %2</source>
-        <extracomment>%1 = name of VCS system, %2 = lines with file paths</extracomment>
+        <extracomment>%1 = name of version control system, %2 = lines with file paths</extracomment>
         <translation>Impossible d’ajouter les fichiers
 %1
 au gestionnaire de versions (%2)</translation>
@@ -27793,8 +28229,60 @@ au gestionnaire de versions (%2)</translation>
         <translation>non fusionné</translation>
     </message>
     <message>
+        <source>Settings File (*.json)</source>
+        <translation>Fichier de configuration (*.json)</translation>
+    </message>
+    <message>
+        <source>The file holds &quot;%1&quot; settings, which do not belong to &quot;%2&quot;.</source>
+        <translation>Le fichier contient les paramètres «&#xa0;%1&#xa0;», qui n&apos;appartiennent pas à «&#xa0;%2&#xa0;».</translation>
+    </message>
+    <message>
         <source>unknown</source>
         <translation>inconnu</translation>
+    </message>
+    <message>
+        <source>The file was written by a newer version of %1.</source>
+        <translation>Le fichier a été enregistré par une version plus récente de %1.</translation>
+    </message>
+    <message>
+        <source>Writes these settings to a file.</source>
+        <translation>Écrit ces paramètres dans un fichier.</translation>
+    </message>
+    <message>
+        <source>Replaces these settings with the contents of a file.</source>
+        <translation>Remplace ces paramètres avec le contenu d&apos;un fichier.</translation>
+    </message>
+    <message>
+        <source>Export %1</source>
+        <translation>Exporter %1</translation>
+    </message>
+    <message>
+        <source>Export Failed</source>
+        <translation>Exportation échouée</translation>
+    </message>
+    <message>
+        <source>Cannot export to &quot;%1&quot;: %2</source>
+        <translation>Impossible d&apos;exporter «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Import %1</source>
+        <translation>Importer %1</translation>
+    </message>
+    <message>
+        <source>Import Failed</source>
+        <translation>Importation échouée</translation>
+    </message>
+    <message>
+        <source>Cannot import &quot;%1&quot;: %2</source>
+        <translation>Impossible d&apos;importer «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Nothing Imported</source>
+        <translation>Rien n&apos;a été importé</translation>
+    </message>
+    <message>
+        <source>None of the settings in &quot;%1&quot; exist here, so everything was reset to its default. The file may have been written by a different version of %2.</source>
+        <translation>Aucun des paramètres de «&#xa0;%1&#xa0;» n&apos;existe ici&#xa0;; tout a donc été réinitialisé à sa valeur par défaut. Le fichier a peut-être été enregistré avec une version différente de %2.</translation>
     </message>
     <message>
         <source>Tags:</source>
@@ -28137,18 +28625,42 @@ Voulez-vous les écraser&#xa0;?</translation>
         <translation>Le fichier a été restauré depuis une copie d’enregistrement automatique. Sélectionnez Enregistrer pour confirmer ou Retour à l’enregistrement pour effacer les changements.</translation>
     </message>
     <message>
-        <source>Runs an arbitrary command with arguments. The command is searched for in the PATH environment variable if needed. Note that the command is run directly, not in a shell.</source>
-        <translation>Exécute une commande arbitraire avec des arguments. La commande est recherchée dans la variable d’environnement PATH si nécessaire. Notez que la commande est exécutée directement, et non dans un shell.</translation>
+        <source>Runs an arbitrary command with arguments. The command is searched for in the PATH environment variable if needed.</source>
+        <translation>Exécute une commande arbitraire avec des arguments. Si nécessaire, la commande est recherchée dans la variable d&apos;environnement PATH.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Previous command is still running (&quot;%1&quot;) and %n more queued.
+Do you want to kill the running command and clear the queue, or queue the new command?</source>
+        <translation>
+            <numerusform>La commande précédente est toujours en cours d&apos;exécution («&#xa0;%1&#xa0;») et une autre est en attente.
+Souhaitez-vous tuer la commande en cours et vider la file d&apos;attente, ou ajouter la nouvelle commande&#xa0;?</numerusform>
+            <numerusform>La commande précédente est toujours en cours d&apos;exécution («&#xa0;%1&#xa0;») et %n autres commandes sont en attente.
+Souhaitez-vous tuer la commande en cours et vider la file d&apos;attente, ou ajouter la nouvelle commande&#xa0;?</numerusform>
+        </translation>
     </message>
     <message>
         <source>Previous command is still running (&quot;%1&quot;).
-Do you want to kill it?</source>
-        <translation>La commande précédente est toujours en cours d’exécution («&#xa0;%1&#xa0;»).
-Voulez-vous l’arrêter&#xa0;?</translation>
+Do you want to kill it or queue the new command?</source>
+        <translation>La commande précédente est toujours en cours d&apos;exécution («&#xa0;%1&#xa0;»).
+Souhaitez-vous tuer la commande en cours ou ajouter la nouvelle commande&#xa0;?</translation>
     </message>
     <message>
-        <source>Kill Previous Process?</source>
-        <translation>Tuer les processus précédents&#xa0;?</translation>
+        <source>Command Still Running</source>
+        <translation>La commande est toujours en cours d&apos;exécution</translation>
+    </message>
+    <message>
+        <source>Kill</source>
+        <extracomment>kill the running command</extracomment>
+        <translation>Tuer</translation>
+    </message>
+    <message>
+        <source>Queue</source>
+        <extracomment>queue the new command</extracomment>
+        <translation>Ajouter à la file d&apos;attente</translation>
+    </message>
+    <message>
+        <source>Killing command &quot;%1&quot;.</source>
+        <translation>Arrêt de la commande «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Could not find executable for &quot;%1&quot;.</source>
@@ -28171,8 +28683,8 @@ Voulez-vous l’arrêter&#xa0;?</translation>
         <translation>Alt+O</translation>
     </message>
     <message>
-        <source>Open with VCS (%1)</source>
-        <translation>Ouvrir avec VCS (%1)</translation>
+        <source>Open with Version Control (%1)</source>
+        <translation>Ouvrir avec le gestionnaire de versions (%1)</translation>
     </message>
     <message>
         <source>Diff &quot;%1&quot;</source>
@@ -28219,16 +28731,31 @@ Voulez-vous l’arrêter&#xa0;?</translation>
         <translation>Les fichiers suivants n’ont pas de permission d’écriture. Souhaitez-vous changer les permissions&#xa0;?</translation>
     </message>
     <message>
-        <source>Open with VCS</source>
-        <translation>Ouvrir avec VCS</translation>
-    </message>
-    <message>
         <source>Save As</source>
         <translation>Enregistrer sous</translation>
     </message>
     <message>
-        <source>See details for a complete list of files.</source>
-        <translation>Voir les détails pour une liste complète des fichiers.</translation>
+        <source>Open with Version Control</source>
+        <translation>Ouvrir avec le gestionnaire de versions</translation>
+    </message>
+    <message>
+        <source>The %1 operation &quot;%2&quot; failed for file &quot;%3&quot;.</source>
+        <extracomment>%1 = VCS name, %2 = operation name, %3 = file path</extracomment>
+        <translation>L&apos;opération «&#xa0;%2&#xa0;» de %1 a échoué pour le fichier «&#xa0;%3&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot open file &quot;%1&quot; with version control.
+No version control system found.</source>
+        <translation>Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;» avec le gestionnaire de versions.
+Aucun gestionnaire de versions n&apos;a été trouvé.</translation>
+    </message>
+    <message>
+        <source>Cannot make file &quot;%1&quot; writable.</source>
+        <translation>Impossible de rendre le fichier «&#xa0;%1&#xa0;» inscriptible.</translation>
+    </message>
+    <message>
+        <source>Cannot save file &quot;%1&quot;.</source>
+        <translation>Impossible d&apos;enregistrer le fichier «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Filename</source>
@@ -28249,48 +28776,6 @@ Voulez-vous l’arrêter&#xa0;?</translation>
     <message>
         <source>Mixed</source>
         <translation>Mixte</translation>
-    </message>
-    <message>
-        <source>Failed to %1 File</source>
-        <translation>Échec pour %1 le fichier</translation>
-    </message>
-    <message>
-        <source>No Version Control System Found</source>
-        <translation>Aucun système de gestion de versions trouvé</translation>
-    </message>
-    <message>
-        <source>Cannot Set Permissions</source>
-        <translation>Impossible de définir les permissions</translation>
-    </message>
-    <message>
-        <source>Cannot Save File</source>
-        <translation>Impossible d’enregistrer le fichier</translation>
-    </message>
-    <message>
-        <source>%1 file %2 from version control system %3 failed.</source>
-        <translation>%1 fichier %2 à partir du système de gestion de versions %3 a échoué.</translation>
-    </message>
-    <message>
-        <source>Cannot open file %1 from version control system.
-No version control system found.</source>
-        <translation>Impossible d’ouvrir le fichier %1 à partir du système de gestion de versions.
-Aucun système de gestion de versions trouvé.</translation>
-    </message>
-    <message>
-        <source>Cannot set permissions for %1 to writable.</source>
-        <translation>Impossible de définir les permissions pour rendre %1 inscriptible.</translation>
-    </message>
-    <message>
-        <source>Cannot save file %1</source>
-        <translation>Impossible d’enregistrer le fichier %1</translation>
-    </message>
-    <message>
-        <source>Canceled Changing Permissions</source>
-        <translation>Changement des permissions annulé</translation>
-    </message>
-    <message>
-        <source>Could Not Change Permissions on Some Files</source>
-        <translation>Impossible de changer la permissions sur certains fichiers</translation>
     </message>
     <message>
         <source>The following files are not checked out yet.
@@ -28369,24 +28854,32 @@ Souhaitez-vous les importer maintenant&#xa0;?</translation>
         <translation>Emplacement de QStandardPaths::%1 dans le système de fichiers local.</translation>
     </message>
     <message>
-        <source>%1 collects crash reports for the sole purpose of fixing bugs. To disable this feature go to %2.</source>
-        <translation>%1 récupère les rapports de plantage dans le seul but de corriger les bogues. Pour désactiver cette fonction, allez à %2.</translation>
-    </message>
-    <message>
-        <source>%1 can collect crash reports for the sole purpose of fixing bugs. To enable this feature go to %2.</source>
-        <translation>%1 peut recevoir des rapports de plantage dans le seul but de corriger des bogues. Pour activer cette fonction, allez à %2.</translation>
-    </message>
-    <message>
-        <source> &gt; Preferences &gt; Environment &gt; System</source>
-        <translation> &gt; Préférences &gt; Environnement &gt; Système</translation>
-    </message>
-    <message>
         <source>Edit &gt; Preferences &gt; Environment &gt; System</source>
         <translation>Édition &gt; Préférences &gt; Environnement &gt; Système</translation>
     </message>
     <message>
         <source>Crash Reporting</source>
         <translation>Rapport de plantage</translation>
+    </message>
+    <message>
+        <source>%1 can collect crash reports for the sole purpose of fixing bugs.</source>
+        <translation>%1 peut collecter les rapports de plantage dans le seul but de corriger des bogues.</translation>
+    </message>
+    <message>
+        <source>Enable Crash Reporting...</source>
+        <translation>Activer les rapports de plantage…</translation>
+    </message>
+    <message>
+        <source>Enable Crash Reporting</source>
+        <translation>Activer les rapports de plantage</translation>
+    </message>
+    <message>
+        <source>%1 &gt; Preferences &gt; Environment &gt; System</source>
+        <translation>%1 &gt; Préférences &gt; Environnement &gt; Système</translation>
+    </message>
+    <message>
+        <source>Change this later in %1.</source>
+        <translation>Changer ceci plus tard dans %1.</translation>
     </message>
     <message>
         <source>No themes found in installation.</source>
@@ -28565,16 +29058,24 @@ Vous rencontrerez probablement d’autres problèmes en utilisant cette instance
         <translation>Plus tard</translation>
     </message>
     <message>
-        <source>Restart Now</source>
-        <translation>Redémarrer maintenant</translation>
-    </message>
-    <message>
         <source>System Editor</source>
         <translation>Éditeur du système</translation>
     </message>
     <message>
         <source>Could not open URL %1.</source>
         <translation>Impossible d’ouvrir l’URL %1.</translation>
+    </message>
+    <message>
+        <source>The tool requires a writable editor.</source>
+        <translation>L&apos;outil nécessite un éditeur en écriture.</translation>
+    </message>
+    <message>
+        <source>Failed to expand the variables: %1</source>
+        <translation>Impossible de résoudre les variables&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The variables have no value in the current context: %1</source>
+        <translation>Les variables n&apos;ont pas de valeur dans le contexte actuel&#xa0;: %1</translation>
     </message>
     <message>
         <source>Could not find executable for &quot;%1&quot; (expanded &quot;%2&quot;)</source>
@@ -28773,7 +29274,7 @@ Double-cliquez pour modifier l’élément.</translation>
     </message>
     <message>
         <source>Note: The file will be saved before this operation.</source>
-        <translation>Remarque : le fichier sera enregistré avant cette opération.</translation>
+        <translation>Remarque&#xa0;: le fichier sera enregistré avant cette opération.</translation>
     </message>
     <message>
         <source>There is no patch-command configured in the general &quot;Environment&quot; settings.</source>
@@ -28940,10 +29441,6 @@ Double-cliquez pour modifier l’élément.</translation>
     <message>
         <source>Copy to Clipboard</source>
         <translation>Copier dans le presse-papiers</translation>
-    </message>
-    <message>
-        <source>&lt;br/&gt;From revision %1&lt;br/&gt;</source>
-        <translation>&lt;br/&gt;À partir de la révision %1&lt;br/&gt;</translation>
     </message>
     <message>
         <source>Switches to an open document.</source>
@@ -29228,6 +29725,7 @@ Double-cliquez pour modifier l’élément.</translation>
     <message>
         <source>Defines the amount of time %1 waits before sending document changes to the server.
 If the document changes again while waiting, this timeout resets.</source>
+        <extracomment>%1 is the application name (Qt Creator)</extracomment>
         <translation>Définit le temps d’attente de %1 avant d’envoyer les modifications du document au serveur.
 Si le document est à nouveau modifié pendant l’attente, ce délai est réinitialisé.</translation>
     </message>
@@ -29472,6 +29970,10 @@ devraient être gérés par le même processus clangd, ajoutez-les ici.</transla
         <translation>Fractionner la condition if</translation>
     </message>
     <message>
+        <source>Wrap in std::as_const()</source>
+        <translation>Envelopper dans std::as_const()</translation>
+    </message>
+    <message>
         <source>Enclose in %1(...)</source>
         <translation>Encapsuler dans %1(…)</translation>
     </message>
@@ -29602,6 +30104,14 @@ devraient être gérés par le même processus clangd, ajoutez-les ici.</transla
         <translation>Créer des implémentations pour les fonctions membres</translation>
     </message>
     <message>
+        <source>Generate Missing Q_PROPERTY Members and Add BINDABLE Support</source>
+        <translation>Générer les membres Q_PROPERTY manquants et ajouter le support de BINDABLE</translation>
+    </message>
+    <message>
+        <source>Add BINDABLE Support to Q_PROPERTY</source>
+        <translation>Ajouter le support de BINDABLE à Q_PROPERTY</translation>
+    </message>
+    <message>
         <source>Generate Missing Q_PROPERTY Members</source>
         <translation>Générer les membres manquants de Q_PROPERTY</translation>
     </message>
@@ -29698,8 +30208,12 @@ devraient être gérés par le même processus clangd, ajoutez-les ici.</transla
         <translation>Convertir en variable de pile</translation>
     </message>
     <message>
-        <source>Convert to Pointer</source>
-        <translation>Convertir en pointeur</translation>
+        <source>Convert to %1</source>
+        <translation>Convertir en %1</translation>
+    </message>
+    <message>
+        <source>Convert to Raw Pointer</source>
+        <translation>Convertir en pointeur brut</translation>
     </message>
     <message>
         <source>Definitions Outside Class</source>
@@ -29925,10 +30439,6 @@ Indicateurs : %3</translation>
         <translation>Réécrire les types pour qu’ils correspondent aux espaces de noms existants</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Uncheck this to make Qt Creator try to derive the type of expression in the &amp;quot;Assign to Local Variable&amp;quot; quickfix.&lt;/p&gt;&lt;p&gt;Note that this might fail for more complex types.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Décochez cette case pour que Qt Creator essaie de dériver le type d’expression dans la correction rapide &amp;quot;Assigner à une variable locale&amp;quot;.&lt;/p&gt;&lt;p&gt;Notez que cela peut échouer pour des types plus complexes.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
         <source>Use type &quot;auto&quot; when creating new variables</source>
         <translation>Utiliser le type «&#xa0;auto&#xa0;» lors de la création de nouvelles variables</translation>
     </message>
@@ -29999,6 +30509,10 @@ Laissez vide pour utiliser les heuristiques.</translation>
     <message>
         <source>Hide Test Results</source>
         <translation>Cacher les résultats des tests</translation>
+    </message>
+    <message>
+        <source>Declares new variables with the type &quot;auto&quot;. When unchecked, the &quot;Assign to Local Variable&quot; quick fix tries to derive the type of the expression. This might fail for more complex types.</source>
+        <translation>Déclare les nouvelles variables avec le type «&#xa0;auto&#xa0;». Lorsque désactivé, la correction rapide «&#xa0;Affecter à la variable locale&#xa0;» essaie de déterminer le type de l&apos;expression. Cela peut échouer pour des types complexes.</translation>
     </message>
     <message>
         <source>Outside class:</source>
@@ -30356,11 +30870,6 @@ if (a &amp;&amp;
         <translation>Déclarations de fonction</translation>
     </message>
     <message>
-        <source>Global</source>
-        <comment>Settings</comment>
-        <translation>Globale</translation>
-    </message>
-    <message>
         <source>Qt</source>
         <translation>Qt</translation>
     </message>
@@ -30395,10 +30904,6 @@ Ces chemins sont utilisés en complément au répertoire actuel pour basculer en
     <message>
         <source>Header file</source>
         <translation>Fichier d&apos;en-tête</translation>
-    </message>
-    <message>
-        <source>Use &quot;#pragma once&quot; instead</source>
-        <translation>Utiliser «&#xa0;#pragma once&#xa0;» à la place</translation>
     </message>
     <message>
         <source>Include guard template:</source>
@@ -30441,6 +30946,16 @@ Ces chemins sont utilisés en complément au répertoire actuel pour basculer en
 </translation>
     </message>
     <message>
+        <source>Use &quot;%1&quot; instead of include guards</source>
+        <extracomment>%1=#pragma once</extracomment>
+        <translation>Utiliser «&#xa0;%1&#xa0;» au lieu des gardes d&apos;inclusion</translation>
+    </message>
+    <message>
+        <source>Uses &quot;%1&quot; instead of &quot;%2&quot; include guards.</source>
+        <extracomment>%1=#pragma once, %2=#ifndef</extracomment>
+        <translation>Utilise «&#xa0;%1&#xa0;» au lieu des gardes d&apos;inclusion «&#xa0;%2&#xa0;».</translation>
+    </message>
+    <message>
         <source>&amp;Lower case file names</source>
         <translation>&amp;Noms des fichiers en minuscule</translation>
     </message>
@@ -30451,10 +30966,6 @@ These prefixes are used in addition to current file name on Switch Header/Source
         <translation>Liste de préfixes d’en-tête séparés par des virgules.
 
 Ces préfixes sont utilisés en complément au répertoire actuel pour basculer entre les fichiers d’en-tête et de source.</translation>
-    </message>
-    <message>
-        <source>Uses &quot;#pragma once&quot; instead of &quot;#ifndef&quot; include guards.</source>
-        <translation>Utilise les garde-fous «&#xa0;#pragma-once&#xa0;» au lieu de «&#xa0;#ifndef&#xa0;».</translation>
     </message>
     <message>
         <source>Comma-separated list of source prefixes.
@@ -30575,10 +31086,6 @@ Ces préfixes sont utilisés en complément au répertoire actuel pour basculer 
         <translation>La chemin configuré vers le modèle de licence</translation>
     </message>
     <message>
-        <source>Insert &quot;#pragma once&quot; instead of &quot;#ifndef&quot; include guards into header file</source>
-        <translation>Insérer «&#xa0;#pragma once&#xa0;» au lieu de «&#xa0;#ifndef&#xa0;» dans le fichier d’en-tête</translation>
-    </message>
-    <message>
         <source>C++</source>
         <comment>SnippetProvider</comment>
         <translation>C++</translation>
@@ -30650,6 +31157,11 @@ Ces préfixes sont utilisés en complément au répertoire actuel pour basculer 
     <message>
         <source>Find Unused C/C++ Functions</source>
         <translation>Trouver les fonctions C/C++ inutilisées</translation>
+    </message>
+    <message>
+        <source>Insert &quot;%1&quot; instead of &quot;%2&quot; include guards into header file</source>
+        <extracomment>%1=#pragma once, %2=#ifndef</extracomment>
+        <translation>Insérer «&#xa0;%1&#xa0;» au lieu des gardes d&apos;inclusion «&#xa0;%2&#xa0;» dans le fichier d&apos;en-tête</translation>
     </message>
     <message>
         <source>Open Type Hierarchy</source>
@@ -30933,7 +31445,7 @@ Ces préfixes sont utilisés en complément au répertoire actuel pour basculer 
     </message>
     <message>
         <source>Note: Multiple parse contexts are available for this file. Choose the preferred one from the editor toolbar.</source>
-        <translation>Remarque : plusieurs contextes d’analyse sont disponibles pour ce fichier. Sélectionnez celui que vous préférez dans la barre d’outils de l’éditeur.</translation>
+        <translation>Remarque&#xa0;: plusieurs contextes d’analyse sont disponibles pour ce fichier. Sélectionnez celui que vous préférez dans la barre d’outils de l’éditeur.</translation>
     </message>
     <message>
         <source>C++ Code Model</source>
@@ -31108,6 +31620,66 @@ Ces préfixes sont utilisés en complément au répertoire actuel pour basculer 
         <source>Preview %1</source>
         <translation>Prévisualisation %1</translation>
     </message>
+    <message>
+        <source>Inline Function Call and Remove Function If Unused</source>
+        <translation>Intégrer l&apos;appel de fonction et supprimer la fonction si inutilisée</translation>
+    </message>
+    <message>
+        <source>Inline Function Call</source>
+        <translation>Intégrer l&apos;appel de fonction</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; was not removed because it is still used elsewhere.</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;a pas été retirée car elle est utilisée ailleurs.</translation>
+    </message>
+    <message>
+        <source>Move to Function</source>
+        <translation>Déplacer vers une fonction</translation>
+    </message>
+    <message>
+        <source>Move to Member Function</source>
+        <translation>Déplacer vers une fonction membre</translation>
+    </message>
+    <message>
+        <source>Move to Slot</source>
+        <translation>Déplacer vers un slot</translation>
+    </message>
+    <message>
+        <source>Function name:</source>
+        <translation>Nom de la fonction&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Move Lambda</source>
+        <translation>Déplacer le lambda</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a valid identifier. Function name:</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas un identifiant valide. Nom de la fonction&#xa0;:</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is already in use here. Function name:</source>
+        <translation>«&#xa0;%1&#xa0;» est déjà utilisé ici. Nom de la fonction&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Trace This Function with &quot;%1&quot;</source>
+        <translation>Tracer cette fonction avec «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Trace This Function</source>
+        <translation>Tracer cette fonction</translation>
+    </message>
+    <message>
+        <source>Failed to read the trace point provider &quot;%1&quot;.</source>
+        <translation>Échec lors de la lecture du fournisseur de points de trace «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Failed to write the trace point provider &quot;%1&quot;.</source>
+        <translation>Échec lors de l&apos;écriture du fournisseur de points de trace «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Failed to write &quot;%1&quot;.</source>
+        <translation>Impossible d&apos;écrire «&#xa0;%1&#xa0;».</translation>
+    </message>
 </context>
 <context>
     <name>QtC::Cppcheck</name>
@@ -31122,6 +31694,13 @@ Ces préfixes sont utilisés en complément au répertoire actuel pour basculer 
     <message>
         <source>Cppcheck Run Configuration</source>
         <translation>Configuration de l’exécution de Cppcheck</translation>
+    </message>
+    <message numerus="yes">
+        <source>Also analyzing %n source file(s) outside the project directory.</source>
+        <translation>
+            <numerusform>Analyse en cours d&apos;un fichier source supplémentaire en dehors du répertoire du projet.</numerusform>
+            <numerusform>Analyse en cours de %n fichiers sources supplémentaires en dehors du répertoire du projet.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Analyze</source>
@@ -31237,175 +31816,10 @@ Ces préfixes sont utilisés en complément au répertoire actuel pour basculer 
     </message>
 </context>
 <context>
-    <name>QtC::Profiler</name>
-    <message>
-        <source>Title</source>
-        <translation>Titre</translation>
-    </message>
-    <message>
-        <source>Count</source>
-        <translation>Nombre</translation>
-    </message>
-    <message>
-        <source>Total Time</source>
-        <translation>Temps total</translation>
-    </message>
-    <message>
-        <source>Percentage</source>
-        <translation>Pourcentage</translation>
-    </message>
-    <message>
-        <source>Minimum Time</source>
-        <translation>Temps minimum</translation>
-    </message>
-    <message>
-        <source>Average Time</source>
-        <translation>Temps moyen</translation>
-    </message>
-    <message>
-        <source>Maximum Time</source>
-        <translation>Temps maximum</translation>
-    </message>
-    <message>
-        <source>Stack Level %1</source>
-        <translation>Niveau de la pile %1</translation>
-    </message>
-    <message>
-        <source>Value</source>
-        <translation>Valeur</translation>
-    </message>
-    <message>
-        <source>Min</source>
-        <translation>Min</translation>
-    </message>
-    <message>
-        <source>Max</source>
-        <translation>Max</translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation>Démarrer</translation>
-    </message>
-    <message>
-        <source>Wall Duration</source>
-        <translation>Durée réelle</translation>
-    </message>
-    <message>
-        <source>Unfinished</source>
-        <translation>Non terminés</translation>
-    </message>
-    <message>
-        <source>true</source>
-        <translation>vrai</translation>
-    </message>
-    <message>
-        <source>Thread %1</source>
-        <translation>Thread %1</translation>
-    </message>
-    <message>
-        <source>Categories</source>
-        <translation>Catégories</translation>
-    </message>
-    <message>
-        <source>Arguments</source>
-        <translation>Arguments</translation>
-    </message>
-    <message>
-        <source>Instant</source>
-        <translation>Immédiat</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation>Contexte</translation>
-    </message>
-    <message>
-        <source>global</source>
-        <translation>global</translation>
-    </message>
-    <message>
-        <source>process</source>
-        <translation>processus</translation>
-    </message>
-    <message>
-        <source>thread</source>
-        <translation>thread</translation>
-    </message>
-    <message>
-        <source>Return Arguments</source>
-        <translation>Arguments de retour</translation>
-    </message>
-    <message>
-        <source>Error while parsing CTF data: %1.</source>
-        <translation>Erreur lors de l&apos;analyse des données CTF&#xa0;: %1.</translation>
-    </message>
-    <message>
-        <source>CTF Visualizer</source>
-        <translation>Visualiseur de trace Chrome</translation>
-    </message>
-    <message>
-        <source>Cannot read the CTF file.</source>
-        <translation>Impossible de lire le fichier CTF.</translation>
-    </message>
-    <message>
-        <source>The trace contains threads with stack depth &gt; 512.
-Do you want to display them anyway?</source>
-        <translation>La trace contient des threads ayant une profondeur de pile supérieure à 512.
-Souhaitez-vous tout de même les afficher&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Chrome Trace Format Viewer</source>
-        <translation>Visualisateur de trace au format Chrome</translation>
-    </message>
-    <message>
-        <source>Load JSON File</source>
-        <translation>Charger un fichier JSON</translation>
-    </message>
-    <message>
-        <source>Restrict to Threads</source>
-        <translation>Restreindre aux threads</translation>
-    </message>
-    <message>
-        <source>Timeline</source>
-        <translation>Ligne du temps</translation>
-    </message>
-    <message>
-        <source>Reset Zoom</source>
-        <translation>Réinitialiser le zoom</translation>
-    </message>
-    <message>
-        <source>Statistics</source>
-        <translation>Statistiques</translation>
-    </message>
-    <message>
-        <source>Load Chrome Trace Format File</source>
-        <translation>Charger un fichier de trace au format Chrome</translation>
-    </message>
-    <message>
-        <source>JSON File (*.json)</source>
-        <translation>Fichier JSON (*.json)</translation>
-    </message>
-    <message>
-        <source>The file does not contain any trace data.</source>
-        <translation>Le fichier ne contient aucune donnée de traçage.</translation>
-    </message>
-    <message>
-        <source>Loading CTF File</source>
-        <translation>Chargement d’un fichier CTF</translation>
-    </message>
-    <message>
-        <source>Chrome Trace Format Visualizer</source>
-        <translation>Visualiseur de trace au format Chrome</translation>
-    </message>
-</context>
-<context>
     <name>QtC::Debugger</name>
     <message>
         <source>General</source>
         <translation>Général</translation>
-    </message>
-    <message>
-        <source>Always adds a breakpoint on the &lt;i&gt;%1()&lt;/i&gt; function.</source>
-        <translation>Ajoute toujours un point d’arrêt sur la fonction &lt;i&gt;%1()&lt;/i&gt;.</translation>
     </message>
     <message>
         <source>Show warnings for unsupported breakpoints</source>
@@ -31416,8 +31830,89 @@ Souhaitez-vous tout de même les afficher&#xa0;?</translation>
         <translation>Affiche un avertissement au démarrage du débogueur lorsque des points d&apos;arrêt ne sont pas pris en charge par le débogueur sélectionné.</translation>
     </message>
     <message>
+        <source>Resolves symbolic links in the file path when setting breakpoints, so the path matches the one recorded in the debug information. This helps LLDB bind breakpoints in files opened through a symbolic link. Leave this off if the project is built through a symbolic link, as the debug information then records the unresolved path.</source>
+        <translation>Résout les liens symboliques présents dans le chemin du fichier lors de la configuration des points d&apos;arrêt, afin que le chemin corresponde à celui enregistré dans les informations de débogage. Cela aide LLDB à lier les points d&apos;arrêts dans les fichiers ouverts à travers un lien symbolique. Désactivez cette option si le projet est compilé à travers un lien symbolique&#xa0;: les informations de débogage contiennent alors le chemin non résolu.</translation>
+    </message>
+    <message>
+        <source>Resolve symbolic links in breakpoint paths</source>
+        <translation>Résoudre les liens symboliques dans les chemins des points d&apos;arrêt</translation>
+    </message>
+    <message>
+        <source>Looks for a source file the debugger reports on the device the debugger itself runs on, once it is not readable on the host. This finds sources that exist only inside a container or on a remote device, at the price of one lookup on that device for every name the debugger reports for the first time.</source>
+        <translation>Cherche un fichier source mentionné par le débogueur, sur le périphérique où le débogueur s&apos;exécute, lorsqu&apos;il n&apos;est pas lisible par la machine hôte. Cela permet de trouver les fichiers sources qui n&apos;existent que dans un conteneur ou un périphérique distant, au prix d&apos;effectuer une recherche sur le périphérique pour chaque nom rapporté pour la première fois par le débogueur.</translation>
+    </message>
+    <message>
+        <source>Look for sources on the debugger&apos;s device</source>
+        <translation>Chercher les fichiers sources sur le périphérique du débogueur</translation>
+    </message>
+    <message>
+        <source>Collapse debugger machinery stack frames</source>
+        <translatorcomment>Frame?</translatorcomment>
+        <translation>Réduire les frames de la pile dans le mécanisme de débogage</translation>
+    </message>
+    <message>
+        <source>When debugging C++ and QML with a combined engine, replaces the frames between a QML frame and the application code, which only execute debugger machinery, with a single placeholder frame in the stack view.</source>
+        <translation>Lors d&apos;un débogage C++ et QML avec un moteur combiné, les frames situées entre une frame QML et le code de l&apos;application, ne servant qu&apos;au fonctionnement du mécanisme de débogage, sont remplacées par une unique frame de substitution dans la vue de la pile d&apos;appels.</translation>
+    </message>
+    <message>
+        <source>Use the new debugger backends (experimental)</source>
+        <translation>Utiliser les nouveaux backends de débogage (expérimental)</translation>
+    </message>
+    <message>
+        <source>Runs the debugger through the new engine-independent front end instead of the engine&apos;s own implementation. The new backends are incomplete, so expect missing views and unhandled situations. The QTC_USE_GENERIC_DEBUGGER environment variable overrides this setting.</source>
+        <translation>Exécute le débogueur à travers le nouveau front-end indépendant du moteur à la place de l&apos;implémentation fournie par le moteur. Les nouveaux backends sont incomplets et certaines vues ou situations peuvent ne pas fonctionner. La variable d&apos;environnement QTC_USE_GENERIC_DEBUGGER permet de remplacer ce paramètre.</translation>
+    </message>
+    <message>
+        <source>Unset QTC_USE_GENERIC_DEBUGGER to enable this setting.</source>
+        <translation>Désactivez QTC_USE_GENERIC_DEBUGGER pour activer ce paramètre.</translation>
+    </message>
+    <message>
         <source>Enables tooltips for variable values during debugging. This can slow down debugging and does not provide reliable information as it does not use scope information.</source>
         <translation>Active les infobulles pour les valeurs des variables pendant le débogage. Cela peut ralentir le débogage et l&apos;information peut être imprécise, car ne reposant pas sur les informations de portée.</translation>
+    </message>
+    <message>
+        <source>Memory that MCP clients may read:</source>
+        <translation>Mémoire que les clients MCP peuvent lire&#xa0;:</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Aucune</translation>
+    </message>
+    <message>
+        <source>Process memory</source>
+        <translation>Mémoire du processus</translation>
+    </message>
+    <message>
+        <source>The memory of applications that run on an operating system. On bare metal targets and targets of unknown kind, only the address ranges listed below.</source>
+        <translation>La mémoire des applications qui s&apos;exécutent sur un système d&apos;exploitation. Sur les cibles bare metal et les cibles inconnues, seules les plages d&apos;adresses listées ci-dessous.</translation>
+    </message>
+    <message>
+        <source>Any memory</source>
+        <translation>N&apos;importe quelle zone mémoire</translation>
+    </message>
+    <message>
+        <source>Any address, including memory-mapped I/O, where reading a register can change the state of the device.</source>
+        <translation>N&apos;importe quelle adresse, incluant la mémoire mappé en E/S, où la lecture d&apos;un registre peut changer l&apos;état du périphérique.</translation>
+    </message>
+    <message>
+        <source>Which target memory the debugger_read_memory tool of the MCP server may read.</source>
+        <translation>Quelle zone mémoire peut être lue par l&apos;outil debugger_read_memory du serveur MCP.</translation>
+    </message>
+    <message>
+        <source>Readable ranges on other targets:</source>
+        <translation>Plages lisibles sur les autres cibles&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Address ranges that MCP clients may read on bare metal targets and targets of unknown kind, as first-last, separated by commas.</source>
+        <translation>Les plages d&apos;adressage que les clients MCP peuvent lire sur les cibles bare metal ou les cibles inconnues. Définies par plage début-fin, séparées par des virgules.</translation>
+    </message>
+    <message>
+        <source> bytes</source>
+        <translation> octets</translation>
+    </message>
+    <message>
+        <source>Maximum bytes per read:</source>
+        <translation>Nombre maximal d&apos;octets lus par lot&#xa0;:</translation>
     </message>
     <message>
         <source>Behavior</source>
@@ -31432,12 +31927,32 @@ Souhaitez-vous tout de même les afficher&#xa0;?</translation>
         <translation>Lorsque le débogage s&apos;arrête</translation>
     </message>
     <message>
+        <source>MCP Server</source>
+        <translation>Serveur MCP</translation>
+    </message>
+    <message>
+        <source>Always adds a breakpoint on the %1 function.</source>
+        <translation>Ajoute toujours un point d&apos;arrêt sur la fonction %1.</translation>
+    </message>
+    <message>
         <source>Allow inferior calls in debugging helper</source>
         <translation>Permettre les appels à l&apos;inférieur dans l&apos;assistant au débogage</translation>
     </message>
     <message>
         <source>Show QObject Names if Available</source>
         <translation>Affiche les noms des QObject si disponible</translation>
+    </message>
+    <message>
+        <source>Show Variables From All Scopes</source>
+        <translation>Afficher les variables de toutes les portées</translation>
+    </message>
+    <message>
+        <source>Show variables from all scopes</source>
+        <translation>Afficher les variables de toutes les portées</translation>
+    </message>
+    <message>
+        <source>Also lists local variables from lexical scopes that execution has not entered yet, such as the body of an &quot;if&quot; or &quot;for&quot; statement below the current line. The value of such a variable is undefined until its declaration is reached. Currently only supported by GDB.</source>
+        <translation>Liste aussi les variables locales des portées lexicales dans lesquelles l&apos;exécution n&apos;est pas encore entrée, tells que le corps d&apos;une instruction «&#xa0;if&#xa0;» ou «&#xa0;for&#xa0;» en dessous de la ligne courante. La valeur d&apos;une telle variable est indéfinie tant que sa déclaration n&apos;est pas atteinte. Actuellement pris en charge uniquement par GDB.</translation>
     </message>
     <message>
         <source>Default array size:</source>
@@ -32163,7 +32678,7 @@ Dans ce cas, la valeur doit être augmentée.</translation>
         <source>The gdb process has not responded to a command within %n seconds. This could mean it is stuck in an endless loop or taking longer than expected to perform the operation.
 You can choose between waiting longer or aborting debugging.</source>
         <translation>
-            <numerusform>Le processus gdb n’a pas répondu a une commande en moins d’une seconde. Ceci peut signifier qu’il est bloqué dans une boucle infinie ou qu’il prend plus de temps que prévu pour exécuter l’opération.
+            <numerusform>Le processus gdb n’a pas répondu a une commande en moins de %n seconde. Ceci peut signifier qu’il est bloqué dans une boucle infinie ou qu’il prend plus de temps que prévu pour exécuter l’opération.
 Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</numerusform>
             <numerusform>Le processus gdb n’a pas répondu a une commande en moins de %n secondes. Ceci peut signifier qu’il est bloqué dans une boucle infinie ou qu’il prend plus de temps que prévu pour exécuter l’opération.
 Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</numerusform>
@@ -32172,6 +32687,28 @@ Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</
     <message>
         <source>GDB Not Responding</source>
         <translation>GDB ne répond pas</translation>
+    </message>
+    <message>
+        <source>GDB Without XML Support</source>
+        <translation>GDB sans support XML</translation>
+    </message>
+    <message>
+        <source>The GDB used for debugging was built without XML support, so it cannot read the target description (register and memory layout) sent by the remote. Debugging will not work correctly. Use a GDB build that has XML support enabled.</source>
+        <translation>Le débogueur GDB utilisé pour le débogage n&apos;a pas été compilé avec la prise en charge du XML, et ne peut donc pas lire la description de la cible (agencement des registres et de la mémoire) envoyée par la machine distante. Le débogage ne fonctionnera pas correctement. Utilisez une version de GDB avec prise en charge du XML.</translation>
+    </message>
+    <message>
+        <source>Downloading Debug Information</source>
+        <translation>Téléchargement des informations de débogage</translation>
+    </message>
+    <message numerus="yes">
+        <source>GDB is downloading debug information (via debuginfod), which can take a long time on a slow connection, and none has arrived for the last %n seconds. This may also mean the debuginfod server is unreachable.
+You can keep waiting or stop debugging.</source>
+        <translation>
+            <numerusform>GDB est en train de télécharger les informations de débogage (avec debuginfod), ce qui peut prendre un long moment sur une connexion lente. Aucune nouvelle information n&apos;est arrivée au cours de la dernière seconde. Cela peut aussi être dû à un serveur debuginfod injoignable.
+Vous pouvez attendre plus longtemps ou arrêter le débogage.</numerusform>
+            <numerusform>GDB est en train de télécharger les informations de débogage (avec debuginfod), ce qui peut prendre un long moment sur une connexion lente. Aucune nouvelle information n&apos;est arrivée au cours des %n dernières secondes. Cela peut aussi être dû à un serveur debuginfod injoignable.
+Vous pouvez attendre plus longtemps ou arrêter le débogage.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Give GDB More Time</source>
@@ -32214,6 +32751,18 @@ Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</
         <translation>Échec de la terminaison du programme</translation>
     </message>
     <message>
+        <source>Terminated by the C++ Runtime</source>
+        <translation>Terminé par l&apos;environnement d&apos;exécution C++</translation>
+    </message>
+    <message>
+        <source>The application was terminated by the C++ runtime, in most cases because of an uncaught exception. The runtime reported the reason in the application output.
+
+There is no location to show, as the termination did not produce a signal or exception the debugger stops on. Add a breakpoint at &quot;throw&quot; to stop where an exception is thrown.</source>
+        <translation>L&apos;application a été terminée par l&apos;environnement d&apos;exécution C++, dans la plupart des cas, à cause d&apos;une exception non attrapée. L&apos;environnement a indiqué la raison dans la sortie de l&apos;application.
+
+Il n&apos;y a pas d&apos;emplacement à afficher, car la fin du processus n&apos;a pas déclenché de signal ou d&apos;exception sur lequel le débogueur peut s&apos;arrêter. Ajoutez un point d&apos;arrêt sur le «&#xa0;throw&#xa0;» pour stopper à l&apos;endroit où l&apos;exception est déclenchée.</translation>
+    </message>
+    <message>
         <source>There is no GDB binary available for binaries in format &quot;%1&quot;.</source>
         <translation>Il n’y a pas de binaire GDB disponible pour les binaires au format «&#xa0;%1&#xa0;».</translation>
     </message>
@@ -32232,6 +32781,10 @@ Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</
     <message>
         <source>Try to specify the binary in Debug &gt; Start Debugging &gt; Load Core File.</source>
         <translation>Essayez d’indiquer le binaire dans Débogage -&gt; Commencer le débogage -&gt; Charger un fichier core.</translation>
+    </message>
+    <message>
+        <source>The server does not support non-stop mode and did not accept a second connection without it. Turn off &quot;%1&quot; in the GDB settings to connect in all-stop mode right away.</source>
+        <translation>Le serveur ne prend pas en charge le mode «&#xa0;non-stop&#xa0;» et n&apos;a pas accepté de seconde connexion sans celui-ci. Désactivez «&#xa0;%1&#xa0;» dans les paramètres de GDB pour immédiatement établir une connexion en mode «&#xa0;all-stop&#xa0;».</translation>
     </message>
     <message>
         <source>No Remote Executable or Process ID Specified</source>
@@ -32300,6 +32853,50 @@ Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</
     <message>
         <source>The debugger settings point to a script file at &quot;%1&quot;, which is not accessible. If a script file is not needed, consider clearing that entry to avoid this warning.</source>
         <translation>Les paramètres du débogueur référencent un fichier script à l’emplacement «&#xa0;%1&#xa0;» qui n’est pas accessible. Si un fichier script n’est pas nécessaire, les paramètres pourraient être nettoyés pour éviter cet avertissement.</translation>
+    </message>
+    <message>
+        <source>Cannot Start Application</source>
+        <translation>Impossible de démarrer l&apos;application</translation>
+    </message>
+    <message>
+        <source>The arguments &quot;%1&quot; cannot be split: the quoting is unbalanced.</source>
+        <translation>Les arguments «&#xa0;%1&#xa0;» ne peuvent pas être scindés&#xa0;: les guillemets ne sont pas équilibrés.</translation>
+    </message>
+    <message>
+        <source>The debugger console needs the program to be stopped.</source>
+        <translation>La console du débogueur nécessite que le programme soit arrêté.</translation>
+    </message>
+    <message>
+        <source>The debugger process failed to start. Either the invoked program &quot;%1&quot; is missing, or you may have insufficient permissions to invoke the program.</source>
+        <translation>Le processus du débogueur n&apos;a pas pu démarrer. Soit le programme invoqué «&#xa0;%1&#xa0;» est manquant, soit vous ne disposez pas d&apos;assez de permissions pour invoquer le programme.</translation>
+    </message>
+    <message>
+        <source>The debugger process crashed some time after starting successfully.</source>
+        <translation>Le processus du débogueur a planté quelque temps après un démarrage réussi.</translation>
+    </message>
+    <message>
+        <source>An error occurred when attempting to write to the debugger process. For example, the process may not be running, or it may have closed its input channel.</source>
+        <translation>Une erreur s&apos;est produite lors d&apos;une tentative d&apos;écriture dans le processus du débogueur. Par exemple, le processus n&apos;est peut-être pas en cours d&apos;exécution ou, il peut avoir fermé son canal d&apos;entrée.</translation>
+    </message>
+    <message>
+        <source>An error occurred when attempting to read from the debugger process. For example, the process may not be running.</source>
+        <translation>Une erreur s&apos;est produite lors d&apos;une tentative de lecture depuis le processus du débogueur. Par exemple, le processus n&apos;est peut-être pas en cours d&apos;exécution.</translation>
+    </message>
+    <message>
+        <source>An unknown error in the debugger process occurred.</source>
+        <translation>Une erreur inconnue est survenue dans le processus du débogueur.</translation>
+    </message>
+    <message>
+        <source>Bridge I/O Error</source>
+        <translation>Erreur d&apos;E/S de la liaison</translation>
+    </message>
+    <message>
+        <source>Failed to Attach to Process</source>
+        <translation>Échec lors de l&apos;attachement au processus</translation>
+    </message>
+    <message>
+        <source>Attaching to process %1 failed. Error message: %2</source>
+        <translation>Échec lors de l&apos;attachement au processus %1. Message d&apos;erreur&#xa0;: %2</translation>
     </message>
     <message>
         <source>The working directory &quot;%1&quot; is not usable.</source>
@@ -32526,7 +33123,8 @@ Vous pouvez décider entre attendre plus longtemps ou mettre fin au débogage.</
     <message>
         <source>Cannot stop debugged process:
 </source>
-        <translation>Impossible d’arrêter le processus débogué :</translation>
+        <translation>Impossible d’arrêter le processus débogué&#xa0;:
+</translation>
     </message>
     <message>
         <source>Cannot Read Symbols</source>
@@ -32731,10 +33329,6 @@ par défaut de l’utilisateur au démarrage du débogueur.</translation>
         <translation>Utiliser le désassemblage avec le style Intel</translation>
     </message>
     <message>
-        <source>The options below give access to advanced&lt;br&gt;or experimental functions of GDB.&lt;p&gt;Enabling them may negatively impact&lt;br&gt;your debugging experience.</source>
-        <translation>Les options ci-dessous permettent d’accéder&lt;br&gt;à des fonctions avancées ou expérimentales de GDB.&lt;p&gt;Leur activation peut avoir un impact négatif&lt;br&gt;sur votre expérience de débogage.</translation>
-    </message>
-    <message>
         <source>Additional Attach Commands</source>
         <translation>Commandes attachées supplémentaires</translation>
     </message>
@@ -32759,6 +33353,14 @@ par défaut de l’utilisateur au démarrage du débogueur.</translation>
         <translation>Utiliser le mode asynchrone pour contrôler le processus débogué</translation>
     </message>
     <message>
+        <source>Use non-stop mode for remote Linux targets</source>
+        <translation>Utiliser le mode «&#xa0;non-stop&#xa0;» pour les cibles Linux distantes</translation>
+    </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Lets the other threads keep running while GDB steps over a breakpoint. Without it, stepping can hang when the stepped thread waits for a lock held by another thread.&lt;/p&gt;&lt;p&gt;GDB still stops all threads when the debugged program stops, but one by one, which can make each stop noticeably slower with many threads on a slow connection.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Permet aux autres threads de continuer de s&apos;exécuter lorsque GDB atteint un point d&apos;arrêt. Sans cela, l&apos;exécution pas à pas peut se bloquer si le thread en cours d&apos;analyse attend un verrou détenu par un autre thread.&lt;/p&gt;&lt;p&gt;GDB arrête tout de même tous les threads lorsque le programme débogué s&apos;arrête, mais un par un, ce qui peut rendre chaque arrêt sensiblement plus lent en présence d&apos;un grand nombre de threads, notamment sur une connexion lente.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
         <source>&lt;p&gt;To execute simple Python commands, prefix them with &quot;python&quot;.&lt;/p&gt;&lt;p&gt;To execute sequences of Python commands spanning multiple lines prepend the block with &quot;python&quot; on a separate line, and append &quot;end&quot; on a separate line.&lt;/p&gt;&lt;p&gt;To execute arbitrary Python scripts, use &lt;i&gt;source /path/to/script.py&lt;/i&gt;.&lt;/p&gt;</source>
         <translation>&lt;p&gt;Pour exécuter de simples commandes Python, préfixez les avec «&#xa0;python&#xa0;».&lt;/p&gt;&lt;p&gt;Pour exécuter des séquences de commandes Python sur plusieurs lignes, débutez le bloc avec «&#xa0;python&#xa0;» sur une ligne distincte et terminer avec «&#xa0;end&#xa0;» sur une ligne distincte.&lt;/p&gt;&lt;p&gt;Pour exécuter n’importe quel script Python, utilisez &lt;i&gt;source /chemin/vers/script.py&lt;/i&gt;.&lt;/p&gt;</translation>
     </message>
@@ -32780,24 +33382,20 @@ par défaut de l’utilisateur au démarrage du débogueur.</translation>
         <translation>Activer le débogage inversé</translation>
     </message>
     <message>
+        <source>The options below give access to advanced or experimental functions of GDB.</source>
+        <translation>Les options ci-dessous donnent un accès aux fonctionnalités avancées ou expérimentales de GDB.</translation>
+    </message>
+    <message>
+        <source>Enabling them may negatively affect debugging.</source>
+        <translation>Leur activation peut impacter négativement le débogage.</translation>
+    </message>
+    <message>
         <source>Additional Startup Commands</source>
         <translation>Commandes supplémentaires de démarrage</translation>
     </message>
     <message>
         <source>GDB</source>
         <translation>GDB</translation>
-    </message>
-    <message>
-        <source>Cannot create temporary file: %1</source>
-        <translation>Impossible de créer le fichier temporaire : %1</translation>
-    </message>
-    <message>
-        <source>Cannot create FiFo %1: %2</source>
-        <translation>Impossible de créer le FiFo %1 : %2</translation>
-    </message>
-    <message>
-        <source>Cannot open FiFo %1: %2</source>
-        <translation>Impossible d’ouvrir le FiFo %1 : %2</translation>
     </message>
     <message>
         <source>Stopped.</source>
@@ -32837,11 +33435,27 @@ par défaut de l’utilisateur au démarrage du débogueur.</translation>
     </message>
     <message>
         <source>Note:</source>
-        <translation>Remarque :</translation>
+        <translation>Remarque&#xa0;:</translation>
     </message>
     <message>
-        <source>Sources for this frame are available.&lt;br&gt;Double-click on the file name to open an editor.</source>
-        <translation>Les sources dans ce cadre sont disponibles.&lt;br&gt;Double-cliquez sur le nom du fichier pour ouvrir un éditeur.</translation>
+        <source>Sources for this frame are available.</source>
+        <translation>Les sources pour cette frame sont disponibles.</translation>
+    </message>
+    <message>
+        <source>Double-click on the file name to open an editor.</source>
+        <translation>Double-cliquez sur le nom du fichier pour ouvrir un éditeur.</translation>
+    </message>
+    <message>
+        <source>Source file &quot;%1&quot; was not found.</source>
+        <translation>Le fichier source «&#xa0;%1&#xa0;» n&apos;a pas été trouvé.</translation>
+    </message>
+    <message>
+        <source>No source file is known for &quot;%1&quot;.</source>
+        <translation>Aucun fichier source n&apos;est connu pour «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No source file is known for this location.</source>
+        <translation>Le fichier source n&apos;est pas connu pour cet emplacement.</translation>
     </message>
     <message>
         <source>Binary debug information is not accessible for this frame. This either means the core was not compiled with debug information, or the debug information is not accessible.</source>
@@ -33276,12 +33890,20 @@ par défaut de l’utilisateur au démarrage du débogueur.</translation>
         <translation>Erreur du débogueur</translation>
     </message>
     <message>
+        <source>gdb aborted the resume.</source>
+        <translation>gdb a interrompu la reprise.</translation>
+    </message>
+    <message>
         <source>Failed to Start the Debugger</source>
         <translation>Échec lors du démarrage du débogueur</translation>
     </message>
     <message>
         <source>Separate Window</source>
         <translation>Fenêtre séparée</translation>
+    </message>
+    <message>
+        <source>Cannot write the debugger startup script &quot;%1&quot;: %2</source>
+        <translation>Impossible d&apos;écrire le script de démarrage du débogueur «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
     </message>
     <message>
         <source>Attaching to %1...</source>
@@ -33300,6 +33922,14 @@ Si vous avez mis à jour %2 via l’outil de maintenance, il se peut que vous de
 Si vous compilez %2 à partir des sources et que vous souhaitez utiliser un exécutable CDB avec une largeur de bits («&#xa0;bitness&#xa0;»)&#xa0;» différente de celle de votre compilation %2, vous devrez compiler une extension CDB séparée avec la même largeur de bits que le CDB que vous souhaitez utiliser.</translation>
     </message>
     <message>
+        <source>No CDB extension directory is configured for the device.</source>
+        <translation>Aucun répertoire d&apos;extension CDB n&apos;est configuré pour le périphérique.</translation>
+    </message>
+    <message>
+        <source>The CDB extension &quot;%1&quot; cannot be found on the device.</source>
+        <translation>L&apos;extension CDB «&#xa0;%1&#xa0;» ne peut pas être trouvée sur le périphérique.</translation>
+    </message>
+    <message>
         <source>Trace point %1 in thread %2 triggered.</source>
         <translation>Le point de traçage %1 dans le thread %2 a été déclenché.</translation>
     </message>
@@ -33310,6 +33940,10 @@ Si vous compilez %2 à partir des sources et que vous souhaitez utiliser un exé
     <message>
         <source>Malformed stop response received.</source>
         <translation>Réponse au stop malformée reçue.</translation>
+    </message>
+    <message>
+        <source>Native QML debug connector opened.</source>
+        <translation>Le connecteur de débogage QML natif est ouvert.</translation>
     </message>
     <message>
         <source>Switching to main thread...</source>
@@ -33508,6 +34142,10 @@ Sélectionner GDB ou LLDB comme débogueur améliorerait l’expérience de déb
         <translation>Dépaquetage du fichier core vers %1</translation>
     </message>
     <message>
+        <source>The terminal process failed to start.</source>
+        <translation>Le processus du terminal n&apos;a pas pu démarrer.</translation>
+    </message>
+    <message>
         <source>No executable specified.</source>
         <translation>Aucun exécutable n’est spécifié.</translation>
     </message>
@@ -33530,8 +34168,8 @@ Veuillez sélectionner un débogueur 64 bits dans les paramètres du kit pour ce
         <translation>Système hôte CDB non pris en charge.</translation>
     </message>
     <message>
-        <source>Specify Debugger settings in Projects &gt; Run.</source>
-        <translation>Spécifiez les paramètres du débogueur dans Projets &gt; Exécuter.</translation>
+        <source>%1 does not support debugging C++ and QML with a combined engine. In Projects &gt; Run &gt; Debugger Settings, set &quot;Debug&quot; to &quot;C++ and QML (separate engines)&quot;.</source>
+        <translation>%1 ne supporte pas le débogage C++ et QML avec un moteur combiné. Dans Projet &gt; Exécution &gt; Paramètres du débogueur, définissez «&#xa0;Débogage&#xa0;» à «&#xa0;C++ et QML (moteurs séparés)&#xa0;».</translation>
     </message>
     <message>
         <source>%1 - Snapshot %2</source>
@@ -33548,6 +34186,14 @@ Veuillez sélectionner un débogueur 64 bits dans les paramètres du kit pour ce
     <message>
         <source>Debugging %1 ...</source>
         <translation>Débogage de %1…</translation>
+    </message>
+    <message>
+        <source>No debug adapter is configured for the session.</source>
+        <translation>Aucun adaptateur de débogage n&apos;est configuré pour la session.</translation>
+    </message>
+    <message>
+        <source>Specify debugger settings in Projects &gt; Run &gt; Debugger Settings.</source>
+        <translation>Indiquez les paramètres du débogueur dans Projet &gt; Exécution &gt; Paramètres du débogueur.</translation>
     </message>
     <message>
         <source>Debugging of %1 has finished with exit code %2.</source>
@@ -33852,6 +34498,26 @@ Il peut vous être demandé de partager le contenu de ce journal lorsque vous si
         <translation>Relance la session de débogage.</translation>
     </message>
     <message>
+        <source>Showing disassembly.</source>
+        <translation>Affichage du désassemblage.</translation>
+    </message>
+    <message>
+        <source>Shutting down debugger. Abort again to forcefully terminate it.</source>
+        <translation>Arrêt du débogueur en cours. Annulez-le encore une fois pour forcer son arrêt.</translation>
+    </message>
+    <message>
+        <source>Abort Debugging (Force Kill)</source>
+        <translation>Interrompre le débogage (Arrêt forcé)</translation>
+    </message>
+    <message>
+        <source>Forcefully terminates the debugger, which is still shutting down.</source>
+        <translation>Arrête de manière forcée le débogueur qui est toujours en cours d&apos;arrêt.</translation>
+    </message>
+    <message>
+        <source>Cannot find a widget at this position.</source>
+        <translation>Impossible de trouver un widget à cette position.</translation>
+    </message>
+    <message>
         <source>Failed to setup remote debugger helper files: %1</source>
         <translation>Impossible de configurer les fichiers d&apos;assistance au débogage distant&#xa0;: %1</translation>
     </message>
@@ -33982,6 +34648,10 @@ Il peut vous être demandé de partager le contenu de ce journal lorsque vous si
     <message>
         <source>The GDB server executable to use on the device.</source>
         <translation>L&apos;exécutable du serveur GDB à utiliser sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>GDB server</source>
+        <translation>Serveur GDB</translation>
     </message>
     <message>
         <source>Attach to Unstarted Application...</source>
@@ -34174,7 +34844,7 @@ Il peut vous être demandé de partager le contenu de ce journal lorsque vous si
     </message>
     <message>
         <source>Note: </source>
-        <translation>Remarque : </translation>
+        <translation>Remarque&#xa0;: </translation>
     </message>
     <message>
         <source>This feature is very slow and unstable on the GDB side. It exhibits unpredictable behavior when going backwards over system calls and is very likely to destroy your debugging session.</source>
@@ -34274,22 +34944,6 @@ L’examen des symboles et la définition de points d’arrêt par nom de fichie
         <translation>Ajouter les sources de Qt…</translation>
     </message>
     <message>
-        <source>&lt;p&gt;Mappings of source file folders to be used in the debugger can be entered here.&lt;/p&gt;&lt;p&gt;This is useful when using a copy of the source tree at a location different from the one at which the modules where built, for example, while doing remote debugging.&lt;/p&gt;&lt;p&gt;If source is specified as a regular expression by starting it with an open parenthesis, the paths in the ELF are matched with the regular expression to automatically determine the source path.&lt;/p&gt;&lt;p&gt;Example: &lt;b&gt;(/home/.*/Project)/KnownSubDir -&gt; D:\Project&lt;/b&gt; will substitute ELF built by any user to your local project directory.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Il est possible de saisir ici les correspondances des dossiers de fichiers source à utiliser dans le débogueur.&lt;/p&gt;&lt;p&gt;Ceci est utile pour utiliser une copie de l’arborescence des sources à un endroit différent de celui où les modules ont été compilés, par exemple, lors d’un débogage à distance.&lt;/p&gt;&lt;p&gt;Si la source est spécifiée sous la forme d’une expression rationnelle commençant par une parenthèse ouverte, les chemins dans l’ELF sont comparés à l’expression rationnelle pour déterminer automatiquement le chemin d’accès à la source&lt;/p&gt;&lt;p&gt;Exemple : &lt;b&gt;(/home/.*/Projet)/SousDirConnu -&gt; D:\Projet&lt;/b&gt; substituera l’ELF construit par n’importe quel utilisateur à votre répertoire de projet local.&lt;/p&gt;</translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;Add a mapping for Qt&apos;s source folders when using an unpatched version of Qt.</source>
-        <translation>&lt;p&gt;Ajouter un mapping pour les répertoires des sources Qt quand vous utilisez une version de Qt non patchée.</translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;The source path contained in the debug information of the executable as reported by the debugger</source>
-        <translation>&lt;p&gt;Le chemin des sources contenu dans les informations de débogage de l’exécutable, comme reporté par le débogueur</translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;The actual location of the source tree on the local machine</source>
-        <translation>&lt;p&gt;L’emplacement réel de l’arbre des sources sur la machine locale</translation>
-    </message>
-    <message>
         <source>Remove</source>
         <translation>Supprimer</translation>
     </message>
@@ -34298,8 +34952,29 @@ L’examen des symboles et la définition de points d’arrêt par nom de fichie
         <translation>Chemins de source du Mapping</translation>
     </message>
     <message>
+        <source>&lt;p&gt;Mappings of source file folders to be used in the debugger can be entered here.&lt;/p&gt;&lt;p&gt;This is useful when using a copy of the source tree at a location different from the one at which the modules were built, for example, while doing remote debugging.&lt;/p&gt;&lt;p&gt;If source is specified as a regular expression by starting it with an open parenthesis, the paths in the ELF are matched with the regular expression to automatically determine the source path.&lt;/p&gt;&lt;p&gt;Example: &lt;b&gt;(/home/.*/Project)/KnownSubDir -&gt; D:\Project&lt;/b&gt; will substitute ELF built by any user to your local project directory.&lt;/p&gt;</source>
+        <translation>&lt;p&gt;La correspondance des dossiers sources à utiliser par le débogueur peut être entrée ici.&lt;/p&gt;&lt;p&gt;C&apos;est utile lorsqu&apos;une copie de l&apos;arborescence des fichiers sources se trouve à un autre emplacement que celui où le module a été construit, par exemple lors d&apos;un débogage distant.&lt;/p&gt;&lt;p&gt;Si la source commence par une parenthèse ouvrante, elle est interprétée comme une expression régulière. Les chemins dans le binaire ELF sont mis en correspondance avec l&apos;expression régulière pour déterminer automatiquement le chemin d&apos;origine.&lt;/p&gt;&lt;p&gt;Par exemple&#xa0;: &lt;b&gt;(/home/.*/Projet)/SousRepertoireConnu -&gt; D:\Projet&lt;/b&gt; fera correspondre un ELF compilé par n&apos;importe quel utilisateur à votre répertoire de projet local.&lt;/p&gt;</translation>
+    </message>
+    <message>
+        <source>Add a mapping for Qt&apos;s source folders when using an unpatched version of Qt.</source>
+        <translation>Ajoute une correspondance pour les répertoires sources de Qt pour une version non patchée de Qt.</translation>
+    </message>
+    <message>
+        <source>The path must not be empty.</source>
+        <translation>Le chemin ne peut pas être vide.</translation>
+    </message>
+    <message>
+        <source>The source path contained in the debug information of the executable as reported by the debugger.</source>
+        <translation>Le chemin source contenu dans les informations de débogage de l&apos;exécutable tel que rapporté par le débogueur.</translation>
+    </message>
+    <message>
         <source>&amp;Source path:</source>
         <translation>Chemin des &amp;sources :</translation>
+    </message>
+    <message>
+        <source>The location of the source tree as seen by the debugger. This is either a path on the local machine, or, if the debugger runs on a device, a path on that device, given either the way the debugger sees it or with the device scheme in front, such as %1.</source>
+        <extracomment>%1 is an example path</extracomment>
+        <translation>L&apos;emplacement de l&apos;arborescence source telle que vue par le débogueur. Cela peut être soit un chemin sur la machine locale, soit, si le débogueur est exécuté sur un périphérique, un chemin de ce périphérique. Ce dernier peut aussi bien être le chemin tel que vu par le débogueur ou au travers du schéma du périphérique, par exemple %1.</translation>
     </message>
     <message>
         <source>&amp;Target path:</source>
@@ -34452,19 +35127,57 @@ Voulez-vous réessayer&#xa0;?</translation>
         <translation>Paramètres du débogueur</translation>
     </message>
     <message>
-        <source>Enable %1 debugger.</source>
-        <extracomment>%1 is C++, QML, or Python</extracomment>
-        <translation>Activer le débogueur %1.</translation>
+        <source>Determine the debuggers to use automatically.</source>
+        <translation>Détermine automatiquement les débogueurs à utiliser.</translation>
     </message>
     <message>
-        <source>Disable %1 debugger.</source>
-        <extracomment>%1 is C++, QML, or Python</extracomment>
-        <translation>Désactiver le débogueur %1.</translation>
+        <source>Debug %1.</source>
+        <translation>Débogage %1.</translation>
     </message>
     <message>
-        <source>Try to determine need for %1 debugger.</source>
-        <extracomment>%1 is C++, QML, or Python</extracomment>
-        <translation>Essayer de déterminer si le débogueur %1 est nécessaire.</translation>
+        <source>Debug:</source>
+        <translation>Débogage&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Derive the debuggers to use from the project contents.</source>
+        <translation>Déduit les débogueurs à utiliser selon le contenu du projet.</translation>
+    </message>
+    <message>
+        <source>C++ only</source>
+        <translation>C++ seul</translation>
+    </message>
+    <message>
+        <source>QML only</source>
+        <translation>QML seul</translation>
+    </message>
+    <message>
+        <source>C++ and QML (separate engines)</source>
+        <translation>C++ et QML (moteurs distincts)</translation>
+    </message>
+    <message>
+        <source>C++ and QML (combined engine, experimental)</source>
+        <translation>C++ et QML (moteur combiné, expérimental)</translation>
+    </message>
+    <message>
+        <source>Use a single engine for both languages. Only some debuggers support this. The QTC_DEBUGGER_NATIVE_MIXED environment variable overrides this setting.</source>
+        <translatorcomment>surcharge ? ou permet de remplacer ?</translatorcomment>
+        <translation>Utiliser un seul moteur pour les deux langages. Seuls quelques débogueurs prennent en charge cette fonctionnalité. La variable d&apos;environnement QTC_DEBUGGER_NATIVE_MIXED surcharge ce paramètre.</translation>
+    </message>
+    <message>
+        <source>Python only</source>
+        <translation>Python seul</translation>
+    </message>
+    <message>
+        <source>C++ and Python</source>
+        <translation>C++ et Python</translation>
+    </message>
+    <message>
+        <source>QML and Python</source>
+        <translation>QML et Python</translation>
+    </message>
+    <message>
+        <source>C++, QML, and Python</source>
+        <translation>C++, QML et Python</translation>
     </message>
     <message>
         <source>No additional startup commands.</source>
@@ -34473,18 +35186,6 @@ Voulez-vous réessayer&#xa0;?</translation>
     <message>
         <source>Use additional startup commands.</source>
         <translation>Utiliser une commande de démarrage additionnelle.</translation>
-    </message>
-    <message>
-        <source>C++ debugger:</source>
-        <translation>Débogueur C++&#xa0;:</translation>
-    </message>
-    <message>
-        <source>QML debugger:</source>
-        <translation>Débogueur QML&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Python debugger:</source>
-        <translation>Débogueur Python&#xa0;:</translation>
     </message>
     <message>
         <source>Enable Debugging of Subprocesses</source>
@@ -34747,10 +35448,6 @@ Vous pouvez choisir un autre canal de communication ici, comme une ligne série 
         <translation>Type de débogueur inconnu</translation>
     </message>
     <message>
-        <source>Debugger: &quot;%1&quot;.</source>
-        <translation>Débogueur&#xa0;: «&#xa0;%1&#xa0;».</translation>
-    </message>
-    <message>
         <source>No Debugger</source>
         <translation>Aucun débogueur</translation>
     </message>
@@ -34881,12 +35578,6 @@ Vous pouvez choisir un autre canal de communication ici, comme une ligne série 
         <translation>buildid</translation>
     </message>
     <message>
-        <source>It is unknown whether this module contains debug information.
-Use &quot;Examine Symbols&quot; from the context menu to initiate a check.</source>
-        <translation>Qt Creator ne sait pas si le module contient des informations de débogage.
-Utilisez «&#xa0;Examiner symboles&#xa0;» à partir du menu contextuel pour démarrer une vérification.</translation>
-    </message>
-    <message>
         <source>This module neither contains nor references debug information.
 Stepping into the module or setting breakpoints by file and line will not work.</source>
         <translation>Ce module ne contient pas de références sur les informations de débogage.
@@ -34948,6 +35639,12 @@ Le pas à pas dans le module ou la définition de points d’arrêt par fichier 
         <translation>Aucun</translation>
     </message>
     <message>
+        <source>It is unknown whether this module contains debug information.
+Use &quot;Examine All Modules&quot; from the context menu to initiate a check.</source>
+        <translation>On ignore si ce module contient des informations de débogage.
+Utilisez «&#xa0;Examiner tous les modules&#xa0;» depuis le menu contextuel pour démarrer une vérification.</translation>
+    </message>
+    <message>
         <source>This module contains debug information.
 Stepping into the module or setting breakpoints by file and line is expected to work.</source>
         <translation>Ce module contient des informations de débogage.
@@ -34978,12 +35675,24 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <translation>Réussite :</translation>
     </message>
     <message>
+        <source>The QML debug service places breakpoints by file and line only, so it cannot be asked to run to a function.</source>
+        <translation>Le service de débogage QML place des points d&apos;arrêt seulement par fichier et par ligne et ne peut donc pas être utilisé pour exécuter une fonction.</translation>
+    </message>
+    <message>
         <source>&lt;anonymous&gt;</source>
         <translation>&lt;anonyme&gt;</translation>
     </message>
     <message>
         <source>Properties</source>
         <translation>Propriétés</translation>
+    </message>
+    <message>
+        <source>Engine %1</source>
+        <translation>Moteur %1</translation>
+    </message>
+    <message>
+        <source>The application has to be stopped in a breakpoint in order to evaluate expressions.</source>
+        <translation>L&apos;application doit être arrêtée sur un point d&apos;arrêt afin d&apos;évaluer les expressions.</translation>
     </message>
     <message>
         <source>Reload Register Listing</source>
@@ -35161,6 +35870,17 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <source>Memory at Frame #%1 (%2) 0x%3</source>
         <translation>Mémoire à la frame #%1 (%2) 0x%3</translation>
     </message>
+    <message numerus="yes">
+        <source>&lt;%n frames of debugger machinery&gt;</source>
+        <translation>
+            <numerusform>&lt;une frame du mécanisme de débogage&gt;</numerusform>
+            <numerusform>&lt;%n frames du mécanisme de débogage&gt;</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Showing the nearest caller with sources instead.</source>
+        <translation>Affichage, à la place, de l&apos;appelant avec source le plus proche.</translation>
+    </message>
     <message>
         <source>Cannot open &quot;%1&quot;: %2</source>
         <translation>Impossible d’ouvrir «&#xa0;%1&#xa0;» : %2</translation>
@@ -35168,6 +35888,18 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     <message>
         <source>Cannot Open Task File</source>
         <translation>Impossible d’ouvrir le fichier de tâche</translation>
+    </message>
+    <message>
+        <source>Expand Debugger Machinery Frames</source>
+        <translation>Développer les frames du mécanisme de débogage</translation>
+    </message>
+    <message>
+        <source>Collapse Debugger Machinery Frames</source>
+        <translation>Réduire les frames du mécanisme de débogage</translation>
+    </message>
+    <message>
+        <source>Show All Debugger Machinery Frames</source>
+        <translation>Afficher toutes les frames du mécanisme de débogage</translation>
     </message>
     <message>
         <source>Save as Task File...</source>
@@ -35182,16 +35914,6 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <translation>Frame #%1 (%2)</translation>
     </message>
     <message>
-        <source>&lt;i&gt;%1&lt;/i&gt; %2 at #%3</source>
-        <extracomment>HTML tooltip of a variable in the memory editor</extracomment>
-        <translation>&lt;i&gt;%1&lt;/i&gt; %2 à #%3</translation>
-    </message>
-    <message>
-        <source>&lt;i&gt;%1&lt;/i&gt; %2</source>
-        <extracomment>HTML tooltip of a variable in the memory editor</extracomment>
-        <translation>&lt;i&gt;%1&lt;/i&gt; %2</translation>
-    </message>
-    <message>
         <source>Press Ctrl to select widget at (%1, %2). Press any other keyboard modifier to stop selection.</source>
         <translation>Appuyez sur Ctrl pour sélectionner le widget à (%1, %2). Appuyez sur n’importe quel autre modificateur de clavier pour arrêter la sélection.</translation>
     </message>
@@ -35202,10 +35924,6 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     <message>
         <source>Selection aborted.</source>
         <translation>Sélection annulée.</translation>
-    </message>
-    <message>
-        <source>Register &lt;i&gt;%1&lt;/i&gt;</source>
-        <translation>Registre &lt;i&gt;%1&lt;/i&gt;</translation>
     </message>
     <message>
         <source>Memory at Pointer&apos;s Address &quot;%1&quot; (0x%2)</source>
@@ -35349,12 +36067,27 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <translation>%1 d&apos;une longueur %2</translation>
     </message>
     <message>
+        <source>%1 %2 at #%3</source>
+        <extracomment>HTML tooltip of a variable in the memory editor, %1 - type, %2 - name, %3 - offset</extracomment>
+        <translation>%1 %2 à #%3</translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <extracomment>HTML tooltip of a variable in the memory editor, %1 - type, %2 - name</extracomment>
+        <translation>%1 %2</translation>
+    </message>
+    <message>
+        <source>Register %1</source>
+        <extracomment>%1 - name of the CPU register</extracomment>
+        <translation>Registre %1</translation>
+    </message>
+    <message>
         <source>Enter an expression to evaluate.</source>
         <translation>Saisir une expression à évaluer.</translation>
     </message>
     <message>
         <source>Note: Evaluators will be re-evaluated after each step. For details, see the &lt;a href=&quot;qthelp://org.qt-project.qtcreator/doc/creator-debug-mode.html#locals-and-expressions&quot;&gt;documentation&lt;/a&gt;.</source>
-        <translation>Remarque : les évaluateurs seront réévalués après chaque étape.Pour plus de détails, voir la &lt;a href=&quot;qthelp://org.qt-project.qtcreator/doc/creator-debug-mode.html#locals-and-expressions&quot;&gt;documentation.&lt;/a&gt;.</translation>
+        <translation>Remarque&#xa0;: les évaluateurs seront réévalués après chaque étape. Pour plus de détails, voir la &lt;a href=&quot;qthelp://org.qt-project.qtcreator/doc/creator-debug-mode.html#locals-and-expressions&quot;&gt;documentation.&lt;/a&gt;.</translation>
     </message>
     <message>
         <source>New Evaluated Expression</source>
@@ -35363,6 +36096,14 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     <message>
         <source>Add New Expression Evaluator...</source>
         <translation>Ajouter un nouvel évaluateur d’expressions…</translation>
+    </message>
+    <message>
+        <source>Add Fixed-Address Expression Evaluator</source>
+        <translation>Ajoute un évaluateur d&apos;expression à adresse fixe</translation>
+    </message>
+    <message>
+        <source>Add Fixed-Address Expression Evaluator for &quot;%1&quot;</source>
+        <translation>Ajoute un évaluateur d&apos;expression à adresse fixe pour «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Expand All Children</source>
@@ -35556,8 +36297,16 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <translation>Configurer les chemins d’accès aux symboles</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;The debugger is not configured to use the public Microsoft Symbol Server.&lt;br/&gt;This is recommended for retrieval of the symbols of the operating system libraries.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Note:&lt;/span&gt; It is recommended, that if you use the Microsoft Symbol Server, to also use a local symbol cache.&lt;br/&gt;A fast internet connection is required for this to work smoothly,&lt;br/&gt;and a delay might occur when connecting for the first time and caching the symbols.&lt;/p&gt;&lt;p&gt;What would you like to set up?&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Le débogueur n’est pas configuré pour utiliser le serveur de symboles Microsoft publique.&lt;br/&gt;Cela est recommandé pour la réception des symboles des bibliothèques du système d’exploitation.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-style:italic;&quot;&gt;Remarque :&lt;/span&gt; Il est recommandé, si vous utilisez le serveur de symboles Microsoft, d’utiliser en complément un cache de symboles en local.&lt;br/&gt;Une connexion rapide à Internet est requise pour que cela fonctionne sans ralentissements&lt;br/&gt;et un délai peut apparaître lors de la première connexion et lors de la mise en cache des symboles.&lt;/p&gt;&lt;p&gt;Que souhaitez-vous configurer&#xa0;?&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+        <source>The debugger is not configured to use the public Microsoft Symbol Server. This is recommended for retrieving the symbols of the operating system libraries.</source>
+        <translation>Le débogueur n&apos;est pas configuré pour utiliser le serveur de symboles public de Microsoft. Cette configuration est recommandée pour obtenir les symboles des bibliothèques du système d&apos;exploitation.</translation>
+    </message>
+    <message>
+        <source>Note: If you use the Microsoft Symbol Server, using a local symbol cache is also recommended. A fast internet connection is required for this to work smoothly, and a delay might occur when connecting for the first time and caching the symbols.</source>
+        <translation>Remarque&#xa0;: si vous utilisez le serveur de symboles de Microsoft, l&apos;utilisation d&apos;un cache local pour les symboles est aussi recommandée. Une connexion Internet rapique est nécessaire pour un travail fluide, et un délai peut apparaître lors de la première connexion et de la mise en cache des symboles.</translation>
+    </message>
+    <message>
+        <source>Select what to set up:</source>
+        <translation>Sélectionnez ce qui est à configurer&#xa0;:</translation>
     </message>
     <message>
         <source>Use Local Symbol Cache</source>
@@ -35729,10 +36478,6 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <translation>&lt;html&gt;&lt;body&gt;&lt;p&gt;Spécifier le chemin à &lt;a href=&quot;%1&quot;&gt;l’exécutable du débogueur en console de Windows&lt;/a&gt; (%2) ici.</translation>
     </message>
     <message>
-        <source>Auto-detected CDB at &quot;%1&quot;</source>
-        <translation>CDB auto-détecté à l&apos;emplacement «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
         <source>Added a surrogate GDB DAP item for existing entry &quot;%1&quot;.</source>
         <translation>Un élément de substitution GDB DAP a été ajouté à l&apos;entrée existante «&#xa0;%1&#xa0;».</translation>
     </message>
@@ -35743,10 +36488,6 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     <message>
         <source>Added a surrogate GDB DAP item for &quot;%1&quot;.</source>
         <translation>Un élément de substitution GDB DAP a été ajouté à «&#xa0;%1&#xa0;».</translation>
-    </message>
-    <message>
-        <source>Auto-detected uVision at &quot;%1&quot;</source>
-        <translation>uVision auto-détecté à l&apos;emplacement «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Found debugger: &quot;%1&quot;.</source>
@@ -35785,10 +36526,6 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
         <translation>Nouveau débogueur</translation>
     </message>
     <message>
-        <source>Searching debuggers...</source>
-        <translation>Recherche de débogueurs…</translation>
-    </message>
-    <message>
         <source>System %1 at %2</source>
         <translation>%1 du système à %2</translation>
     </message>
@@ -35803,6 +36540,18 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     <message>
         <source>Type</source>
         <translation>Type</translation>
+    </message>
+    <message>
+        <source>Searching for CDB...</source>
+        <translation>Recherche de CDB en cours…</translation>
+    </message>
+    <message>
+        <source>Searching for GDB and LLDB...</source>
+        <translation>Recherche de GDB et LLDB en cours…</translation>
+    </message>
+    <message>
+        <source>Searching for uVision...</source>
+        <translation>Recherche de uVision en cours…</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -36004,7 +36753,7 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     </message>
     <message>
         <source>Break at &quot;&amp;main&quot;</source>
-        <translation>Arrêt à «&#xa0;&amp;main&#xa0;»&#xa0;:</translation>
+        <translation>S&apos;arrêter au «&#xa0;&amp;main&#xa0;»</translation>
     </message>
     <message>
         <source>Use &quot;%1&quot; to connect</source>
@@ -36034,6 +36783,341 @@ L’accès au module ou la mise en place de points d’arrêt par fichier et par
     <message>
         <source>Starting %1...</source>
         <translation>Démarrage de %1…</translation>
+    </message>
+    <message>
+        <source>The debugger command line cannot be run by cmd.exe on the device: it is too long or spans several lines.</source>
+        <translation>La ligne de commande du débogueur ne peut être exécutée sur le périphérique par cmd.exe&#xa0;: elle est trop longue ou s&apos;étend sur plusieurs lignes.</translation>
+    </message>
+    <message>
+        <source>The debugger startup script &quot;%1&quot; cannot be run from a path with special characters of the shell.</source>
+        <translation>Le script de démarrage du débogueur «&#xa0;%1&#xa0;» ne peut pas être exécuté à partir d&apos;un chemin du shell contenant des caractères spéciaux.</translation>
+    </message>
+    <message>
+        <source>Step into: Reached frame without source, stepping out...</source>
+        <translation>Entrer dans&#xa0;: frame sans source atteinte, ressortir…</translation>
+    </message>
+    <message>
+        <source>The debug adapter is not running.</source>
+        <translation>L&apos;adaptateur de débogage n&apos;est pas en cours d&apos;exécution.</translation>
+    </message>
+    <message>
+        <source>The debug adapter does not support this feature: %1.</source>
+        <translation>L&apos;adaptateur de débogage ne prend pas en charge cette fonctionnalité&#xa0;: %1.</translation>
+    </message>
+    <message>
+        <source>Loading core files</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Chargement des fichiers core</translation>
+    </message>
+    <message>
+        <source>The core file could not be loaded: %1</source>
+        <translation>Le fichier core n&apos;a pas pu être chargé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Stepping by instruction</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Pas à pas par instruction</translation>
+    </message>
+    <message>
+        <source>Running backwards</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Exécution à reculons</translation>
+    </message>
+    <message>
+        <source>Stepping into a function backwards</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Entrer dans une fonction à reculons</translation>
+    </message>
+    <message>
+        <source>Stepping over backwards</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Passer par dessus en arrière</translation>
+    </message>
+    <message>
+        <source>Stepping out of a function backwards</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Sortir d&apos;une fonction à reculons</translation>
+    </message>
+    <message>
+        <source>Restarting the program</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Redémarrer le programme</translation>
+    </message>
+    <message>
+        <source>Recording the execution for running backwards</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Enregistrement de l&apos;exécution pour une exécution à reculons</translation>
+    </message>
+    <message>
+        <source>Terminating the program on disconnect</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Terminer le programme à la déconnexion</translation>
+    </message>
+    <message>
+        <source>Keeping the program running on detach</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Garder le programme en vie au détachement</translation>
+    </message>
+    <message>
+        <source>Breakpoint conditions</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Conditions du point d&apos;arrêt</translation>
+    </message>
+    <message>
+        <source>Breakpoint hit counts</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Compteur de passage sur un point d&apos;arrêt</translation>
+    </message>
+    <message>
+        <source>Breakpoint commands</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Commandes du point d&apos;arrêt</translation>
+    </message>
+    <message>
+        <source>Breakpoints on one function restricted to different modules</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Points d&apos;arrêt sur une fonction limités à différents modules</translation>
+    </message>
+    <message>
+        <source>Breakpoints restricted to a module</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Points d&apos;arrêt limités à un module</translation>
+    </message>
+    <message>
+        <source>Logging a message instead of stopping</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Journalisation d&apos;un message au lieu d&apos;arrêter</translation>
+    </message>
+    <message>
+        <source>Breaking on thrown exceptions</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Arrêt sur l&apos;envoi d&apos;exception</translation>
+    </message>
+    <message>
+        <source>Breaking on caught exceptions</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Arrêt sur la réception d&apos;exception</translation>
+    </message>
+    <message>
+        <source>Exception breakpoint conditions</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Conditions pour un point d&apos;arrêt d&apos;exception</translation>
+    </message>
+    <message>
+        <source>Loading the symbols of all modules was refused: %1</source>
+        <translation>Le chargement des symboles de tous les modules a été refusé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Loading the symbols of &quot;%1&quot; was refused: %2</source>
+        <translation>Le chargement des symboles de «&#xa0;%1&#xa0;» a été refusé&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Cannot fetch the sections of %1.</source>
+        <translation>Impossible de récupérer les sections de %1.</translation>
+    </message>
+    <message>
+        <source>Cannot create a temporary file for the symbols of %1.</source>
+        <translation>Impossible de créer un fichier temporaire pour les symboles de %1.</translation>
+    </message>
+    <message>
+        <source>Cannot fetch the symbols of %1.</source>
+        <translation>Impossible de récupérer les symboles de %1.</translation>
+    </message>
+    <message>
+        <source>Jumping to a line</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Sauter à la ligne</translation>
+    </message>
+    <message>
+        <source>Cannot jump to %1: the line maps to several addresses.</source>
+        <translation>Impossible de sauter à la ligne %1&#xa0;: la ligne correspond à plusieurs adresses.</translation>
+    </message>
+    <message>
+        <source>Returning from a function without finishing it</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Sortir d&apos;une fonction sans la terminer</translation>
+    </message>
+    <message>
+        <source>The adapter did not update the stack after the return. The stack is invalid until the program continues: %1</source>
+        <translation>L&apos;adaptateur n&apos;a pas mis à jour la pile après un retour. La pile est invalide jusqu&apos;à ce que le programme reprenne son exécution&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Breakpoints by function name</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Point d&apos;arrêt sur nom de fonction</translation>
+    </message>
+    <message>
+        <source>Breakpoints by address</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Point d&apos;arrêt sur adresse</translation>
+    </message>
+    <message>
+        <source>Breakpoints on data access</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Point d&apos;arrêt sur adresse de donnée</translation>
+    </message>
+    <message>
+        <source>The adapter did not accept the breakpoint while the program was running and refused to stop it: %1</source>
+        <translation>L&apos;adaptateur n&apos;a pas accepté le point d&apos;arrêt pendant l&apos;exécution du programme et a refusé de le stopper&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The program was stopped to set a breakpoint and could not be resumed: %1</source>
+        <translation>Le programme a été stoppé pour mettre en place un point d&apos;arrêt et n&apos;a pas pu être relancé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Listing modules</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Listage des modules</translation>
+    </message>
+    <message>
+        <source>Cannot fetch sections: no module specified.</source>
+        <translation>Impossible de récupérer les sections&#xa0;: aucun module n&apos;est spécifié.</translation>
+    </message>
+    <message>
+        <source>Cannot fetch symbols: no module specified.</source>
+        <translation>Impossible de récupérer les symboles&#xa0;: aucun module n&apos;est spécifié.</translation>
+    </message>
+    <message>
+        <source>Listing source files</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Listage des fichiers source</translation>
+    </message>
+    <message>
+        <source>Cannot load symbols: no module specified.</source>
+        <translation>Impossible de charger les symboles&#xa0;: aucun module n&apos;est spécifié.</translation>
+    </message>
+    <message>
+        <source>Reading memory</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Lecture de la mémoire</translation>
+    </message>
+    <message>
+        <source>The %1 request needs the program to be stopped.</source>
+        <translation>La requête %1 nécessite que le programme soit stoppé.</translation>
+    </message>
+    <message>
+        <source>The adapter reports no jump target in line %1.</source>
+        <translation>L&apos;adaptateur n&apos;indique aucune cible de saut pour la ligne %1.</translation>
+    </message>
+    <message>
+        <source>New thread %1</source>
+        <translation>Nouveau thread %1</translation>
+    </message>
+    <message>
+        <source>Symbols of &quot;%1&quot; loaded.</source>
+        <translation>Symboles de «&#xa0;%1&#xa0;» chargés.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2%)</source>
+        <translation>%1 (%2%)</translation>
+    </message>
+    <message>
+        <source>Writing memory</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Écriture de la mémoire</translation>
+    </message>
+    <message>
+        <source>Disassembling</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Désassemblage</translation>
+    </message>
+    <message>
+        <source>Disassembling needs an address or a function name.</source>
+        <translation>Le désassemblage nécessite une adresse ou un nom de fonction.</translation>
+    </message>
+    <message>
+        <source>Cannot disassemble &quot;%1&quot;: the adapter did not provide its address.</source>
+        <translation>Impossible de désassembler «&#xa0;%1&#xa0;»&#xa0;: l&apos;adaptateur n&apos;a pas fourni son adresse.</translation>
+    </message>
+    <message>
+        <source>The disassembly the adapter sent names no source line.</source>
+        <translation>Le désassemblage fourni par l&apos;adaptateur ne mentionne aucune ligne source.</translation>
+    </message>
+    <message>
+        <source>Cannot find line %1 of &quot;%2&quot; that the disassembly refers to.</source>
+        <translation>Impossible de trouver la ligne %1 de «&#xa0;%2&#xa0;» référencée par le désassemblage.</translation>
+    </message>
+    <message>
+        <source>Cannot read line %1 of &quot;%2&quot; that the disassembly refers to.</source>
+        <translation>Impossible de lire la ligne %1 de «&#xa0;%2&#xa0;» référencée par le désassemblage.</translation>
+    </message>
+    <message>
+        <source>Assigning values</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Définir des valeurs</translation>
+    </message>
+    <message>
+        <source>Setting registers</source>
+        <extracomment>Name of a feature the debug adapter does not support</extracomment>
+        <translation>Définir des registres</translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;%n preceding line(s) not shown, disassembly truncated&gt;</source>
+        <translation>
+            <numerusform>&lt;la ligne précédente n&apos;est pas affichée, désassemblage tronqué&gt;</numerusform>
+            <numerusform>&lt;les %n lignes précédentes ne sont pas affichées, désassemblage tronqué&gt;</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;%n following line(s) not shown, disassembly truncated&gt;</source>
+        <translation>
+            <numerusform>&lt;la ligne suivante n&apos;est pas affichée, désassemblage tronqué&gt;</numerusform>
+            <numerusform>&lt;les %n lignes suivantes ne sont pas affichées, désassemblage tronqué&gt;</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No disassembly for &quot;%1&quot;.</source>
+        <translation>Aucun désassemblage pour «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Application exited after receiving a signal.</source>
+        <translation>L&apos;application s&apos;est terminée après la réception d&apos;un signal.</translation>
+    </message>
+    <message>
+        <source>Thread %1 exited.</source>
+        <translation>Le thread %1 s&apos;est terminé.</translation>
+    </message>
+    <message>
+        <source>Cannot create snapshot.</source>
+        <translation>Impossible de créer un instantané.</translation>
+    </message>
+    <message>
+        <source>Debugger Not Responding</source>
+        <translation>Le débogueur ne répond pas</translation>
+    </message>
+    <message numerus="yes">
+        <source>The debugger is downloading debug information, which can take a long time on a slow connection, and none has arrived for the last %n seconds. The server may also be unreachable.&lt;br/&gt;You can keep waiting or stop debugging.</source>
+        <translation>
+            <numerusform>Le débogueur télécharge les informations de débogage, ce qui peut prendre du temps sur une connexion lente. Aucune information n&apos;est arrivée au cours de la dernière seconde. Le serveur est peut-être inatteignable.&lt;br&gt;Vous pouvez continuer d&apos;attendre ou arrêter le débogage.</numerusform>
+            <numerusform>Le débogueur télécharge les informations de débogage, ce qui peut prendre du temps sur une connexion lente. Aucune information n&apos;est arrivée au cours des %n dernières secondes. Le serveur est peut-être inatteignable.&lt;br&gt;Vous pouvez continuer d&apos;attendre ou arrêter le débogage.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The debugger process has not responded to a command within %n seconds. This could mean it is stuck in an endless loop or taking longer than expected to perform the operation.&lt;br/&gt;You can choose between waiting longer or aborting debugging.</source>
+        <translation>
+            <numerusform>Le processus du débogueur n&apos;a pas réagi aux commandes pendant %n seconde. Cela peut indiquer qu&apos;il est bloqué dans une boucle infinie ou qu&apos;il prend plus de temps que prévu pour effectuer l&apos;opération.&lt;br/&gt;Vous pouvez continuer d&apos;attendre ou arrêter le débogage.</numerusform>
+            <numerusform>Le processus du débogueur n&apos;a pas réagi aux commandes pendant %n secondes. Cela peut indiquer qu&apos;il est bloqué dans une boucle infinie ou qu&apos;il prend plus de temps que prévu pour effectuer l&apos;opération.&lt;br/&gt;Vous pouvez continuer d&apos;attendre ou arrêter le débogage.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Give the Debugger More Time</source>
+        <translation>Donner plus de temps au débogueur</translation>
+    </message>
+    <message>
+        <source>Cannot create pseudo terminal: %1</source>
+        <translation>Impossible de créer un pseudo terminal&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Cannot determine the name of the pseudo terminal: %1</source>
+        <translation>Impossible de déterminer le nom du pseudo terminal&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Cannot open pseudo terminal %1: %2</source>
+        <translation>Impossible d&apos;ouvrir un pseudo-terminal %1&#xa0;: %2</translation>
     </message>
 </context>
 <context>
@@ -36298,6 +37382,18 @@ La recompilation du projet peut aider.</translation>
         <source>Invalid form file name: &quot;%1&quot;</source>
         <translation>Nom de fichier d’interface invalide : «&#xa0;%1&#xa0;»</translation>
     </message>
+    <message>
+        <source>Generate pointer-to-member connections in &quot;Go to Slot&quot;</source>
+        <translation>Générer des connexions par pointeur vers membre dans «&#xa0;Aller au slot&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Inserts an explicit connect() statement using the function pointer syntax instead of relying on QMetaObject::connectSlotsByName() and an on_...() slot name.</source>
+        <translation>Insère un connect() explicite à l&apos;aide de la syntaxe de pointeur de fonction au lieu de reposer sur QMetaObject::connectSlotsByName() et d&apos;un nom de slot on_…().</translation>
+    </message>
+    <message>
+        <source>Qt Widgets Designer</source>
+        <translation>Qt Widgets Designer</translation>
+    </message>
 </context>
 <context>
     <name>QtC::DesignerCore</name>
@@ -36560,6 +37656,26 @@ La recompilation du projet peut aider.</translation>
         <translation>Reconstruire et redémarrer le conteneur de développement.</translation>
     </message>
     <message>
+        <source>Run a Command Outside the Container?</source>
+        <translation>Exécuter une commande hors du conteneur&#xa0;?</translation>
+    </message>
+    <message>
+        <source>The development container of the project %1 runs this command on your machine, not in the container:
+
+%2
+
+Run it only if you trust the project.</source>
+        <translation>Le conteneur de développement du projet %1 exécute une commande sur votre machine et non pas dans le conteneur&#xa0;:
+
+%2
+
+Lancez la commande seulement si vous avez confiance dans le projet.</translation>
+    </message>
+    <message>
+        <source>The command was not allowed to run outside the container.</source>
+        <translation>La commande n&apos;a pas été autorisée pour une exécution hors du conteneur.</translation>
+    </message>
+    <message>
         <source>The configuration does not contain a &quot;build&quot;, &quot;image&quot; or &quot;dockerComposeFile&quot; entry.</source>
         <translation>La configuration ne contient pas d&apos;entrée «&#xa0;build&#xa0;», «&#xa0;image&#xa0;» ou «&#xa0;dockerComposeFile&#xa0;».</translation>
     </message>
@@ -36635,10 +37751,6 @@ La recompilation du projet peut aider.</translation>
         <translation>Périphérique du conteneur de développement</translation>
     </message>
     <message>
-        <source>Found a development container in the project %1, would you like to start it?</source>
-        <translation>Un conteneur de développement a été trouvé dans le projet %1, souhaitez-vous le démarrer&#xa0;?</translation>
-    </message>
-    <message>
         <source>Configure the development container?</source>
         <translation>Configurer le conteneur de développement&#xa0;?</translation>
     </message>
@@ -36651,13 +37763,16 @@ La recompilation du projet peut aider.</translation>
         <translation>Démarrer le conteneur de développement.</translation>
     </message>
     <message>
-        <source>Found development containers in the project %1, would you like to start any of them?</source>
-        <translation>Des conteneurs de développement ont été trouvés dans le projet %1, souhaitez-vous démarrer l&apos;un d&apos;entre eux&#xa0;?</translation>
+        <source>Found a development container in the project &quot;%1&quot;. Starting it builds the container and runs the commands its configuration defines. Start it?</source>
+        <translation>Conteneur de développement trouvé dans le projet «&#xa0;%1&#xa0;». Le démarrer construit le conteneur et exécute les commandes définies dans sa configuration. Souhaitez-vous le démarrer&#xa0;?</translation>
     </message>
     <message>
-        <source>Failed to watch the configuration files for the development container for project %1: %2</source>
-        <translatorcomment>surveillance? observation?</translatorcomment>
-        <translation>Échec de la mise sous surveillance des fichiers de configuration pour le conteneur de développement du projet %1&#xa0;: %2</translation>
+        <source>Found development containers in the project &quot;%1&quot;. Starting one builds the container and runs the commands its configuration defines. Start any of them?</source>
+        <translation>Plusieurs conteneurs de développement ont été trouvés dans le projet «&#xa0;%1&#xa0;». En démarrer un construit le conteneur et exécute les commandes définies dans sa configuration. Souhaitez-vous en démarrer un&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Failed to watch the configuration files for the development container for project &quot;%1&quot;: %2</source>
+        <translation>Échec de la mise sous surveillance des fichiers de configuration pour le conteneur de développement du projet «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
     </message>
     <message>
         <source>Development Containers</source>
@@ -36740,8 +37855,68 @@ La recompilation du projet peut aider.</translation>
         <translation>Lignes contextuelles :</translation>
     </message>
     <message>
+        <source>Ctrl+Meta+I</source>
+        <translation>Ctrl+Meta+I</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+I</source>
+        <translation>Ctrl+Alt+I</translation>
+    </message>
+    <message>
+        <source>Patience</source>
+        <translation>Patience</translation>
+    </message>
+    <message>
+        <source>Ctrl+Meta+P</source>
+        <translation>Ctrl+Meta+P</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+P</source>
+        <translation>Ctrl+Alt+P</translation>
+    </message>
+    <message>
+        <source>Ctrl+Meta+U</source>
+        <translation>Ctrl+Meta+U</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+U</source>
+        <translation>Ctrl+Alt+U</translation>
+    </message>
+    <message>
+        <source>Ctrl+Meta+D</source>
+        <translation>Ctrl+Meta+D</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+D</source>
+        <translation>Ctrl+Alt+D</translation>
+    </message>
+    <message>
         <source>Reload Diff</source>
         <translation>Recharger le diff</translation>
+    </message>
+    <message>
+        <source>Ctrl+Meta+R</source>
+        <translation>Ctrl+Meta+R</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+R</source>
+        <translation>Ctrl+Alt+R</translation>
+    </message>
+    <message>
+        <source>Ctrl+Meta+S</source>
+        <translation>Ctrl+Meta+S</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+S</source>
+        <translation>Ctrl+Alt+S</translation>
+    </message>
+    <message>
+        <source>Ctrl+Meta+V</source>
+        <translation>Ctrl+Meta+V</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+V</source>
+        <translation>Ctrl+Alt+V</translation>
     </message>
     <message>
         <source>[%1] vs. [%2] %3</source>
@@ -36818,6 +37993,15 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Diff External Files...</source>
         <translation>Diff des fichiers externes…</translation>
+    </message>
+    <message>
+        <source>Cannot read &quot;%1&quot;.</source>
+        <translation>Impossible de lire «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>%1 (Modified vs. Saved)</source>
+        <translatorcomment>Avez vous une meilleure idée pour &quot;vs&quot; ?</translatorcomment>
+        <translation>%1 (Modifié VS Enregistré)</translation>
     </message>
     <message>
         <source>Diff &quot;%1&quot;</source>
@@ -36906,36 +38090,139 @@ La recompilation du projet peut aider.</translation>
         <source>Copy Cleaned Text</source>
         <translation>Copier le texte nettoyé</translation>
     </message>
+    <message>
+        <source>Stage Change</source>
+        <translation>Indexer les changements</translation>
+    </message>
+    <message>
+        <source>Revert Change</source>
+        <translation>Annuler les changements</translation>
+    </message>
+    <message>
+        <source>Shows the hidden unchanged lines.</source>
+        <translation>Affiche les lignes masquées non modifiées.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Show %n hidden lines</source>
+        <translation>
+            <numerusform>Afficher une ligne cachée</numerusform>
+            <numerusform>Afficher %n lignes cachées</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Diff %1</source>
+        <translation>Diff %1</translation>
+    </message>
+    <message>
+        <source>Failed to save &quot;%1&quot;.</source>
+        <translation>Erreur lors de l&apos;enregistrement de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Go to Previous Change</source>
+        <translation>Aller au changement précédent</translation>
+    </message>
+    <message>
+        <source>Goes to the closest change above the cursor.</source>
+        <translation>Va au changement au-dessus du curseur le plus proche.</translation>
+    </message>
+    <message>
+        <source>Go to Next Change</source>
+        <translation>Aller au changement suivant</translation>
+    </message>
+    <message>
+        <source>Goes to the closest change below the cursor.</source>
+        <translation>Va au changement en-dessous du curseur le plus proche.</translation>
+    </message>
+    <message>
+        <source>Hide Unchanged Lines</source>
+        <translation>Cacher les lignes non modifiées</translation>
+    </message>
+    <message>
+        <source>Hides unchanged lines, keeping some context around each change.</source>
+        <translation>Cache les lignes non modifiées, en gardant un peu de contexte autour de chaque changement.</translation>
+    </message>
+    <message>
+        <source>The number of unchanged lines shown around each change.</source>
+        <translation>Le nombre de lignes non modifiées affiché autour de chaque changement.</translation>
+    </message>
+    <message>
+        <source>Hides differences that consist of whitespace changes only.</source>
+        <translation>Cache les différences constituées uniquement d&apos;espaces blancs.</translation>
+    </message>
+    <message>
+        <source>Aligns lines that occur only once on each side first, so that unrelated lines, such as a lone brace, are not paired.</source>
+        <translation>Aligne d&apos;abord les lignes qui n&apos;apparaissent qu&apos;une seule fois de chaque côté, afin que les lignes sans rapport, telles que les accolades isolées, ne soient pas associées.</translation>
+    </message>
+    <message>
+        <source>+/- Signs</source>
+        <translation>Symboles +/-</translation>
+    </message>
+    <message>
+        <source>Mark added and removed lines with &quot;+&quot; and &quot;-&quot; signs, so the changes can be told apart without relying on color.</source>
+        <translation>Marque les lignes ajoutées et supprimées avec les symboles «&#xa0;+&#xa0;» et «&#xa0;-&#xa0;» afin que les changements puissent être compris sans voir les couleurs.</translation>
+    </message>
+    <message>
+        <source>Reloads the baseline and recomputes the diff.</source>
+        <translation>Recharge la ligne de base et recalcule la différence.</translation>
+    </message>
+    <message>
+        <source>Switch to Side by Side Diff View</source>
+        <translation>Bascule vers la vue de différences face à face</translation>
+    </message>
+    <message>
+        <source>Switch to Inline Diff View</source>
+        <translation>Bascule vers la vue de différences dans le texte</translation>
+    </message>
+    <message>
+        <source>Go to Source</source>
+        <translation>Aller à la source</translation>
+    </message>
+    <message>
+        <source>Opens the source file at this location.</source>
+        <translation>Ouvrir le fichier source à cet emplacement.</translation>
+    </message>
+    <message>
+        <source>Stage Chunk</source>
+        <translation>Indexer le morceau</translation>
+    </message>
+    <message>
+        <source>Revert Chunk</source>
+        <translation>Rétablir le morceau</translation>
+    </message>
+    <message>
+        <source>Copy as Patch</source>
+        <translation>Copier en tant que patch</translation>
+    </message>
+    <message>
+        <source>Copies the selected changes, or all of them, as a unified diff.</source>
+        <translation>Copie les changements sélectionnés, ou tous les changements, comme un diff unifié.</translation>
+    </message>
+    <message>
+        <source>The diff baseline is not available: %1</source>
+        <translation>La ligne de base du diff n&apos;est pas disponible&#xa0;: %1</translation>
+    </message>
 </context>
 <context>
     <name>QtC::Docker</name>
     <message>
-        <source>Checking docker daemon</source>
-        <translation>Vérification du démon docker</translation>
-    </message>
-    <message>
-        <source>Docker executable not found</source>
-        <translation>Exécutable docker introuvable</translation>
-    </message>
-    <message>
-        <source>Failed to list docker networks: %1</source>
-        <translation>Échec lors du listage des réseaux de docker&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Failed to parse docker network info: %1</source>
-        <translation>Échec lors de l&apos;analyse des informations des réseaux docker&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Path &quot;%1&quot; is not a directory or does not exist.</source>
-        <translation>Le chemin «&#xa0;%1&#xa0;» n&apos;est pas un dossier ou n&apos;existe pas.</translation>
+        <source>%1 CLI</source>
+        <translation>Interface en ligne de commande %1</translation>
     </message>
     <message>
         <source>Docker</source>
         <translation>Docker</translation>
     </message>
     <message>
+        <source>Podman</source>
+        <translation>Podman</translation>
+    </message>
+    <message>
         <source>Failed creating Docker container: %1</source>
         <translation>Échec lors de la création du conteneur Docker&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Failed inspecting Docker container: %1</source>
+        <translation>Échec lors de l&apos;inspection du conteneur Docker&#xa0;: %1</translation>
     </message>
     <message>
         <source>Failed starting Docker event listener. Exit code: %1, output: %2</source>
@@ -36946,8 +38233,12 @@ La recompilation du projet peut aider.</translation>
         <translation>Échec lors du démarrage du container Docker. Code de sortie&#xa0;: %1, sortie&#xa0;: %2</translation>
     </message>
     <message>
-        <source>Docker Image &quot;%1&quot; (%2)</source>
-        <translation>Image Docker «&#xa0;%1&#xa0;» (%2)</translation>
+        <source>Failed starting Docker container: %1</source>
+        <translation>Échec lors du démarrage du conteneur Docker&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Timed out waiting for Docker container &quot;%1&quot; to start.</source>
+        <translation>Dépassement du délai d&apos;attente du démarrage du conteneur Docker «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Run as outside user:</source>
@@ -36960,6 +38251,47 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Device is shut down.</source>
         <translation>Le périphérique est éteint.</translation>
+    </message>
+    <message>
+        <source>The path &quot;%1&quot; is not local.</source>
+        <translation>Le chemin «&#xa0;%1&#xa0;» n&apos;est pas local.</translation>
+    </message>
+    <message>
+        <source>Both paths are empty.</source>
+        <translation>Les deux chemins sont vides.</translation>
+    </message>
+    <message>
+        <source>The local path is empty, the container path is &quot;%1&quot;.</source>
+        <translation>Le chemin local est vide, le chemin du conteneur est «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>The container path is empty, the local path is &quot;%1&quot;.</source>
+        <translation>Le chemin du conteneur est vide, le chemin local est «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>The path &quot;%1&quot; or &quot;%2&quot; is not absolute.</source>
+        <translation>Le chemin «&#xa0;%1&#xa0;» ou «&#xa0;%2&#xa0;» n&apos;est pas absolu.</translation>
+    </message>
+    <message>
+        <source>The path &quot;%1&quot; is the root directory.</source>
+        <translation>Le chemin «&#xa0;%1&#xa0;» est le répertoire racine.</translation>
+    </message>
+    <message>
+        <source>The path &quot;%1&quot; does not exist.</source>
+        <translation>Le chemin «&#xa0;%1&#xa0;» n&apos;existe pas.</translation>
+    </message>
+    <message>
+        <source>The %1 system is not reachable.</source>
+        <extracomment>%1 = Docker / Podman</extracomment>
+        <translation>Le système %1 est inatteignable.</translation>
+    </message>
+    <message>
+        <source>%1 image &quot;%2&quot; not found.</source>
+        <translation>Image %1 «&#xa0;%2&#xa0;» introuvable.</translation>
+    </message>
+    <message>
+        <source>%1 Image Selection</source>
+        <translation>Sélection de l&apos;image %1</translation>
     </message>
     <message>
         <source>Container environment:</source>
@@ -36992,14 +38324,6 @@ La recompilation du projet peut aider.</translation>
         <translation>La liaison de commande simplifie la communication entre Qt&#xa0;Creator et le conteneur en cours d&apos;exécution. Par défaut, il est monté dans le conteneur. La commande peut échouer, si votre serveur Docker ne peut pas accéder au dossier où Qt&#xa0;Creator est installé. Dans ce cas, vous pouvez désactiver cette option et utiliser sur une solution de contournement plus lente.</translation>
     </message>
     <message>
-        <source>Docker system is not reachable.</source>
-        <translation>Le système Docker est inatteignable.</translation>
-    </message>
-    <message>
-        <source>Docker image &quot;%1&quot; not found.</source>
-        <translation>Image Docker «&#xa0;%1&#xa0;» introuvable.</translation>
-    </message>
-    <message>
         <source>Show unnamed images</source>
         <translatorcomment>anonymes?</translatorcomment>
         <translation>Afficher les images sans nom</translation>
@@ -37007,6 +38331,18 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>The process failed to start.</source>
         <translation>Le processus n&apos;a pas démarré.</translation>
+    </message>
+    <message>
+        <source>Device &quot;%1&quot; already uses this image. Adding another device for it detects the same tools again.</source>
+        <translation>Le périphérique «&#xa0;%1&#xa0;» utilise déjà cette image. L&apos;ajout d&apos;un autre périphérique à celle-ci détecte à nouveau les mêmes outils.</translation>
+    </message>
+    <message>
+        <source>%1 Image &quot;%2&quot; (%3)</source>
+        <translation>Image %1 «&#xa0;%2&#xa0;» (%3)</translation>
+    </message>
+    <message>
+        <source>%1 Device</source>
+        <translation>Périphérique %1</translation>
     </message>
     <message>
         <source>Cannot reach &quot;%1&quot; from &quot;%2&quot;.</source>
@@ -37065,12 +38401,24 @@ La recompilation du projet peut aider.</translation>
         <translation>Requis par gdb et lldb pour s&apos;attacher aux processus.</translation>
     </message>
     <message>
+        <source>Host directories to mount into the container, one per line. A plain path is mounted at the same place inside the container. To mount it elsewhere, append the path in the container, as in &quot;%1&quot;.</source>
+        <translation>Répertoires de l&apos;hôte à monter dans le conteneur, un par ligne. Un chemin seul est monté au même emplacement dans le conteneur. Pour le monter à un autre emplacement, ajoutez le chemin correspondant dans le conteneur, comme ceci&#xa0;: «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
         <source>Enable X11 forwarding:</source>
         <translation>Activer le transfert X11&#xa0;:</translation>
     </message>
     <message>
         <source>Mounts the X11 socket and Xauthority file into the container so that graphical applications can display on the host. Disable to reduce noise on the command line when X11 is not needed.</source>
         <translation>Monte le socket X11 et le fichier Xauthority dans le conteneur afin de permettre aux applications graphiques de s&apos;afficher sur l&apos;hôte. Désactivez cette option pour réduire le bruit dans la ligne de commande lorsque X11 n&apos;est pas nécessaire.</translation>
+    </message>
+    <message>
+        <source>X11 display:</source>
+        <translation>Affichage X11&#xa0;:</translation>
+    </message>
+    <message>
+        <source>The DISPLAY value to set inside the container. Leave empty to derive it from the host&apos;s DISPLAY environment variable.</source>
+        <translation>La valeur DISPLAY à définir dans le conteneur. Laissez vide pour l&apos;obtenir depuis la variable d&apos;environnement DISPLAY de l&apos;hôte.</translation>
     </message>
     <message>
         <source>Path is empty.</source>
@@ -37105,10 +38453,6 @@ La recompilation du projet peut aider.</translation>
         <translation>L&apos;envionnement n&apos;a pas pu être capturé.</translation>
     </message>
     <message>
-        <source>Docker Image Selection</source>
-        <translation>Sélection de l&apos;image Docker</translation>
-    </message>
-    <message>
         <source>Loading ...</source>
         <translation>Chargement …</translation>
     </message>
@@ -37127,10 +38471,6 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Error: %1</source>
         <translation>Erreur : %1</translation>
-    </message>
-    <message>
-        <source>Docker Device</source>
-        <translation>Périphérique Docker</translation>
     </message>
     <message>
         <source>Failed to inspect image: %1</source>
@@ -37165,6 +38505,23 @@ La recompilation du projet peut aider.</translation>
         <translation>Nettoie l&apos;état détecté du démon. Il sera ré-évalué automatiquement, si nécessaire, au prochain accès.</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; is not mounted: %2</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas monté&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Refresh %1 Networks</source>
+        <extracomment>%1 = Docker / Podman</extracomment>
+        <translation>Rafraîchir les réseaux %1</translation>
+    </message>
+    <message>
+        <source>%1 daemon running.</source>
+        <translation>Démon %1 en cours d&apos;exécution.</translation>
+    </message>
+    <message>
+        <source>%1 daemon not running.</source>
+        <translation>Le démon %1 n&apos;est pas en cours d&apos;exécution.</translation>
+    </message>
+    <message>
         <source>Paths to mount:</source>
         <translation>Chemins à monter&#xa0;:</translation>
     </message>
@@ -37177,44 +38534,8 @@ La recompilation du projet peut aider.</translation>
         <translation>Répertoires hôtes à monter dans le conteneur.</translation>
     </message>
     <message>
-        <source>Maps paths in this list one-to-one to the docker container.</source>
-        <translation>Fait correspondre les chemins de cette liste exactement tel quel dans le conteneur Docker.</translation>
-    </message>
-    <message>
-        <source>Auto-detect Kit Items</source>
-        <translation>Détecte automatiquement les éléments du kit</translation>
-    </message>
-    <message>
-        <source>Remove Auto-Detected Kit Items</source>
-        <translation>Supprime les éléments de kit auto-détectés</translation>
-    </message>
-    <message>
-        <source>List Auto-Detected Kit Items</source>
-        <translation>Liste les éléments de kit auto-détectés</translation>
-    </message>
-    <message>
         <source>Failed to start container.</source>
         <translation>Échec du démarrage du container.</translation>
-    </message>
-    <message>
-        <source>Docker daemon appears to be stopped.</source>
-        <translation>Le démon Docker semble être arrêté.</translation>
-    </message>
-    <message>
-        <source>Docker daemon appears to be running.</source>
-        <translation>Le démon Docker semble s&apos;exécuter.</translation>
-    </message>
-    <message>
-        <source>Refresh Docker networks</source>
-        <translation>Rafraîchir les réseaux Docker</translation>
-    </message>
-    <message>
-        <source>Detection log:</source>
-        <translation>Journal de détection&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Starting auto-detection...</source>
-        <translation>Démarrage de la détection automatique…</translation>
     </message>
     <message>
         <source>Command line:</source>
@@ -37223,18 +38544,6 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Daemon state not evaluated.</source>
         <translation>État du démon non évalué.</translation>
-    </message>
-    <message>
-        <source>Docker daemon running.</source>
-        <translation>Démon Docker en cours d&apos;exécution.</translation>
-    </message>
-    <message>
-        <source>Docker daemon not running.</source>
-        <translation>Le démon Docker n&apos;est pas en cours d&apos;exécution.</translation>
-    </message>
-    <message>
-        <source>Docker CLI</source>
-        <translation>Docker CLI</translation>
     </message>
     <message>
         <source>Command:</source>
@@ -37247,6 +38556,19 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Fetch Environment</source>
         <translation>Récupérer l&apos;environnement</translation>
+    </message>
+    <message>
+        <source>Checking %1 Daemon</source>
+        <extracomment>%1 = Docker / Podman</extracomment>
+        <translation>Vérification du démon %1</translation>
+    </message>
+    <message>
+        <source>Failed to list networks: %1</source>
+        <translation>Échec lors du listage des réseaux&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Failed to parse network info: %1</source>
+        <translation>Échec lors de l&apos;analyse des informations du réseau&#xa0;: %1</translation>
     </message>
 </context>
 <context>
@@ -37568,12 +38890,12 @@ La recompilation du projet peut aider.</translation>
 <context>
     <name>QtC::ExtensionManager</name>
     <message>
-        <source>Extensions</source>
-        <translation>Extensions</translation>
+        <source>Browse</source>
+        <translation>Naviguer</translation>
     </message>
     <message>
-        <source>Extension details</source>
-        <translation>Détails de l&apos;extension</translation>
+        <source>Extensions</source>
+        <translation>Extensions</translation>
     </message>
     <message>
         <source>Active</source>
@@ -37582,10 +38904,6 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Restart Required</source>
         <translation>Redémarrage nécessaire</translation>
-    </message>
-    <message>
-        <source>Restart Now</source>
-        <translation>Redémarrer maintenant</translation>
     </message>
     <message>
         <source>(Incompatible)</source>
@@ -37616,6 +38934,54 @@ La recompilation du projet peut aider.</translation>
         <translation>Non chargé</translation>
     </message>
     <message>
+        <source>Version</source>
+        <translation>Version</translation>
+    </message>
+    <message>
+        <source>Compatibility Version</source>
+        <translation>Version compatible</translation>
+    </message>
+    <message>
+        <source>ID</source>
+        <translation>Identifiant</translation>
+    </message>
+    <message>
+        <source>Vendor ID</source>
+        <translation>Identifiant du distributeur</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Groupe</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Emplacement</translation>
+    </message>
+    <message>
+        <source>Loadable Without Restart</source>
+        <translation>Pouvant être chargé sans redémarrage</translation>
+    </message>
+    <message>
+        <source>Extensions in Pack</source>
+        <translation>Extensions incluses dans le paquet</translation>
+    </message>
+    <message>
+        <source>Copyright</source>
+        <translation>Copyright</translation>
+    </message>
+    <message>
+        <source>License</source>
+        <translation>Licence</translation>
+    </message>
+    <message>
+        <source>Yes</source>
+        <translation>Oui</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <translation>Non</translation>
+    </message>
+    <message>
         <source>No details to show</source>
         <translation>Aucun détail à afficher</translation>
     </message>
@@ -37640,10 +39006,6 @@ La recompilation du projet peut aider.</translation>
         <translation>Dépendances</translation>
     </message>
     <message>
-        <source>Extensions in pack</source>
-        <translation>Extensions dans le paquet</translation>
-    </message>
-    <message>
         <source>Downloading...</source>
         <translation>Téléchargement…</translation>
     </message>
@@ -37660,10 +39022,6 @@ La recompilation du projet peut aider.</translation>
         <translation>Télécharger l&apos;extension</translation>
     </message>
     <message>
-        <source>Toggle Secondary Details</source>
-        <translation>Activer/désactiver les détails secondaires</translation>
-    </message>
-    <message>
         <source>Download Error</source>
         <translation>Erreur de téléchargement</translation>
     </message>
@@ -37674,6 +39032,10 @@ La recompilation du projet peut aider.</translation>
     <message>
         <source>Inactive</source>
         <translation>Inactive</translation>
+    </message>
+    <message>
+        <source>Experimental</source>
+        <translation>Expérimentale</translation>
     </message>
     <message>
         <source>Last updated</source>
@@ -37697,12 +39059,8 @@ La recompilation du projet peut aider.</translation>
         <translation>Extensions invidivuelles</translation>
     </message>
     <message>
-        <source>No extension found!</source>
-        <translation>Aucune extension n&apos;a été trouvée&#xa0;!</translation>
-    </message>
-    <message>
-        <source>Manage Extensions</source>
-        <translation>Gérer les extensions</translation>
+        <source>No extensions found.</source>
+        <translation>Aucune extension n&apos;a été trouvée.</translation>
     </message>
     <message>
         <source>Search</source>
@@ -37749,8 +39107,8 @@ La recompilation du projet peut aider.</translation>
         <translation>Installer une extension…</translation>
     </message>
     <message>
-        <source>Browser</source>
-        <translation>Navigateur</translation>
+        <source>General</source>
+        <translation>Général</translation>
     </message>
     <message>
         <source>If you choose to link or connect an external repository, you are acting at your own discretion and risk. The Qt Company does not control, endorse, or maintain any external repositories that you connect. Any changes, unavailability or security issues in external repositories are beyond The Qt Company&apos;s control and responsibility. By linking or connecting external repositories, you acknowledge these conditions and accept responsibility for managing associated risks appropriately.</source>
@@ -38168,6 +39526,10 @@ Raison&#xa0;: %3</translation>
         <translation>L’initialisation de l&apos;extension a échoué car l’état actuel est différent de «&#xa0;Chargée&#xa0;»</translation>
     </message>
     <message>
+        <source>Plugin initialization threw an unknown exception.</source>
+        <translation>L&apos;initialisation de l&apos;extension a déclenché une exception inconnue.</translation>
+    </message>
+    <message>
         <source>Cannot perform extensionsInitialized because state != Initialized</source>
         <translation>Impossible d’exécuter extensionsInitialized car l’état est différent de «&#xa0;Initialisé&#xa0;»</translation>
     </message>
@@ -38260,10 +39622,6 @@ Raison&#xa0;: %3</translation>
         <translation>L’initialisation de l&apos;extension a déclenché une exception&#xa0;: %1</translation>
     </message>
     <message>
-        <source>Plugin initialization threw an unknown exception</source>
-        <translation>L’initialisation de l&apos;extension a déclenché une exception inconnue</translation>
-    </message>
-    <message>
         <source>Internal error: have no plugin instance to perform extensionsInitialized</source>
         <translation>Erreur interne: aucune instance de l’extension sur laquelle exécuter extensionsInitialized</translation>
     </message>
@@ -38307,14 +39665,6 @@ Raison&#xa0;: %3</translation>
 <context>
     <name>QtC::FakeVim</name>
     <message>
-        <source>%1%2%</source>
-        <translation>%1%2%</translation>
-    </message>
-    <message>
-        <source>%1All</source>
-        <translation>%1Tout</translation>
-    </message>
-    <message>
         <source>&quot;%1&quot; %2 %3L, %4C written</source>
         <translation>«&#xa0;%1&#xa0;» %2 %3L, %4C écrit</translation>
     </message>
@@ -38327,8 +39677,202 @@ Raison&#xa0;: %3</translation>
         <translation>Pas implémenté dans FakeVim.</translation>
     </message>
     <message>
+        <source>E67: \z1 - \z9 not allowed here</source>
+        <translation>E67&#xa0;: \z1 à \z9. ne sont pas autorisés ici</translation>
+    </message>
+    <message>
+        <source>E554: Syntax error in %1</source>
+        <translation>E554&#xa0;: Erreur de syntaxe dans %1</translation>
+    </message>
+    <message>
+        <source>E55: Unmatched %1</source>
+        <translatorcomment>Le %1 est &apos;)&apos;</translatorcomment>
+        <translation>E55&#xa0;: %1 fermante non ouverte</translation>
+    </message>
+    <message>
+        <source>E65: Illegal back reference</source>
+        <translation>E65&#xa0;: post-référence invalide</translation>
+    </message>
+    <message>
+        <source>E69: Missing ] after %1</source>
+        <translation>E69&#xa0;: &apos;]&apos; manquant après %1</translation>
+    </message>
+    <message>
+        <source>E53: Unmatched %1</source>
+        <translation>E53&#xa0;: Pas de correspondance pour %1</translation>
+    </message>
+    <message>
+        <source>E54: Unmatched %1</source>
+        <translation>E54&#xa0;: %1 ouvrante non fermée</translation>
+    </message>
+    <message>
+        <source>E55: Unmatched \)</source>
+        <translation>E55&#xa0;: ) fermante non ouverte</translation>
+    </message>
+    <message>
+        <source>E53: Unmatched \%(</source>
+        <translation>E53&#xa0;: Pas de correspondance pour \%(</translation>
+    </message>
+    <message>
+        <source>E54: Unmatched \(</source>
+        <translation>E54&#xa0;: \( ouvrante non fermée</translation>
+    </message>
+    <message>
         <source>Mark &quot;%1&quot; not set.</source>
         <translation>La marque «&#xa0;%1&#xa0;» n&apos;est pas définie.</translation>
+    </message>
+    <message>
+        <source>E1214: Digraph must be just two characters: %1</source>
+        <translation>E1214&#xa0;: Le digraphe doit comporter exactement deux caractères&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1215: Digraph must be one character: %1</source>
+        <translation>E1215&#xa0;: Le digraphe doit comporter un seul caractère&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1400: Expected ? or / after &apos;;&apos;</source>
+        <translation>E1400&#xa0;: ? ou / attendu après &apos;;&apos;</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Tout</translation>
+    </message>
+    <message>
+        <source>Top</source>
+        <translation>Haut</translation>
+    </message>
+    <message>
+        <source>Bot</source>
+        <translatorcomment>Je pense que c&apos;est une contraction pour &quot;bottom&quot;</translatorcomment>
+        <translation>Bas</translation>
+    </message>
+    <message>
+        <source>1 line less</source>
+        <translation>Une ligne en moins</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n fewer lines</source>
+        <translation>
+            <numerusform>Une ligne en moins</numerusform>
+            <numerusform>%n lignes en moins</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 line yanked</source>
+        <translation>une ligne copiée</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines yanked</source>
+        <translation>
+            <numerusform>Une ligne copiée</numerusform>
+            <numerusform>%n lignes copiées</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 more line</source>
+        <translation>Une ligne en plus</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n more lines</source>
+        <translation>
+            <numerusform>Une ligne en plus</numerusform>
+            <numerusform>%n lignes en plus</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 line moved</source>
+        <translation>Une ligne déplacée</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines moved</source>
+        <translation>
+            <numerusform>Une ligne déplacée</numerusform>
+            <numerusform>%n lignes déplacées</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 line filtered</source>
+        <translation>Une ligne filtrée</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines filtered</source>
+        <translation>
+            <numerusform>Une ligne filtrée</numerusform>
+            <numerusform>%n lignes filtrées</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 time</source>
+        <translation>une fois</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n times</source>
+        <translation>
+            <numerusform>une fois</numerusform>
+            <numerusform>%n fois</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 line &gt;ed %1</source>
+        <extracomment>Vim&apos;s report of a &quot;&gt;&quot; shift. %1 is &quot;1 time&quot; or &quot;%n times&quot;.</extracomment>
+        <translation>Une ligne décalée vers la droite %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines &gt;ed %1</source>
+        <extracomment>Vim&apos;s report of a &quot;&gt;&quot; shift. %1 is &quot;1 time&quot; or &quot;%n times&quot;.</extracomment>
+        <translation>
+            <numerusform>Une ligne décalée vers la droite %1</numerusform>
+            <numerusform>%n lignes décalées vers la droite %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>1 line &lt;ed %1</source>
+        <extracomment>Vim&apos;s report of a &quot;&lt;&quot; shift. %1 is &quot;1 time&quot; or &quot;%n times&quot;.</extracomment>
+        <translation>Une ligne décalée vers la gauche %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines &lt;ed %1</source>
+        <extracomment>Vim&apos;s report of a &quot;&lt;&quot; shift. %1 is &quot;1 time&quot; or &quot;%n times&quot;.</extracomment>
+        <translation>
+            <numerusform>Une ligne décalée vers la gauche %1</numerusform>
+            <numerusform>%n lignes décalées vers la gauche %1</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>[Modified]</source>
+        <translation>[Modifié]</translation>
+    </message>
+    <message>
+        <source>[Not edited]</source>
+        <translation>[Non édité]</translation>
+    </message>
+    <message>
+        <source>1 line</source>
+        <translation>une ligne</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines</source>
+        <translation>
+            <numerusform>une ligne</numerusform>
+            <numerusform>%n lignes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>col %1</source>
+        <translation>col %1</translation>
+    </message>
+    <message>
+        <source>col %1-%2</source>
+        <translation>col %1-%2</translation>
+    </message>
+    <message>
+        <source>line %1 of %2 --%3%-- %4</source>
+        <extracomment>%4 is &quot;col %1&quot; or &quot;col %1-%2&quot;.</extracomment>
+        <translation>ligne %1 de %2 -- %3% -- %4</translation>
+    </message>
+    <message>
+        <source>E349: No identifier under cursor</source>
+        <translation>E349&#xa0;: Aucun identifiant sous le curseur</translation>
     </message>
     <message>
         <source>Type Control-Shift-Y, Control-Shift-Y to quit FakeVim mode.</source>
@@ -38337,29 +39881,6 @@ Raison&#xa0;: %3</translation>
     <message>
         <source>Type Alt-Y, Alt-Y to quit FakeVim mode.</source>
         <translation>Tapez Alt-Y, Alt-Y pour quitter le mode FakeVim.</translation>
-    </message>
-    <message>
-        <source>Unknown option:</source>
-        <translation>Option inconnue :</translation>
-    </message>
-    <message>
-        <source>Invalid argument:</source>
-        <translation>Argument invalide&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Trailing characters:</source>
-        <translation>Caractères de terminaison&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Move lines into themselves.</source>
-        <translation>Déplacer les lignes dans elles-mêmes.</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n lines moved.</source>
-        <translation>
-            <numerusform>%n ligne déplacée.</numerusform>
-            <numerusform>%n lignes déplacées.</numerusform>
-        </translation>
     </message>
     <message>
         <source>File &quot;%1&quot; exists (add ! to override)</source>
@@ -38377,67 +39898,6 @@ Raison&#xa0;: %3</translation>
         <source>Cannot open file &quot;%1&quot; for reading</source>
         <translation>Impossible d’ouvrir le fichier «&#xa0;%1&#xa0;» en lecture</translation>
     </message>
-    <message numerus="yes">
-        <source>%n lines filtered.</source>
-        <translation>
-            <numerusform>%n ligne filtrée.</numerusform>
-            <numerusform>%n lignes filtrées.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Search hit BOTTOM, continuing at TOP.</source>
-        <translation>La recherche a atteint la fin du document, reprise à partir du début.</translation>
-    </message>
-    <message>
-        <source>Search hit TOP, continuing at BOTTOM.</source>
-        <translation>La recherche a atteint le début du document, reprise à partir de la fin.</translation>
-    </message>
-    <message>
-        <source>Search hit BOTTOM without match for: %1</source>
-        <translation>La recherche a atteint la fin du document sans trouver de correspondance pour : %1</translation>
-    </message>
-    <message>
-        <source>Search hit TOP without match for: %1</source>
-        <translation>La recherche a atteint le début du document dans trouver de correspondance pour : %1</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n lines indented.</source>
-        <translation>
-            <numerusform>%n ligne indentée.</numerusform>
-            <numerusform>%n lignes indentées.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n lines %1ed %2 time.</source>
-        <translation>
-            <numerusform>%n ligne %1ée %2 fois.</numerusform>
-            <numerusform>%n lignes %1ées %2 fois.</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n lines yanked.</source>
-        <translatorcomment>C&apos;est un essai</translatorcomment>
-        <translation>
-            <numerusform>%n ligne restituée.</numerusform>
-            <numerusform>%n lignes restituées.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Already at oldest change.</source>
-        <translation>Déjà au changement le plus ancien.</translation>
-    </message>
-    <message>
-        <source>Already at newest change.</source>
-        <translation>Déjà au changement le plus récent.</translation>
-    </message>
-    <message>
-        <source>Cannot open file %1</source>
-        <translation>Impossible d’ouvrir le fichier %1</translation>
-    </message>
-    <message>
-        <source>Pattern not found: %1</source>
-        <translation>Motif non trouvé : %1</translation>
-    </message>
     <message>
         <source>Invalid regular expression: %1</source>
         <translation>Expression rationnelle invalide : %1</translation>
@@ -38445,10 +39905,6 @@ Raison&#xa0;: %3</translation>
     <message>
         <source>Unknown option: %1</source>
         <translation>Option inconnue : %1</translation>
-    </message>
-    <message>
-        <source>Argument must be positive: %1=%2</source>
-        <translation>L’argument doit être positif : %1 = %2</translation>
     </message>
     <message>
         <source>General</source>
@@ -38531,10 +39987,6 @@ Raison&#xa0;: %3</translation>
         <translation>Curseur clignotant</translation>
     </message>
     <message>
-        <source>Use system encoding for :source</source>
-        <translation>Utiliser l&apos;encodage du système pour :source</translation>
-    </message>
-    <message>
         <source>Backspace:</source>
         <translation>Touche retour :</translation>
     </message>
@@ -38580,7 +40032,7 @@ Raison&#xa0;: %3</translation>
     </message>
     <message>
         <source>Pass keys in insert mode</source>
-        <translation>Passez des touches en mode insertion</translation>
+        <translation>Passer les touches en mode insertion</translation>
     </message>
     <message>
         <source>Scroll offset:</source>
@@ -38589,6 +40041,46 @@ Raison&#xa0;: %3</translation>
     <message>
         <source>Read .vimrc from location:</source>
         <translation>Lire .vimrc depuis l’emplacement :</translation>
+    </message>
+    <message>
+        <source>Use &quot;,&quot; to pass shortcuts (instead of repeating f/t/F/T backwards)</source>
+        <translation>Utiliser «&#xa0;,&#xa0;» pour passer des raccourcis (au lieu de répéter f/t/F/T dans l&apos;ordre inverse)</translation>
+    </message>
+    <message>
+        <source>Use the editor&apos;s tabulator and indentation settings</source>
+        <translation>Utiliser les paramètres de tabulation et d&apos;indentation de l&apos;éditeur</translation>
+    </message>
+    <message>
+        <source>Match brackets like Vim</source>
+        <translation>Correspondance des crochets comme dans Vim</translation>
+    </message>
+    <message>
+        <source>Cursor blink rate:</source>
+        <translation>Vitesse de clignotement du curseur&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Command line in the editor</source>
+        <translation>Ligne de commande dans l&apos;éditeur</translation>
+    </message>
+    <message>
+        <source>Text width:</source>
+        <translation>Largeur du texte&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Use timeout for mappings</source>
+        <translation>Utiliser un délai d&apos;attente pour les correspondances</translation>
+    </message>
+    <message>
+        <source>Mapping timeout:</source>
+        <translation>Délai d&apos;attente des correspondances&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Tab jumps over:</source>
+        <translation>La tabulation passe par-dessus de&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Characters that Tab moves the cursor past in insert mode instead of indenting, for example )]}&quot;&gt;&apos;. Leave empty to disable.</source>
+        <translation>Liste des caractères que la touche tabulation permet de passer en mode insertion au lieu d&apos;insérer une indentation, par exemple )]}&quot;&gt;&apos;. Laissez vide pour désactiver cette option.</translation>
     </message>
     <message>
         <source>Displays line numbers relative to the line containing text cursor.</source>
@@ -38607,8 +40099,24 @@ Raison&#xa0;: %3</translation>
         <translation>Option tabstop de Vim.</translation>
     </message>
     <message>
+        <source>Time in milliseconds to wait for the rest of a mapped key sequence (Vim timeoutlen option).</source>
+        <translation>Durée, en millisecondes, à attendre pour compléter une séquence de touches (option Vim timeoutlen).</translation>
+    </message>
+    <message>
+        <source>Blink period of the text cursor in milliseconds. A value of 0 uses the system default. Only used while the cursor is blinking.</source>
+        <translation>Durée de clignotement du curseur en millisecondes. La valeur 0 indique d&apos;utiiliser la valeur par défaut du système. Cette durée n&apos;est utilisée que lorsque le curseur clignote.</translation>
+    </message>
+    <message>
         <source>Keep empty to use the default path, i.e. %USERPROFILE%\_vimrc on Windows, ~/.vimrc otherwise.</source>
         <translation>Laissez vide pour utiliser le chemin par défaut, c’est-à-dire %USERPROFILE%\_vimrc sur Windows, ~/.vimrc autrement.</translation>
+    </message>
+    <message>
+        <source>E521: Number required after =: %1=%2</source>
+        <translation>E521&#xa0;: Nombre requis après =&#xa0;: %1 = %2</translation>
+    </message>
+    <message>
+        <source>E487: Argument must be positive: %1=%2</source>
+        <translation>E487&#xa0;: L&apos;argument doit être positif&#xa0;: %1&#xa0;=&#xa0;%2</translation>
     </message>
     <message>
         <source>Execute User Action #%1</source>
@@ -38634,12 +40142,1262 @@ Raison&#xa0;: %3</translation>
         <translation>Construction de correspondance récursif</translation>
     </message>
     <message>
+        <source>E664: Changelist is empty</source>
+        <translation>E664&#xa0;: La liste des modifications est vide</translation>
+    </message>
+    <message>
+        <source>E662: At start of changelist</source>
+        <translation>E662&#xa0;: Au début de la liste des modifications</translation>
+    </message>
+    <message>
+        <source>E663: At end of changelist</source>
+        <translation>E663&#xa0;: À la fin de la liste des modifications</translation>
+    </message>
+    <message>
+        <source>E29: No inserted text yet</source>
+        <translation>E29&#xa0;: Aucun texte inséré pour le moment</translation>
+    </message>
+    <message>
+        <source>E16: Invalid range</source>
+        <translation>E16&#xa0;: Plage invalide</translation>
+    </message>
+    <message>
+        <source>E33: No previous substitute regular expression</source>
+        <translation>E33&#xa0;: Aucune expression régulière de substitution précédente</translation>
+    </message>
+    <message>
+        <source>E939: Positive count required</source>
+        <translation>E939&#xa0;: Quantificateur positif requis</translation>
+    </message>
+    <message>
+        <source>E488: Trailing characters: %1</source>
+        <translation>E488&#xa0;: Caractères surnuméraires&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E35: No previous regular expression</source>
+        <translation>E35&#xa0;: Aucune expression régulière précédente</translation>
+    </message>
+    <message>
+        <source>E486: Pattern not found: %1</source>
+        <translation>E486&#xa0;: Motif introuvable&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>1 match</source>
+        <translation>Une correspondance</translation>
+    </message>
+    <message>
+        <source>1 substitution</source>
+        <translation>Une substitution</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n matches</source>
+        <translation>
+            <numerusform>Une correspondance</numerusform>
+            <numerusform>%n correspondances</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n substitutions</source>
+        <translation>
+            <numerusform>Une substitution</numerusform>
+            <numerusform>%n substitutions</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 on 1 line</source>
+        <extracomment>%1 is &quot;1 match&quot;, &quot;%n matches&quot;, &quot;1 substitution&quot; or &quot;%n substitutions&quot;.</extracomment>
+        <translation>%1 sur une ligne</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 on %n lines</source>
+        <extracomment>%1 is &quot;1 match&quot;, &quot;%n matches&quot;, &quot;1 substitution&quot; or &quot;%n substitutions&quot;.</extracomment>
+        <translation>
+            <numerusform>%1 sur une ligne</numerusform>
+            <numerusform>%1 sur %n lignes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>replace with %1 (y/n/a/q/l/^E/^Y)?</source>
+        <extracomment>Vim&apos;s confirmation prompt of &quot;:s///c&quot;. The keys in parentheses are the ones to press and must not be translated.</extracomment>
+        <translation>Remplacer avec %1 (y/n/a/q/l/^E/^Y)&#xa0;?</translation>
+    </message>
+    <message>
+        <source>E73: Tag stack empty</source>
+        <translatorcomment>Dans vim, tag est gardé &quot;tag&quot;.</translatorcomment>
+        <translation>E73&#xa0;: La pile des étiquettes est vide</translation>
+    </message>
+    <message>
+        <source>E555: At bottom of tag stack</source>
+        <translation>E555&#xa0;: En bas de la pile des étiquettes</translation>
+    </message>
+    <message>
+        <source>E556: At top of tag stack</source>
+        <translation>E556&#xa0;: Au sommet de la pile des étiquettes</translation>
+    </message>
+    <message>
+        <source>E427: There is only one matching tag</source>
+        <translation>E427&#xa0;: Il n&apos;y a qu&apos;une étiquette correspondante</translation>
+    </message>
+    <message>
+        <source>E425: Cannot go before first matching tag</source>
+        <translation>E425&#xa0;: Impossible d&apos;aller avant la première étiquette correspondante</translation>
+    </message>
+    <message>
+        <source>E481: No range allowed</source>
+        <translation>E481&#xa0;: Les plages ne sont pas autorisées</translation>
+    </message>
+    <message>
+        <source>No mapping found</source>
+        <translation>Aucune correspondance n&apos;a été trouvée</translation>
+    </message>
+    <message>
+        <source>E474: Invalid argument</source>
+        <translation>E474&#xa0;: Argument invalide</translation>
+    </message>
+    <message>
+        <source>E31: No such mapping</source>
+        <translation>E31&#xa0;: Aucun mappage de ce type</translation>
+    </message>
+    <message>
+        <source>No abbreviation found</source>
+        <translation>Aucune abréviation n&apos;a été trouvée</translation>
+    </message>
+    <message>
+        <source>E24: No such abbreviation</source>
+        <translation>E24&#xa0;: Cette abréviation n&apos;existe pas</translation>
+    </message>
+    <message>
+        <source>E471: Argument required</source>
+        <translation>E471&#xa0;: Argument requis</translation>
+    </message>
+    <message>
+        <source>E474: Invalid argument: %1</source>
+        <translation>E474&#xa0;: Argument invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E518: Unknown option: %1</source>
+        <translation>E518&#xa0;: Option inconnue&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E521: Number required after =: %1</source>
+        <translation>E521&#xa0;: Nombre requis après =&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E49: Invalid scroll size: %1</source>
+        <translation>E49&#xa0;: Valeur de défilement invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E477: No ! allowed</source>
+        <translation>E477&#xa0;: Le ! n&apos;est pas autorisé</translation>
+    </message>
+    <message>
+        <source>E748: No previously used register</source>
+        <translation>E748&#xa0;: Aucun registre n&apos;a été précédemment utilisé</translation>
+    </message>
+    <message>
+        <source>E354: Invalid register name: &apos;%1&apos;</source>
+        <translation>E354&#xa0;: Nom de registre invalide&#xa0;: &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>E134: Cannot move a range of lines into itself</source>
+        <translation>E134&#xa0;: La destination est dans la plage d&apos;origine</translation>
+    </message>
+    <message>
+        <source>E144: non-numeric argument to :z</source>
+        <translation>E144&#xa0;: L&apos;argument de :z n&apos;est pas numérique</translation>
+    </message>
+    <message>
+        <source>E353: Nothing in register %1</source>
+        <translation>E353&#xa0;: Le registre %1 est vide</translation>
+    </message>
+    <message>
+        <source>E21: Cannot make changes, editor is read-only</source>
+        <translation>E21&#xa0;: impossible d&apos;effectuer les changements, l&apos;éditeur est en lecture seule</translation>
+    </message>
+    <message>
+        <source>E21: Cannot make changes, &apos;modifiable&apos; is off</source>
+        <translation>E21&#xa0;: Impossible de modifier, &apos;modifiable&apos; est désactivé</translation>
+    </message>
+    <message>
+        <source>E45: &apos;readonly&apos; option is set (add ! to override)</source>
+        <translation>E45&#xa0;: L&apos;option &apos;readonly&apos; est activée (ajoutez ! pour passer outre)</translation>
+    </message>
+    <message>
+        <source>E212: Can&apos;t open file for writing (%1)</source>
+        <translation>E212&#xa0;: Impossible d&apos;ouvrir le fichier en écriture (%1)</translation>
+    </message>
+    <message>
         <source> [New] </source>
         <translation> [Nouveau] </translation>
     </message>
     <message>
-        <source>Not an editor command: %1</source>
-        <translation>Pas une commande de l’éditeur : %1</translation>
+        <source>E32: No file name</source>
+        <translation>E32&#xa0;: Aucun nom de fichier</translation>
+    </message>
+    <message>
+        <source>E484: Can&apos;t open file %1</source>
+        <translation>E484&#xa0;: Impossible d&apos;ouvrir le fichier %1</translation>
+    </message>
+    <message>
+        <source>E191: Argument must be a letter or forward/backward quote</source>
+        <translation>E191&#xa0;: L&apos;argument doit être une lettre ou une (contre-)apostrophe</translation>
+    </message>
+    <message>
+        <source>E165: Cannot go beyond last file</source>
+        <translation>E165&#xa0;: Impossible d&apos;aller au-delà du dernier fichier</translation>
+    </message>
+    <message>
+        <source>E164: Cannot go before first file</source>
+        <translation>E164&#xa0;: Impossible d&apos;aller avant le premier fichier</translation>
+    </message>
+    <message>
+        <source>E350: Cannot create fold with current &apos;foldmethod&apos;</source>
+        <translation>E350&#xa0;: Impossible de créer un repli avec la méthode &apos;foldmethod&apos; actuelle</translation>
+    </message>
+    <message>
+        <source>E480: No match: %1</source>
+        <translation>E480&#xa0;: Aucune correspondance&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E163: There is only one file to edit</source>
+        <translation>E163&#xa0;: Il n&apos;y a qu&apos;un seul fichier à éditer</translation>
+    </message>
+    <message>
+        <source>E939: Positive count required: %1</source>
+        <translation>E939&#xa0;: Quantificateur positif requis&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>No swap file</source>
+        <translation>Aucun fichier d&apos;échange</translation>
+    </message>
+    <message>
+        <source>E167: :scriptencoding used outside of a sourced file</source>
+        <translation>E167&#xa0;: :scriptencoding utilisé en dehors d&apos;un fichier sourcé</translation>
+    </message>
+    <message>
+        <source>E313: Cannot preserve, there is no swap file</source>
+        <translation>E313&#xa0;: Préservation impossible, il n&apos;y a pas de fichier d&apos;échange</translation>
+    </message>
+    <message>
+        <source>E475: Invalid argument: %1</source>
+        <translation>E475&#xa0;: Argument invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E359: Screen mode setting not supported</source>
+        <translation>E359&#xa0;: Choix du mode d&apos;écran non supporté</translation>
+    </message>
+    <message>
+        <source>E488: Trailing characters: %1: fixdel %1</source>
+        <translation>E488&#xa0;: Caractères surnuméraires&#xa0;: %1&#xa0;: fixdel %1</translation>
+    </message>
+    <message>
+        <source>E919: Directory not found in &apos;packpath&apos;: &quot;pack/*/opt/%1&quot;</source>
+        <translation>E919&#xa0;: Répertoire introuvable dans &apos;packpath&apos;&#xa0;: «&#xa0;pack/*/opt/%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E476: Invalid command</source>
+        <translation>E476&#xa0;: Commande invalide</translation>
+    </message>
+    <message>
+        <source>E28: No such highlight group name: %1</source>
+        <translation>E28&#xa0;: Aucun groupe de surbrillance nommé %1</translation>
+    </message>
+    <message>
+        <source>E16: Invalid range: %1</source>
+        <translation>E16&#xa0;: Plage invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E94: No matching buffer for %1</source>
+        <translation>E94&#xa0;: Aucun buffer ne correspond à %1</translation>
+    </message>
+    <message>
+        <source>E515: No buffers were unloaded: %1</source>
+        <translation>E515&#xa0;: Aucun tampon n&apos;a été déchargé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E516: No buffers were deleted: %1</source>
+        <translation>E516&#xa0;: Aucun tampon n&apos;a été effacé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E517: No buffers were wiped out: %1</source>
+        <translation>E517&#xa0;: Aucun tampon n&apos;a été détruit&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E92: Buffer %1 not found</source>
+        <translation>E92&#xa0;: Le tampon %1 n&apos;existe pas</translation>
+    </message>
+    <message>
+        <source>E714: List required</source>
+        <translation>E714&#xa0;: Liste requise</translation>
+    </message>
+    <message>
+        <source>E927: Invalid action: &apos;%1&apos;</source>
+        <translation>E927&#xa0;: Action invalide&#xa0;: «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E715: Dictionary required</source>
+        <translation>E715&#xa0;: Dictionnaire requis</translation>
+    </message>
+    <message>
+        <source>E475: Invalid argument: cannot have both a list and a &quot;what&quot; argument</source>
+        <translation>E475&#xa0;: Argument invalide&#xa0;: impossible d&apos;avoir une liste et un argument «&#xa0;what&#xa0;» en même temps</translation>
+    </message>
+    <message>
+        <source>E488: Trailing characters: %1: %2</source>
+        <translation>E488&#xa0;: Caractères surnuméraires&#xa0;: %1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>E776: No location list</source>
+        <translation>E776&#xa0;: Aucune liste d&apos;emplacements</translation>
+    </message>
+    <message>
+        <source>E42: No Errors: %1</source>
+        <translation>E42&#xa0;: Aucune erreur&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E42: No Errors</source>
+        <translation>E42&#xa0;: Aucune erreur</translation>
+    </message>
+    <message>
+        <source>E553: No more items</source>
+        <translation>E553&#xa0;: Plus d&apos;éléments</translation>
+    </message>
+    <message>
+        <source>E477: No ! allowed: %1</source>
+        <translation>E477&#xa0;: Le ! n&apos;est pas autorisé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E481: No range allowed: %1</source>
+        <translation>E481&#xa0;: Les plages ne sont pas autorisées&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E471: Argument required: %1</source>
+        <translation>E471&#xa0;: Argument requis&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>No entries</source>
+        <translation>Aucune entrée</translation>
+    </message>
+    <message>
+        <source>E380: At bottom of quickfix stack</source>
+        <translation>E380&#xa0;: En bas de la pile quickfix</translation>
+    </message>
+    <message>
+        <source>E381: At top of quickfix stack</source>
+        <translation>E381&#xa0;: Au sommet de la pile quickfix</translation>
+    </message>
+    <message>
+        <source>E682: Invalid search pattern or delimiter</source>
+        <translation>E682&#xa0;: Délimiteur ou motif de recherche invalide</translation>
+    </message>
+    <message>
+        <source>E683: File name missing or invalid pattern</source>
+        <translation>E683&#xa0;: Nom de fichier manquant ou motif invalide</translation>
+    </message>
+    <message>
+        <source>E499: Empty file name for &apos;%&apos; or &apos;#&apos;, only works with &quot;:p:h&quot;: %1</source>
+        <translation>E499&#xa0;: Nom de fichier vide pour &apos;%&apos; ou &apos;#&apos;, ne marche qu&apos;avec «&#xa0;:p:h&#xa0;»&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Cannot open file &quot;%1&quot;</source>
+        <translation>Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E681: Buffer is not loaded</source>
+        <translation>E681&#xa0;: le tampon n&apos;est pas chargé</translation>
+    </message>
+    <message>
+        <source>E378: &apos;errorformat&apos; contains no pattern</source>
+        <translation>E378&#xa0;: &apos;errorformat&apos; ne contient aucun motif</translation>
+    </message>
+    <message>
+        <source>E40: Can&apos;t open errorfile %1</source>
+        <translation>E40&#xa0;: Impossible d&apos;ouvrir le fichier d&apos;erreurs %1</translation>
+    </message>
+    <message>
+        <source>E777: String or List expected</source>
+        <translation>E777&#xa0;: Chaîne de caractères ou liste attendue</translation>
+    </message>
+    <message>
+        <source>E189: &quot;%1&quot; exists (add ! to override)</source>
+        <translation>E189&#xa0;: «&#xa0;%1&#xa0;» existe (ajoutez ! pour passer outre)</translation>
+    </message>
+    <message>
+        <source>E190: Cannot open &quot;%1&quot; for writing</source>
+        <translation>E190&#xa0;: Impossible d&apos;ouvrir «&#xa0;%1&#xa0;» en écriture</translation>
+    </message>
+    <message>
+        <source>E388: Couldn&apos;t find definition</source>
+        <translation>E388&#xa0;: Impossible de trouver la définition</translation>
+    </message>
+    <message>
+        <source>E389: Couldn&apos;t find pattern</source>
+        <translation>E389&#xa0;: Impossible de trouver le motif</translation>
+    </message>
+    <message>
+        <source>E387: Match is on current line</source>
+        <translation>E387&#xa0;: La correspondance est sur la ligne courante</translation>
+    </message>
+    <message>
+        <source>1 second ago</source>
+        <translation>il y a une seconde</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n seconds ago</source>
+        <translation>
+            <numerusform>il y a %n seconde</numerusform>
+            <numerusform>il y a %n secondes</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing to undo</source>
+        <translation>Rien à défaire</translation>
+    </message>
+    <message>
+        <source>E39: Number expected</source>
+        <translation>E39&#xa0;: Nombre attendu</translation>
+    </message>
+    <message>
+        <source>Current language: &quot;%1&quot;</source>
+        <translation>Langue actuelle&#xa0;: «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E984: :scriptversion used outside of a sourced file</source>
+        <translation>E984&#xa0;: :scriptversion utilisé en dehors d&apos;un fichier sourcé</translation>
+    </message>
+    <message>
+        <source>E822: Cannot open undo file for reading: %1</source>
+        <translation>E822&#xa0;: Impossible d&apos;ouvrir le fichier d&apos;annulations en lecture&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E828: Cannot open undo file for writing: %1</source>
+        <translation>E828&#xa0;: Impossible d&apos;ouvrir le fichier d&apos;annulations en écriture&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E319: Sorry, the command is not available in this version: %1</source>
+        <translation>E319&#xa0;: Désolé, cette commande n&apos;est pas disponible dans cette version&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E666: Compiler not supported: %1</source>
+        <translation>E666&#xa0;: Compilateur %1 non pris en charge</translation>
+    </message>
+    <message>
+        <source>All included files were found</source>
+        <translation>Tous les fichiers inclus ont été trouvés</translation>
+    </message>
+    <message>
+        <source>E161: Breakpoint not found: %1</source>
+        <translation>E161&#xa0;: Le point d&apos;arrêt %1 est introuvable</translation>
+    </message>
+    <message>
+        <source>E105: Using :loadkeymap not in a sourced file</source>
+        <translation>E105&#xa0;: :loadkeymap ne peut être utilisé que dans un script Vim</translation>
+    </message>
+    <message>
+        <source>E1042: Export can only be used in vim9script</source>
+        <translation>E1042&#xa0;: Export ne peut être utilisé que dans vim9script</translation>
+    </message>
+    <message>
+        <source>E1039: &quot;vim9script&quot; must be the first command in a script</source>
+        <translation>E1039&#xa0;: «&#xa0;vim9script&#xa0;» doit être la première commande dans un script</translation>
+    </message>
+    <message>
+        <source>E305: No swap file found for %1</source>
+        <translation>E305&#xa0;: Aucun fichier d&apos;échange trouvé pour %1</translation>
+    </message>
+    <message>
+        <source>Window position: X %1, Y %2</source>
+        <translation>Position de la fenêtre&#xa0;: X %1, Y %2</translation>
+    </message>
+    <message>
+        <source>E466: :winpos requires two number arguments</source>
+        <translation>E466&#xa0;: :winpos nécessite deux arguments numériques</translation>
+    </message>
+    <message>
+        <source>E465: :winsize requires two number arguments</source>
+        <translation>E465&#xa0;: :winsize nécessite deux arguments numériques</translation>
+    </message>
+    <message>
+        <source>E148: Regular expression missing from :global</source>
+        <translation>E148&#xa0;: :global doit être suivi par une expression régulière</translation>
+    </message>
+    <message>
+        <source>E654: Missing delimiter after search pattern: %1</source>
+        <translation>E654&#xa0;: il manque un délimiteur après le motif de recherche&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Already at oldest change</source>
+        <translation>Déjà à la version la plus ancienne</translation>
+    </message>
+    <message>
+        <source>Already at newest change</source>
+        <translation>Déjà à la version la plus récente</translation>
+    </message>
+    <message>
+        <source>E186: No previous directory</source>
+        <translation>E186&#xa0;: Pas de répertoire précédent</translation>
+    </message>
+    <message>
+        <source>E344: Can&apos;t find directory &quot;%1&quot; in cdpath</source>
+        <translation>E344&#xa0;: Répertoire «&#xa0;%1&#xa0;» introuvable dans &apos;cdpath&apos;</translation>
+    </message>
+    <message>
+        <source>E830: Undo number %1 not found</source>
+        <translation>E830&#xa0;: Annulation n°%1 introuvable</translation>
+    </message>
+    <message>
+        <source>Undo number %1 is on a branch that is not kept</source>
+        <translation>L&apos;opération d&apos;annulation %1 est sur une branche qui n&apos;a pas été conservée</translation>
+    </message>
+    <message>
+        <source>Recursive :source of &quot;%1&quot;</source>
+        <extracomment>do not translate &quot;:source&quot;</extracomment>
+        <translation>Exécution recursive «&#xa0;:source&#xa0;» de «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Missing file name in :import</source>
+        <translation>Nom de fichier manquant dans «&#xa0;:import&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Missing closing quote in :import</source>
+        <translation>Guillemet fermant manquant dans «&#xa0;:import&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E1053: Could not import &quot;%1&quot;</source>
+        <translation>E1053&#xa0;: Impossible d&apos;importer «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E974: Using a Blob as a Number</source>
+        <translation>E974&#xa0;: Utilisation d&apos;un blob comme un nombre</translation>
+    </message>
+    <message>
+        <source>E976: Using a Blob as a String</source>
+        <translation>E976&#xa0;: Utilisation d&apos;un blob comme une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>E1520: Using a Tuple as a Number</source>
+        <translation>E1520&#xa0;: Utilisation d&apos;un tuple comme un nombre</translation>
+    </message>
+    <message>
+        <source>E745: Using a List as a Number</source>
+        <translation>E745&#xa0;: Utilisation d&apos;une liste comme un nombre</translation>
+    </message>
+    <message>
+        <source>E728: Using a Dictionary as a Number</source>
+        <translation>E728&#xa0;: Utilisation d&apos;un dictionnaire comme un nombre</translation>
+    </message>
+    <message>
+        <source>E703: Using a Funcref as a Number</source>
+        <translation>E703&#xa0;: Utilisation d&apos;une funcref comme un nombre</translation>
+    </message>
+    <message>
+        <source>E1522: Using a Tuple as a String</source>
+        <translation>E1522&#xa0;: Utilisation d&apos;un tuple comme une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>E730: Using a List as a String</source>
+        <translation>E730&#xa0;: Utilisation d&apos;une liste comme une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>E731: Using a Dictionary as a String</source>
+        <translation>E731&#xa0;: Utilisation d&apos;un dictionnaire comme une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>E729: Using a Funcref as a String</source>
+        <translation>E729&#xa0;: Utilisation d&apos;une funcref comme une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>Trailing characters: %1</source>
+        <translation>Caractères en fin de ligne&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E109: Missing &apos;:&apos; after &apos;?&apos;</source>
+        <translation>E109&#xa0;: Il manque &apos;:&apos; après &apos;?&apos;</translation>
+    </message>
+    <message>
+        <source>E977: Can only compare Blob with Blob</source>
+        <translation>E977&#xa0;: Un blob ne peut être comparé qu&apos;avec un blob</translation>
+    </message>
+    <message>
+        <source>E978: Invalid operation for Blob</source>
+        <translation>E978&#xa0;: Opération invalide avec un blob</translation>
+    </message>
+    <message>
+        <source>E691: Can only compare List with List</source>
+        <translation>E691&#xa0;: Une liste ne peut être comparée qu&apos;avec une liste</translation>
+    </message>
+    <message>
+        <source>E1518: Invalid operation for Tuple</source>
+        <translation>E1518&#xa0;: Opération invalide avec un tuple</translation>
+    </message>
+    <message>
+        <source>E735: Can only compare Dictionary with Dictionary</source>
+        <translation>E735&#xa0;: Un dictionnaire ne peut être comparé qu&apos;avec un dictionnaire</translation>
+    </message>
+    <message>
+        <source>E692: Invalid operation for List</source>
+        <translation>E692&#xa0;: Opération invalide avec les listes</translation>
+    </message>
+    <message>
+        <source>E736: Invalid operation for Dictionary</source>
+        <translation>E736&#xa0;: Opération invalide avec les dictionnaires</translation>
+    </message>
+    <message>
+        <source>E804: Cannot use &apos;%&apos; with Float</source>
+        <translation>E804&#xa0;: Impossible d&apos;utiliser &apos;%&apos; avec un Flottant</translation>
+    </message>
+    <message>
+        <source>E111: Missing &apos;]&apos;</source>
+        <translation>E111&#xa0;: &apos;]&apos; manquant</translation>
+    </message>
+    <message>
+        <source>E116: Invalid arguments for function %1</source>
+        <translation>E116&#xa0;: Arguments invalides pour la fonction %1</translation>
+    </message>
+    <message>
+        <source>E260: Missing name after -&gt;</source>
+        <translation>E260&#xa0;: Nom manquant après -&gt;</translation>
+    </message>
+    <message>
+        <source>E107: Missing parentheses: %1</source>
+        <translation>E107&#xa0;: Parenthèses manquantes&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E740: Too many arguments for function %1</source>
+        <translation>E740&#xa0;: Trop d&apos;arguments pour la fonction %1</translation>
+    </message>
+    <message>
+        <source>E719: Cannot slice a Dictionary</source>
+        <translation>E719&#xa0;: Utilisation de [:] impossible avec un dictionnaire</translation>
+    </message>
+    <message>
+        <source>E695: Cannot index a Funcref</source>
+        <translation>E695&#xa0;: Impossible d&apos;indexer une funcref</translation>
+    </message>
+    <message>
+        <source>E806: Using a Float as a String</source>
+        <translation>E806&#xa0;: Utilisation d&apos;un nombre flottant comme une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>E909: Cannot index a special variable</source>
+        <translation>E909&#xa0;: Impossible d&apos;indexer une variable spéciale</translation>
+    </message>
+    <message>
+        <source>E684: List index out of range: %1</source>
+        <translation>E684&#xa0;: index de liste hors limites&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1519: Tuple index out of range: %1</source>
+        <translation>E1519&#xa0;: Index de tuple hors limites&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E979: Blob index out of range: %1</source>
+        <translation>E979&#xa0;: index de blob hors limites&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E716: Key not present in Dictionary: &quot;%1&quot;</source>
+        <translation>E716&#xa0;: La clé n&apos;existe pas dans le dictionnaire&#xa0;: «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Can only index a List, Dictionary or String</source>
+        <translation>Ne peut indexer qu&apos;une liste, un dictionnaire ou une chaîne de caractères</translation>
+    </message>
+    <message>
+        <source>E1526: Missing end of Tuple &apos;)&apos;: %1</source>
+        <translation>E1526&#xa0;: Il manque &apos;)&apos; à la fin du tuple&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1527: Missing comma in Tuple: %1</source>
+        <translation>E1527&#xa0;: Il manque une virgule dans le tuple&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E110: Missing &apos;)&apos;</source>
+        <translation>E110&#xa0;: &apos;)&apos; manquant</translation>
+    </message>
+    <message>
+        <source>E15: Invalid expression: &quot;%1&quot;</source>
+        <translation>E15&#xa0;: Expression invalide&#xa0;: «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E121: Undefined variable: %1</source>
+        <translation>E121&#xa0;: Variable non définie&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E973: Blob literal should have an even number of hex characters</source>
+        <translation>E973&#xa0;: Un littéral de blob doit avoir un nombre pair de caractères hexadécimaux</translation>
+    </message>
+    <message>
+        <source>E114: Missing double quote: %1</source>
+        <translation>E114&#xa0;: Il manque un guillemet double&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E115: Missing single quote: %1</source>
+        <translation>E115&#xa0;: Il manque un guillemet simple&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Missing &apos;}&apos; in interpolation</source>
+        <translation>«&#xa0;}&#xa0;» manquant dans l&apos;interpolation</translation>
+    </message>
+    <message>
+        <source>Missing quote in interpolated string</source>
+        <translation>Guillemet manquant dans la chaîne de caractères interpolée</translation>
+    </message>
+    <message>
+        <source>E697: Missing end of List &apos;]&apos;: %1</source>
+        <translation>E697&#xa0;: Il manque &apos;]&apos; à la fin de la liste %1</translation>
+    </message>
+    <message>
+        <source>E696: Missing comma in List: %1</source>
+        <translation>E696&#xa0;: Il manque une virgule dans la liste %1</translation>
+    </message>
+    <message>
+        <source>Missing &apos;=&gt;&apos; in lambda</source>
+        <translation>«&#xa0;=&gt;&#xa0;» manquant dans le lambda</translation>
+    </message>
+    <message>
+        <source>Missing &apos;-&gt;&apos; in lambda</source>
+        <translation>«&#xa0;-&gt;&#xa0;» manquant dans le lambda</translation>
+    </message>
+    <message>
+        <source>Missing &apos;}&apos; in lambda</source>
+        <translation>«&#xa0;}&#xa0;» manquant dans le lambda</translation>
+    </message>
+    <message>
+        <source>Missing key in dictionary</source>
+        <translation>Clé manquante dans le dictionnaire</translation>
+    </message>
+    <message>
+        <source>Missing &apos;]&apos; in dictionary key</source>
+        <translation>«&#xa0;]&#xa0;» manquant dans la clé de dictionnaire</translation>
+    </message>
+    <message>
+        <source>E723: Missing end of Dictionary &apos;}&apos;: %1</source>
+        <translation>E723&#xa0;: Il manque &apos;}&apos; à la fin du dictionnaire&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E720: Missing colon in Dictionary: %1</source>
+        <translation>E720&#xa0;: Il manque &apos;:&apos; dans le dictionnaire %1</translation>
+    </message>
+    <message>
+        <source>E722: Missing comma in Dictionary: %1</source>
+        <translation>E722&#xa0;: Il manque une virgule dans le dictionnaire&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E113: Unknown option: %1</source>
+        <translation>E113&#xa0;: Option inconnue&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Missing register name</source>
+        <translation>Nom de registre manquant</translation>
+    </message>
+    <message>
+        <source>E15: Invalid expression: &quot;&quot;</source>
+        <translation>E15&#xa0;: Expression invalide&#xa0;: &quot;&quot;</translation>
+    </message>
+    <message>
+        <source>E46: Cannot change read-only variable &quot;%1&quot;</source>
+        <translation>E46&#xa0;: Impossible de modifier une variable en lecture seule «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E741: Value is locked: %1</source>
+        <translation>E741&#xa0;: La valeur est verrouillée&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E795: Cannot delete variable %1</source>
+        <translation>E795&#xa0;: Impossible de supprimer la variable %1</translation>
+    </message>
+    <message>
+        <source>E18: Unexpected characters in :let</source>
+        <translation>E18&#xa0;: Caractères inattendus dans l&apos;affectation</translation>
+    </message>
+    <message>
+        <source>Invalid :let expression: %1</source>
+        <translation>Expression «&#xa0;:let&#xa0;» invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1535: List or Tuple required</source>
+        <translation>E1535&#xa0;: liste ou tuple requis</translation>
+    </message>
+    <message>
+        <source>E688: More targets than List items</source>
+        <translation>E688&#xa0;: Plus de destinations que d&apos;éléments dans la liste</translation>
+    </message>
+    <message>
+        <source>E687: Less targets than List items</source>
+        <translation>E687&#xa0;: Moins de destinations que d&apos;éléments dans la liste</translation>
+    </message>
+    <message>
+        <source>E461: Illegal variable name: %1</source>
+        <translation>E461&#xa0;: Nom de variable invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E734: Wrong variable type for .=</source>
+        <translation>E734&#xa0;: Type de variable erroné avec .=</translation>
+    </message>
+    <message>
+        <source>E355: Unknown option: %1</source>
+        <translation>E355&#xa0;: Option inconnue&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1532: Cannot modify a tuple</source>
+        <translation>E1532&#xa0;: Impossible de modifier un tuple</translation>
+    </message>
+    <message>
+        <source>E1239: Invalid value for blob: 0x%1</source>
+        <translation>E1239&#xa0;: Valeur invalide pour un blob&#xa0;: 0x%1</translation>
+    </message>
+    <message>
+        <source>E689: Index not allowed after a %1: %2</source>
+        <translation>E689&#xa0;: Index non autorisé après un(e) %1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>E474: Invalid argument: %1=%2</source>
+        <translation>E474&#xa0;: Argument invalide&#xa0;: %1&#xa0;=&#xa0;%2</translation>
+    </message>
+    <message>
+        <source>E129: Function name required</source>
+        <translation>E129&#xa0;: Nom de fonction requis</translation>
+    </message>
+    <message>
+        <source>E807: Expected Float argument for printf()</source>
+        <translation>E807&#xa0;: printf() attend un argument de type flottant</translation>
+    </message>
+    <message>
+        <source>E805: Using a Float as a Number</source>
+        <translation>E805&#xa0;: Utilisation d&apos;un flottant comme un nombre</translation>
+    </message>
+    <message>
+        <source>E1505: Invalid format specifier: %1</source>
+        <translation>E1505&#xa0;: Spécificateur de format invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1500: Cannot mix positional and non-positional arguments: %1</source>
+        <translation>E1500&#xa0;: Impossible de mélanger des arguments positionnels et non positionnels&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1504: Positional argument %1 type used inconsistently: %2/%3</source>
+        <translation>E1504&#xa0;: Type de l&apos;argument positionnel %1 utilisé de façon incohérente&#xa0;: %2/%3</translation>
+    </message>
+    <message>
+        <source>E1501: format argument %1 unused in $-style format: %2</source>
+        <translation>E1501&#xa0;: argument de format %1 inutilisé dans un format de style $&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>E1503: Positional argument %1 out of bounds: %2</source>
+        <translation>E1503&#xa0;: Argument positionnel %1 hors limites&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>E767: Too many arguments for printf()</source>
+        <translation>E767&#xa0;: Trop d&apos;arguments pour printf()</translation>
+    </message>
+    <message>
+        <source>E766: Insufficient arguments for printf()</source>
+        <translation>E766&#xa0;: Pas assez d&apos;arguments pour printf()</translation>
+    </message>
+    <message>
+        <source>E119: Not enough arguments for function: searchpair</source>
+        <translation>E119&#xa0;: La fonction searchpair n&apos;a pas reçu assez d&apos;arguments</translation>
+    </message>
+    <message>
+        <source>Invalid pattern: %1</source>
+        <translation>Motif invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E119: Not enough arguments for function: %1</source>
+        <translation>E119&#xa0;: La fonction %1 n&apos;a pas reçu assez d&apos;arguments</translation>
+    </message>
+    <message>
+        <source>E118: Too many arguments for function: %1</source>
+        <translation>E118&#xa0;: La fonction %1 a reçu trop d&apos;arguments</translation>
+    </message>
+    <message>
+        <source>E897: List or Blob required</source>
+        <translation>E897&#xa0;: liste ou blob requis</translation>
+    </message>
+    <message>
+        <source>E1211: List required</source>
+        <translation>E1211&#xa0;: Liste requise</translation>
+    </message>
+    <message>
+        <source>E896: Argument of remove() must be a List, Dictionary or Blob</source>
+        <translation>E896&#xa0;: L&apos;argument de remove() doit être une liste, un dictionnaire ou un Blob</translation>
+    </message>
+    <message>
+        <source>E1238: Blob required for argument 1</source>
+        <translation>E1238&#xa0;: blob requis pour l&apos;argument 1</translation>
+    </message>
+    <message>
+        <source>E1211: List required for argument 1</source>
+        <translation>E1211&#xa0;: Liste requise pour l&apos;argument 1</translation>
+    </message>
+    <message>
+        <source>E1211: List required for argument %1</source>
+        <translation>E1211&#xa0;: Liste requise pour l&apos;argument %1</translation>
+    </message>
+    <message>
+        <source>E1206: Dictionary required for argument 3</source>
+        <translation>E1206&#xa0;: Dictionnaire requis pour l&apos;argument 3</translation>
+    </message>
+    <message>
+        <source>E106: Unsupported diff output format: %1</source>
+        <translation>E106&#xa0;: Format de sortie diff non supporté&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E491: json decode error at &apos;%1&apos;</source>
+        <translation>E491&#xa0;: Erreur de décodage json près de &apos;%1&apos;</translation>
+    </message>
+    <message>
+        <source>E1206: Dictionary required for argument 1</source>
+        <translation>E1206&#xa0;: Dictionnaire requis pour l&apos;argument 1</translation>
+    </message>
+    <message>
+        <source>E966: Invalid line number: %1</source>
+        <translation>E966&#xa0;: Numéro de ligne invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1233: exists_compiled() can only be used in a :def function</source>
+        <translation>E1233&#xa0;: exists_compiled() n&apos;est utilisable que dans une fonction :def</translation>
+    </message>
+    <message>
+        <source>E1524: Cannot use a tuple with function %1()</source>
+        <translation>E1524&#xa0;: Impossible d&apos;utiliser un tuple avec la fonction %1()</translation>
+    </message>
+    <message>
+        <source>E706: Argument of count() must be a List, String or Dictionary</source>
+        <translation>E706&#xa0;: L&apos;argument de count() doit être une liste, une chaîne de caractères ou un dictionnaire</translation>
+    </message>
+    <message>
+        <source>E460: Entries missing in mapset() dict argument</source>
+        <translation>E460&#xa0;: entrées manquantes dans l&apos;argument dict de mapset()</translation>
+    </message>
+    <message>
+        <source>E503: Coffee is currently not available</source>
+        <extracomment>Easter egg error message of Vim&apos;s err_teapot() function.</extracomment>
+        <translation>E503&#xa0;: Le café n&apos;est pas disponible pour le moment</translation>
+    </message>
+    <message>
+        <source>E418: I&apos;m a teapot</source>
+        <extracomment>Easter egg error message of Vim&apos;s err_teapot() function.</extracomment>
+        <translation>E418&#xa0;: Je suis une théière</translation>
+    </message>
+    <message>
+        <source>E808: Number or Float required</source>
+        <translation>E808&#xa0;: Nombre ou flottant requis</translation>
+    </message>
+    <message>
+        <source>E1253: String, List, Tuple or Blob required for argument 1</source>
+        <translation>E1253&#xa0;: Chaîne de caractères, liste, tuple ou blob requis pour l&apos;argument 1</translation>
+    </message>
+    <message>
+        <source>E998: Reduce of an empty List with no initial value</source>
+        <translation>E998&#xa0;: Reduce d&apos;une liste vide sans valeur initiale</translation>
+    </message>
+    <message>
+        <source>E367: No such group: &quot;%1&quot;</source>
+        <translation>E367&#xa0;: Aucun groupe «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E216: No such event: %1</source>
+        <translation>E216&#xa0;: Aucun événement&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>%1() expects a list of at least three numbers</source>
+        <translation>%1() attend une liste d&apos;au moins trois nombres</translation>
+    </message>
+    <message>
+        <source>Invalid position: %1</source>
+        <translation>Position invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E798: ID is reserved for &quot;:match&quot;: %1</source>
+        <translation>E798&#xa0;: ID est réservé pour «&#xa0;:match&#xa0;»&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E801: ID already taken: %1</source>
+        <translation>E801&#xa0;: ID déjà pris&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E803: ID not found: %1</source>
+        <translation>E803&#xa0;: ID introuvable&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E928: String required</source>
+        <translation>E928&#xa0;: Chaîne de caractères requise</translation>
+    </message>
+    <message>
+        <source>E491: json decode error</source>
+        <translation>E491&#xa0;: Erreur de décodage json</translation>
+    </message>
+    <message>
+        <source>E482: Can&apos;t create file %1</source>
+        <translation>E482&#xa0;: Impossible de créer le fichier %1</translation>
+    </message>
+    <message>
+        <source>E475: Invalid argument: writefile() first argument must be a List or a Blob</source>
+        <translation>E475&#xa0;: Argument invalide&#xa0;: le premier argument de writefile() doit être une liste ou un blob</translation>
+    </message>
+    <message>
+        <source>E957: Invalid window number</source>
+        <translation>E957&#xa0;: numéro de fenêtre invalide</translation>
+    </message>
+    <message>
+        <source>E616: Object required for argument 1</source>
+        <translation>E616&#xa0;: Objet requis pour l&apos;argument 1</translation>
+    </message>
+    <message>
+        <source>E1565: Socket server is not online, call remote_startserver() first</source>
+        <translation>E1565&#xa0;: Le serveur de socket n&apos;est pas en ligne, appelez d&apos;abord remote_startserver()</translation>
+    </message>
+    <message>
+        <source>E964: Invalid column number: %1</source>
+        <translation>E964&#xa0;: Numéro de colonne invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E158: Invalid buffer name: %1</source>
+        <translation>E158&#xa0;: Le buffer nommé «&#xa0;%1&#xa0;» est introuvable</translation>
+    </message>
+    <message>
+        <source>E1212: Bool required for argument 1</source>
+        <translation>E1212&#xa0;: Booléen requis pour l&apos;argument 1</translation>
+    </message>
+    <message>
+        <source>E1216: digraph_setlist() argument must be a list of lists with two items</source>
+        <translation>E1216&#xa0;: l&apos;argument de digraph_setlist() doit être une liste de listes à deux éléments</translation>
+    </message>
+    <message>
+        <source>E700: Unknown function: %1</source>
+        <translation>E700&#xa0;: Fonction inconnue&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1211: List required for argument 2</source>
+        <translation>E1211&#xa0;: Liste requise pour l&apos;argument 2</translation>
+    </message>
+    <message>
+        <source>E699: Too many arguments</source>
+        <translation>E699&#xa0;: Trop d&apos;arguments</translation>
+    </message>
+    <message>
+        <source>E117: Unknown function: %1</source>
+        <translation>E117&#xa0;: Fonction inconnue&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E1085: Not a callable type: %1</source>
+        <translation>E1085&#xa0;: Type non appelable&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Not a function</source>
+        <translation>Pas une fonction</translation>
+    </message>
+    <message>
+        <source>E1203: Dot not allowed after a %1: %2</source>
+        <translation>E1203&#xa0;: Point non autorisé après un(e) %1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>E108: No such variable: &quot;%1&quot;</source>
+        <translation>E108&#xa0;: Variable inexistante&#xa0;: «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>E476: Invalid command: %1</source>
+        <translation>E476&#xa0;: Commande invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E216: No such group or event: %1</source>
+        <translation>E216&#xa0;: Aucun groupe ou événement&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>No matching autocommands: %1</source>
+        <translation>Aucune autocommande correspondante&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E184: No such user-defined command: %1</source>
+        <translation>E184&#xa0;: Aucune commande %1 définie par l&apos;utilisateur</translation>
+    </message>
+    <message>
+        <source>E176: Invalid number of arguments</source>
+        <translation>E176&#xa0;: Nombre d&apos;arguments invalide</translation>
+    </message>
+    <message>
+        <source>E180: Invalid address type value: %1</source>
+        <translation>E180&#xa0;: Valeur de type d&apos;adresse invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E467: Custom completion requires a function argument</source>
+        <translation>E467&#xa0;: La complétion personnalisée nécessite une fonction en argument</translation>
+    </message>
+    <message>
+        <source>E180: Invalid complete value: %1</source>
+        <translation>E180&#xa0;: Valeur invalide pour «&#xa0;-complete=&#xa0;»&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E178: Invalid default value for count</source>
+        <translation>E178&#xa0;: La valeur par défaut du quantificateur est invalide</translation>
+    </message>
+    <message>
+        <source>E181: Invalid attribute: %1</source>
+        <translation>E181&#xa0;: Attribut invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E182: Invalid command name</source>
+        <translation>E182&#xa0;: Nom de commande invalide</translation>
+    </message>
+    <message>
+        <source>E183: User defined commands must start with an uppercase letter</source>
+        <translation>E183&#xa0;: Les commandes utilisateur doivent commencer par une majuscule</translation>
+    </message>
+    <message>
+        <source>E174: Command already exists: add ! to replace it: %1</source>
+        <translation>E174&#xa0;: La commande existe déjà&#xa0;: ajoutez ! pour la redéfinir&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>No user-defined commands found</source>
+        <translation>Aucune commande définie par l&apos;utilisateur n&apos;a été trouvée</translation>
+    </message>
+    <message>
+        <source>E218: Autocommand nesting too deep</source>
+        <translation>E218&#xa0;: autocommandes trop imbriquées</translation>
+    </message>
+    <message>
+        <source>E582: :elseif without :if</source>
+        <translation>E582&#xa0;: :elseif sans :if</translation>
+    </message>
+    <message>
+        <source>E581: :else without :if</source>
+        <translation>E581&#xa0;: :else sans :if</translation>
+    </message>
+    <message>
+        <source>E588: :endwhile without :while</source>
+        <translation>E588&#xa0;: :endwhile sans :while</translation>
+    </message>
+    <message>
+        <source>E588: :endfor without :for</source>
+        <translation>E588&#xa0;: :endfor sans :for</translation>
+    </message>
+    <message>
+        <source>E603: :catch without :try</source>
+        <translation>E603&#xa0;: :catch sans :try</translation>
+    </message>
+    <message>
+        <source>E606: :finally without :try</source>
+        <translation>E606&#xa0;: :finally sans :try</translation>
+    </message>
+    <message>
+        <source>E602: :endtry without :try</source>
+        <translation>E602&#xa0;: :endtry sans :try</translation>
+    </message>
+    <message>
+        <source>E193: :endfunction not inside a function</source>
+        <translation>E193&#xa0;: :endfunction en dehors d&apos;une fonction</translation>
+    </message>
+    <message>
+        <source>E580: :endif without :if</source>
+        <translation>E580&#xa0;: :endif sans :if</translation>
+    </message>
+    <message>
+        <source>E608: Cannot :throw exceptions with &apos;Vim&apos; prefix</source>
+        <translation>E608&#xa0;: Impossible d&apos;émettre des exceptions avec &apos;Vim&apos; comme préfixe</translation>
+    </message>
+    <message>
+        <source>E492: Not an editor command: %1</source>
+        <translation>E492&#xa0;: Pas une commande de l&apos;éditeur&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Loop iteration limit exceeded</source>
+        <translation>Limite d&apos;itérations de boucle dépassée</translation>
+    </message>
+    <message>
+        <source>Invalid :for: %1</source>
+        <translation>Invalide «&#xa0;:for&#xa0;»&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E690: Missing &quot;in&quot; after :for</source>
+        <translation>E690&#xa0;: «&#xa0;in&#xa0;» manquant après :for</translation>
+    </message>
+    <message>
+        <source>E1523: String, List, Tuple or Blob required</source>
+        <translation>E1523&#xa0;: Chaîne de caractères, liste, tuple ou blob requis</translation>
+    </message>
+    <message>
+        <source>E605: Exception not caught: %1</source>
+        <translation>E605&#xa0;: Exception non interceptée&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E587: :break without :while or :for</source>
+        <translation>E587&#xa0;: :break sans :while ou :for</translation>
+    </message>
+    <message>
+        <source>E586: :continue without :while or :for</source>
+        <translation>E586&#xa0;: :continue sans :while ou :for</translation>
+    </message>
+    <message>
+        <source>E133: :return not inside a function</source>
+        <translation>E133&#xa0;: :return en dehors d&apos;une fonction</translation>
+    </message>
+    <message>
+        <source>E884: Function name cannot contain a colon: %1</source>
+        <translation>E884&#xa0;: Le nom de la fonction ne peut pas contenir le caractère deux-points&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E193: %1 not inside a function</source>
+        <translation>E193&#xa0;: %1 en dehors d&apos;une fonction</translation>
+    </message>
+    <message>
+        <source>E132: Function call depth is higher than &apos;maxfuncdepth&apos;</source>
+        <translation>E132&#xa0;: La profondeur d&apos;appel de fonction est supérieure à &apos;maxfuncdepth&apos;</translation>
+    </message>
+    <message>
+        <source>E493: Backwards range given</source>
+        <translation>E493&#xa0;: La plage spécifiée est inversée</translation>
+    </message>
+    <message>
+        <source>search hit BOTTOM, continuing at TOP</source>
+        <translation>la recherche a atteint le BAS, reprise en HAUT</translation>
+    </message>
+    <message>
+        <source>search hit TOP, continuing at BOTTOM</source>
+        <translation>la recherche a atteint le HAUT, reprise en BAS</translation>
+    </message>
+    <message>
+        <source>E385: Search hit BOTTOM without match for: %1</source>
+        <translation>E385&#xa0;: la recherche a atteint le BAS sans trouver&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>E384: Search hit TOP without match for: %1</source>
+        <translation>E384&#xa0;: la recherche a atteint le HAUT sans trouver&#xa0;: %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n lines indented</source>
+        <translation>
+            <numerusform>Une ligne indentée</numerusform>
+            <numerusform>%n lignes indentées</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>E446: No file name under cursor</source>
+        <translation>E446&#xa0;: Aucun nom de fichier sous le curseur</translation>
+    </message>
+    <message>
+        <source>E447: Can&apos;t find file &quot;%1&quot; in path</source>
+        <translation>E447&#xa0;: Le fichier «&#xa0;%1&#xa0;» est introuvable dans &apos;path&apos;</translation>
+    </message>
+    <message>
+        <source>E774: &apos;operatorfunc&apos; is empty</source>
+        <translation>E774&#xa0;: &apos;operatorfunc&apos; est vide</translation>
+    </message>
+    <message>
+        <source>W10: Warning: Changing a readonly file</source>
+        <translation>W10&#xa0;: Attention&#xa0;: Modification d&apos;un fichier en lecture seule</translation>
+    </message>
+    <message>
+        <source>E90: Cannot unload last buffer</source>
+        <translation>E90&#xa0;: Impossible de décharger le dernier buffer</translation>
+    </message>
+    <message>
+        <source>E89: No write since last change for buffer %1 (add ! to override)</source>
+        <translation>E89&#xa0;: Le buffer %1 n&apos;a pas été enregistré (ajoutez ! pour passer outre)</translation>
+    </message>
+    <message>
+        <source>E426: Tag not found: %1</source>
+        <translation>E426&#xa0;: Étiquette introuvable&#xa0;: %1</translation>
     </message>
     <message>
         <source>Ex Command Mapping</source>
@@ -38684,6 +41442,22 @@ Raison&#xa0;: %3</translation>
     <message>
         <source>Alt+Y,%1</source>
         <translation>Alt+Y,%1</translation>
+    </message>
+    <message>
+        <source>E37: No write since last change (add ! to override)</source>
+        <translation>E37&#xa0;: Modifications non enregistrées (ajoutez ! pour passer outre)</translation>
+    </message>
+    <message>
+        <source>E13: File exists (add ! to override)</source>
+        <translation>E13&#xa0;: Le fichier existe déjà (ajoutez ! pour passer outre)</translation>
+    </message>
+    <message>
+        <source>E345: Can&apos;t find file &quot;%1&quot; in path</source>
+        <translation>E345&#xa0;: Fichier «&#xa0;%1&#xa0;» introuvable dans &apos;path&apos;</translation>
+    </message>
+    <message>
+        <source>No write since last change (add ! to override)</source>
+        <translation>Modifications non enregistrées (ajoutez ! pour passer outre)</translation>
     </message>
     <message>
         <source>Ex Command</source>
@@ -39228,14 +42002,6 @@ Raison&#xa0;: %3</translation>
         <translation>Générer</translation>
     </message>
     <message>
-        <source>Build &quot;%1&quot;</source>
-        <translation>Compiler «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Build</source>
-        <translation>Compiler</translation>
-    </message>
-    <message>
         <source>GN</source>
         <translation>GN</translation>
     </message>
@@ -39505,6 +42271,10 @@ Raison&#xa0;: %3</translation>
     <message>
         <source>Re&amp;name...</source>
         <translation>Re&amp;nommer…</translation>
+    </message>
+    <message>
+        <source>Stop tracking &quot;%1&quot;</source>
+        <translation>Arrêter le suivi de «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Reflo&amp;g</source>
@@ -39930,14 +42700,6 @@ Souhaitez-vous créer la branche «&#xa0;%1&#xa0;» sur le serveur distant et la
         <translation>Ne suivre que le premier parent sur les commits de fusion.</translation>
     </message>
     <message>
-        <source>Color</source>
-        <translation>Couleur</translation>
-    </message>
-    <message>
-        <source>Use colors in log.</source>
-        <translation>Utiliser des couleurs dans le journal.</translation>
-    </message>
-    <message>
         <source>Follow</source>
         <translation>Suivre</translation>
     </message>
@@ -39955,29 +42717,29 @@ Souhaitez-vous créer la branche «&#xa0;%1&#xa0;» sur le serveur distant et la
     </message>
     <message>
         <source>Stage Chunk</source>
-        <translation>Ajout du chunk</translation>
+        <translation>Indexer le morceau</translation>
     </message>
     <message numerus="yes">
         <source>Stage Selection (%n Lines)</source>
         <translation>
-            <numerusform>Ajout de la sélection (une ligne)</numerusform>
-            <numerusform>Ajout de la sélection (%n lignes)</numerusform>
+            <numerusform>Indexer la sélection (une ligne)</numerusform>
+            <numerusform>Indexer la sélection (%n lignes)</numerusform>
         </translation>
     </message>
     <message>
         <source>Unstage Chunk</source>
-        <translation>Suppression du chunk</translation>
+        <translation>Désindexer le morceau</translation>
     </message>
     <message numerus="yes">
         <source>Unstage Selection (%n Lines)</source>
         <translation>
-            <numerusform>Ajout de la sélection (une ligne)</numerusform>
-            <numerusform>Ajout de la sélection (%n lignes)</numerusform>
+            <numerusform>Désindexer la sélection (une ligne)</numerusform>
+            <numerusform>Désindexer la sélection (%n lignes)</numerusform>
         </translation>
     </message>
     <message>
         <source>Chunk successfully unstaged</source>
-        <translation>Le chunk a été retiré avec succès</translation>
+        <translation>Le morceau a été désindexé avec succès</translation>
     </message>
     <message>
         <source>Omit Path</source>
@@ -40005,11 +42767,11 @@ Souhaitez-vous créer la branche «&#xa0;%1&#xa0;» sur le serveur distant et la
     </message>
     <message>
         <source>Git Diff Staged &quot;%1&quot;</source>
-        <translation>Git Diff des changements en cache de «&#xa0;%1&#xa0;»</translation>
+        <translation>Git Diff des éléments indexés de «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Git Diff Staged Project Changes</source>
-        <translation>Git Diff les changements en cache du projet</translation>
+        <translation>Git Diff des changements indexés du projet</translation>
     </message>
     <message>
         <source>Git Diff Project</source>
@@ -40017,7 +42779,7 @@ Souhaitez-vous créer la branche «&#xa0;%1&#xa0;» sur le serveur distant et la
     </message>
     <message>
         <source>Git Diff Staged Repository Changes</source>
-        <translation>Git Diff les changements en cache du depôt</translation>
+        <translation>Git Diff des changements indexés du dépôt</translation>
     </message>
     <message>
         <source>Git Diff Repository</source>
@@ -40029,7 +42791,47 @@ Souhaitez-vous créer la branche «&#xa0;%1&#xa0;» sur le serveur distant et la
     </message>
     <message>
         <source>Git Diff Staged &quot;%1&quot; Changes</source>
-        <translation>Git Diff les changements en cache de «&#xa0;%1&#xa0;»</translation>
+        <translation>Git Diff des changements indexés de «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>%1 (Unstaged)</source>
+        <translation>%1 (hors de l&apos;index)</translation>
+    </message>
+    <message>
+        <source>%1 (Unstaged vs. %2)</source>
+        <translation>%1 (hors de l&apos;index VS %2)</translation>
+    </message>
+    <message>
+        <source>Git Diff &quot;%1&quot; vs. &quot;%2&quot;</source>
+        <translation>Git Diff «&#xa0;%1&#xa0;» VS «&#xa0;%2&#xa0;»</translation>
+    </message>
+    <message>
+        <source>The selected block of &quot;%1&quot; contains no unstaged changes.</source>
+        <translation>Le bloc sélectionné de «&#xa0;%1&#xa0;» ne contient aucun changement non indexé.</translation>
+    </message>
+    <message>
+        <source>Staged the selected block of &quot;%1&quot;.</source>
+        <translation>Indexation du bloc sélectionné de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot stage the selected block of &quot;%1&quot;: %2</source>
+        <translation>Impossible d&apos;indexer le bloc sélectionné de «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>%1 (%2 vs. %3)</source>
+        <translation>%1 (%2 VS %3)</translation>
+    </message>
+    <message>
+        <source>Git Diff &quot;%1&quot; %2 vs. %3</source>
+        <translation>Git Diff «&#xa0;%1&#xa0;» %2 VS %3</translation>
+    </message>
+    <message>
+        <source>%1 (Staged)</source>
+        <translation>%1 (dans l&apos;index)</translation>
+    </message>
+    <message>
+        <source>Index</source>
+        <translation>Index</translation>
     </message>
     <message>
         <source>Generate %1 archive</source>
@@ -40070,9 +42872,13 @@ Souhaitez-vous créer la branche «&#xa0;%1&#xa0;» sur le serveur distant et la
     <message numerus="yes">
         <source>Cannot reset %n files in &quot;%1&quot;: %2</source>
         <translation>
-            <numerusform>Impossible de réinitialiser un fichier dans «&#xa0;%1&#xa0;» : %2</numerusform>
-            <numerusform>Impossible de réinitialiser %n fichiers dans «&#xa0;%1&#xa0;» : %2</numerusform>
+            <numerusform>Impossible de réinitialiser un fichier dans «&#xa0;%1&#xa0;»&#xa0;: %2</numerusform>
+            <numerusform>Impossible de réinitialiser %n fichiers dans «&#xa0;%1&#xa0;»&#xa0;: %2</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Cannot commit: %1</source>
+        <translation>Impossible de commit&#xa0;: %1</translation>
     </message>
     <message>
         <source>Continue Cherry-Picking</source>
@@ -40110,13 +42916,16 @@ Valider maintenant&#xa0;?</translation>
     <message>
         <source>For the following files, the staged content will be overwritten with the unstaged version.
 Continue?</source>
-        <translatorcomment>Ici, j&apos;utilise cache, mais je pense qu&apos;à d&apos;autre endroit, c&apos;est staging qui a été utilisé. Votre opinion?</translatorcomment>
-        <translation>Pour les lignes suivantes, le contenu en cache sera écrasé avec la version n&apos;étant pas en cache.
+        <translation>Pour les fichiers suivants, le contenu indexé sera écrasé avec la version hors de l&apos;index.
 Voulez-vous continuer&#xa0;?</translation>
     </message>
     <message>
         <source>Possible Data Loss</source>
         <translation>Perte de données possible</translation>
+    </message>
+    <message>
+        <source>Rebase, merge or &quot;am&quot; is in progress. Finish or abort it and then try again.</source>
+        <translation>Un rebasage, une fusion ou un «&#xa0;am&#xa0;» est en cours. Finissez ou annulez l’opération puis réessayez.</translation>
     </message>
     <message>
         <source>Di&amp;ff &amp;&amp; Cancel</source>
@@ -40277,10 +43086,6 @@ Voulez-vous continuer&#xa0;?</translation>
         <translation>Log Git SVN</translation>
     </message>
     <message>
-        <source>Rebase, merge or am is in progress. Finish or abort it and then try again.</source>
-        <translation>Un rebasage, une fusion ou un «&#xa0;am&#xa0;» est en cours. Finissez ou annulez l’opération puis réessayez.</translation>
-    </message>
-    <message>
         <source>There are no modified files.</source>
         <translation>Il n’y a aucun fichier modifié.</translation>
     </message>
@@ -40314,7 +43119,7 @@ Voulez-vous continuer&#xa0;?</translation>
     </message>
     <message>
         <source>Stage File for Commit</source>
-        <translation>Ajouter le fichier au staging pour commit</translation>
+        <translation>Indexer le fichier pour commit</translation>
     </message>
     <message>
         <source>Git SVN Log Editor</source>
@@ -40361,12 +43166,12 @@ Voulez-vous continuer&#xa0;?</translation>
     <message>
         <source>Diff Staged Current File Changes</source>
         <extracomment>Avoid translating &quot;Diff&quot;</extracomment>
-        <translation>Diff les changements en cache du fichier en cours</translation>
+        <translation>Diff des changements indexés du fichier en cours</translation>
     </message>
     <message>
         <source>Diff Staged Changes in &quot;%1&quot;</source>
         <extracomment>Avoid translating &quot;Diff&quot;</extracomment>
-        <translation>Diff les changements en cache de «&#xa0;%1&#xa0;»</translation>
+        <translation>Diff des changements indexés de «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Log Current File</source>
@@ -40410,7 +43215,7 @@ Voulez-vous continuer&#xa0;?</translation>
     </message>
     <message>
         <source>Stage &quot;%1&quot; for Commit</source>
-        <translation>Ajouter «&#xa0;%1&#xa0;» au staging pour commit</translation>
+        <translation>Indexer «&#xa0;%1&#xa0;» pour commit</translation>
     </message>
     <message>
         <source>Alt+G,Alt+A</source>
@@ -40418,21 +43223,27 @@ Voulez-vous continuer&#xa0;?</translation>
     </message>
     <message>
         <source>Unstage File from Commit</source>
-        <translation>Retirer le fichier du staging pour commit</translation>
+        <translation>Désindexer le fichier du commit</translation>
     </message>
     <message>
         <source>Unstage &quot;%1&quot; from Commit</source>
-        <translation>Retirer %1 du staging pour commit</translation>
+        <translation>Désindexer «&#xa0;%1&#xa0;» du commit</translation>
     </message>
     <message>
         <source>Undo Unstaged Changes</source>
-        <translatorcomment>quid de unstaged ? pas sur^  =&gt; cf ci dessus &quot;unstage&quot; a été traduit par &quot;retiré du staging&quot;, donc pourquoi pas &quot;retirés du staging&quot; pour être cohérent (mais j&apos;avoue ne pas savoir si unstage=retiré du staging est correct ;) ) [pnr]</translatorcomment>
-        <translation>Annuler les changements non mis en cache</translation>
+        <translation>Annuler les changements non indexés</translation>
     </message>
     <message>
         <source>Undo Unstaged Changes for &quot;%1&quot;</source>
-        <translatorcomment>&quot;non ajoutés à la staging area&quot; commencait a faire trop alambiqué et trop anglais...</translatorcomment>
-        <translation>Annuler les changements non mis en cache pour «&#xa0;%1&#xa0;»</translation>
+        <translation>Annuler les changements non indexés pour «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Delete...</source>
+        <translation>Supprimer…</translation>
+    </message>
+    <message>
+        <source>Delete &quot;%1&quot;...</source>
+        <translation>Supprimer «&#xa0;%1&#xa0;»…</translation>
     </message>
     <message>
         <source>Diff Project Directory</source>
@@ -40447,12 +43258,12 @@ Voulez-vous continuer&#xa0;?</translation>
     <message>
         <source>Diff Staged Project Directory Changes</source>
         <extracomment>Avoid translating &quot;Diff&quot;</extracomment>
-        <translation>Diff les changements du répertoire du projet</translation>
+        <translation>Diff des changements indexés du répertoire du projet</translation>
     </message>
     <message>
         <source>Diff Staged Directory of Project &quot;%1&quot; Changes</source>
         <extracomment>Avoid translating &quot;Diff&quot;</extracomment>
-        <translation>Diff les changements du répertoire du projet «&#xa0;%1&#xa0;»</translation>
+        <translation>Diff des changements indexés du répertoire du projet «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Log Project Directory</source>
@@ -40598,7 +43409,7 @@ Voulez-vous continuer&#xa0;?</translation>
     <message>
         <source>Stash Unstaged Files</source>
         <extracomment>Avoid translating &quot;Stash&quot;</extracomment>
-        <translation>Stash les fichiers non mis en cache</translation>
+        <translation>Stash les fichiers non indexés</translation>
     </message>
     <message>
         <source>Stash Pop</source>
@@ -40708,7 +43519,7 @@ Voulez-vous continuer&#xa0;?</translation>
     </message>
     <message>
         <source>Saves the current state of your unstaged files and resets the repository to its staged state.</source>
-        <translation>Enregistre l’état actuel de vos fichiers non mis en cache et réinitialise le dépôt à son état mis en cache.</translation>
+        <translation>Enregistre l’état actuel de vos fichiers non indexés et réinitialise le dépôt à son état indexé.</translation>
     </message>
     <message>
         <source>Take Snapshot...</source>
@@ -41094,7 +43905,7 @@ Vous pouvez choisir entre mettre les changements dans une remise («&#xa0;stash&
     </message>
     <message>
         <source>Chunk successfully staged</source>
-        <translation>Le chunk a été ajouté avec succès</translation>
+        <translation>Le morceau a été indexé avec succès</translation>
     </message>
     <message>
         <source>Filter by message</source>
@@ -41138,11 +43949,11 @@ Vous pouvez choisir entre mettre les changements dans une remise («&#xa0;stash&
     </message>
     <message>
         <source>Stage Chunk...</source>
-        <translation>Ajout du chunk…</translation>
+        <translation>Indexer le morceau…</translation>
     </message>
     <message>
         <source>Unstage Chunk...</source>
-        <translation>Suppression du chunk…</translation>
+        <translation>Désindexer le morceau…</translation>
     </message>
     <message>
         <source>not currently set</source>
@@ -41177,16 +43988,8 @@ Vous pouvez choisir entre mettre les changements dans une remise («&#xa0;stash&
         <translation>Omettre la date</translation>
     </message>
     <message>
-        <source>References must not end with &quot;.lock&quot;.</source>
-        <translation>Les références ne doivent pas se terminer par «&#xa0;.lock&#xa0;».</translation>
-    </message>
-    <message>
-        <source>References must not end with &quot;.&quot;.</source>
-        <translation>Les références ne doivent pas se terminer par «&#xa0;.&#xa0;».</translation>
-    </message>
-    <message>
-        <source>References must not end with &quot;/&quot;.</source>
-        <translation>Les références ne doivent pas se terminer par «&#xa0;/&#xa0;».</translation>
+        <source>References must not end with &quot;%1&quot;.</source>
+        <translation>Les références ne doivent pas se terminer avec «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Reference &quot;%1&quot; already exists.</source>
@@ -41367,6 +44170,12 @@ Vous pouvez choisir entre mettre les changements dans une remise («&#xa0;stash&
         <translation>Distant :</translation>
     </message>
     <message>
+        <source>Gerrit query failed:
+%1</source>
+        <translation>Échec de la requête Gerrit&#xa0;:
+%1</translation>
+    </message>
+    <message>
         <source>Cherry &amp;Pick</source>
         <translation>Cherry &amp;pick</translation>
     </message>
@@ -41437,10 +44246,6 @@ Souhaitez-vous y mettre fin&#xa0;?</translation>
     <message>
         <source>Gerrit</source>
         <translation>Gerrit</translation>
-    </message>
-    <message>
-        <source> (Draft)</source>
-        <translation> (brouillon)</translation>
     </message>
     <message>
         <source>Querying Gerrit</source>
@@ -41655,7 +44460,7 @@ n’ont pas été vérifiés auprès des dépôt distants dans %3. Sélectionner
     </message>
     <message>
         <source>&lt;p&gt;Permanently remove file &quot;%1&quot;?&lt;/p&gt;&lt;p&gt;Note: The changes will be discarded.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Supprimer définitivement le fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Note&#xa0;: les changements seront perdus.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Supprimer définitivement le fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Remarque&#xa0;: les changements seront perdus.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Mark Conflicts Resolved for &quot;%1&quot;</source>
@@ -41667,7 +44472,7 @@ n’ont pas été vérifiés auprès des dépôt distants dans %3. Sélectionner
     </message>
     <message>
         <source>&lt;p&gt;Resolve all conflicts to the file &quot;%1&quot; with &lt;b&gt;our&lt;/b&gt; version?&lt;/p&gt;&lt;p&gt;Note: The other changes will be discarded.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Résoudre tous les conflits du fichier «&#xa0;%1&#xa0;» avec &lt;b&gt;notre&lt;/b&gt;version&#xa0;?&lt;/p&gt;&lt;p&gt;Note&#xa0;: les autres changements seront perdus.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Résoudre tous les conflits du fichier «&#xa0;%1&#xa0;» avec &lt;b&gt;notre&lt;/b&gt; version&#xa0;?&lt;/p&gt;&lt;p&gt;Remarque&#xa0;: les autres changements seront perdus.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Resolve Conflicts in &quot;%1&quot; with Theirs...</source>
@@ -41675,7 +44480,7 @@ n’ont pas été vérifiés auprès des dépôt distants dans %3. Sélectionner
     </message>
     <message>
         <source>&lt;p&gt;Resolve all conflicts to the file &quot;%1&quot; with &lt;b&gt;their&lt;/b&gt; version?&lt;/p&gt;&lt;p&gt;Note: Our changes will be discarded.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Résoudre tous les conflits du fichier «&#xa0;%1&#xa0;» avec &lt;b&gt;leur&lt;/b&gt;version ?&lt;/p&gt;&lt;p&gt;Note&#xa0;: les autres changements seront perdus.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Résoudre tous les conflits du fichier «&#xa0;%1&#xa0;» avec &lt;b&gt;leur&lt;/b&gt; version&#xa0;?&lt;/p&gt;&lt;p&gt;Remarque&#xa0;: nos changements seront perdus.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Recover &quot;%1&quot;</source>
@@ -41684,7 +44489,7 @@ n’ont pas été vérifiés auprès des dépôt distants dans %3. Sélectionner
     </message>
     <message>
         <source>Unstage &quot;%1&quot;</source>
-        <translation>Sortir «&#xa0;%1&#xa0;» du cache</translation>
+        <translation>Désindexer «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Revert All Changes to &quot;%1&quot;...</source>
@@ -41692,20 +44497,20 @@ n’ont pas été vérifiés auprès des dépôt distants dans %3. Sélectionner
     </message>
     <message>
         <source>&lt;p&gt;Undo &lt;b&gt;all&lt;/b&gt; changes to the file &quot;%1&quot;?&lt;/p&gt;&lt;p&gt;Note: These changes will be lost.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Défaire &lt;b&gt;tout&lt;/b&gt; les changements du fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Note&#xa0;: les changements seront perdus.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Défaire &lt;b&gt;tout&lt;/b&gt; les changements du fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Remarque&#xa0;: ces changements seront perdus.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Stage &quot;%1&quot;</source>
-        <translation>Mettre en cache «&#xa0;%1&#xa0;»</translation>
+        <translation>Indexer «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
         <source>Revert Unstaged Changes to &quot;%1&quot;...</source>
         <translatorcomment>trop long?</translatorcomment>
-        <translation>Supprimer les changements locaux de «&#xa0;%1&#xa0;» qui ne sont pas en cache…</translation>
+        <translation>Supprimer les changements locaux de «&#xa0;%1&#xa0;» qui ne sont pas indexés…</translation>
     </message>
     <message>
         <source>&lt;p&gt;Undo unstaged changes to the file &quot;%1&quot;?&lt;/p&gt;&lt;p&gt;Note: These changes will be lost.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Défaire les changements qui ne sont pas dans le cache du fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Note&#xa0;: les changements seront perdus.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Défaire les changements du fichier «&#xa0;%1&#xa0;» n&apos;étant pas indexés&#xa0;?&lt;/p&gt;&lt;p&gt;Remarque&#xa0;: les changements seront perdus.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Remove &quot;%1&quot;...</source>
@@ -41713,7 +44518,7 @@ n’ont pas été vérifiés auprès des dépôt distants dans %3. Sélectionner
     </message>
     <message>
         <source>&lt;p&gt;Permanently remove the file &quot;%1&quot;?&lt;/p&gt;&lt;p&gt;Note: The deletion cannot be undone.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Supprimer définitivement le fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Note&#xa0;: la suppression ne peut être annulée.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Supprimer définitivement le fichier «&#xa0;%1&#xa0;»&#xa0;?&lt;/p&gt;&lt;p&gt;Remarque&#xa0;: la suppression ne peut être annulée.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Undo Changes to %1</source>
@@ -41826,16 +44631,6 @@ Partially checked - Do not change current state.</source>
         <translation>Coché - Marquer la modification comme WIP.
 Non coché - Marquer la modification comme prête à être revue.
 Partiellement coché - Ne pas modifier l’état actuel.</translation>
-    </message>
-    <message>
-        <source>Supported on Gerrit 2.15 and later.</source>
-        <translation>Pris en charge à partir de Gerrit 2.15.</translation>
-    </message>
-    <message>
-        <source>Checked - The change is a draft.
-Unchecked - The change is not a draft.</source>
-        <translation>Coché - La modification est un brouillon.
-Non coché - La modification n’est pas un brouillon.</translation>
     </message>
     <message>
         <source>No remote branches found. This is probably the initial commit.</source>
@@ -41988,7 +44783,7 @@ Do you want to disable SSL verification for this server?
 Note: This can expose you to man-in-the-middle attack.</source>
         <translation>Le certificat du serveur %1 ne peut pas être authentifié.
 Voulez-vous désactiver la vérification SSL pour ce serveur&#xa0;?
-Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu&#xa0;».</translation>
+Remarque&#xa0;: cela peut vous exposer à une attaque de type «&#xa0;homme du milieu&#xa0;».</translation>
     </message>
     <message>
         <source>Tree (optional)</source>
@@ -42089,6 +44884,10 @@ Laisser vide pour rechercher dans le système de fichiers.</translation>
         <translation>Log de la ligne %1</translation>
     </message>
     <message>
+        <source>Diff Against Parent</source>
+        <translation>Diff avec le parent</translation>
+    </message>
+    <message>
         <source>&lt;b&gt;Note:&lt;/b&gt; &quot;%1&quot; or &quot;%2&quot; is enabled in the instant blame settings.</source>
         <extracomment>%1 and %2 are the &quot;ignore whitespace changes&quot; and &quot;ignore line moves&quot; options</extracomment>
         <translation>&lt;b&gt;Remarque&#xa0;:&lt;/b&gt; les options «&#xa0;%1&#xa0;» ou «&#xa0;%2&#xa0;» sont actives dans les paramètres de blame instantané.</translation>
@@ -42104,6 +44903,46 @@ Laisser vide pour rechercher dans le système de fichiers.</translation>
     <message>
         <source>You</source>
         <translation>Vous</translation>
+    </message>
+    <message>
+        <source>All Branches</source>
+        <translation>Toutes les branches</translation>
+    </message>
+    <message>
+        <source>Show commits from all branches.</source>
+        <translation>Affiche les commits de toutes les branches.</translation>
+    </message>
+    <message>
+        <source>Filter by subject or hash</source>
+        <translation>Filtrer par sujet ou par hash</translation>
+    </message>
+    <message>
+        <source>Show C&amp;hanges</source>
+        <translation>Afficher les c&amp;hangements</translation>
+    </message>
+    <message>
+        <source>Copy File &amp;Path</source>
+        <translation>Co&amp;pier le chemin du fichier</translation>
+    </message>
+    <message>
+        <source>&amp;Show Commit</source>
+        <translation>&amp;Afficher le commit</translation>
+    </message>
+    <message>
+        <source>&amp;Copy Commit Hash</source>
+        <translation>&amp;Copier le hash du commit</translation>
+    </message>
+    <message>
+        <source>Cherry-&amp;Pick Commit</source>
+        <translation>Importation sélective du commit (&amp;P)</translation>
+    </message>
+    <message>
+        <source>Chec&amp;kout Commit</source>
+        <translation>Chec&amp;kout du commit</translation>
+    </message>
+    <message>
+        <source>Git Log</source>
+        <translation>Git Log</translation>
     </message>
 </context>
 <context>
@@ -42314,7 +45153,7 @@ Do you want to disable SSL verification for this server?
 Note: This can expose you to man-in-the-middle attack.</source>
         <translation>Le certificat du serveur %1 ne peut pas être authentifié.
 Voulez-vous désactiver la vérification SSL pour ce serveur&#xa0;?
-Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu&#xa0;».</translation>
+Remarque&#xa0;: cela peut vous exposer à une attaque de type «&#xa0;homme du milieu&#xa0;».</translation>
     </message>
     <message>
         <source>Guest</source>
@@ -42395,6 +45234,514 @@ Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu
     <message>
         <source>GLSL Editor</source>
         <translation>Éditeur GLSL</translation>
+    </message>
+</context>
+<context>
+    <name>QtC::HarmonyOs</name>
+    <message>
+        <source>HarmonyOS Build Device</source>
+        <translation>Périphérique de compilation HarmonyOS</translation>
+    </message>
+    <message>
+        <source>No HarmonyOS SDK is configured to sign the bridge with. Set it up in Preferences &gt; SDKs &gt; HarmonyOS.</source>
+        <translation>Aucun SDK HarmonyOS n&apos;est configuré pour signer la liaison. Configurez-le dans Préférences &gt; SDKs &gt; HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>Could not determine whether the bridge is signed: %1</source>
+        <translation>Impossible de déterminer si la liaison est signée&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Failed to sign the bridge: %1</source>
+        <translation>Échec lors de la signature de la liaison&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>HarmonyOS Build Device (This Device)</source>
+        <translation>Périphérique de compilation HarmonyOS (ce périphérique)</translation>
+    </message>
+    <message>
+        <source>New HarmonyOS Build Device Configuration Setup</source>
+        <translation>Configuration d&apos;un nouveau périphérique de compilation HarmonyOS</translation>
+    </message>
+    <message>
+        <source>HarmonyOS LLDB</source>
+        <translation>LLDB HarmonyOS</translation>
+    </message>
+    <message>
+        <source>No HarmonyOS SDK is configured; cannot debug on the device.</source>
+        <translation>Aucun SDK HarmonyOS n&apos;est configuré&#xa0;; impossible de déboguer sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>No build configuration; cannot debug on the device.</source>
+        <translation>Aucune configuration de compilation&#xa0;; impossible de déboguer sur ce périphérique.</translation>
+    </message>
+    <message>
+        <source>Could not determine the application bundle name. Build and deploy the package first.</source>
+        <translation>Impossible de déterminer le nom du bundle de l&apos;application. Compilez et déployez d&apos;abord le paquet.</translation>
+    </message>
+    <message>
+        <source>Could not notify the device that the application is being debugged: %1</source>
+        <translation>Impossible de notifier le périphérique que l&apos;application est en cours de débogage&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The application did not start a debug server on port %1.</source>
+        <translation>L&apos;application n&apos;a pas démarré de serveur de débogage sur le port %1.</translation>
+    </message>
+    <message>
+        <source>Cannot listen for the hosted binary: %1</source>
+        <translation>Impossible d&apos;écouter le binaire hébergé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The debug server stopped: %1</source>
+        <translation>Le serveur de débogage a été arrêté&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Debugging an application that was built on the device requires &quot;%1&quot;, which is only available in a Qt Creator installation on the device.</source>
+        <translation>Le débogage d&apos;une application qui a été compilée sur le périphérique nécessite «&#xa0;%1&#xa0;&#xa0;», qui n&apos;est disponible qu&apos;avec une installation de Qt&#xa0;Creator sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>The provisioning profile expired on %1.</source>
+        <translation>Le profil d&apos;approvisionnement a expiré le %1.</translation>
+    </message>
+    <message>
+        <source>A device installs a package only while the profile it was signed with is valid. Get a new profile from the developer account the old one came from.</source>
+        <translation>Un périphérique installe un paquet seulement si le profil utilisé pour le signer est valide. Obtenez un nouveau profil depuis le compte développeur utilisé pour le profil précédent.</translation>
+    </message>
+    <message>
+        <source>The provisioning profile is valid from %1 on.</source>
+        <translation>Le profil d&apos;approvisionnement est valide à partir de %1.</translation>
+    </message>
+    <message>
+        <source>Either the profile is not the one to use yet, or this computer&apos;s clock is wrong.</source>
+        <translation>Soit le profil n&apos;est pas celui à utiliser, soit l&apos;horloge de l&apos;ordinateur est fausse.</translation>
+    </message>
+    <message>
+        <source>The provisioning profile is not for this device.</source>
+        <translation>Le profil d&apos;approvisionnement n&apos;est pas pour ce périphérique.</translation>
+    </message>
+    <message>
+        <source>A debug profile installs only on the devices it lists under &quot;device-ids&quot;. Register this device with the developer account and get a profile that has its UDID, which is %1.</source>
+        <translation>Un profil de débogage s&apos;installe seulement sur les périphériques listés dans «&#xa0;device-ids&#xa0;». Enregistrez ce périphérique avec le compte développeur pour obtenir un profil mentionnant son UDID, qui est %1.</translation>
+    </message>
+    <message>
+        <source>No permission list in &quot;%1&quot;.</source>
+        <translation>Aucune liste de permissions dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No skill list in &quot;%1&quot;.</source>
+        <translation>Aucune liste de compétences dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No module object in &quot;%1&quot;.</source>
+        <translation>Aucun objet module dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No SDK version in &quot;%1&quot;.</source>
+        <translation>Aucune version de SDK dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No argument list in &quot;%1&quot;.</source>
+        <translation>Aucune liste d&apos;arguments dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No application context setup in &quot;%1&quot;.</source>
+        <translation>Aucun contexte de configuration d&apos;application dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No bundle name in &quot;%1&quot;.</source>
+        <translation>Aucun nom de bundle dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No application library name in &quot;%1&quot;.</source>
+        <translation>Aucun nom de bibliothèque d&apos;application dans «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a file, so it cannot go into the native package.</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas un fichier, il ne peut donc pas être dans le paquet natif.</translation>
+    </message>
+    <message>
+        <source>Build HarmonyOS package (.hap)</source>
+        <translation>Compiler le paquet HarmonyOS (.hap)</translation>
+    </message>
+    <message>
+        <source>Build HarmonyOS package:</source>
+        <translation>Compiler le paquet HarmonyOS&#xa0;:</translation>
+    </message>
+    <message>
+        <source>(no target)</source>
+        <translation>(aucune cible)</translation>
+    </message>
+    <message>
+        <source>No CMake tool is set in the kit.</source>
+        <translation>Aucun outil CMake n&apos;est défini dans le kit.</translation>
+    </message>
+    <message>
+        <source>No active build target.</source>
+        <translation>Aucune cible de compilation active.</translation>
+    </message>
+    <message>
+        <source>Package HarmonyOS application with hvigor</source>
+        <translation>Empaqueter l&apos;application HarmonyOS avec hvigor</translation>
+    </message>
+    <message>
+        <source>Package application with hvigor</source>
+        <translation>Empaqueter l&apos;application avec hvigor</translation>
+    </message>
+    <message>
+        <source>hvigor was not found in the HarmonyOS SDK.</source>
+        <translation>hvigor n&apos;a pas été trouvé dans le SDK HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>Cannot build the debug plugin; the package will not be debuggable.</source>
+        <translation>Impossible de compiler le module de débogage&#xa0;; le paquet n&apos;est pas débogable.</translation>
+    </message>
+    <message>
+        <source>Running moc for the debug plugin failed: %1</source>
+        <translation>L&apos;exécution de moc a échoué pour le module de débogage&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Building the debug plugin failed: %1</source>
+        <translation>La compilation du module de débogage a échoué&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Cannot build the library that holds an application at startup; debugging will only be able to attach to an application that already runs.</source>
+        <translation>Impossible de compiler la bibliothèque tenant l&apos;application au démarrage&#xa0;; le débogueur ne pourra s&apos;attacher qu&apos;à une application déjà en cours d&apos;exécution.</translation>
+    </message>
+    <message>
+        <source>Cannot build the runner library; the application will be installed as usual.</source>
+        <translation>Impossible de compiler la bibliothèque d&apos;exécution&#xa0;; l&apos;application sera installée comme d&apos;habitude.</translation>
+    </message>
+    <message>
+        <source>Packaging a runner: the application is handed over at every run instead of being installed.</source>
+        <translation>Empaquetage de l&apos;exécuteur&#xa0;: l&apos;application est transmise à chaque exécution au lieu d&apos;être installée.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a directory; it was not packaged.</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas un répertoire&#xa0;; il n&apos;a pas été empaqueté.</translation>
+    </message>
+    <message>
+        <source>Cannot replace &quot;%1&quot;.</source>
+        <translation>Impossible de remplacer «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No sysroot in the HarmonyOS SDK; the libraries the package needs were not checked.</source>
+        <translation>Aucun sysroot dans le SDK HarmonyOS&#xa0;; les bibliothèques nécessaires au paquet n&apos;ont pas été validées.</translation>
+    </message>
+    <message>
+        <source>Added %1, which the packaged binaries need.</source>
+        <translation>%1 ajouté, nécessaire par les binaires empaquetés.</translation>
+    </message>
+    <message>
+        <source>%1 is needed by %2.</source>
+        <translation>%1 est nécessaire pour %2.</translation>
+    </message>
+    <message>
+        <source>Missing from the package: %1.</source>
+        <translation>Manquant dans le paquet&#xa0;: %1.</translation>
+    </message>
+    <message>
+        <source>The device does not provide them either, so whatever needs them will fail to load. Name the prefix they are installed under - the directory their &quot;lib&quot; is in - in QT_ADDITIONAL_PACKAGES_PREFIX_PATH, and configure the project again.</source>
+        <translation>Le périphérique ne les fournit pas non plus. Par conséquent, aucun composant en ayant besoin ne pourra être chargé. Indiquez le préfixe où ils sont installés, c&apos;est-à-dire le répertoire contenant leur sous-répertoire «&#xa0;lib&#xa0;» - dans QT_ADDITIONAL_PACKAGES_PREFIX_PATH, et reconfigurez le projet.</translation>
+    </message>
+    <message>
+        <source>No debug server in the HarmonyOS SDK; the package will not be debuggable.</source>
+        <translation>Aucun serveur de débogage pour le SDK HarmonyOS&#xa0;; le paquet ne sera pas débogable.</translation>
+    </message>
+    <message>
+        <source>Cannot find &quot;hnpcli&quot; in the HarmonyOS SDK to pack the native package.</source>
+        <translation>Impossible de trouver «&#xa0;hnpcli&#xa0;» dans le SDK HarmonyOS pour empaqueter le paquet natif.</translation>
+    </message>
+    <message>
+        <source>Packing the native package failed: %1</source>
+        <translation>Échec d&apos;empaquetage du paquet natif&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Cannot find &quot;jar&quot; to add the native package to the application package. The package will not contain the files required for the application to execute.</source>
+        <translation>Impossible de trouver «&#xa0;jar&#xa0;» pour ajouter le paquet natif au paquet de l&apos;application. Le paquet ne contiendra pas les fichiers nécessaires à l&apos;exécution de l&apos;application.</translation>
+    </message>
+    <message>
+        <source>Adding the native package to the application package failed: %1</source>
+        <translation>Échec lors de l&apos;ajout du paquet natif au paquet de l&apos;application&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The package &quot;%1&quot; was not built.</source>
+        <translation>Le paquet «&#xa0;%1&#xa0;» n&apos;a pas été compilé.</translation>
+    </message>
+    <message>
+        <source>The application is started with %1.</source>
+        <translation>L&apos;application est démarrée avec %1.</translation>
+    </message>
+    <message>
+        <source>Packaging as &quot;%1&quot;, which is the bundle name the provisioning profile is for.</source>
+        <translation>Empaquetage sous le nom «&#xa0;%1&#xa0;», qui correspond au nom du bundle associé au profil d&apos;approvisionnement.</translation>
+    </message>
+    <message>
+        <source>Packaging against SDK %1, which is the one that is installed.</source>
+        <translation>Empaquetage pour le SDK %1, qui est celui installé.</translation>
+    </message>
+    <message>
+        <source>Dropped %1, which the provisioning profile does not allow.</source>
+        <translation>%1 exclu, car non autorisé par le profil d&apos;approvisionnement.</translation>
+    </message>
+    <message>
+        <source>The device grants a restricted permission only to an application whose profile lists it under &quot;allowed-acls&quot;.</source>
+        <translation>Le périphérique n&apos;accorde une permission restreinte qu&apos;aux applications dont le profil la mentionne dans la section «&#xa0;allowed-acls&#xa0;».</translation>
+    </message>
+    <message>
+        <source>The package is already built from this content, so it was not packaged again.</source>
+        <translation>Le paquet est déjà compilé à partir de ce contenu et ne sera pas rempaqueté.</translation>
+    </message>
+    <message>
+        <source>Sign HarmonyOS package</source>
+        <translation>Signature du paquet HarmonyOS</translation>
+    </message>
+    <message>
+        <source>Sign package with hap-sign-tool</source>
+        <translation>Signature du paquet avec l&apos;outil hap-sign</translation>
+    </message>
+    <message>
+        <source>No HarmonyOS signing material is configured. The package cannot be installed on a device. Set it up in Preferences &gt; SDKs &gt; HarmonyOS.</source>
+        <translation>Aucun matériel de signature HarmonyOS n&apos;est configuré. Le paquet ne peut pas être installé sur un périphérique. Configurez-le dans Préférences &gt; SDKs &gt; HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>The HarmonyOS signing passwords are not available. Enter them in Preferences &gt; SDKs &gt; HarmonyOS, or pass them in the environment as %1 and %2.</source>
+        <translation>Les mots de passe de signature HarmonyOS ne sont pas disponibles. Entrez-les dans Préférences &gt; SDKs &gt; HarmonyOS, ou fournissez-les via les variables d&apos;environnement %1 et %2.</translation>
+    </message>
+    <message>
+        <source>hap-sign-tool.jar was not found in the HarmonyOS SDK.</source>
+        <translation>hap-sign-tool.jar n&apos;a pas été trouvé dans le SDK HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>No Java runtime was found; hap-sign-tool needs one.</source>
+        <translation>Aucun environnement d&apos;exécution Java n&apos;a été trouvé. hap-sign-tool en nécessite un.</translation>
+    </message>
+    <message>
+        <source>Signing the package failed.</source>
+        <translation>Échec lors de la signature du paquet.</translation>
+    </message>
+    <message>
+        <source>Install even when the device already has this package</source>
+        <translation>Installer même si le périphérique dispose déjà de ce paquet</translation>
+    </message>
+    <message>
+        <source>Install HarmonyOS package with hdc</source>
+        <translation>Installer un paquet HarmonyOS avec hdc</translation>
+    </message>
+    <message>
+        <source>Install .hap on device with hdc</source>
+        <translation>Installer un fichier .hap sur le périphérique avec hdc</translation>
+    </message>
+    <message>
+        <source>hdc was not found in the HarmonyOS SDK.</source>
+        <translation>hdc n&apos;a pas été trouvé dans le SDK HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>The device already has this package, so it was not installed again. &quot;%1&quot; installs it regardless.</source>
+        <translation>Le périphérique dispose déjà de ce paquet et n&apos;a donc pas été ré-installé. «&#xa0;%1&#xa0;» l&apos;installe quoi qu&apos;il en soit.</translation>
+    </message>
+    <message>
+        <source>Installing the package on the device failed.</source>
+        <translation>Échec lors de l&apos;installation du paquet sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>Deploy to HarmonyOS device</source>
+        <translation>Déployer sur le périphérique HarmonyOS</translation>
+    </message>
+    <message>
+        <source>Run on HarmonyOS</source>
+        <translation>Exécuter sur HarmonyOS</translation>
+    </message>
+    <message>
+        <source>HarmonyOS Device</source>
+        <translation>Périphérique HarmonyOS</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Rafraîchir</translation>
+    </message>
+    <message>
+        <source>The device is not reachable.</source>
+        <translation>Le périphérique n&apos;est pas accessible.</translation>
+    </message>
+    <message>
+        <source>No hdc command is available.</source>
+        <translation>Aucune commande hdc n&apos;est disponible.</translation>
+    </message>
+    <message>
+        <source>HarmonyOS</source>
+        <extracomment>Qt Version is meant for HarmonyOS</extracomment>
+        <translation>HarmonyOS</translation>
+    </message>
+    <message>
+        <source>No HarmonyOS SDK is configured. Set it up in Preferences &gt; SDKs &gt; HarmonyOS.</source>
+        <translation>Aucun SDK HarmonyOS n&apos;est configuré. Configurez-le dans Préférences &gt; SDKs &gt; HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>Looking for device &quot;%1&quot;...</source>
+        <translation>Recherche du périphérique «&#xa0;%1&#xa0;»…</translation>
+    </message>
+    <message>
+        <source>Failed to query HarmonyOS devices: %1</source>
+        <translation>Échec lors de l&apos;obtention des périphériques HarmonyOS&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The device is connected.</source>
+        <translation>Le périphérique est connecté.</translation>
+    </message>
+    <message>
+        <source>The device is not connected.</source>
+        <translation>Le périphérique n&apos;est pas connecté.</translation>
+    </message>
+    <message>
+        <source>No connected HarmonyOS devices were found.</source>
+        <translation>Aucun périphérique HarmonyOS n&apos;a été trouvé connecté.</translation>
+    </message>
+    <message>
+        <source>Select HarmonyOS Device</source>
+        <translation>Sélectionnez le périphérique HarmonyOS</translation>
+    </message>
+    <message>
+        <source>Device:</source>
+        <translation>Périphérique&#xa0;:</translation>
+    </message>
+    <message>
+        <source>HarmonyOS Device (%1)</source>
+        <translation>Périphérique HarmonyOS (%1)</translation>
+    </message>
+    <message>
+        <source>Handed &quot;%1&quot; to the runner (%2 bytes).</source>
+        <translation>Envoi de «&#xa0;%1&#xa0;» à l&apos;exécuteur (%2 octets).</translation>
+    </message>
+    <message>
+        <source>Executable on device:</source>
+        <translation>Exécutable sur le périphérique&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Path on the device not set</source>
+        <translation>Aucun chemin sur le périphérique n&apos;est défini</translation>
+    </message>
+    <message>
+        <source>Could not open the channel the runner asks on: %1</source>
+        <translation>Impossible d&apos;ouvrir le canal demandé par l&apos;exécuteur&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The device did not accept &quot;%1&quot;.</source>
+        <translation>Le périphérique n&apos;a pas accepté «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>The runner did not ask for the application. A package that holds it has to be installed, and it must not already be running: a launch reaches a running instance instead of starting one.</source>
+        <translation>L&apos;exécuteur n&apos;a pas sollicité l&apos;application. Un paquet contenant l&apos;application doit être installé, et celle-ci ne doit pas déjà être en cours d&apos;exécution. Toute tentative de démarrage se connectera à l&apos;instance existante au lieu d&apos;en démarrer une nouvelle.</translation>
+    </message>
+    <message>
+        <source>The channel is closed, but the application keeps running: stopping an ability is not something an application may do.</source>
+        <translation>Le canal est fermé, mais l&apos;application est toujours en cours d&apos;exécution&#xa0;: une application n&apos;a pas la possibilité d&apos;arrêter elle-même une «&#xa0;ability&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No HarmonyOS SDK is configured; cannot launch on the device.</source>
+        <translation>Aucun SDK HarmonyOS n&apos;est configuré&#xa0;: impossible de lancer sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>No build configuration; cannot launch on the device.</source>
+        <translation>Aucune configuration de compilation&#xa0;; impossible de lancer sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>Could not find the application library to hand to the runner. Build and deploy the package first.</source>
+        <translation>Impossible de trouver la bibliothèque d&apos;application à envoyer à l&apos;exécuteur. Compilez et déployez d&apos;abord le paquet.</translation>
+    </message>
+    <message>
+        <source>Could not offer the application to the device: %1</source>
+        <translation>Impossible de transmettre l&apos;application au périphérique&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>HarmonyOS SDK location:</source>
+        <translation>Emplacement du SDK HarmonyOS&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Create kits automatically</source>
+        <translation>Créer automatiquement les kits</translation>
+    </message>
+    <message>
+        <source>Additional packages:</source>
+        <translation>Paquets supplémentaires&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Installation prefix of the third-party libraries built for HarmonyOS that Qt needs at run time - the directory their &quot;lib&quot; is in. Their contents are added to the application package.</source>
+        <translation>Le préfixe d&apos;installation des bibliothèques tierces compilées pour HarmonyOS dont Qt a besoin à l&apos;exécution, c&apos;est-à-dire le répertoire contenant leur sous-répertoire «&#xa0;lib&#xa0;». Leur contenu est ajouté au paquet de l&apos;application.</translation>
+    </message>
+    <message>
+        <source>Run without installing</source>
+        <translation>Exécuter sans installation</translation>
+    </message>
+    <message>
+        <source>Installs a runner package instead of the application and transfers the application to it at every run. Only the changed application library is transferred, instead of packaging, signing, and installing the application, which takes about a minute. The runner package has the bundle name, permissions, and signature of the application package, but the application runs under the identity of the runner. Test features that depend on the manifest of the application with an installed package.</source>
+        <translation>Installe un paquet exécuteur au lieu de l&apos;application et transfère l&apos;application à chaque exécution. Seule la bibliothèque d&apos;application est transférée, au lieu d&apos;empaqueter, de signer et d&apos;installer l&apos;application, ce qui prend environ une minute. Le paquet exécuteur possède le nom de bundle, les permissions et la signature du paquet de l&apos;application, mais l&apos;application s&apos;exécute sous l&apos;identité de l&apos;exécuteur. Testez les fonctionnalités qui dépendent d&apos;un manifeste de l&apos;application avec un paquet installé.</translation>
+    </message>
+    <message>
+        <source>Certificate (.cer):</source>
+        <translation>Certificat (.cer)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Provisioning profile (.p7b):</source>
+        <translation>Profil d&apos;approvisionnement (.p7b)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Keystore (.p12):</source>
+        <translation>Trousseau de clés (.p12)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Key alias:</source>
+        <translation>Alias de clé&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Key password:</source>
+        <translation>Mot de passe de clé&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Keystore password:</source>
+        <translation>Mot de passe du trousseau de clés&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Select the installation directory of DevEco Studio or of the HarmonyOS command-line tools. It must contain the OpenHarmony native SDK (with the &quot;llvm&quot; and &quot;sysroot&quot; folders) used to build for HarmonyOS.</source>
+        <translation>Sélectionnez le répertoire d&apos;installation de DevEco&#xa0;Studio ou des outils en ligne de commande d&apos;HarmonyOS. Il doit contenir le SDK natif OpenHarmony (avec les répertoires «&#xa0;llvm&#xa0;» et «&#xa0;sysroot&#xa0;») utilisé pour compiler pour HarmonyOS.</translation>
+    </message>
+    <message>
+        <source>Auto-Detect</source>
+        <translation>Autodétection</translation>
+    </message>
+    <message>
+        <source>Material for signing HarmonyOS packages, as issued for the developer account. Projects that DevEco Studio set up for automatic signing use their own material instead.</source>
+        <translation>Matériel de signature des paquets HarmonyOS, tel que publié par le compte développeur. Les projets que DevEco&#xa0;Studio a configuré pour une signature automatique utilisent, à la place, leur propre matériel.</translation>
+    </message>
+    <message>
+        <source>HarmonyOS SDK</source>
+        <translation>SDK HarmonyOS</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>En cours d&apos;exécution</translation>
+    </message>
+    <message>
+        <source>Package Signing</source>
+        <translation>Signature du paquet</translation>
+    </message>
+    <message>
+        <source>A HarmonyOS SDK with the hvigor build tool was found.</source>
+        <translation>Un SDK HarmonyOS avec l&apos;outil hvigor a été trouvé.</translation>
+    </message>
+    <message>
+        <source>A HarmonyOS SDK was found, but the hvigor build tool is missing.</source>
+        <translation>Un SDK HarmonyOS a été trouvé, mais l&apos;outil hvigor est manquant.</translation>
+    </message>
+    <message>
+        <source>No HarmonyOS native SDK was found in this directory.</source>
+        <translation>Aucun SDK natif HarmonyOS n&apos;a été trouvé dans ce répertoire.</translation>
+    </message>
+    <message>
+        <source>Could not find an installed DevEco Studio SDK.</source>
+        <translation>Impossible de trouver un SDK DevEco&#xa0;Studio installé.</translation>
+    </message>
+    <message>
+        <source>HarmonyOS Clang</source>
+        <translation>Clang HarmonyOS</translation>
     </message>
 </context>
 <context>
@@ -42693,8 +46040,8 @@ Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu
         <translation>Sélectionner le thème</translation>
     </message>
     <message>
-        <source>Choose a topic for &lt;b&gt;%1&lt;/b&gt;:</source>
-        <translation>Sélectionnez un thème pour &lt;b&gt;%1&lt;/b&gt; :</translation>
+        <source>Choose a topic for %1:</source>
+        <translation>Sélectionnez un thème pour %1&#xa0;:</translation>
     </message>
     <message>
         <source>General</source>
@@ -42723,6 +46070,10 @@ Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu
         <translation>Enregistrer le fichier</translation>
     </message>
     <message>
+        <source>Check that the corresponding documentation set is installed.</source>
+        <translation>Vérifiez que la documentation correspondante est installée.</translation>
+    </message>
+    <message>
         <source>Font</source>
         <translation>Police</translation>
     </message>
@@ -42736,7 +46087,7 @@ Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu
     </message>
     <message>
         <source>Note: The above setting takes effect only if the HTML file does not use a style sheet.</source>
-        <translation>Remarque : le réglage ci-dessus n’est effectif que si le fichier HTML n’utilise pas de feuille de style.</translation>
+        <translation>Remarque&#xa0;: le réglage ci-dessus n’est effectif que si le fichier HTML n’utilise pas de feuille de style.</translation>
     </message>
     <message>
         <source>Zoom:</source>
@@ -42865,10 +46216,6 @@ Remarque : cela peut vous exposer à une attaque de type «&#xa0;homme du milieu
     <message>
         <source>Error loading page</source>
         <translation>Erreur lors du chargement de la page</translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;Check that you have the corresponding documentation set installed.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Vérifiez que vous avez installé la documentation correspondante.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>Error loading: %1</source>
@@ -43448,6 +46795,18 @@ Souhaitez-vous les écraser&#xa0;?</translation>
         <translation>Déploiement échoué. Les paramètres dans la fenêtre Xcode des périphériques doivent être incorrects.</translation>
     </message>
     <message>
+        <source>The application binary does not match the architecture of the installed iOS Simulator runtime.
+Qt is probably built for x86_64, but the installed Simulator runtime supports only arm64. Install an x86_64-compatible Simulator runtime, or use a Qt Simulator build for arm64.
+To install the universal Simulator runtime, first delete the current runtime in Xcode &gt; Settings &gt; Components, and then install it by running &quot;xcodebuild -downloadPlatform iOS -architectureVariant universal&quot; in Terminal.
+You might need to add a specific runtime version like &quot;-buildVersion 26.5&quot; if the default runtime no longer provides universal builds.
+You also need to have Rosetta 2 installed (for example by running &quot;softwareupdate --install-rosetta&quot;).</source>
+        <translation>Le binaire de l&apos;application ne correspond pas à l&apos;architecture de l&apos;environnement d&apos;exécution du simulateur iOS installé.
+Qt est probablement compilé pour l&apos;architecture x86_64, mais l&apos;environnement d&apos;exécution du simulateur installé ne supporte que arm64. Installez un simulateur compatible avec x86_64 ou utilisez un simulateur Qt compilé pour l&apos;architecture arm64.
+Pour installer un simulateur universel, supprimez d&apos;abord l&apos;environnement d&apos;exécution dans Xcode &gt; Paramètres &gt; Composants, puis installez-le avec la commande «&#xa0;xcodebuild -downloadPlatform iOS -architectureVariant universal&#xa0;» dans le Terminal.
+Vous aurez peut-être besoin d&apos;ajouter une version d&apos;environnement d&apos;exécution spécifique «&#xa0;-buildVersion 26.5&#xa0;» si l&apos;environnement par défaut ne fournit plus de version universelle.
+Rosetta doit aussi être installé (par exemple, en exécutant la commande «&#xa0;softwareupdate --install-rosetta&#xa0;»).</translation>
+    </message>
+    <message>
         <source>Deployment canceled.</source>
         <translation>Déploiement annulé.</translation>
     </message>
@@ -43480,13 +46839,16 @@ Souhaitez-vous les écraser&#xa0;?</translation>
         <translation>Nom du périphérique</translation>
     </message>
     <message>
-        <source>Developer status</source>
-        <extracomment>Whether the device is in developer mode.</extracomment>
-        <translation>État du mode développeur</translation>
+        <source>CPU architecture</source>
+        <translation>Architecture CPU</translation>
     </message>
     <message>
-        <source>Connected</source>
-        <translation>Connecté</translation>
+        <source>Paired</source>
+        <translation>Associé</translation>
+    </message>
+    <message>
+        <source>Developer status</source>
+        <translation>État du mode développeur</translation>
     </message>
     <message>
         <source>yes</source>
@@ -43498,7 +46860,24 @@ Souhaitez-vous les écraser&#xa0;?</translation>
     </message>
     <message>
         <source>unknown</source>
+        <extracomment>Whether the device is in developer mode.</extracomment>
         <translation>inconnu</translation>
+    </message>
+    <message>
+        <source>enabled</source>
+        <extracomment>Whether the device is in developer mode.</extracomment>
+        <translatorcomment>à la suite de « État du mode développeur » (« Developez mode »)</translatorcomment>
+        <translation>actif</translation>
+    </message>
+    <message>
+        <source>disabled</source>
+        <extracomment>Whether the device is in developer mode.</extracomment>
+        <translatorcomment>à la suite de « État du mode développeur » (« Developez mode »)</translatorcomment>
+        <translation>inactif</translation>
+    </message>
+    <message>
+        <source>Identifier</source>
+        <translation>Identifiant</translation>
     </message>
     <message>
         <source>OS version</source>
@@ -43507,18 +46886,6 @@ Souhaitez-vous les écraser&#xa0;?</translation>
     <message>
         <source>Product type</source>
         <translation>Type de produit</translation>
-    </message>
-    <message>
-        <source>An iOS device in user mode has been detected.</source>
-        <translation>Un périphérique iOS en mode utilisateur a été détecté.</translation>
-    </message>
-    <message>
-        <source>Do you want to see how to set it up for development?</source>
-        <translation>Voulez-vous voir comment l’activer pour le développement&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Device name:</source>
-        <translation>Nom du périphérique&#xa0;:</translation>
     </message>
     <message>
         <source>Cannot retrieve file contents for &quot;%1&quot;.</source>
@@ -43533,20 +46900,25 @@ Souhaitez-vous les écraser&#xa0;?</translation>
         <translation>Impossible d&apos;écrire le contenu du fichier pour «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
-        <source>Identifier:</source>
-        <translation>Identifiant&#xa0;:</translation>
+        <source>%1:</source>
+        <extracomment>%1 = label of device property like &quot;Device name&quot; or &quot;Product type&quot;</extracomment>
+        <translation>%1&#xa0;:</translation>
     </message>
     <message>
-        <source>Product type:</source>
-        <translation>Type de produit&#xa0;:</translation>
+        <source>An iOS device in user mode has been detected. Do you want to see how to set it up for development?</source>
+        <translation>Un périphérique iOS en mode utilisateur a été détecté. Souhaitez-vous découvrir comment le préparer pour le développement&#xa0;?</translation>
     </message>
     <message>
-        <source>OS Version:</source>
-        <translation>Version du système&#xa0;:</translation>
+        <source>An unpaired iOS device has been detected. Do you want to see how to set it up for development?</source>
+        <translation>Un périphérique iOS non associé a été détecté. Souhaitez-vous découvrir comment le préparer pour le développement&#xa0;?</translation>
     </message>
     <message>
-        <source>CPU Architecture:</source>
-        <translation>Architecture CPU&#xa0;:</translation>
+        <source>iOS Device Detected</source>
+        <translation>Périphérique iOS détecté</translation>
+    </message>
+    <message>
+        <source>Set Up Device</source>
+        <translation>Configurer le périphérique</translation>
     </message>
     <message>
         <source>Failed to detect the ABIs used by the Qt version.</source>
@@ -43640,6 +47012,16 @@ Souhaitez-vous les écraser&#xa0;?</translation>
     <message>
         <source>Failed to retrieve process ID.</source>
         <translation>Échec de la récupération de l&apos;identifiant du processus.</translation>
+    </message>
+    <message>
+        <source>The request was denied by the service delegate (SBMainWorkspace). Maybe Rosetta 2 is not installed?</source>
+        <translation>La requête a été refusée par le service délégué (SBMainWorkspace). Rosetta&#xa0;2 n&apos;est peut-être pas installé&#xa0;?</translation>
+    </message>
+    <message>
+        <source>This can happen if Rosetta 2, which is needed to run x86_64 binaries on the Simulator on Apple Silicon Macs, is not installed.
+Install it by running &quot;softwareupdate --install-rosetta&quot; in Terminal.</source>
+        <translation>Cela peut se produire si Rosetta&#xa0;2, qui est nécessaire pour exécuter les binaires x86_64 dans le simulateur sur les Macs Apple Silicon, n&apos;est pas installé.
+Installez-le en exécutant «&#xa0;softwareupdate --install-rosetta&#xa0;» dans le Terminal.</translation>
     </message>
     <message>
         <source>Failed to get a local debugger port.</source>
@@ -43901,7 +47283,7 @@ Date d&apos;expiration&#xa0;: %3</translation>
     </message>
     <message>
         <source>Failed to parse devicectl output at %1 (line %2): %3.</source>
-        <translation>Échec lors de l&apos;analyse de la sortie de devicectl à la position %1 (ligne %2)&#xa0;: %3</translation>
+        <translation>Échec lors de l&apos;analyse de la sortie de devicectl à la position %1 (ligne %2)&#xa0;: %3.</translation>
     </message>
     <message>
         <source>Operation failed: %1</source>
@@ -44093,9 +47475,12 @@ Date d&apos;expiration&#xa0;: %3</translation>
         <source>Cannot send data to unstarted server %1</source>
         <translation>Impossible d’envoyer des données au serveur non démarré %1</translation>
     </message>
-    <message>
-        <source>Unexpectedly finished. Restarting in %1 seconds.</source>
-        <translation>Terminé de manière inattendue. Redémarrage dans %1 secondes.</translation>
+    <message numerus="yes">
+        <source>Unexpectedly finished. Restarting in %n second(s).</source>
+        <translation>
+            <numerusform>Terminé de manière inattendue. Redémarrage dans une seconde.</numerusform>
+            <numerusform>Terminé de manière inattendue. Redémarrage dans %n secondes.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Unexpectedly finished.</source>
@@ -44244,8 +47629,8 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
     <message numerus="yes">
         <source>Re&amp;name %n files</source>
         <translation>
-            <numerusform>Renommer le fichier</numerusform>
-            <numerusform>Renommer %n fichiers</numerusform>
+            <numerusform>Re&amp;nommer le fichier</numerusform>
+            <numerusform>Re&amp;nommer %n fichiers</numerusform>
         </translation>
     </message>
     <message>
@@ -44273,6 +47658,10 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
     <message>
         <source>Show available quick fixes</source>
         <translation>Afficher les corrections rapides disponibles</translation>
+    </message>
+    <message>
+        <source>No language client selected.</source>
+        <translation>Aucun client de langage sélectionné.</translation>
     </message>
     <message>
         <source>Restart %1</source>
@@ -44359,32 +47748,12 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
         <translation>Capacités du serveur</translation>
     </message>
     <message>
-        <source>Client Message</source>
-        <translation>Message du fournisseur</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation>Messages</translation>
-    </message>
-    <message>
-        <source>Server Message</source>
-        <translation>Message du serveur</translation>
-    </message>
-    <message>
-        <source>Log File</source>
-        <translation>Réaliser un log du fichier</translation>
-    </message>
-    <message>
         <source>No client selected</source>
         <translation>Aucun client n&apos;est sélectionné</translation>
     </message>
     <message>
         <source>Language Client Inspector</source>
         <translation>Inspecteur du fournisseur de langages</translation>
-    </message>
-    <message>
-        <source>&lt;Select&gt;</source>
-        <translation>&lt;Sélectionner&gt;</translation>
     </message>
     <message>
         <source>Language Server:</source>
@@ -44395,16 +47764,8 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
         <translation>Envoyer un message</translation>
     </message>
     <message>
-        <source>Log</source>
-        <translation>Journal</translation>
-    </message>
-    <message>
         <source>Capabilities</source>
         <translation>Capacités</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Effacer</translation>
     </message>
 </context>
 <context>
@@ -44590,6 +47951,22 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
     <message>
         <source>Network Access</source>
         <translation>Accès au réseau</translation>
+    </message>
+    <message>
+        <source>Plugins that are allowed to fetch data from the internet.</source>
+        <translation>Les extensions autorisées à récupérer des données depuis Internet.</translation>
+    </message>
+    <message>
+        <source>Plugins that are not allowed to fetch data from the internet.</source>
+        <translation>Les extensions qui ne sont pas autorisées à récupérer des données depuis Internet.</translation>
+    </message>
+    <message>
+        <source>Plugins Allowed to Fetch Data from the Internet</source>
+        <translation>Extensions autorisées à récupérer des données depuis Internet</translation>
+    </message>
+    <message>
+        <source>Plugins Not Allowed to Fetch Data from the Internet</source>
+        <translation>Extensions qui ne sont pas autorisées à récupérer des données depuis Internet</translation>
     </message>
     <message>
         <source>Allow Internet Access</source>
@@ -44898,44 +48275,12 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
         <translation>L&apos;action «&#xa0;%1&#xa0;» est désactivée.</translation>
     </message>
     <message>
-        <source>Expand All</source>
-        <translation>Tout développer</translation>
-    </message>
-    <message>
-        <source>Client Message</source>
-        <translation>Message du client</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation>Messages</translation>
-    </message>
-    <message>
-        <source>Server Message</source>
-        <translation>Message du serveur</translation>
-    </message>
-    <message>
-        <source>Log File</source>
-        <translation>Fichier journal</translation>
-    </message>
-    <message>
         <source>MCP Server Inspector</source>
         <translation>Inspecteur de serveur MCP</translation>
     </message>
     <message>
-        <source>&lt;Select&gt;</source>
-        <translation>&lt;Sélectionner&gt;</translation>
-    </message>
-    <message>
-        <source>Clear</source>
-        <translation>Effacer</translation>
-    </message>
-    <message>
         <source>Session:</source>
         <translation>Session&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Unknown</source>
-        <translation>Inconnu</translation>
     </message>
     <message>
         <source>Global</source>
@@ -44958,8 +48303,116 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
         <translation>Adresse IP invalide.</translation>
     </message>
     <message>
+        <source>Other</source>
+        <translation>Autre</translation>
+    </message>
+    <message>
+        <source>Application</source>
+        <translation>Application</translation>
+    </message>
+    <message>
+        <source>CMake</source>
+        <translation>CMake</translation>
+    </message>
+    <message>
+        <source>C++</source>
+        <translation>C++</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Périphériques</translation>
+    </message>
+    <message>
+        <source>FakeVim</source>
+        <translation>FakeVim</translation>
+    </message>
+    <message>
+        <source>File System</source>
+        <translation>Système de fichiers</translation>
+    </message>
+    <message>
+        <source>Kits</source>
+        <translation>Kits</translation>
+    </message>
+    <message>
+        <source>Language Servers</source>
+        <translation>Serveurs de langage</translation>
+    </message>
+    <message>
+        <source>Projects</source>
+        <translation>Projets</translation>
+    </message>
+    <message>
+        <source>Qt Versions</source>
+        <translation>Versions de Qt</translation>
+    </message>
+    <message>
+        <source>Sessions</source>
+        <translation>Sessions</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
+    </message>
+    <message>
+        <source>User Interface</source>
+        <translation>Interface utilisateur</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <source>Enable or disable every tool in this group.</source>
+        <translation>Active ou désactive tous les outils de ce groupe.</translation>
+    </message>
+    <message>
+        <source>Enable or disable this tool for MCP clients.</source>
+        <translation>Active ou désactive cet outil pour les clients MCP.</translation>
+    </message>
+    <message>
+        <source>%1 of %2 enabled</source>
+        <translation>%1 activés sur %2</translation>
+    </message>
+    <message>
+        <source>Filter by name or description</source>
+        <translation>Filtrage par nom ou par description</translation>
+    </message>
+    <message>
+        <source>MCP Tool Selection</source>
+        <translation>Sélection d&apos;outil MCP</translation>
+    </message>
+    <message>
         <source>Inspect MCP Server...</source>
         <translation>Inspecter le serveur MCP…</translation>
+    </message>
+    <message>
+        <source>Invalid -mcp-port value &quot;%1&quot;.</source>
+        <translation>Valeur de -mcp-port invalide «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>-mcp-token requires a non-empty token.</source>
+        <translation>-mcp-token nécessite un jeton non vide.</translation>
+    </message>
+    <message>
+        <source>-mcp-enable-tools requires a tool group.</source>
+        <translation>-mcp-enable-tools nécessite un groupe d&apos;outils.</translation>
+    </message>
+    <message>
+        <source>-mcp-info-file requires a file argument.</source>
+        <translation>-mcp-info-file nécessite un fichier en argument.</translation>
+    </message>
+    <message>
+        <source>&quot;-mcp-info-file -&quot; cannot be used with -mcp-stdio.</source>
+        <translation>«&#xa0;-mcp-info-file -&#xa0;» ne peut pas être utilisé avec -mcp-stdio.</translation>
+    </message>
+    <message>
+        <source>-mcp-dump-tools requires a file argument.</source>
+        <translation>-mcp-dump-tools nécessite un fichier en argument.</translation>
     </message>
     <message>
         <source>Failed to start MCP server on &quot;%1:%2&quot;.</source>
@@ -44999,6 +48452,26 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
         <translation>Active le partage de ressources d&apos;origines croisées (CORS) pour le serveur MCP. Ceci est nécessaire si vous souhaitez vous connecter au serveur depuis une application Web.</translation>
     </message>
     <message>
+        <source>Require an authentication token:</source>
+        <translation>Nécessite un jeton d&apos;authentification&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Serve only requests that carry the token below in an Authorization header. Clients that Qt Creator configures itself are given the token; other clients need it copied into their own configuration.</source>
+        <translation>Répond seulement aux requêtes contenant, dans l&apos;en-tête «&#xa0;Authorization&#xa0;», le jeton ci-dessous. Les clients configurés par Qt&#xa0;Creator possèdent ce jeton&#xa0;; les autres clients doivent le copier dans leur propre configuration.</translation>
+    </message>
+    <message>
+        <source>The token clients have to send as &quot;Authorization: Bearer &lt;token&gt;&quot;. It is generated for this run and not stored, so a client configured by hand needs it again after a restart. Regenerate it to lock out clients that hold the previous one.</source>
+        <translation>Le jeton que les clients doivent envoyer comme «&#xa0;Authorization: Bearer &lt;jeton&gt;&#xa0;». Il est généré pour cette exécution et n&apos;est pas stocké&#xa0;: un client configuré manuellement en aura donc de nouveau besoin après un redémarrage. Régénérez-le pour bloquer les clients possédant l&apos;ancien jeton.</translation>
+    </message>
+    <message>
+        <source>The tools that are available to MCP clients.</source>
+        <translation>Les outils qui sont disponibles pour les clients MCP.</translation>
+    </message>
+    <message>
+        <source>Regenerate</source>
+        <translation>Régénérer</translation>
+    </message>
+    <message>
         <source>Address copied to clipboard.</source>
         <translation>Adresse copiée dans le presse-papier.</translation>
     </message>
@@ -45013,6 +48486,10 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
     <message>
         <source>Listen on:</source>
         <translation>Écoute sur&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Token:</source>
+        <translation>Jeton&#xa0;:</translation>
     </message>
 </context>
 <context>
@@ -45434,6 +48911,18 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
     <message>
         <source>Flash and run CMake parameters:</source>
         <translation>Flash et exécuter les paramètres CMake&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Executable to debug:</source>
+        <translation>Exécutable à déboguer&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Inconnu</translation>
+    </message>
+    <message>
+        <source>Cannot debug: No debug server provider is selected in the run configuration.</source>
+        <translation>Impossible de déboguer&#xa0;: aucun fournisseur de serveur de débogage n&apos;est sélectionné dans la configuration d&apos;exécution.</translation>
     </message>
     <message>
         <source>MSVC Binary directory</source>
@@ -45886,14 +49375,6 @@ Voir la documentation spécifique au serveur de langage pour la liste des param�
         <translation>Configurer</translation>
     </message>
     <message>
-        <source>Build</source>
-        <translation>Compiler</translation>
-    </message>
-    <message>
-        <source>Build &quot;%1&quot;</source>
-        <translation>Compiler «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
         <source>Meson</source>
         <translation>Meson</translation>
     </message>
@@ -45932,10 +49413,6 @@ Utile si le répertoire de compilation est corrompu ou lors d’une recompilatio
         <translation>Fichiers Python</translation>
     </message>
     <message>
-        <source>Qt Designer Files</source>
-        <translation>Fichiers Qt&#xa0;Designer</translation>
-    </message>
-    <message>
         <source>Qt Resource Files</source>
         <translation>Fichiers de ressource Qt</translation>
     </message>
@@ -45958,6 +49435,10 @@ Utile si le répertoire de compilation est corrompu ou lors d’une recompilatio
     <message>
         <source>Executable does not exist: %1</source>
         <translation>L’exécutable n’existe pas : %1</translation>
+    </message>
+    <message>
+        <source>Qt Widgets Designer Files</source>
+        <translation>Fichiers de Qt Widgets Designer</translation>
     </message>
     <message>
         <source>Command is not executable: %1</source>
@@ -46486,589 +49967,12 @@ Utile si le répertoire de compilation est corrompu ou lors d’une recompilatio
         <translation>Chemin&#xa0;:</translation>
     </message>
     <message>
-        <source>Global</source>
-        <comment>Settings</comment>
-        <translation>Global</translation>
-    </message>
-    <message>
         <source>Tools</source>
         <translation>Outils</translation>
     </message>
     <message>
         <source>Nim Editor</source>
         <translation>Éditeur Nim</translation>
-    </message>
-</context>
-<context>
-    <name>QtC::PerfParser</name>
-    <message>
-        <source>Invalid address: %1</source>
-        <translation>Adresse invalide&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Mapping is empty.</source>
-        <translation>Le mappage est vide.</translation>
-    </message>
-    <message>
-        <source>Could not find ELF file for %1. This can break stack unwinding and lead to missing symbols.</source>
-        <translation>Impossible de trouver le fichier ELF pour %1. Cela peut stopper le déroulement de la pile et mener à des symboles manquants.</translation>
-    </message>
-    <message>
-        <source>Failed to parse kernel symbol mapping file &quot;%1&quot;: %2</source>
-        <translation>Échec du traitement du fichier de correspondance des symboles du noyau «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
-    </message>
-    <message>
-        <source>Time order violation of MMAP event across buffer flush detected. Event time is %1, max time during last buffer flush was %2. This potentially breaks the data analysis.</source>
-        <translation>Violation d&apos;ordre des événements MMAP entre les vidages de tampons détectée. Le moment de l&apos;événement est&#xa0;: %1, temps maximum depuis le dernier vidage&#xa0;: %2. Cela peut interrompre l&apos;analyse des données.</translation>
-    </message>
-</context>
-<context>
-    <name>QtC::Profiler</name>
-    <message>
-        <source>Samples</source>
-        <translation>Échantillons</translation>
-    </message>
-    <message>
-        <source>Function</source>
-        <translation>Fonction</translation>
-    </message>
-    <message>
-        <source>Source</source>
-        <translation>Source</translation>
-    </message>
-    <message>
-        <source>Binary</source>
-        <translation>Binaire</translation>
-    </message>
-    <message>
-        <source>Allocations</source>
-        <translation>Allocations</translation>
-    </message>
-    <message>
-        <source> observed</source>
-        <translation> observées</translation>
-    </message>
-    <message>
-        <source> guessed</source>
-        <translation> déduites</translation>
-    </message>
-    <message>
-        <source>Releases</source>
-        <translation>Releases</translation>
-    </message>
-    <message>
-        <source>Peak Usage</source>
-        <translation>Utilisation maximale</translation>
-    </message>
-    <message>
-        <source>Various</source>
-        <translation>Divers</translation>
-    </message>
-    <message>
-        <source>Event Type</source>
-        <translation>Type d’évènement</translation>
-    </message>
-    <message>
-        <source>Counter</source>
-        <translation>Compteur</translation>
-    </message>
-    <message>
-        <source>Operation</source>
-        <translation>Opération</translation>
-    </message>
-    <message>
-        <source>Result</source>
-        <translation>Résultat</translation>
-    </message>
-    <message>
-        <source>Use Trace Points</source>
-        <translation>Utiliser des points de traçage</translation>
-    </message>
-    <message>
-        <source>Add Event</source>
-        <translation>Ajouter un évènement</translation>
-    </message>
-    <message>
-        <source>Remove Event</source>
-        <translation>Supprimer un évènement</translation>
-    </message>
-    <message>
-        <source>Reset</source>
-        <translation>Réinitialiser</translation>
-    </message>
-    <message>
-        <source>Replace events with trace points read from the device?</source>
-        <translation>Remplacer les évènements avec des points de traçage lus depuis le périphérique&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Cannot List Trace Points</source>
-        <translation>Impossible de lister les points de traçage</translation>
-    </message>
-    <message>
-        <source>&quot;perf probe -l&quot; failed to start. Is perf installed?</source>
-        <translation>«&#xa0;perf probe -l&#xa0;» n’a pas pu démarrer. Perf est-il installé&#xa0;?</translation>
-    </message>
-    <message>
-        <source>No Trace Points Found</source>
-        <translation>Aucun point de traçage n’a été trouvé</translation>
-    </message>
-    <message>
-        <source>Trace points can be defined with &quot;perf probe -a&quot;.</source>
-        <translation>Des points de traçage peuvent être définis avec «&#xa0;perf probe -a&#xa0;».</translation>
-    </message>
-    <message>
-        <source>The Perf data parser failed to process all the samples. Your trace is incomplete. The exit code was %1.</source>
-        <translation>L’analyseur des données Perf n’a pas réussi à traiter tous les échantillons. Votre trace est incomplète. Le code de sortie était %1.</translation>
-    </message>
-    <message>
-        <source>perfparser failed to start.</source>
-        <translation>perfparser n’a pas démarré.</translation>
-    </message>
-    <message>
-        <source>Could not start the perfparser utility program. Make sure a working Perf parser is available at the location given by the PERFPROFILER_PARSER_FILEPATH environment variable.</source>
-        <translation>Impossible de démarrer le programme utilitaire perfparser. Assurez-vous qu’un analyseur Perf fonctionnel est disponible à l’emplacement indiqué par la variable d’environnement PERFPROFILER_PARSER_FILEPATH.</translation>
-    </message>
-    <message>
-        <source>Perf Data Parser Crashed</source>
-        <translation>L’analyseur des données Perf a planté</translation>
-    </message>
-    <message>
-        <source>Skipping Processing Delay</source>
-        <translation>Saut du délai de traitement</translation>
-    </message>
-    <message>
-        <source>Cancel this to ignore the processing delay and immediately start recording.</source>
-        <translation>Annuler cela pour ignorer le délai de traitement et commencer immédiatement l’enregistrement.</translation>
-    </message>
-    <message>
-        <source>Cancel this to ignore the processing delay and immediately stop recording.</source>
-        <translation>Annuler cela pour ignorer le délai de traitement et arrêter immédiatement l’enregistrement.</translation>
-    </message>
-    <message>
-        <source>Cannot Send Data to Perf Data Parser</source>
-        <translation>Impossible d’envoyer des données à l’analyseur des données Perf</translation>
-    </message>
-    <message>
-        <source>The Perf data parser does not accept further input. Your trace is incomplete.</source>
-        <translation>L’analyseur des données Perf n’accepte pas d’autres données. Votre trace est incomplète.</translation>
-    </message>
-    <message>
-        <source>Load Perf Trace</source>
-        <translation>Charger une trace de perf</translation>
-    </message>
-    <message>
-        <source>&amp;Trace file:</source>
-        <translation>Fichier de &amp;traçage :</translation>
-    </message>
-    <message>
-        <source>&amp;Browse...</source>
-        <translation>&amp;Parcourir…</translation>
-    </message>
-    <message>
-        <source>Directory of &amp;executable:</source>
-        <translation>Répertoire de l’&amp;exécutable :</translation>
-    </message>
-    <message>
-        <source>B&amp;rowse...</source>
-        <translation>&amp;Parcourir…</translation>
-    </message>
-    <message>
-        <source>Kit:</source>
-        <translation>Kit :</translation>
-    </message>
-    <message>
-        <source>Choose Perf Trace</source>
-        <translation>Sélectionner une trace de perf</translation>
-    </message>
-    <message>
-        <source>Perf traces (*%1)</source>
-        <translation>Traces de perf (*%1)</translation>
-    </message>
-    <message>
-        <source>Choose Directory of Executable</source>
-        <translation>Sélectionner un répertoire ou un exécutable</translation>
-    </message>
-    <message>
-        <source>CPU Usage</source>
-        <translation>Utilisation du CPU</translation>
-    </message>
-    <message>
-        <source>[unknown]</source>
-        <translation>[inconnu]</translation>
-    </message>
-    <message>
-        <source>Failed to transfer Perf data to perfparser.</source>
-        <translation>Échec du transfert des données Perf à perfparser.</translation>
-    </message>
-    <message>
-        <source>Address</source>
-        <translation>Adresse</translation>
-    </message>
-    <message>
-        <source>Source Location</source>
-        <translation>Emplacement de la source</translation>
-    </message>
-    <message>
-        <source>Binary Location</source>
-        <translation>Emplacement du binaire</translation>
-    </message>
-    <message>
-        <source>Callee</source>
-        <translation>Appelé</translation>
-    </message>
-    <message>
-        <source>Occurrences</source>
-        <translation>Occurrences</translation>
-    </message>
-    <message>
-        <source>Occurrences in Percent</source>
-        <translation>Occurrences en pourcent</translation>
-    </message>
-    <message>
-        <source>Recursion in Percent</source>
-        <translation>Récursion en pourcent</translation>
-    </message>
-    <message>
-        <source>Samples in Percent</source>
-        <translation>Échantillons en pourcent</translation>
-    </message>
-    <message>
-        <source>Self Samples</source>
-        <translatorcomment>Here &quot;auto&quot; is used for self https://learn.microsoft.com/fr-fr/visualstudio/profiling/beginners-guide-to-performance-profiling?view=vs-2022</translatorcomment>
-        <translation>Échantillons spécifiques</translation>
-    </message>
-    <message>
-        <source>Self in Percent</source>
-        <translation>Spécifique en pourcent</translation>
-    </message>
-    <message>
-        <source>Performance Analyzer Options</source>
-        <translation>Options de l’analyseur de performance</translation>
-    </message>
-    <message>
-        <source>Load perf.data File</source>
-        <translation>Charger un fichier perf.data</translation>
-    </message>
-    <message>
-        <source>Load Trace File</source>
-        <translation>Charger un fichier de trace</translation>
-    </message>
-    <message>
-        <source>Save Trace File</source>
-        <translation>Enregistrer un fichier de trace</translation>
-    </message>
-    <message>
-        <source>Limit to Range Selected in Timeline</source>
-        <translation>Limiter à la plage sélectionnée dans la ligne du temps</translation>
-    </message>
-    <message>
-        <source>Show Full Range</source>
-        <translation>Afficher la plage complète</translation>
-    </message>
-    <message>
-        <source>Create Memory Trace Points</source>
-        <translation>Créer des points de trace de mémoire</translation>
-    </message>
-    <message>
-        <source>Create trace points for memory profiling on the target device.</source>
-        <translation>Créer des points de trace pour le profilage de la mémoire sur le dispositif cible.</translation>
-    </message>
-    <message>
-        <source>Performance Analyzer</source>
-        <translation>Analyseur de performance</translation>
-    </message>
-    <message>
-        <source>Finds performance bottlenecks.</source>
-        <translation>Identifie les goulets d’étranglement en matière de performances.</translation>
-    </message>
-    <message>
-        <source>Stop</source>
-        <translation>Arrêter</translation>
-    </message>
-    <message>
-        <source>Flame Graph</source>
-        <translation>Flame Graph</translation>
-    </message>
-    <message>
-        <source>Discard data.</source>
-        <translation>Abandonner les données.</translation>
-    </message>
-    <message>
-        <source>Limit to Selected Range</source>
-        <translation>Limiter à la plage sélectionnée</translation>
-    </message>
-    <message>
-        <source>Copy Table</source>
-        <translation>Copier le tableau</translation>
-    </message>
-    <message>
-        <source>Copy Row</source>
-        <translation>Copier la ligne</translation>
-    </message>
-    <message>
-        <source>Reset Flame Graph</source>
-        <translation>Réinitialiser le Flame Graph</translation>
-    </message>
-    <message>
-        <source>The profiler did not produce any samples. Make sure that you are running a recent Linux kernel and that the &quot;perf&quot; utility is available and generates useful call graphs.
-You might find further explanations in the Application Output view.</source>
-        <translation>Le profileur n’a produit aucun échantillon. Assurez-vous que vous utilisez un noyau Linux récent et que l’utilitaire «&#xa0;perf&#xa0;» est disponible et génère des graphiques d’appels utiles.
-Vous pouvez trouver des explications supplémentaires dans la vue «&#xa0;Sortie de l’application&#xa0;».</translation>
-    </message>
-    <message>
-        <source>A performance analysis is still in progress.</source>
-        <translation>Une analyse des performances est toujours en cours.</translation>
-    </message>
-    <message>
-        <source>Start a performance analysis.</source>
-        <translation>Démarrer une analyse des performances.</translation>
-    </message>
-    <message>
-        <source>Enable All</source>
-        <translation>Tout activer</translation>
-    </message>
-    <message>
-        <source>Disable All</source>
-        <translation>Tout désactiver</translation>
-    </message>
-    <message>
-        <source>Trace File (*.ptq)</source>
-        <translation>Fichier de trace (*.ptq)</translation>
-    </message>
-    <message>
-        <source>Show all addresses.</source>
-        <translation>Afficher toutes les adresses.</translation>
-    </message>
-    <message>
-        <source>Aggregate by functions.</source>
-        <translation>Agréger par fonctions.</translation>
-    </message>
-    <message>
-        <source>Stop collecting profile data.</source>
-        <translation>Arrêter la collecte des données de profilage.</translation>
-    </message>
-    <message>
-        <source>Collect profile data.</source>
-        <translation>Collecte des données de profilage.</translation>
-    </message>
-    <message>
-        <source>Recorded: %1.%2s</source>
-        <translation>Enregistré : %1.%2s</translation>
-    </message>
-    <message>
-        <source>Processing delay: %1.%2s</source>
-        <translation>Délai de traitement : %1.%2s</translation>
-    </message>
-    <message>
-        <source>Invalid data format. The trace file&apos;s identification string is &quot;%1&quot;. An acceptable trace file should have &quot;%2&quot;. You cannot read trace files generated with older versions of %3.</source>
-        <translation>Format de données invalide. La chaîne d&apos;identification du fichier de trace est «&#xa0;%1&#xa0;». Un fichier de trace approprié doit avoir «&#xa0;%2&#xa0;». Vous ne pouvez pas lire une trace générée avec une ancienne version de %3.</translation>
-    </message>
-    <message>
-        <source>Invalid data format. The trace file was written with data stream version %1. We can read at most version %2. Please use a newer version of Qt.</source>
-        <translation>Format de données invalide. La trace a été écrite avec la version %1 du flux de données. Nous pouvons lire jusqu&apos;à la version %2. Veuillez utiliser une version à jour de Qt.</translation>
-    </message>
-    <message>
-        <source>Failed to reset temporary trace file.</source>
-        <translation>Échec de réinitialisation du fichier temporaire de trace.</translation>
-    </message>
-    <message>
-        <source>Failed to flush temporary trace file.</source>
-        <translation>Échec lors du vidage du fichier temporaire de trace.</translation>
-    </message>
-    <message>
-        <source>Cannot re-open temporary trace file.</source>
-        <translation>Impossible de ré-ouvrir le fichier de trace temporaire.</translation>
-    </message>
-    <message>
-        <source>Read past end from temporary trace file.</source>
-        <translation>Lecture après la fin du fichier temporaire de trace.</translation>
-    </message>
-    <message>
-        <source>Thread started</source>
-        <translation>Thread démarré</translation>
-    </message>
-    <message>
-        <source>Thread ended</source>
-        <translation>Thread terminé</translation>
-    </message>
-    <message>
-        <source>Samples lost</source>
-        <translation>Échantillons perdus</translation>
-    </message>
-    <message>
-        <source>Context switch</source>
-        <translation>Changement de contexte</translation>
-    </message>
-    <message>
-        <source>Invalid</source>
-        <translation>Invalide</translation>
-    </message>
-    <message>
-        <source>Failed to replay Perf events from stash file.</source>
-        <translation>Échec pour rejouer les événements Perf du fichier de réserve.</translation>
-    </message>
-    <message>
-        <source>Loading Trace Data</source>
-        <translation>Chargement des données de trace</translation>
-    </message>
-    <message>
-        <source>Saving Trace Data</source>
-        <translation>Enregistrement des données de trace</translation>
-    </message>
-    <message>
-        <source>Performance Analyzer Settings</source>
-        <translation>Paramètre de l’analyseur de performance</translation>
-    </message>
-    <message>
-        <source>Sample period:</source>
-        <translation>Période d’échantillons :</translation>
-    </message>
-    <message>
-        <source>Stack snapshot size (kB):</source>
-        <translation>Taille de l&apos;instantanée de la pile (ko)&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Sample mode:</source>
-        <translation>Mode d’échantillons :</translation>
-    </message>
-    <message>
-        <source>frequency (Hz)</source>
-        <translation>fréquence (Hz)</translation>
-    </message>
-    <message>
-        <source>event count</source>
-        <translation>comptage d’évènements</translation>
-    </message>
-    <message>
-        <source>Call graph mode:</source>
-        <translation>Mode du graphe d&apos;appels&#xa0;:</translation>
-    </message>
-    <message>
-        <source>dwarf</source>
-        <translation>«&#xa0;dwarf&#xa0;»</translation>
-    </message>
-    <message>
-        <source>frame pointer</source>
-        <translation>pointeur de trames</translation>
-    </message>
-    <message>
-        <source>last branch record</source>
-        <translation>dernier enregistrement de branche</translation>
-    </message>
-    <message>
-        <source>Additional arguments:</source>
-        <translation>Arguments supplémentaires :</translation>
-    </message>
-    <message>
-        <source>sample collected</source>
-        <translation>échantillons collectés</translation>
-    </message>
-    <message>
-        <source>Details</source>
-        <translation>Détails</translation>
-    </message>
-    <message>
-        <source>Timestamp</source>
-        <translation>Horodatage</translation>
-    </message>
-    <message>
-        <source>Guessed</source>
-        <translation>Supposé</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n frame(s)</source>
-        <translation>
-            <numerusform>une trame</numerusform>
-            <numerusform>%n trames</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>System</source>
-        <translation>Système</translation>
-    </message>
-    <message>
-        <source>Name</source>
-        <translation>Nom</translation>
-    </message>
-    <message>
-        <source>Resource Usage</source>
-        <translation>Utilisation des ressources</translation>
-    </message>
-    <message>
-        <source>Resource Change</source>
-        <translation>Modification des ressources</translation>
-    </message>
-    <message>
-        <source>thread started</source>
-        <translation>thread démarré</translation>
-    </message>
-    <message>
-        <source>thread ended</source>
-        <translation>thread terminé</translation>
-    </message>
-    <message>
-        <source>lost sample</source>
-        <translation>échantillon perdu</translation>
-    </message>
-    <message>
-        <source>context switch</source>
-        <translation>changement de contexte</translation>
-    </message>
-    <message>
-        <source>Duration</source>
-        <translation>Durée</translation>
-    </message>
-    <message>
-        <source> (guessed from context)</source>
-        <translation> (supposé à partir du contexte)</translation>
-    </message>
-    <message>
-        <source>Total Samples</source>
-        <translation>Échantillons totaux</translation>
-    </message>
-    <message>
-        <source>Total Unique Samples</source>
-        <translation>Échantillons totaux uniques</translation>
-    </message>
-    <message>
-        <source>Resource Peak</source>
-        <translation>Pic de ressources</translation>
-    </message>
-    <message>
-        <source>Resource Guesses</source>
-        <translation>Suppositions de ressources</translation>
-    </message>
-    <message>
-        <source>Run the following script as root to create trace points?</source>
-        <translation>Exécutez le script suivant en tant que root pour créer des points de trace&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Elevate privileges using:</source>
-        <translation>Élever les privilèges en utilisant :</translation>
-    </message>
-    <message>
-        <source>Error: No device available for active kit.</source>
-        <translation>Erreur&#xa0;: aucun périphérique n&apos;est disponible pour le kit actif.</translation>
-    </message>
-    <message>
-        <source>Error: Failed to load trace point script %1: %2.</source>
-        <translation>Erreur : échec du chargement du script des points de trace %1 : %2.</translation>
-    </message>
-    <message>
-        <source>Executing script...</source>
-        <translation>Exécution du script…</translation>
-    </message>
-    <message>
-        <source>Failed to run trace point script: %1</source>
-        <translation>Échec de l’exécution du script des points de trace : %1</translation>
-    </message>
-    <message>
-        <source>Failed to create trace points.</source>
-        <translation>Échec de la création des points de trace.</translation>
-    </message>
-    <message>
-        <source>Created trace points for: %1</source>
-        <translation>Points de trace créés pour : %1</translation>
     </message>
 </context>
 <context>
@@ -47088,7 +49992,7 @@ Vous pouvez trouver des explications supplémentaires dans la vue «&#xa0;Sortie
     </message>
     <message>
         <source>Submit</source>
-        <extracomment>Name of the &quot;commit&quot; action of the VCS</extracomment>
+        <extracomment>Name of the &quot;commit&quot; action of the version control system</extracomment>
         <translation>Envoyer</translation>
     </message>
     <message>
@@ -47554,6 +50458,2883 @@ Vous pouvez trouver des explications supplémentaires dans la vue «&#xa0;Sortie
     </message>
 </context>
 <context>
+    <name>QtC::Profiler</name>
+    <message>
+        <source>Title</source>
+        <translation>Titre</translation>
+    </message>
+    <message>
+        <source>Count</source>
+        <translation>Nombre</translation>
+    </message>
+    <message>
+        <source>Total Time</source>
+        <translation>Temps total</translation>
+    </message>
+    <message>
+        <source>Percentage</source>
+        <translation>Pourcentage</translation>
+    </message>
+    <message>
+        <source>Minimum Time</source>
+        <translation>Temps minimum</translation>
+    </message>
+    <message>
+        <source>Average Time</source>
+        <translation>Temps moyen</translation>
+    </message>
+    <message>
+        <source>Maximum Time</source>
+        <translation>Temps maximum</translation>
+    </message>
+    <message>
+        <source>Stack Level %1</source>
+        <translation>Niveau de la pile %1</translation>
+    </message>
+    <message>
+        <source>Value</source>
+        <translation>Valeur</translation>
+    </message>
+    <message>
+        <source>Min</source>
+        <translation>Min</translation>
+    </message>
+    <message>
+        <source>Max</source>
+        <translation>Max</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Démarrer</translation>
+    </message>
+    <message>
+        <source>Wall Duration</source>
+        <translation>Durée réelle</translation>
+    </message>
+    <message>
+        <source>Unfinished</source>
+        <translation>Non terminés</translation>
+    </message>
+    <message>
+        <source>true</source>
+        <translation>vrai</translation>
+    </message>
+    <message>
+        <source>Thread %1</source>
+        <translation>Thread %1</translation>
+    </message>
+    <message>
+        <source>Running Threads</source>
+        <translation>Threads en cours d&apos;exécution</translation>
+    </message>
+    <message>
+        <source>State</source>
+        <translation>État</translation>
+    </message>
+    <message>
+        <source>Running</source>
+        <translation>En cours d&apos;exécution</translation>
+    </message>
+    <message>
+        <source>Thread</source>
+        <translation>Thread</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <comment>start time</comment>
+        <translatorcomment>Temps quand le thread a été démarré, modèle de tableau</translatorcomment>
+        <translation>Démarré à</translation>
+    </message>
+    <message>
+        <source>Process %1</source>
+        <translation>Processus %1</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Catégories</translation>
+    </message>
+    <message>
+        <source>Arguments</source>
+        <translation>Arguments</translation>
+    </message>
+    <message>
+        <source>Instant</source>
+        <translation>Immédiat</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>Contexte</translation>
+    </message>
+    <message>
+        <source>global</source>
+        <translation>global</translation>
+    </message>
+    <message>
+        <source>process</source>
+        <translation>processus</translation>
+    </message>
+    <message>
+        <source>thread</source>
+        <translation>thread</translation>
+    </message>
+    <message>
+        <source>Return Arguments</source>
+        <translation>Arguments de retour</translation>
+    </message>
+    <message>
+        <source>Error while parsing CTF data: %1.</source>
+        <translation>Erreur lors de l&apos;analyse des données CTF&#xa0;: %1.</translation>
+    </message>
+    <message>
+        <source>CTF Visualizer</source>
+        <translation>Visualiseur de trace Chrome</translation>
+    </message>
+    <message>
+        <source>The trace contains threads with stack depth &gt; 512.
+Do you want to display them anyway?</source>
+        <translation>La trace contient des threads ayant une profondeur de pile supérieure à 512.
+Souhaitez-vous tout de même les afficher&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Chrome Trace Format Viewer</source>
+        <translation>Visualisateur de trace au format Chrome</translation>
+    </message>
+    <message>
+        <source>Timeline</source>
+        <translation>Ligne du temps</translation>
+    </message>
+    <message>
+        <source>The trace does not contain any data.</source>
+        <translation>La trace ne contient aucune donnée.</translation>
+    </message>
+    <message>
+        <source>Cannot read the Chrome Trace Format file.</source>
+        <translation>Impossible de lire la trace au format Chrome.</translation>
+    </message>
+    <message>
+        <source>Cannot read the CTF2 trace.</source>
+        <translation>Impossible de lire la trace CTF2.</translation>
+    </message>
+    <message>
+        <source>The trace holds no event of the selected tracepoint providers: %1.</source>
+        <translation>La trace ne contient aucun événement pour les fournisseurs de points de trace sélectionnés&#xa0;: %1.</translation>
+    </message>
+    <message>
+        <source>Reset Zoom</source>
+        <translation>Réinitialiser le zoom</translation>
+    </message>
+    <message>
+        <source>Statistics</source>
+        <translation>Statistiques</translation>
+    </message>
+    <message>
+        <source>Load JSON File...</source>
+        <translation>Charger un fichier JSON…</translation>
+    </message>
+    <message>
+        <source>Load Chrome Trace Format File</source>
+        <translation>Charger un fichier de trace au format Chrome</translation>
+    </message>
+    <message>
+        <source>JSON File (*.json)</source>
+        <translation>Fichier JSON (*.json)</translation>
+    </message>
+    <message>
+        <source>Load CTF2 Trace...</source>
+        <translation>Charger une trace CTF2…</translation>
+    </message>
+    <message>
+        <source>Load CTF2 Trace Directory</source>
+        <translation>Charger un répertoire de trace CTF2</translation>
+    </message>
+    <message>
+        <source>Samples</source>
+        <translation>Échantillons</translation>
+    </message>
+    <message>
+        <source>Function</source>
+        <translation>Fonction</translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation>Source</translation>
+    </message>
+    <message>
+        <source>Binary</source>
+        <translation>Binaire</translation>
+    </message>
+    <message>
+        <source>Allocations</source>
+        <translation>Allocations</translation>
+    </message>
+    <message>
+        <source>Releases</source>
+        <translation>Releases</translation>
+    </message>
+    <message>
+        <source>Peak Usage</source>
+        <translation>Utilisation maximale</translation>
+    </message>
+    <message>
+        <source>Various</source>
+        <translation>Divers</translation>
+    </message>
+    <message>
+        <source>Event Type</source>
+        <translation>Type d’évènement</translation>
+    </message>
+    <message>
+        <source>Counter</source>
+        <translation>Compteur</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <translation>Opération</translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <translation>Résultat</translation>
+    </message>
+    <message>
+        <source>Use Trace Points</source>
+        <translation>Utiliser des points de traçage</translation>
+    </message>
+    <message>
+        <source>Add Event</source>
+        <translation>Ajouter un évènement</translation>
+    </message>
+    <message>
+        <source>Remove Event</source>
+        <translation>Supprimer un évènement</translation>
+    </message>
+    <message>
+        <source>Reset</source>
+        <translation>Réinitialiser</translation>
+    </message>
+    <message>
+        <source>Replace events with trace points read from the device?</source>
+        <translation>Remplacer les évènements avec des points de traçage lus depuis le périphérique&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Cannot List Trace Points</source>
+        <translation>Impossible de lister les points de traçage</translation>
+    </message>
+    <message>
+        <source>&quot;perf probe -l&quot; failed to start. Is perf installed?</source>
+        <translation>«&#xa0;perf probe -l&#xa0;» n’a pas pu démarrer. Perf est-il installé&#xa0;?</translation>
+    </message>
+    <message>
+        <source>No Trace Points Found</source>
+        <translation>Aucun point de traçage n’a été trouvé</translation>
+    </message>
+    <message>
+        <source>Trace points can be defined with &quot;perf probe -a&quot;.</source>
+        <translation>Des points de traçage peuvent être définis avec «&#xa0;perf probe -a&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Stack snapshot size (bytes):</source>
+        <translation>Taille de l&apos;instantané de la pile (octets)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Load Perf Trace</source>
+        <translation>Charger une trace de perf</translation>
+    </message>
+    <message>
+        <source>&amp;Trace file:</source>
+        <translation>Fichier de &amp;traçage :</translation>
+    </message>
+    <message>
+        <source>&amp;Browse...</source>
+        <translation>&amp;Parcourir…</translation>
+    </message>
+    <message>
+        <source>Directory of &amp;executable:</source>
+        <translation>Répertoire de l’&amp;exécutable :</translation>
+    </message>
+    <message>
+        <source>B&amp;rowse...</source>
+        <translation>&amp;Parcourir…</translation>
+    </message>
+    <message>
+        <source>Kit:</source>
+        <translation>Kit :</translation>
+    </message>
+    <message>
+        <source>Choose Perf Trace</source>
+        <translation>Sélectionner une trace de perf</translation>
+    </message>
+    <message>
+        <source>Perf traces (*%1)</source>
+        <translation>Traces de perf (*%1)</translation>
+    </message>
+    <message>
+        <source>Choose Directory of Executable</source>
+        <translation>Sélectionner le répertoire de l&apos;exécutable</translation>
+    </message>
+    <message>
+        <source>CPU Usage</source>
+        <translation>Utilisation du CPU</translation>
+    </message>
+    <message>
+        <source>[unknown]</source>
+        <translation>[inconnu]</translation>
+    </message>
+    <message>
+        <source>Address</source>
+        <translation>Adresse</translation>
+    </message>
+    <message>
+        <source>Source Location</source>
+        <translation>Emplacement de la source</translation>
+    </message>
+    <message>
+        <source>Binary Location</source>
+        <translation>Emplacement du binaire</translation>
+    </message>
+    <message>
+        <source>Caller</source>
+        <translation>Appelant</translation>
+    </message>
+    <message>
+        <source>Callee</source>
+        <translation>Appelé</translation>
+    </message>
+    <message>
+        <source>Occurrences</source>
+        <translation>Occurrences</translation>
+    </message>
+    <message>
+        <source>Occurrences in Percent</source>
+        <translation>Occurrences en pourcent</translation>
+    </message>
+    <message>
+        <source>Recursion in Percent</source>
+        <translation>Récursion en pourcent</translation>
+    </message>
+    <message>
+        <source>Samples in Percent</source>
+        <translation>Échantillons en pourcent</translation>
+    </message>
+    <message>
+        <source>Self Samples</source>
+        <translatorcomment>Here &quot;auto&quot; is used for self https://learn.microsoft.com/fr-fr/visualstudio/profiling/beginners-guide-to-performance-profiling?view=vs-2022</translatorcomment>
+        <translation>Échantillons propres</translation>
+    </message>
+    <message>
+        <source>Self in Percent</source>
+        <translation>Temps propre en pourcentage</translation>
+    </message>
+    <message>
+        <source>Performance Analyzer Options</source>
+        <translation>Options de l’analyseur de performance</translation>
+    </message>
+    <message>
+        <source>Load perf.data File</source>
+        <translation>Charger un fichier perf.data</translation>
+    </message>
+    <message>
+        <source>Load Trace File</source>
+        <translation>Charger un fichier de trace</translation>
+    </message>
+    <message>
+        <source>Save Trace File</source>
+        <translation>Enregistrer un fichier de trace</translation>
+    </message>
+    <message>
+        <source>Limit to Range Selected in Timeline</source>
+        <translation>Limiter à la plage sélectionnée dans la ligne du temps</translation>
+    </message>
+    <message>
+        <source>Performance Analysis %1</source>
+        <translation>Analyse de performance %1</translation>
+    </message>
+    <message>
+        <source>Show Full Range</source>
+        <translation>Afficher la plage complète</translation>
+    </message>
+    <message>
+        <source>Create Memory Trace Points</source>
+        <translation>Créer des points de trace de mémoire</translation>
+    </message>
+    <message>
+        <source>Create trace points for memory profiling on the target device.</source>
+        <translation>Créer des points de trace pour le profilage de la mémoire sur le dispositif cible.</translation>
+    </message>
+    <message>
+        <source>Performance Analyzer</source>
+        <translation>Analyseur de performance</translation>
+    </message>
+    <message>
+        <source>Finds performance bottlenecks.</source>
+        <translation>Identifie les goulets d’étranglement en matière de performances.</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>Arrêter</translation>
+    </message>
+    <message>
+        <source>Flame Graph</source>
+        <translation>Graphique en flamme</translation>
+    </message>
+    <message>
+        <source>Copy Table</source>
+        <translation>Copier le tableau</translation>
+    </message>
+    <message>
+        <source>Copy Row</source>
+        <translation>Copier la ligne</translation>
+    </message>
+    <message>
+        <source>Show addresses of symbols.</source>
+        <translation>Affiche les adresses des symboles.</translation>
+    </message>
+    <message>
+        <source>Aggregate addresses of symbols.</source>
+        <translation>Agrège les adresses des symboles.</translation>
+    </message>
+    <message>
+        <source>The profiler did not produce any samples. Make sure that you are running a recent Linux kernel and that the &quot;perf&quot; utility is available and generates useful call graphs.
+You might find further explanations in the Application Output view.</source>
+        <translation>Le profileur n’a produit aucun échantillon. Assurez-vous que vous utilisez un noyau Linux récent et que l’utilitaire «&#xa0;perf&#xa0;» est disponible et génère des graphiques d’appels utiles.
+Vous pouvez trouver des explications supplémentaires dans la vue «&#xa0;Sortie de l’application&#xa0;».</translation>
+    </message>
+    <message>
+        <source>A performance analysis is still in progress.</source>
+        <translation>Une analyse des performances est toujours en cours.</translation>
+    </message>
+    <message>
+        <source>Start a performance analysis.</source>
+        <translation>Démarrer une analyse des performances.</translation>
+    </message>
+    <message>
+        <source>Trace File (*.ptq)</source>
+        <translation>Fichier de trace (*.ptq)</translation>
+    </message>
+    <message>
+        <source>Recorded: %1.%2s</source>
+        <translation>Enregistré : %1.%2s</translation>
+    </message>
+    <message>
+        <source>Processing delay: %1.%2s</source>
+        <translation>Délai de traitement : %1.%2s</translation>
+    </message>
+    <message>
+        <source>Invalid data format. The trace file&apos;s identification string is &quot;%1&quot;. An acceptable trace file should have &quot;%2&quot;. You cannot read trace files generated with older versions of %3.</source>
+        <translation>Format de données invalide. La chaîne d&apos;identification du fichier de trace est «&#xa0;%1&#xa0;». Un fichier de trace approprié doit avoir «&#xa0;%2&#xa0;». Vous ne pouvez pas lire une trace générée avec une ancienne version de %3.</translation>
+    </message>
+    <message>
+        <source>Invalid data format. The trace file was written with data stream version %1. We can read at most version %2. Please use a newer version of Qt.</source>
+        <translation>Format de données invalide. La trace a été écrite avec la version %1 du flux de données. Nous pouvons lire jusqu&apos;à la version %2. Veuillez utiliser une version à jour de Qt.</translation>
+    </message>
+    <message>
+        <source>Failed to reset temporary trace file.</source>
+        <translation>Échec de réinitialisation du fichier temporaire de trace.</translation>
+    </message>
+    <message>
+        <source>Failed to flush temporary trace file.</source>
+        <translation>Échec lors du vidage du fichier temporaire de trace.</translation>
+    </message>
+    <message>
+        <source>Cannot re-open temporary trace file.</source>
+        <translation>Impossible de ré-ouvrir le fichier de trace temporaire.</translation>
+    </message>
+    <message>
+        <source>Read past end from temporary trace file.</source>
+        <translation>Lecture après la fin du fichier temporaire de trace.</translation>
+    </message>
+    <message>
+        <source>Thread started</source>
+        <translation>Thread démarré</translation>
+    </message>
+    <message>
+        <source>Thread ended</source>
+        <translation>Thread terminé</translation>
+    </message>
+    <message>
+        <source>Samples lost</source>
+        <translation>Échantillons perdus</translation>
+    </message>
+    <message>
+        <source>Context switch</source>
+        <translation>Changement de contexte</translation>
+    </message>
+    <message>
+        <source>Invalid</source>
+        <translation>Invalide</translation>
+    </message>
+    <message>
+        <source>Failed to replay Perf events from stash file.</source>
+        <translation>Échec pour rejouer les événements Perf du fichier de réserve.</translation>
+    </message>
+    <message>
+        <source>Loading Trace Data</source>
+        <translation>Chargement des données de trace</translation>
+    </message>
+    <message>
+        <source>Saving Trace Data</source>
+        <translation>Enregistrement des données de trace</translation>
+    </message>
+    <message>
+        <source>Performance Analyzer Settings</source>
+        <translation>Paramètre de l’analyseur de performance</translation>
+    </message>
+    <message>
+        <source>Sample period:</source>
+        <translation>Période d’échantillons :</translation>
+    </message>
+    <message>
+        <source>Sample mode:</source>
+        <translation>Mode d’échantillons :</translation>
+    </message>
+    <message>
+        <source>frequency (Hz)</source>
+        <translation>fréquence (Hz)</translation>
+    </message>
+    <message>
+        <source>event count</source>
+        <translation>comptage d’évènements</translation>
+    </message>
+    <message>
+        <source>Call graph mode:</source>
+        <translation>Mode du graphe d&apos;appels&#xa0;:</translation>
+    </message>
+    <message>
+        <source>dwarf</source>
+        <translation>«&#xa0;dwarf&#xa0;»</translation>
+    </message>
+    <message>
+        <source>frame pointer</source>
+        <translation>pointeur de cadre</translation>
+    </message>
+    <message>
+        <source>last branch record</source>
+        <translation>dernier enregistrement de branche</translation>
+    </message>
+    <message>
+        <source>How &quot;perf record&quot; captures the call stack for each sample:
+
+Frame pointer: cheapest. The kernel walks the frame-pointer chain at sample
+time; needs no extra per-sample data. Requires the target to be built with
+frame pointers preserved, which many optimized release builds omit by default.
+
+Dwarf: works on any binary, frame pointers or not. Each sample copies a
+snapshot of the raw stack plus registers, unwound afterward using DWARF debug
+info. Higher per-sample overhead; &quot;Stack snapshot size&quot; controls how much
+stack memory is copied.
+
+Last branch record: uses a small hardware branch-history buffer (Intel, some
+AMD CPUs). Near-zero overhead since nothing needs to be unwound in software,
+but only a few stack frames deep, and requires hardware support.</source>
+        <translation>La méthode utilisée par «&#xa0;perf record&#xa0;» pour enregistrer la pile d&apos;appels de chaque échantillon&#xa0;:
+
+Pointeur de cadre&#xa0;: le moins coûteux. Le noyau parcourt la chaîne de pointeurs de cadre
+au moment de l&apos;échantillonnage&#xa0;; aucune donnée d&apos;enchantillonage supplémentaire n&apos;est nécessaire.
+Cela requiert que la cible soit compilée avec la préservation des pointeurs de cadre, option
+souvent désactivée par défaut pour les compilations optimisées.
+
+Dwarf&#xa0;: fonctionne sur n&apos;importe quel binaire, qu&apos;il contienne les pointeurs de cadre ou non.
+Chaque échantillon copie un instantané brut de la pile et des registres, et la déroule grâce
+aux informations de débogage DWARF. Implique un plus grand coût pour chaque échantillon.
+La «&#xa0;taille de l&apos;instantané de la pile&#xa0;» contrôle la quantité de mémoire de la pile copiée.
+
+Enregistrement du dernier branchement&#xa0;: utilise le tampon matériel de l&apos;historique des branchements
+(Intel, certains CPU AMD). Quasiment aucun surcoût car rien n&apos;est déroulé par le logiciel, mais ne gère
+qu&apos;une petite profondeur de la pile et nécessite la prise en charge par le matériel.</translation>
+    </message>
+    <message>
+        <source>Additional arguments:</source>
+        <translation>Arguments supplémentaires :</translation>
+    </message>
+    <message>
+        <source>sample collected</source>
+        <translation>échantillons collectés</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Détails</translation>
+    </message>
+    <message>
+        <source>Timestamp</source>
+        <translation>Horodatage</translation>
+    </message>
+    <message>
+        <source>Guessed</source>
+        <translation>Supposé</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n frame(s)</source>
+        <translation>
+            <numerusform>une trame</numerusform>
+            <numerusform>%n trames</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Système</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Resource Usage</source>
+        <translation>Utilisation des ressources</translation>
+    </message>
+    <message>
+        <source>Resource Change</source>
+        <translation>Modification des ressources</translation>
+    </message>
+    <message>
+        <source>thread started</source>
+        <translation>thread démarré</translation>
+    </message>
+    <message>
+        <source>thread ended</source>
+        <translation>thread terminé</translation>
+    </message>
+    <message>
+        <source>lost sample</source>
+        <translation>échantillon perdu</translation>
+    </message>
+    <message>
+        <source>context switch</source>
+        <translation>changement de contexte</translation>
+    </message>
+    <message>
+        <source>Duration</source>
+        <translation>Durée</translation>
+    </message>
+    <message>
+        <source> (guessed from context)</source>
+        <translation> (supposé à partir du contexte)</translation>
+    </message>
+    <message>
+        <source>Total Samples</source>
+        <translation>Échantillons totaux</translation>
+    </message>
+    <message>
+        <source>Total Unique Samples</source>
+        <translation>Échantillons totaux uniques</translation>
+    </message>
+    <message>
+        <source>Resource Peak</source>
+        <translation>Pic de ressources</translation>
+    </message>
+    <message>
+        <source>Resource Guesses</source>
+        <translation>Suppositions de ressources</translation>
+    </message>
+    <message>
+        <source>Run the following script as root to create trace points?</source>
+        <translation>Exécutez le script suivant en tant que root pour créer des points de trace&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Elevate privileges using:</source>
+        <translation>Élever les privilèges en utilisant :</translation>
+    </message>
+    <message>
+        <source>Error: No device available for active kit.</source>
+        <translation>Erreur&#xa0;: aucun périphérique n&apos;est disponible pour le kit actif.</translation>
+    </message>
+    <message>
+        <source>Error: Failed to load trace point script %1: %2.</source>
+        <translation>Erreur : échec du chargement du script des points de trace %1 : %2.</translation>
+    </message>
+    <message>
+        <source>Executing script...</source>
+        <translation>Exécution du script…</translation>
+    </message>
+    <message>
+        <source>Failed to run trace point script: %1</source>
+        <translation>Échec de l’exécution du script des points de trace : %1</translation>
+    </message>
+    <message>
+        <source>Failed to create trace points.</source>
+        <translation>Échec de la création des points de trace.</translation>
+    </message>
+    <message>
+        <source>Created trace points for: %1</source>
+        <translation>Points de trace créés pour : %1</translation>
+    </message>
+    <message>
+        <source>CPU Sampler</source>
+        <translation>Échantillonneur CPU</translation>
+    </message>
+    <message>
+        <source>QML Profiler</source>
+        <translation>Profileur QML</translation>
+    </message>
+    <message>
+        <source>CPU Sampler + QML Profiler</source>
+        <translation>Échantillonneur CPU&#xa0;+&#xa0;profileur QML</translation>
+    </message>
+    <message>
+        <source>No CPU sampler is available on this platform.</source>
+        <translation>Aucun échantillonneur CPU n&apos;est disponible sur cette plateforme.</translation>
+    </message>
+    <message>
+        <source>A capture did not produce a result.</source>
+        <translation>Une capture n&apos;a pas donné de résultat.</translation>
+    </message>
+    <message>
+        <source>Cannot create the combined trace directory &quot;%1&quot;.</source>
+        <translation>Impossible de créer un répertoire de trace combinée «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot move the sampler trace into the bundle.</source>
+        <translation>Impossible de déplacer la trace de l&apos;échantillonneur dans le bundle.</translation>
+    </message>
+    <message>
+        <source>Cannot move the QML trace into the bundle.</source>
+        <translation>Impossible de déplacer la trace QML dans le bundle.</translation>
+    </message>
+    <message>
+        <source>Cannot write the combined trace manifest.</source>
+        <translation>Impossible d&apos;écrire le manifeste de trace combinée.</translation>
+    </message>
+    <message>
+        <source>&amp;Port:</source>
+        <translation>&amp;Port :</translation>
+    </message>
+    <message>
+        <source>Start QML Profiler</source>
+        <translation>Démarrer le profileur QML</translation>
+    </message>
+    <message>
+        <source>Select an externally started QML-debug enabled application.&lt;p&gt;Commonly used command-line arguments are:</source>
+        <translation>Sélectionner une application QML externe prête pour le débogage. &lt;p&gt;Les arguments de la ligne de commande habituels sont&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Source code not available</source>
+        <translation>Code source non disponible</translation>
+    </message>
+    <message>
+        <source>Calls</source>
+        <translation>Appels</translation>
+    </message>
+    <message>
+        <source>Memory</source>
+        <translation>Mémoire</translation>
+    </message>
+    <message>
+        <source>Various Events</source>
+        <translation>Évènements divers</translation>
+    </message>
+    <message>
+        <source>The QML Profiler can be used to find performance bottlenecks in applications using QML.</source>
+        <translation>Le profileur QML peut être utilisé pour trouver les goulots d’étranglement des applications QML.</translation>
+    </message>
+    <message>
+        <source>QML Profiler Options</source>
+        <translation>Options de profilage pour QML</translation>
+    </message>
+    <message>
+        <source>Load QML Trace</source>
+        <translation>Charger une trace QML</translation>
+    </message>
+    <message>
+        <source>QML Profiler (Attach to Waiting Application)</source>
+        <translation>Profileur QML (attacher à l’application en attente)</translation>
+    </message>
+    <message>
+        <source>Save QML Trace</source>
+        <translation>Enregistrer la trace QML</translation>
+    </message>
+    <message>
+        <source>QML Profile %1</source>
+        <translation>Profil QML %1</translation>
+    </message>
+    <message>
+        <source>Application finished before loading profiled data.
+Please use the stop button instead.</source>
+        <translation>L’application s’est terminée avant le chargement des données de profilage.
+Veuillez utiliser le bouton d’arrêt à la place.</translation>
+    </message>
+    <message>
+        <source>Search timeline event notes.</source>
+        <translation>Rechercher les notes d&apos;événements de la ligne temporelle.</translation>
+    </message>
+    <message>
+        <source>Hide or show event categories.</source>
+        <translation>Cache ou affiche les catégories d&apos;événements.</translation>
+    </message>
+    <message>
+        <source>Disable Profiling</source>
+        <translation>Désactive le profilage</translation>
+    </message>
+    <message>
+        <source>Enable Profiling</source>
+        <translation>Active le profilage</translation>
+    </message>
+    <message>
+        <source>A QML Profiler analysis is still in progress.</source>
+        <translation>Une analyse avec le profileur QML est toujours en cours.</translation>
+    </message>
+    <message>
+        <source>Start QML Profiler analysis.</source>
+        <translation>Démarrer une analyse avec le profileur QML.</translation>
+    </message>
+    <message>
+        <source>The application finished before a connection could be established. No data was loaded.</source>
+        <translation>L&apos;application s&apos;est terminée avant qu&apos;une connexion ne puisse être établie. Aucune donnée n&apos;a été chargée.</translation>
+    </message>
+    <message>
+        <source>%1 s</source>
+        <translation>%1 s</translation>
+    </message>
+    <message>
+        <source>Elapsed: %1</source>
+        <translation>Écoulé : %1</translation>
+    </message>
+    <message>
+        <source>QML traces (*%1 *%2)</source>
+        <translation>Traces QML (*%1 *%2)</translation>
+    </message>
+    <message>
+        <source>You are about to discard the profiling data, including unsaved notes. Do you want to continue?</source>
+        <translation>Vous allez perdre les données de profilage, ainsi que les notes non enregistrées. Souhaitez-vous continuer&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Starting a new profiling session will discard the previous data, including unsaved notes.
+Do you want to save the data first?</source>
+        <translation>Le démarrage d&apos;une nouvelle session de profilage entrainera la perte des données précédentes, ainsi que des notes non enregistrées.
+Souhaitez-vous enregistrer les données avant&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Cannot load a trace from in-memory contents.</source>
+        <translation>Impossible de charger une trace depuis le contenu de la mémoire.</translation>
+    </message>
+    <message>
+        <source>No file name to save the trace to.</source>
+        <translation>Aucun nom de fichier n&apos;est indiqué pour enregistrer la trace.</translation>
+    </message>
+    <message>
+        <source>A combined trace cannot be saved as a copy.</source>
+        <translation>Une trace combinée ne peut être enregistrée comme une copie.</translation>
+    </message>
+    <message>
+        <source>Discard data</source>
+        <translation>Abandonner les données</translation>
+    </message>
+    <message>
+        <source>Pixmap Cache</source>
+        <translation>Cache de pixmap</translation>
+    </message>
+    <message>
+        <source>Scene Graph</source>
+        <translation>Graphe de scène</translation>
+    </message>
+    <message>
+        <source>Painting</source>
+        <translation>Dessin</translation>
+    </message>
+    <message>
+        <source>Compiling</source>
+        <translation>Compilation</translation>
+    </message>
+    <message>
+        <source>Creating</source>
+        <translation>Création</translation>
+    </message>
+    <message>
+        <source>Handling Signal</source>
+        <translation>Gestion du signal</translation>
+    </message>
+    <message>
+        <source>Input Events</source>
+        <translation>Événements d&apos;entrée</translation>
+    </message>
+    <message>
+        <source>Debug Messages</source>
+        <translation>Messages de débogage</translation>
+    </message>
+    <message>
+        <source>Quick3D</source>
+        <translation>Quick3D</translation>
+    </message>
+    <message>
+        <source>Failed to replay QML events from stash file.</source>
+        <translation>Impossible de rejouer les événements QML depuis le fichier de réserve.</translation>
+    </message>
+    <message>
+        <source>Compiling this file costs %1 ms on first use.</source>
+        <translation>La compilation de ce fichier a duré %1&#xa0;ms à la première utilisation.</translation>
+    </message>
+    <message>
+        <source>Even with ahead-of-time QML caching, first use still loads the compilation unit and resolves the file&apos;s types and imports. The cost grows with file size and with the number of imports pulled in before the file can be instantiated.</source>
+        <translation>Même avec la mise en cache QML à l&apos;avance, la première utilisation nécessite toujours de charger l&apos;unité de compilation et de résoudre les types et les importations du fichier. Le coût augmente avec la taille du fichier et le nombre d&apos;importations nécessaires avant que le fichier ne puisse être instancié.</translation>
+    </message>
+    <message>
+        <source>Split the file into smaller components, each compiled and loaded on its own, and move imports that only a lazily loaded part needs into that part.</source>
+        <translation>Divisez le fichier en petits composants, chacun sera alors compilé et chargé séparément, et déplacez les importations nécessaires uniquement à une partie chargée de manière différée dans cette partie.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Image failed to load %n time(s).</source>
+        <translation>
+            <numerusform>Le chargement de l&apos;image a échoué une fois.</numerusform>
+            <numerusform>Le chargement de l&apos;image a échoué %n fois.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The engine could not load this source, so nothing is painted for it. Repeated attempts mean the failure is retried rather than cached, so each one costs another request.</source>
+        <translation>Le moteur n&apos;a pas pu charger cette source, donc rien n&apos;est dessiné pour celle-ci. Des tentatives répétées signifient que l&apos;échec est réessayé au lieu d&apos;être mis en cache, chaque tentative coûtant donc une nouvelle requête.</translation>
+    </message>
+    <message>
+        <source>Check that the source resolves: a missing resource path, a typo in the URL, or an image provider that rejects the request are the usual causes.</source>
+        <translation>Vérifiez parmi les erreurs courantes suivantes&#xa0;: un chemin vers une ressource manquante, une faute de frappe dans l&apos;URL, ou un fournisseur d&apos;image qui rejette la requête.</translation>
+    </message>
+    <message>
+        <source>object</source>
+        <translation>objet</translation>
+    </message>
+    <message>
+        <source>binding</source>
+        <translation>liaison</translation>
+    </message>
+    <message>
+        <source>%1 binding</source>
+        <translation>liaison %1</translation>
+    </message>
+    <message>
+        <source>signal handler</source>
+        <translation>gestionnaire de signaux</translation>
+    </message>
+    <message>
+        <source>%1 handler</source>
+        <translation>gestionnaire %1</translation>
+    </message>
+    <message>
+        <source>anonymous function</source>
+        <translation>fonction anonyme</translation>
+    </message>
+    <message numerus="yes">
+        <source>Building items inside this handler costs %1 over %n call(s).</source>
+        <translation>
+            <numerusform>La construction des éléments au sein de ce gestionnaire a engendré un coût de %1 sur un appel.</numerusform>
+            <numerusform>La construction des éléments au sein de ce gestionnaire a engendré un coût de %1 sur %n appels.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The items are created while the handler runs, so the interface cannot repaint until the whole component is built. The longer the component, the longer the interface stands still.</source>
+        <translation>Les éléments sont créés pendant l&apos;exécution du gestionnaire et l&apos;interface ne peut donc pas être redessinée tant que le composant n&apos;est pas entièrement construit. Plus le composant prend du temps, plus l&apos;interface est figée.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Builds %1, %n time(s)</source>
+        <translation>
+            <numerusform>Construit %1, une fois</numerusform>
+            <numerusform>Construit %1, %n fois</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Created in %1</source>
+        <translation>Créé dans %1</translation>
+    </message>
+    <message>
+        <source>Set asynchronous: true on the Loader at %1, so that it builds its item over several frames, and show a placeholder while it is loading.</source>
+        <translation>Définissez le loader comme asynchrone dans %1 afin qu&apos;il construise ses éléments pendant plusieurs images et qu&apos;il affiche un élément de substitution pendant le chargement.</translation>
+    </message>
+    <message>
+        <source>The %1 at %2 builds these items in response to what the handler changes. Make that change in smaller steps, or move it out of the handler, so that the interface can repaint in between.</source>
+        <translation>%1 dans %2 construit ses éléments en réponse à un changement effectué par le gestionnaire. Réalisez ce changement par petites étapes ou déplacez leur construction hors du gestionnaire, afin que l&apos;interface puisse être redessinée entre temps.</translation>
+    </message>
+    <message>
+        <source>If the handler creates the items with createObject(), use incubateObject() instead, so that they are built over several frames. If it sets the source of a Loader, set asynchronous: true on that Loader. Either way, show a placeholder until the items are ready.</source>
+        <translation>Si le gestionnaire crée des éléments avec createObject(), utilisez plutôt incubateObject(), afin de les construire sur plusieurs images. S&apos;il définit la source d&apos;un Loader, rendez ce Loader asynchrone. Dans les deux cas, affichez un élément de substitution jusqu&apos;à ce que les éléments soient prêts.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Runs %n time(s), about every %1 ms.</source>
+        <translation>
+            <numerusform>Exécuté une fois, toutes les %1&#xa0;ms.</numerusform>
+            <numerusform>Exécuté %n fois, toutes les %1&#xa0;ms.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A handler driven by a timer keeps running at that interval for as long as the timer does, whether or not anything comes of it.</source>
+        <translation>Un gestionnaire contrôlé par un chronomètre est exécuté à chaque intervalle de temps tant que le chronomètre est actif, qu&apos;il y ait une raison ou non.</translation>
+    </message>
+    <message>
+        <source>Check what this does when its target is not visible or has no data to show. If the answer is nothing, stop the timer under the same condition that hides the target.</source>
+        <translation>Vérifiez son comportement lorsque la cible n&apos;est pas visible ou qu&apos;elle n&apos;a aucune donnée à afficher. Si elle ne doit rien faire pendant ce temps, arrêtez le chronomètre suivant la même condition que celle déterminant si la cible doit être affichée.</translation>
+    </message>
+    <message>
+        <source>Image is decoded at %1x%2.</source>
+        <translation>Image décodée aux dimensions %1&#xa0;x&#xa0;%2.</translation>
+    </message>
+    <message>
+        <source>The cache keeps the image at the size it was decoded, no matter how small it is drawn, and decoding itself costs more the larger the image is.</source>
+        <translation>Le cache garde l&apos;image aux dimensions utilisées au moment du décodage, peu importe si elle a été réduite pendant le dessin. L&apos;impact du processus de décodage sur les performances dépend de la taille de l&apos;image.</translation>
+    </message>
+    <message>
+        <source>Set sourceSize on the Image to the size it is actually drawn at, so the image is decoded at that size.</source>
+        <translation>Définissez la propriété «&#xa0;sourceSize&#xa0;» de l&apos;Image à la taille de son rendu afin que l&apos;image soit décodée à cette taille.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Costs %1 ms per rendered frame (%2 ms over %n frame(s)).</source>
+        <translation>
+            <numerusform>Consomme %1&#xa0;ms par image dessinée (%2&#xa0;ms sur une image).</numerusform>
+            <numerusform>Consomme %1&#xa0;ms par image dessinée (%2&#xa0;ms sur %n images).</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Work of this size, repeated for every frame, leaves less of the frame for everything else that has to happen in it.</source>
+        <translation>Le travail pour une telle dimension, répétée à chaque image, utilise le budget disponible pour calculer une image et laisse moins de temps pour toutes les autres choses.</translation>
+    </message>
+    <message>
+        <source>Look for a value that is recomputed although it did not change, and keep the result instead of deriving it again each frame.</source>
+        <translation>Cherchez une valeur qui est recalculée alors qu&apos;elle n&apos;a pas été modifiée et gardez le résultat au lieu de le recalculer à chaque image.</translation>
+    </message>
+    <message>
+        <source>Blocks for %1 ms in one call.</source>
+        <translation>Bloqué pendant %1&#xa0;ms pour un appel.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Blocks for up to %1 ms in %n call(s).</source>
+        <translation>
+            <numerusform>Bloqué jusqu&apos;à %1&#xa0;ms pendant un appel.</numerusform>
+            <numerusform>Bloqué jusqu&apos;à %1&#xa0;ms pendant %n appels.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing else runs on this thread while the call does, so no input is answered and no frame is drawn until it returns.</source>
+        <translation>Rien d&apos;autre n&apos;est exécuté sur ce thread pendant l&apos;appel&#xa0;: aucune entrée utilisateur n&apos;est traitée et aucune image n&apos;est dessinée tant que cet appel n&apos;est pas terminé.</translation>
+    </message>
+    <message>
+        <source>Split the work so that each part fits in a frame, move it to C++ where it can run on another thread, or hand it to a WorkerScript.</source>
+        <translation>Divisez ce travail afin que chaque partie puisse être calculée dans une image. Déplacez ce travail vers le code C++, où il sera exécuté dans un autre thread, ou donnez-le à un WorkerScript.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Runs for %1 ms inside %2 of the %n frame(s) that took longer than %3 ms.</source>
+        <translation>
+            <numerusform>Exécuté pendant %1&#xa0;ms dans %2 pour l&apos;image qui a pris plus de %3&#xa0;ms à être calculée.</numerusform>
+            <numerusform>Exécuté pendant %1&#xa0;ms dans %2 pour les %n images qui ont pris plus de %3&#xa0;ms à être calculées.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The frame could not be finished while this was running, so it stayed on screen for as long as the work took. Work that lands in a few frames is seen as a jump, not as a slowdown.</source>
+        <translation>L&apos;image n&apos;a pas pu être terminée car elle est en cours de calcul&#xa0;: elle est donc restée à l&apos;écran tout le temps nécessaire pour le travail. Un calcul qui arrive dans quelques images est perçu comme une saccade et non pas un ralentissement.</translation>
+    </message>
+    <message>
+        <source>Move the work out of the frame it happens in: do it before it is needed, spread it over several frames, or let it run asynchronously and show the result when it arrives.</source>
+        <translation>Déplacez le travail hors de l&apos;image dans lequel il se produit&#xa0;: effectuez-le avant d&apos;en avoir besoin, répartissez-le sur plusieurs images ou exécutez-le de manière asynchrone et affichez le résultat lorsqu&apos;il est prêt.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Takes %1 from the JavaScript heap in %n allocation(s).</source>
+        <translation>
+            <numerusform>Occupe %1 du tas JavaScript en une allocation.</numerusform>
+            <numerusform>Occupe %1 du tas JavaScript en %n allocations.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Every object taken from the heap has to be collected again. The collection does not happen here, but in whichever frame the heap happens to fill up, which is why it is hard to place.</source>
+        <translation>Chaque objet prélevé du tas devra être collecté ultérieurement. Cette collecte ne s&apos;est pas produite ici, mais au cours du contexte d&apos;exécution ayant provoqué la saturation du tas. C&apos;est pourquoi ce phénomène est difficile à détecter.</translation>
+    </message>
+    <message>
+        <source>Look for objects, arrays or strings built anew on each call and keep them instead, and move bulk data handling to C++ where it does not touch this heap.</source>
+        <translation>Cherchez les objets, tableaux ou chaînes de caractères créés à nouveau à chaque appel et conservez leur instance à la place. Déplacez la gestion d&apos;un ensemble de données dans le code C++ où il ne touchera pas au tas.</translation>
+    </message>
+    <message>
+        <source>instances of %1 built inside it</source>
+        <translation>instances de %1 créées à l&apos;intérieur</translation>
+    </message>
+    <message>
+        <source>%1, created when first needed</source>
+        <translation>%1, créé à la première utilisation</translation>
+    </message>
+    <message numerus="yes">
+        <source>Built %n time(s) by the %1 at %2, %3 in total, %4 each.</source>
+        <translation>
+            <numerusform>Construit une fois par %1 dans %2, total&#xa0;: %3, %4 chacune.</numerusform>
+            <numerusform>Construit %n fois par %1 dans %2, total&#xa0;: %3, %4 chacune.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The %1 at %2 builds an instance for each item that comes into view. Unless it reuses them, it builds a new one for every item scrolled to, and each costs %3 to build.</source>
+        <translatorcomment>%2: ownerLocation</translatorcomment>
+        <translation>%1 dans %2 construit une instance pour chaque élément qui arrive dans la vue. S&apos;il ne les réutilise pas, il construit un nouvel élément à chaque fois qu&apos;il entre dans la partie visible du défilement, ce qui coûte %3 à construire.</translation>
+    </message>
+    <message>
+        <source>Unless it does already, set reuseItems: true on the %1, so that instances scrolled out of view are kept in a pool and handed out again.</source>
+        <translation>Si ce n&apos;est pas déjà fait, définissez «&#xa0;reuseItems&#xa0;» à vrai pour %1, afin que les instances hors du défilement soient conservées et réutilisées.</translation>
+    </message>
+    <message>
+        <source>The %1 at %2 builds an instance for each cell that comes into view, and each costs %3 to build. It reuses them by default, so building this many usually means that reuseItems is turned off, or that the model is reset, which rebuilds them all.</source>
+        <translation>%1 dans %2 construit une instance pour chaque cellule qui arrive dans la vue et chaque création nécessite %3. Par défaut les instances sont réutilisées. La construction d&apos;autant d&apos;éléments signifie que «&#xa0;reuseItems&#xa0;» est désactivé ou que le modèle a été réinitialisé, ce qui provoque leur recréation.</translation>
+    </message>
+    <message>
+        <source>Check that reuseItems is not turned off on the %1, and change its model in place rather than resetting it.</source>
+        <translation>Vérifiez que «&#xa0;reuseItems&#xa0;» n&apos;est pas désactivé sur %1 et changez son modèle au lieu de le réinitialiser.</translation>
+    </message>
+    <message>
+        <source>The %1 at %2 builds an instance for every entry of its model, all at once, and builds all of them again whenever the model is replaced. Each costs %3 to build.</source>
+        <translation>%1 dans %2 construit une instance pour chaque entrée de son modèle, d&apos;un coup, et les reconstruit à chaque fois que le modèle est remplacé. Chaque construction nécessite %3.</translation>
+    </message>
+    <message>
+        <source>Change the model in place rather than replacing it, for example with a ListModel instead of a JavaScript array or a number, or show the items in a ListView with reuseItems if only some of them are visible at a time.</source>
+        <translation>Mettez à jour le modèle au lieu de le remplacer, par exemple, avec un ListModel au lieu d&apos;un tableau ou d&apos;un nombre JavaScript. Sinon affichez les éléments d&apos;une ListView avec la propriété «&#xa0;reuseItems&#xa0;» si certains d&apos;entre eux ne sont pas toujours visibles.</translation>
+    </message>
+    <message>
+        <source>The Loader at %1 builds its item anew whenever it becomes active or its source changes, and each build costs %2.</source>
+        <translation>Le Loader dans %1 reconstruit ses éléments à chaque fois qu&apos;il devient actif ou que la source change, nécessitant %2.</translation>
+    </message>
+    <message>
+        <source>If the item is needed again and again, keep it loaded and hide it, instead of deactivating the Loader or changing its source.</source>
+        <translation>Si l&apos;élément est nécessaire encore et encore, gardez-le chargé et rendez-le invisible au lieu de désactiver le Loader ou de changer sa source.</translation>
+    </message>
+    <message>
+        <source>The %1 at %2 builds these instances, and each costs %3 to build.</source>
+        <translation>%1 dans %2 construit ces instances, nécessitant chacune %3.</translation>
+    </message>
+    <message>
+        <source>Check whether the %1 can keep instances instead of building new ones.</source>
+        <translation>Vérifiez si %1 peut garder les instances au lieu d&apos;en créer des nouvelles.</translation>
+    </message>
+    <message>
+        <source>Built by %1</source>
+        <translation>Construit par %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Built %n time(s) from JavaScript in %1 at %2, %3 in total, %4 each.</source>
+        <translation>
+            <numerusform>Construit une fois à partir du JavaScript dans %1 à %2. Total&#xa0;: %3, %4 chacune.</numerusform>
+            <numerusform>Construit %n fois à partir du JavaScript dans %1 à %2. Total&#xa0;: %3, %4 chacune.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>These instances are created from JavaScript, in %1 at %2. Building one costs %3: creating its objects, evaluating their bindings and completing them. No view is involved, so nothing reuses instances that are no longer needed.</source>
+        <translation>Ces instances sont créées à partir du JavaScript, dans %1 pour %2. Construire une telle instance nécessite %3&#xa0;: ce qui comprend la création des objets, l&apos;évaluation des liaisons et leur complétion. Aucune vue n&apos;est en jeu, donc rien ne réutilise ces instances qui ne sont plus utiles.</translation>
+    </message>
+    <message>
+        <source>Keep instances that are no longer needed and reuse them instead of destroying them and creating new ones, create them ahead of time or with incubateObject() so that the work is spread over several frames, or create fewer of them.</source>
+        <translation>Gardez les instances qui ne sont plus nécessaires et réutilisez-les au lieu de les détruire et d&apos;en créer de nouvelles. Créez-les à l&apos;avance ou avec la fonction incubateObject() afin que le travail s&apos;effectue sur plusieurs images, ou créez-en moins.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Built %n time(s), %1 in total, %2 each.</source>
+        <translation>
+            <numerusform>Construit une fois, total&#xa0;: %1, %2 chacune.</numerusform>
+            <numerusform>Construit %n fois, total&#xa0;: %1, %2 chacune.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Each instance costs %1 to build. The trace does not show what built them: no QML or JavaScript was running at the time, so it was C++ code.</source>
+        <translation>Chaque instance nécessite %1. La trace ne montre pas ce qui les a construit&#xa0;: aucun code QML ou JavaScript n&apos;était exécuté à ce moment. C&apos;était donc du code C++.</translation>
+    </message>
+    <message>
+        <source>%1 at %2 (%3 each)</source>
+        <translation>%1 dans %2 (%3 chaque)</translation>
+    </message>
+    <message>
+        <source>To make each instance cheaper, give it fewer objects and bindings.</source>
+        <translation>Pour rendre chaque instance plus performante, réduisez le nombre d&apos;objets et de liaisons.</translation>
+    </message>
+    <message>
+        <source>To make each instance cheaper, start with what takes longest to build in it: %1.</source>
+        <translation>Pour rendre chaque instance plus performante, démarrez par celle prenant le plus de temps à construire dans&#xa0;: %1.</translation>
+    </message>
+    <message>
+        <source>%1 at %2</source>
+        <translation>%1 dans %2</translation>
+    </message>
+    <message>
+        <source>Some of its parts are shown only under a condition (%1). The trace does not record what such a binding evaluates to; if a part is rarely shown, build it with a Loader only when it is needed.</source>
+        <translation>Certaines de ses parties ne sont montrées que sous certaines conditions (%1). La trace n&apos;indique pas ce à quoi une telle liaison est évaluée. Si une partie est rarement affichée, construisez-la avec un Loader uniquement lorsque cela est nécessaire.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Re-evaluated %n time(s), %1 ms in total.</source>
+        <translation>
+            <numerusform>Réévalué une fois, %1&#xa0;ms au total.</numerusform>
+            <numerusform>Réévalué %n fois, %1 ms au total.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>A binding runs again whenever anything it reads changes. At this rate it is reading something that changes continuously, and each run can invalidate the bindings that read its result.</source>
+        <translation>Une liaison est exécutée à chaque fois que ce qu&apos;elle lit change. À ce rythme, elle lit quelque chose qui change en continu et chaque exécution peut invalider les liaisons qui lisent son résultat.</translation>
+    </message>
+    <message>
+        <source>Find the value that changes that often and stop the binding from reading it directly: derive it once into a property the binding reads, or express the change as an animation or a Behavior instead.</source>
+        <translation>Trouvez la valeur qui change aussi souvent et empêchez la liaison de la lire directement&#xa0;: obtenez la valeur depuis une propriété lue par la liaison, ou implémentez le changement comme une animation ou un Behavior.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Image is loaded %n time(s).</source>
+        <translation>
+            <numerusform>L&apos;image est chargée une fois.</numerusform>
+            <numerusform>L&apos;image est chargée %n fois.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The decoded image is kept only while something refers to it. Loading the same source again means it was dropped in between, so reading and decoding it is paid for once more.</source>
+        <translation>L&apos;image décodée est gardée tant qu&apos;elle est référencée. Un nouveau chargement de la même source signifie qu&apos;elle a été perdue entre temps et nécessite une nouvelle lecture et un nouveau décodage.</translation>
+    </message>
+    <message>
+        <source>Keep the item that uses the image alive instead of destroying and recreating it, for example by hiding it rather than unloading its Loader, or raise the image cache so the entry survives until it is needed again.</source>
+        <translation>Gardez l&apos;élément utilisant l&apos;image en vie au lieu de le détruire et de le recréer, par exemple en le rendant invisible au lieu de décharger son Loader. Autrement, vous pouvez augmenter le cache d&apos;images afin que l&apos;entrée survive jusqu&apos;à sa prochaine utilisation.</translation>
+    </message>
+    <message>
+        <source>Critical</source>
+        <translation>Critique</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Avertissement</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Severity</source>
+        <translatorcomment>ou importance ou sévérité ou gravité</translatorcomment>
+        <translation>Sévérité</translation>
+    </message>
+    <message>
+        <source>Finding</source>
+        <translatorcomment>ou découverte ou trouvaille. On est dans l&apos;entête d&apos;un tableau</translatorcomment>
+        <translation>Résultat</translation>
+    </message>
+    <message>
+        <source>Cost</source>
+        <translation>Coût</translation>
+    </message>
+    <message>
+        <source>Cannot open temporary trace file to store events.</source>
+        <translation>Impossible d&apos;ouvrir le fichier temporaire de trace pour stocker les événements.</translation>
+    </message>
+    <message>
+        <source>Could not re-open temporary trace file.</source>
+        <translation>Impossible de réouvrir le fichier temporaire de trace.</translation>
+    </message>
+    <message>
+        <source>Read past end in temporary trace file.</source>
+        <translation>Lecture après la fin du fichier temporaire de trace.</translation>
+    </message>
+    <message>
+        <source>Extended Event Statistics</source>
+        <translation>Statistiques d’évènements étendues</translation>
+    </message>
+    <message>
+        <source>Location</source>
+        <translation>Emplacement</translation>
+    </message>
+    <message>
+        <source>Memory Allocation</source>
+        <translation>Allocation mémoire</translation>
+    </message>
+    <message>
+        <source>Memory Usage</source>
+        <translation>Utilisation de la mémoire</translation>
+    </message>
+    <message>
+        <source>Memory Allocated</source>
+        <translation>Mémoire allouée</translation>
+    </message>
+    <message>
+        <source>Memory Freed</source>
+        <translation>Mémoire libérée</translation>
+    </message>
+    <message>
+        <source>Total</source>
+        <translation>Total</translation>
+    </message>
+    <message>
+        <source>Allocated</source>
+        <translation>Alloué</translation>
+    </message>
+    <message>
+        <source>Deallocated</source>
+        <translation>Désalloué</translation>
+    </message>
+    <message>
+        <source>Deallocations</source>
+        <translation>Désallocations</translation>
+    </message>
+    <message>
+        <source>Heap Allocation</source>
+        <translation>Allocation sur le tas</translation>
+    </message>
+    <message>
+        <source>Large Item Allocation</source>
+        <translation>Allocation de grands éléments</translation>
+    </message>
+    <message>
+        <source>Heap Usage</source>
+        <translation>Utilisation du tas</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Time in Percent</source>
+        <translation>Temps en pourcentage</translation>
+    </message>
+    <message>
+        <source>Self Time in Percent</source>
+        <translatorcomment>Contexte de &quot;self&quot; ?</translatorcomment>
+        <translation>Temps interne en pourcentage</translation>
+    </message>
+    <message>
+        <source>Self Time</source>
+        <translatorcomment>Contexte de &quot;self&quot; ?</translatorcomment>
+        <translation>Temps interne</translation>
+    </message>
+    <message>
+        <source>Mean Time</source>
+        <translation>Temps moyen</translation>
+    </message>
+    <message>
+        <source>Median Time</source>
+        <translation>Temps médian</translation>
+    </message>
+    <message>
+        <source>Longest Time</source>
+        <translation>Plus long temps</translation>
+    </message>
+    <message>
+        <source>Main program</source>
+        <translation>Programme principal</translation>
+    </message>
+    <message>
+        <source>+%1 in recursive calls</source>
+        <translation>+%1 dans les appels récursifs</translation>
+    </message>
+    <message>
+        <source>Shortest Time</source>
+        <translation>Plus court temps</translation>
+    </message>
+    <message>
+        <source>called recursively</source>
+        <translation>appelée de manière récursive</translation>
+    </message>
+    <message>
+        <source>Could not re-read events from temporary trace file: %1</source>
+        <translation>Impossible de relire les événements du fichier temporaire de trace&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Créer</translation>
+    </message>
+    <message>
+        <source>Binding</source>
+        <translatorcomment>Vérifier le contexte</translatorcomment>
+        <translation>Liaison</translation>
+    </message>
+    <message>
+        <source>Signal</source>
+        <translation>Signal</translation>
+    </message>
+    <message>
+        <source>Cannot merge the combined trace.</source>
+        <translation>Impossible de fusionner la trace combinée.</translation>
+    </message>
+    <message>
+        <source>Callee Description</source>
+        <translation>Description de l’appelé</translation>
+    </message>
+    <message>
+        <source>Caller Description</source>
+        <translation>Description de l’appelant</translation>
+    </message>
+    <message>
+        <source>&lt;bytecode&gt;</source>
+        <translation>&lt;bytecode&gt;</translation>
+    </message>
+    <message>
+        <source>Main Program</source>
+        <translation>Programme principal</translation>
+    </message>
+    <message numerus="yes">
+        <source>Profiling application: %n events</source>
+        <translation>
+            <numerusform>Profilage de l&apos;application&#xa0;: %n événement</numerusform>
+            <numerusform>Profilage de l&apos;application&#xa0;: %n événements</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Profiling application</source>
+        <translation>Profilage de l’application</translation>
+    </message>
+    <message>
+        <source>No QML events recorded</source>
+        <translation>Aucun évènement QML enregistré</translation>
+    </message>
+    <message numerus="yes">
+        <source>Loading buffered data: %n events</source>
+        <translation>
+            <numerusform>Chargement des données en tampon&#xa0;: %n événement</numerusform>
+            <numerusform>Chargement des données en tampon&#xa0;: %n événements</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Loading offline data: %n events</source>
+        <translation>
+            <numerusform>Chargement des données hors ligne&#xa0;: %n événement</numerusform>
+            <numerusform>Chargement des données hors ligne&#xa0;: %n événements</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Waiting for data</source>
+        <translation>En attente de données</translation>
+    </message>
+    <message>
+        <source>Analyze Current Range</source>
+        <translation>Analyser la plage actuelle</translation>
+    </message>
+    <message>
+        <source>Analyze Full Range</source>
+        <translation>Analyser toute la plage</translation>
+    </message>
+    <message>
+        <source>JavaScript</source>
+        <translation>JavaScript</translation>
+    </message>
+    <message>
+        <source>Animations</source>
+        <translation>Animations</translation>
+    </message>
+    <message>
+        <source>GUI Thread</source>
+        <translation>Thread de la GUI</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n animation(s)</source>
+        <translation>
+            <numerusform>une animation</numerusform>
+            <numerusform>%n animations</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Render Thread</source>
+        <translation>Thread de rendu</translation>
+    </message>
+    <message>
+        <source>Framerate</source>
+        <translation>Taux de rafraîchissement</translation>
+    </message>
+    <message>
+        <source>Context</source>
+        <translation>Contexte</translation>
+    </message>
+    <message>
+        <source>Error while parsing trace data file: %1</source>
+        <translation>Erreur pendant l’analyse du fichier de données de traçage : %1</translation>
+    </message>
+    <message>
+        <source>Invalid magic: %1</source>
+        <translation>Valeur magique invalide&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Unknown data stream version: %1</source>
+        <translation>Version du flux de données inconnue&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Excessive number of event types: %1</source>
+        <translation>Nombre excessif de type d&apos;événements&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Invalid type index %1</source>
+        <translation>Index de type invalide %1</translation>
+    </message>
+    <message>
+        <source>Corrupt data before position %1.</source>
+        <translation>Données corrompues avant la position %1.</translation>
+    </message>
+    <message>
+        <source>Error writing trace file.</source>
+        <translation>Erreur lors de l’écriture du fichier de traces.</translation>
+    </message>
+    <message>
+        <source>Could not re-read events from temporary trace file: %1
+Saving failed.</source>
+        <translation>Impossible de relire les événements du fichier temporaire de trace&#xa0;: %1
+Enregistrement échoué.</translation>
+    </message>
+    <message>
+        <source>Compile</source>
+        <translation>Compilation</translation>
+    </message>
+    <message>
+        <source>Debug Message</source>
+        <translation>Message de débogage</translation>
+    </message>
+    <message>
+        <source>Warning Message</source>
+        <translation>Message d&apos;avertissement</translation>
+    </message>
+    <message>
+        <source>Critical Message</source>
+        <translation>Message critique</translation>
+    </message>
+    <message>
+        <source>Fatal Message</source>
+        <translation>Message fatal</translation>
+    </message>
+    <message>
+        <source>Info Message</source>
+        <translation>Message d&apos;information</translation>
+    </message>
+    <message>
+        <source>Unknown Message %1</source>
+        <translation>Message inconnu %1</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Message</translation>
+    </message>
+    <message>
+        <source>Mouse Events</source>
+        <translation>Événements de souris</translation>
+    </message>
+    <message>
+        <source>Keyboard Events</source>
+        <translation>Événements de clavier</translation>
+    </message>
+    <message>
+        <source>Key Press</source>
+        <translation>Appui de touche</translation>
+    </message>
+    <message>
+        <source>Key Release</source>
+        <translation>Relâchement de touche</translation>
+    </message>
+    <message>
+        <source>Key</source>
+        <translation>Touche</translation>
+    </message>
+    <message>
+        <source>Modifiers</source>
+        <translation>Modificateurs</translation>
+    </message>
+    <message>
+        <source>Double Click</source>
+        <translation>Double clic</translation>
+    </message>
+    <message>
+        <source>Mouse Press</source>
+        <translation>Appui de souris</translation>
+    </message>
+    <message>
+        <source>Mouse Release</source>
+        <translation>Relâchement de souris</translation>
+    </message>
+    <message>
+        <source>Button</source>
+        <translation>Bouton</translation>
+    </message>
+    <message>
+        <source>Mouse Move</source>
+        <translation>Déplacement de souris</translation>
+    </message>
+    <message>
+        <source>X</source>
+        <translation>X</translation>
+    </message>
+    <message>
+        <source>Y</source>
+        <translation>Y</translation>
+    </message>
+    <message>
+        <source>Mouse Wheel</source>
+        <translation>Molette de souris</translation>
+    </message>
+    <message>
+        <source>Angle X</source>
+        <translation>Angle X</translation>
+    </message>
+    <message>
+        <source>Angle Y</source>
+        <translation>Angle Y</translation>
+    </message>
+    <message>
+        <source>Keyboard Event</source>
+        <translation>Événement de clavier</translation>
+    </message>
+    <message>
+        <source>Mouse Event</source>
+        <translation>Événement de souris</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Inconnue</translation>
+    </message>
+    <message>
+        <source>Cache Size</source>
+        <translation>Taille du cache</translation>
+    </message>
+    <message>
+        <source>Image Cached</source>
+        <translation>Image mise en cache</translation>
+    </message>
+    <message>
+        <source>Image Loaded</source>
+        <translation>Image chargée</translation>
+    </message>
+    <message>
+        <source>Load Error</source>
+        <translation>Erreur de chargement</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Fichier</translation>
+    </message>
+    <message>
+        <source>Width</source>
+        <translation>Largeur</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Hauteur</translation>
+    </message>
+    <message>
+        <source>QML Profiler Settings</source>
+        <translation>Paramètres du profileur QML</translation>
+    </message>
+    <message>
+        <source>Flush data while profiling:</source>
+        <translation>Vidage des données pendant le profilage&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Periodically flush pending data to the profiler. This reduces the delay when loading the
+data and the memory usage in the application. It distorts the profile as the flushing
+itself takes time.</source>
+        <translation>Vide périodiquement les données du profileur en attente. Cela réduit le délai lors du chargement des données
+et l&apos;utilisation mémoire de l&apos;application. Cela impacte le profilage sachant que le vidage
+prend lui aussi du temps.</translation>
+    </message>
+    <message>
+        <source>Flush interval (ms):</source>
+        <translation>Intervalle de vidage (ms)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Process data only when process ends:</source>
+        <translation>Traiter les données que lorsque le processus se termine&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Only process data when the process being profiled ends, not when the current recording
+session ends. This way multiple recording sessions can be aggregated in a single trace,
+for example if multiple QML engines start and stop sequentially during a single run of
+the program.</source>
+        <translation>Traite les données uniquement lorsque le processus profilé se termine et non lorsque la session d&apos;enregistrement
+se termine. De cette façon, plusieurs sessions d&apos;enregistrements peuvent être rassemblés en une trace,
+notamment lorsque plusieurs moteurs QML démarrent et s&apos;arrêtent au cours d&apos;un seul programme.</translation>
+    </message>
+    <message>
+        <source> FPS</source>
+        <translation>&#xa0;FPS</translation>
+    </message>
+    <message>
+        <source>Target frame rate:</source>
+        <translation>Taux de rafraîchissement cible&#xa0;:</translation>
+    </message>
+    <message>
+        <source>The frame rate the application has to reach on its target display, for example
+30 on an embedded device or 240 on a high refresh rate monitor. Frames are rated
+against it, and the findings derive their frame budgets from it.</source>
+        <translation>Le taux de rafraîchissement que l&apos;application doit atteindre à l&apos;écran. Par exemple&#xa0;:
+30 images par seconde sur un périphérique embarqué ou 240 images par seconde sur un écran à
+haut taux de rafraîchissement. Les images sont évaluées par rapport à cette contrainte, dont 
+les observations déduisent leurs budgets par image.</translation>
+    </message>
+    <message>
+        <source>Report compilation above (ms):</source>
+        <translation>Rapporter les compilations prenant plus de (ms)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report items built in a handler above (ms):</source>
+        <translation>Rapporter les éléments créés dans un gestionnaire nécessitant plus de (ms)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report handlers running at least (times):</source>
+        <translation>Rapporter les gestionnaires s&apos;exécutant au moins (fois)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>How often a signal handler has to run before the regularity of its interval is
+reported. Raise this on applications with many legitimate timers.</source>
+        <translation>Combien de fois un gestionnaire de signal doit être exécuté dans un laps de temps avant d&apos;être
+rapporté. Augmentez ce nombre sur les applications ayant beaucoup de chronomètres légitimes.</translation>
+    </message>
+    <message>
+        <source>Interval counts as regular within (%):</source>
+        <translation>Intervalle comptant comme régulier dans (%)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report images above (megapixels):</source>
+        <translation>Rapporter les images plus grandes que (millions de pixels)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report per-frame cost above (% of a frame):</source>
+        <translation>Rapporter les coûts dans une image au dessus de (% d&apos;une image)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>How much of the time a frame has at the target frame rate a binding or function has
+to take, on average over all frames, before it is reported.</source>
+        <translation>Quelle proportion de temps de calcul d&apos;une image, moyenné sur l&apos;ensemble des images,
+doit prendre une liaison ou une fonction avant d&apos;être rapportée.</translation>
+    </message>
+    <message>
+        <source>Report a single call above (ms):</source>
+        <translation>Signaler un appel plus long que (ms)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report memory taken per location above (KB):</source>
+        <translation>Signaler la mémoire utilisée par emplacement au-dessus de (Ko)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report components built at least (times):</source>
+        <translation>Signaler les composants construits au moins (fois)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report bindings evaluated at least (times):</source>
+        <translation>Signaler les liaisons évaluées au moins (fois)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report images loaded at least (times):</source>
+        <translation>Signaler les images chargées au moins (fois)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Frame</source>
+        <translation>Trame</translation>
+    </message>
+    <message>
+        <source>Frame Delta</source>
+        <translation>Écart entre trames</translation>
+    </message>
+    <message>
+        <source>View3D</source>
+        <translation>Vue 3D</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <comment>All frames</comment>
+        <translation>Toutes</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <comment>Compare Frame: None</comment>
+        <translation>Aucune</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <comment>All View3D frames</comment>
+        <translation>Toutes</translation>
+    </message>
+    <message>
+        <source>Quick3D Frame</source>
+        <translation>Trame Quick3D</translation>
+    </message>
+    <message>
+        <source>Select View3D</source>
+        <translation>Sélectionner une View3D</translation>
+    </message>
+    <message>
+        <source>Compare Frame</source>
+        <translation>Comparaison de trame</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <comment>Compare Frame: All</comment>
+        <translation>Toutes</translation>
+    </message>
+    <message>
+        <source>Render Frame</source>
+        <translation>Trame de rendu</translation>
+    </message>
+    <message>
+        <source>Synchronize Frame</source>
+        <translation>Trame de synchronisation</translation>
+    </message>
+    <message>
+        <source>Prepare Frame</source>
+        <translation>Trame de préparation</translation>
+    </message>
+    <message>
+        <source>Mesh Load</source>
+        <translation>Chargement de modèle</translation>
+    </message>
+    <message>
+        <source>Custom Mesh Load</source>
+        <translation>Chargement de modèle personnalisé</translation>
+    </message>
+    <message>
+        <source>Texture Load</source>
+        <translation>Chargement de texture</translation>
+    </message>
+    <message>
+        <source>Generate Shader</source>
+        <translation>Génération de shader</translation>
+    </message>
+    <message>
+        <source>Load Shader</source>
+        <translation>Chargement de shader</translation>
+    </message>
+    <message>
+        <source>Particle Update</source>
+        <translation>Mise à jour des particules</translation>
+    </message>
+    <message>
+        <source>Render Call</source>
+        <translation>Appel de rendu</translation>
+    </message>
+    <message>
+        <source>Render Pass</source>
+        <translation>Passe de rendu</translation>
+    </message>
+    <message>
+        <source>Event Data</source>
+        <translation>Événement de donnée</translation>
+    </message>
+    <message>
+        <source>Mesh Memory consumption</source>
+        <translation>Consommation de mémoire du modèle</translation>
+    </message>
+    <message>
+        <source>Texture Memory consumption</source>
+        <translation>Consommation de mémoire de la texture</translation>
+    </message>
+    <message>
+        <source>Mesh Unload</source>
+        <translation>Déchargement de modèle</translation>
+    </message>
+    <message>
+        <source>Custom Mesh Unload</source>
+        <translation>Déchargement de modèle personnalisé</translation>
+    </message>
+    <message>
+        <source>Texture Unload</source>
+        <translation>Déchargement de texture</translation>
+    </message>
+    <message>
+        <source>Unknown Unload Message %1</source>
+        <translation>Message de déchargement inconnu %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n render pass(es)</source>
+        <translation>
+            <numerusform>une passe de rendu</numerusform>
+            <numerusform>%n passes de rendu</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Description</translation>
+    </message>
+    <message>
+        <source>Draw Calls</source>
+        <translation>Appels de dessin</translation>
+    </message>
+    <message>
+        <source>Render Passes</source>
+        <translation>Passes de rendu</translation>
+    </message>
+    <message>
+        <source>Total Memory Usage</source>
+        <translation>Utilisation mémoire totale</translation>
+    </message>
+    <message>
+        <source>Primitives</source>
+        <translation>Primitives</translation>
+    </message>
+    <message>
+        <source>Instances</source>
+        <translation>Instances</translation>
+    </message>
+    <message>
+        <source>Render Thread Details</source>
+        <translation>Détails du thread de rendu</translation>
+    </message>
+    <message>
+        <source>Polish</source>
+        <translation>Polissage</translation>
+    </message>
+    <message>
+        <source>Wait</source>
+        <translation>Attente</translation>
+    </message>
+    <message>
+        <source>GUI Thread Sync</source>
+        <translation>Synchronisation du thread de la GUI</translation>
+    </message>
+    <message>
+        <source>Render Thread Sync</source>
+        <translation>Synchronisation du thread de rendu</translation>
+    </message>
+    <message>
+        <source>Render</source>
+        <translation>Rendu</translation>
+    </message>
+    <message>
+        <source>Swap</source>
+        <translation>Échange</translation>
+    </message>
+    <message>
+        <source>Render Preprocess</source>
+        <translation>Pré-traitement du rendu</translation>
+    </message>
+    <message>
+        <source>Render Update</source>
+        <translation>Mise à jour du rendu</translation>
+    </message>
+    <message>
+        <source>Render Bind</source>
+        <translation>Liaison de rendu</translation>
+    </message>
+    <message>
+        <source>Render Render</source>
+        <translation>Affichage du rendu</translation>
+    </message>
+    <message>
+        <source>Material Compile</source>
+        <translation>Compilation de matériau</translation>
+    </message>
+    <message>
+        <source>Glyph Render</source>
+        <translation>Rendu de glyphe</translation>
+    </message>
+    <message>
+        <source>Glyph Upload</source>
+        <translation>Envoi de glyphe</translation>
+    </message>
+    <message>
+        <source>Texture Bind</source>
+        <translation>Liaison de texture</translation>
+    </message>
+    <message>
+        <source>Texture Convert</source>
+        <translation>Conversion de texture</translation>
+    </message>
+    <message>
+        <source>Texture Swizzle</source>
+        <translation>Mélange de texture</translation>
+    </message>
+    <message>
+        <source>Texture Upload</source>
+        <translation>Envoi de texture</translation>
+    </message>
+    <message>
+        <source>Texture Mipmap</source>
+        <translation>Mipmap de texture</translation>
+    </message>
+    <message>
+        <source>Texture Delete</source>
+        <translation>Suppression de texture</translation>
+    </message>
+    <message>
+        <source>Stage</source>
+        <translation>Étage</translation>
+    </message>
+    <message>
+        <source>Glyphs</source>
+        <translation>Glyphes</translation>
+    </message>
+    <message>
+        <source>Call-stack sampling is only implemented on macOS and Windows.</source>
+        <translation>L&apos;échantillonnage de la pile d&apos;appels n&apos;est pris en charge que sur macOS et Windows.</translation>
+    </message>
+    <message>
+        <source>Sample interval (µs):</source>
+        <extracomment>micro seconds</extracomment>
+        <translation>Intervalle d&apos;échantillonnage (µs)&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Attach to a running process</source>
+        <translation>Attacher à un processus en cours d&apos;exécution</translation>
+    </message>
+    <message>
+        <source>Select Process...</source>
+        <translation>Sélectionner un processus…</translation>
+    </message>
+    <message>
+        <source>No process selected</source>
+        <translation>Aucun processus n&apos;est sélectionné</translation>
+    </message>
+    <message>
+        <source>Select a process to attach to.</source>
+        <translation>Sélectionnez un processus auquel s&apos;attacher.</translation>
+    </message>
+    <message>
+        <source>Call-Stack Sampler</source>
+        <translation>Échantillonneur de pile d&apos;appels</translation>
+    </message>
+    <message>
+        <source>Sampling another process needs the &quot;com.apple.security.cs.debugger&quot; entitlement, which this build of %1 does not carry.</source>
+        <translation>L&apos;échantillonnage d&apos;un autre processus nécessite le droit «&#xa0;com.apple.security.cs.debugger&#xa0;», qui n&apos;est pas présent dans cette compilation de %1.</translation>
+    </message>
+    <message>
+        <source>Weight</source>
+        <translation>Poids</translation>
+    </message>
+    <message>
+        <source>Self</source>
+        <translatorcomment>Ou &quot;soi&quot;? ou soi-même ? ou propre? </translatorcomment>
+        <translation>Temps propre</translation>
+    </message>
+    <message>
+        <source>Symbol</source>
+        <translation>Symbole</translation>
+    </message>
+    <message>
+        <source>QML / JS</source>
+        <translation>QML&#xa0;/&#xa0;JS</translation>
+    </message>
+    <message>
+        <source>C++ (native)</source>
+        <translation>C++ (natif)</translation>
+    </message>
+    <message>
+        <source>Heaviest Stack</source>
+        <translation>Pile la plus lourde</translation>
+    </message>
+    <message>
+        <source>Loading Trace</source>
+        <translation>Chargement d&apos;une trace</translation>
+    </message>
+    <message>
+        <source>etwcapture-launcher.exe was not found.</source>
+        <translation>etwcapture-launcher.exe n&apos;a pas été trouvé.</translation>
+    </message>
+    <message>
+        <source>There is no process to sample.</source>
+        <translation>Il n&apos;y a pas de processus à échantillonner.</translation>
+    </message>
+    <message>
+        <source>Cannot create the trace directory &quot;%1&quot;.</source>
+        <translation>Impossible de créer le répertoire des traces «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Running ETW sampling as administrator was declined.</source>
+        <translation>L&apos;exécution de l&apos;échantillonnage ETW en tant qu&apos;administrateur a été refusée.</translation>
+    </message>
+    <message>
+        <source>Cannot start &quot;etwcapture-launcher.exe&quot;: error %1.</source>
+        <translation>Impossible de démarrer «&#xa0;etwcapture-launcher.exe&#xa0;»&#xa0;: erreur %1.</translation>
+    </message>
+    <message>
+        <source>Sampling with ETW did not stop.</source>
+        <translation>L&apos;échantillonnage avec ETW ne s&apos;est pas arrêté.</translation>
+    </message>
+    <message>
+        <source>Sampling with ETW failed with exit code %1.</source>
+        <translation>L&apos;échantillonnage avec ETW a échoué avec le code d&apos;erreur %1.</translation>
+    </message>
+    <message>
+        <source>Sampling with ETW produced no trace.</source>
+        <translation>L&apos;échantillonnage avec ETW n&apos;a pas produit de trace.</translation>
+    </message>
+    <message>
+        <source>Cannot enumerate running processes.</source>
+        <translation>Impossible d&apos;énumérer les processus en cours d&apos;exécution.</translation>
+    </message>
+    <message>
+        <source>No running process named &quot;%1&quot; was found.</source>
+        <translation>Aucun processus en cours d&apos;exécution nommé «&#xa0;%1&#xa0;» n&apos;a été trouvé.</translation>
+    </message>
+    <message>
+        <source>task_for_pid(%1) failed: %2. Run %3 as root or sign it with the com.apple.security.cs.debugger entitlement.</source>
+        <translation>Échec de task_for_pid(%1)&#xa0;: %2. Exécutez %3 en tant qu&apos;administrateur ou signez-le avec l&apos;autorisation com.apple.security.cs.debugger.</translation>
+    </message>
+    <message>
+        <source>The process exited before it could be attached to again.</source>
+        <translation>Le processus s&apos;est terminé avant qu&apos;il n&apos;ait pu être rattaché.</translation>
+    </message>
+    <message>
+        <source>No samples were captured. The target may have exited.</source>
+        <translatorcomment>recueilli ou capturé ou enregistré?</translatorcomment>
+        <translation>Aucun échantillon n&apos;a été recueilli. La cible est peut-être terminée.</translation>
+    </message>
+    <message>
+        <source>Cannot create the temporary trace directory &quot;%1&quot;.</source>
+        <translation>Impossible de créer le répertoire temporaire de trace «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot connect to %1: %2</source>
+        <translation>Impossible de se connecter à %1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>The perf recording is truncated or corrupt.</source>
+        <translation>L&apos;enregistrement de perf est tronqué ou corrompu.</translation>
+    </message>
+    <message>
+        <source>The perf recording has a truncated event attribute.</source>
+        <translation>L&apos;enregistrement de perf contient un attribut d&apos;événement tronqué.</translation>
+    </message>
+    <message>
+        <source>The perf recording uses a sample format that cannot be decoded (sample_type=0x%1).</source>
+        <translation>L&apos;enregistrement de perf utilise un format d&apos;échantillons qui ne peut être décodé (sample_type=0x%1).</translation>
+    </message>
+    <message>
+        <source>The perf recording has a sample before any event attribute.</source>
+        <translation>L&apos;enregistrement de perf contient un échantillon avant un attribut d&apos;événement.</translation>
+    </message>
+    <message>
+        <source>The perf recording is compressed (&quot;perf record -z&quot;), which cannot be decoded. Record without compression.</source>
+        <translation>L&apos;enregistrement de perf est compressé («&#xa0;perf record -z&#xa0;») et ne peut pas être décodé. Enregistrez sans utiliser de compression.</translation>
+    </message>
+    <message>
+        <source>The perf recording is big-endian, which cannot be decoded.</source>
+        <translation>L&apos;enregistrement de perf est en grand boutisme et ne peut pas être décodé.</translation>
+    </message>
+    <message>
+        <source>This is not a perf recording.</source>
+        <translation>Ce n&apos;est pas un enregistrement de perf.</translation>
+    </message>
+    <message>
+        <source>Cannot read &quot;%1&quot;.</source>
+        <translation>Impossible de lire «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a perf recording.</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas un enregistrement de perf.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is a big-endian perf recording, which cannot be decoded.</source>
+        <translation>«&#xa0;%1&#xa0;» est un enregistrement de perf en grand boutisme et ne peut être décodé.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is truncated.</source>
+        <translation>«&#xa0;%1&#xa0;» est tronqué.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is corrupt.</source>
+        <translation>«&#xa0;%1&#xa0;» est corrompu.</translation>
+    </message>
+    <message>
+        <source>The Perf data could not be processed completely. The trace is incomplete. %1</source>
+        <translation>Les données de Perf ne peuvent pas être analysées intégralement. La trace est incomplète. %1</translation>
+    </message>
+    <message>
+        <source>Cannot Process Perf Data</source>
+        <translation>Impossible d&apos;analyser les données de perf</translation>
+    </message>
+    <message>
+        <source>The Perf data processing does not accept further input. The trace is incomplete.</source>
+        <translation>L’analyse des données de perf n’accepte pas d’autres données. La trace est incomplète.</translation>
+    </message>
+    <message>
+        <source>Failed to process the Perf data.</source>
+        <translation>Échec lors de l&apos;analyse des données de perf.</translation>
+    </message>
+    <message>
+        <source>The recording was canceled.</source>
+        <translation>L&apos;enregistrement a été annulé.</translation>
+    </message>
+    <message>
+        <source>No samples were captured: &quot;%1&quot; is %2, which denies performance monitoring to unprivileged processes. Sampling processes of the same user requires a value of %3 or less.</source>
+        <translation>Aucun échantillon n&apos;a été recueilli&#xa0;: le paramètre «&#xa0;%1&#xa0;» vaut %2, ce qui refuse la surveillance des performances aux processus non privilégiés. L&apos;échantillonnage des processus du même utilisateur nécessite une valeur inférieure ou égale à %3.</translation>
+    </message>
+    <message>
+        <source>Set it with:</source>
+        <translation>Définissez-le avec&#xa0;:</translation>
+    </message>
+    <message>
+        <source>No samples were captured. &quot;%1&quot; reported:
+%2</source>
+        <translation>Aucun échantillon n&apos;a été recueilli. «&#xa0;%1&#xa0;» a indiqué&#xa0;:
+%2</translation>
+    </message>
+    <message numerus="yes">
+        <source>&quot;%1&quot; lost all %n sample(s) it took, because it could not write them out fast enough. Record with a lower sampling frequency, or with a smaller stack snapshot size for dwarf call graphs.</source>
+        <translation>
+            <numerusform>«&#xa0;%1&#xa0;» a perdu l&apos;unique échantillon recueilli, car il n&apos;a pas pu l&apos;écrire assez rapidement. Effectuez un enregistrement avec une fréquence d&apos;échantillonnage plus basse ou avec une taille d&apos;instantanée de pile plus petite pour les graphes d&apos;appels dwarf.</numerusform>
+            <numerusform>«&#xa0;%1&#xa0;» a perdu les %n échantillons recueillis, car il n&apos;a pas pu les écrire assez rapidement. Effectuez un enregistrement avec une fréquence d&apos;échantillonnage plus basse ou avec une taille d&apos;instantanée de pile plus petite pour les graphes d&apos;appels dwarf.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>&quot;%1&quot; captured %n sample(s), but none of them could be resolved to a call stack. Build the profiled binary with frame pointers, and record again.</source>
+        <translation>
+            <numerusform>«&#xa0;%1&#xa0;» a recueilli un échantillon qui n&apos;a pas pu être résolu en une pile d&apos;appels. Compilez le binaire à profiler avec le support des pointeurs de cadre et recommencez.</numerusform>
+            <numerusform>«&#xa0;%1&#xa0;» a recueilli %n échantillons, mais aucun d&apos;eux n&apos;a pu être résolu en une pile d&apos;appels. Compilez le binaire à profiler avec le support des pointeurs de cadre et recommencez.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No samples were captured, although &quot;%1&quot; is %2, which permits sampling processes of the same user. The target may have exited before &quot;%3&quot; attached, or never run on the CPU while it was recorded.</source>
+        <translation>Aucun échantillon n&apos;a été recueilli, même si le paramètre «&#xa0;%1&#xa0;» est à %2, permettant d&apos;échantillonner les processus du même utilisateur. La cible s&apos;est peut-être terminée avant que «&#xa0;%3&#xa0;» ne s&apos;y attache ou ne s&apos;est jamais exécutée sur le CPU pendant l&apos;enregistrement.</translation>
+    </message>
+    <message>
+        <source>No samples were captured. The target may have exited immediately, or never run on the CPU while it was recorded.</source>
+        <translation>Aucun échantillon n&apos;a été capturé. La cible s&apos;est peut-être immédiatement terminée ou ne s&apos;est jamais exécutée sur le CPU pendant l&apos;enregistrement.</translation>
+    </message>
+    <message>
+        <source>This backend only supports frame-pointer, last-branch-record, or dwarf call graphs; set &quot;Call graph mode&quot; accordingly.</source>
+        <translation>Ce moteur ne supporte que les pointeurs de trame, l&apos;enregistrement de la dernière branche ou les graphes d&apos;appels dwarf. Définissez l&apos;option «&#xa0;Mode de graphe d&apos;appel&#xa0;» de manière appropriée.</translation>
+    </message>
+    <message>
+        <source>This backend only supports frame-pointer or last-branch-record call graphs; set &quot;Call graph mode&quot; to &quot;frame pointer&quot; or &quot;last branch record&quot;. Dwarf call graphs need this build to have been compiled with libdw (elfutils) available.</source>
+        <translation>Ce moteur ne supporte que les pointeurs de cadre ou l&apos;enregistrement du graphe d&apos;appel du dernier embranchement. Définissez l&apos;option «&#xa0;mode de graphe d&apos;appel&#xa0;» à «&#xa0;pointeur de cadre&#xa0;» ou «&#xa0;enregistrement du dernier embranchement&#xa0;». Les graphes d&apos;appels dwarf nécessitent que le binaire soit compilé avec libdw (elfutils).</translation>
+    </message>
+    <message>
+        <source>Download missing debug information</source>
+        <translation>Télécharger les informations de débogage manquantes</translation>
+    </message>
+    <message>
+        <source>Fetches debug information that is not found locally from the debuginfod servers listed in the DEBUGINFOD_URLS environment variable. This resolves symbols in system libraries that have no debug package installed, but it happens while the captured samples are processed, so a slow or unreachable server delays the trace considerably.</source>
+        <translation>Récupère les informations de débogage qui n&apos;ont pas été trouvées localement depuis les serveurs debuginfod listés dans la variable d&apos;environnement DEBUGINFOD_URLS. Elles permettent de résoudre les symboles des bibliothèques systèmes pour lesquelles aucun paquet de débogage n&apos;est installé, mais la récupération se produit pendant l&apos;analyse des échantillons recueillis, ce qui peut considérablement ralentir la trace si les serveurs sont lents ou inatteignables.</translation>
+    </message>
+    <message>
+        <source>Perf Sampler</source>
+        <translation>Échantillonneur Perf</translation>
+    </message>
+    <message>
+        <source>The Perf sampler is only implemented on Linux.</source>
+        <translation>L&apos;échantillonneur Perf n&apos;est disponible que sur Linux.</translation>
+    </message>
+    <message>
+        <source>The &quot;perf&quot; command was not found in PATH. Install the perf package of your distribution, which is named &quot;perf&quot; or &quot;linux-tools&quot; on most of them, and record again.</source>
+        <translation>La commande «&#xa0;perf&#xa0;» n&apos;a pas été trouvée dans la variable d&apos;environnement PATH. Installez le paquet perf de votre distribution&#xa0;: «&#xa0;perf&#xa0;» ou «&#xa0;linux-tools&#xa0;» et recommencez.</translation>
+    </message>
+    <message>
+        <source>Allow Sampling</source>
+        <translation>Permettre l&apos;échantillonnage</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; sets &quot;%2&quot; to %3 (administrator password required) and then records again. The setting reverts on reboot. To keep it, add &quot;%4&quot; to &quot;%5&quot;.</source>
+        <translation>«&#xa0;%1&#xa0;» définit «&#xa0;%2&#xa0;» à %3 (le mot de passe administrateur est nécessaire) et recommence l&apos;enregistrement. Le paramètre est perdu au redémarrage. Pour le garder, ajoutez «&#xa0;%4&#xa0;» à «&#xa0;%5&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Failed to start &quot;%1&quot;: %2</source>
+        <translation>Échec du démarrage de «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Canceled.</source>
+        <translation>Annulé.</translation>
+    </message>
+    <message>
+        <source>This build cannot unwind &quot;dwarf&quot; call graphs: the samples show where they were taken, but not how the program got there. Record with the &quot;frame pointer&quot; or &quot;last branch record&quot; call graph mode instead.</source>
+        <translation>Cette compilation ne peut dérouler les graphes d&apos;appel «&#xa0;dwarf&#xa0;»&#xa0;: les échantillons montrent où ils ont été recueillis, mais pas comment le programme est arrivé jusqu&apos;ici. Profilez avec le mode de graphe d&apos;appels «&#xa0;pointeur de cadre&#xa0;» ou le mode «&#xa0;enregistrement du dernier embranchement&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Attach to Process</source>
+        <translation>Attacher au processus</translation>
+    </message>
+    <message>
+        <source>Filter by name, command line or process ID</source>
+        <translation>Filtrer par nom, ligne de commande ou identifiant de processus</translation>
+    </message>
+    <message>
+        <source>Process ID</source>
+        <translation>ID du processus</translation>
+    </message>
+    <message>
+        <source>Command Line</source>
+        <translation>Ligne de commande</translation>
+    </message>
+    <message>
+        <source>Attach</source>
+        <translation>Attacher</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profiler</translation>
+    </message>
+    <message>
+        <source>Cannot Elevate Privileges</source>
+        <translation>Impossible d&apos;élever les privilèges</translation>
+    </message>
+    <message>
+        <source>&quot;pkexec&quot; was not found, so the change cannot be applied from here. Run this as root instead:</source>
+        <translation>«&#xa0;pkexec&#xa0;» n&apos;a pas été trouvé et le changement n&apos;a pas pu être appliqué d&apos;ici. À la place, exécutez cette commande en tant qu&apos;administrateur&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Could Not Apply Change</source>
+        <translation>Impossible d&apos;appliquer le changement</translation>
+    </message>
+    <message>
+        <source>Running &quot;%1&quot; failed.</source>
+        <translation>L&apos;exécution de «&#xa0;%1&#xa0;» a échoué.</translation>
+    </message>
+    <message>
+        <source>Running &quot;%1&quot; failed:
+
+%2</source>
+        <translation>L&apos;exécution de «&#xa0;%1&#xa0;» a échoué&#xa0;:
+
+%2</translation>
+    </message>
+    <message>
+        <source>Profiler</source>
+        <translation>Profileur</translation>
+    </message>
+    <message>
+        <source>Downloading debug information...</source>
+        <translation>Téléchargement des informations de débogage en cours…</translation>
+    </message>
+    <message>
+        <source>Downloading debug information... %1%</source>
+        <translation>Téléchargement des informations de débogage en cours… %1%</translation>
+    </message>
+    <message>
+        <source>Downloading debug information from %1...</source>
+        <translation>Téléchargement des informations de débogage depuis %1 en cours…</translation>
+    </message>
+    <message>
+        <source>Downloading debug information from %1... %2%</source>
+        <translation>Téléchargement des informations de débogage depuis %1 en cours… %2%</translation>
+    </message>
+    <message>
+        <source>Recording did not produce a trace.</source>
+        <translation>L&apos;enregistrement n&apos;a pas produit de trace.</translation>
+    </message>
+    <message>
+        <source>This backend cannot be configured for recording.</source>
+        <translation>Ce backend ne peut pas être configuré pour l&apos;enregistrement.</translation>
+    </message>
+    <message>
+        <source>A recording is already running.</source>
+        <translation>Un enregistrement est déjà en cours.</translation>
+    </message>
+    <message>
+        <source>Unknown profiling backend.</source>
+        <translation>Moteur de profilage inconnu.</translation>
+    </message>
+    <message>
+        <source>The profiler is not available.</source>
+        <translation>Le profileur n&apos;est pas disponible.</translation>
+    </message>
+    <message>
+        <source>Startup Project</source>
+        <translation>Projet de démarrage</translation>
+    </message>
+    <message>
+        <source>Custom Executable</source>
+        <translation>Exécutable personnalisé</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; cannot record applications on the device of the kit &quot;%2&quot;.</source>
+        <translation>«&#xa0;%1&#xa0;» ne peut pas enregistrer les applications sur le périphérique du kit «&#xa0;%2&#xa0;».</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; records only applications that run on the desktop.</source>
+        <translation>«&#xa0;%1&#xa0;» enregistre seulement les applications exécutées sur l&apos;ordinateur.</translation>
+    </message>
+    <message>
+        <source>Profiles &quot;%1&quot;.</source>
+        <translation>Profile «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No active project.</source>
+        <translation>Aucun projet actif.</translation>
+    </message>
+    <message>
+        <source>Profiler Start Page</source>
+        <translation>Page de démarrage du profileur</translation>
+    </message>
+    <message>
+        <source>New Recording</source>
+        <translation>Nouvel enregistrement</translation>
+    </message>
+    <message>
+        <source>Opens the page that starts a profiling run.</source>
+        <translation>Ouvre la page qui démarre une session de profilage.</translation>
+    </message>
+    <message>
+        <source>This trace format cannot be saved.</source>
+        <translation>Ce format de trace ne peut pas être enregistré.</translation>
+    </message>
+    <message>
+        <source>QML Trace Editor</source>
+        <translation>Éditeur de trace QML</translation>
+    </message>
+    <message>
+        <source>Perf Trace Editor</source>
+        <translation>Éditeur de trace perf</translation>
+    </message>
+    <message>
+        <source>Chrome Trace Format Editor</source>
+        <translation>Éditeur de trace au format Chrome</translation>
+    </message>
+    <message>
+        <source>Sampler Trace Editor</source>
+        <translation>Éditeur de trace d&apos;échantillonnage</translation>
+    </message>
+    <message>
+        <source>Combined Trace Editor</source>
+        <translation>Éditeur de trace combinée</translation>
+    </message>
+    <message>
+        <source>Excellent</source>
+        <translation>Excellent</translation>
+    </message>
+    <message>
+        <source>Good</source>
+        <translation>Bon</translation>
+    </message>
+    <message>
+        <source>Alerting</source>
+        <translatorcomment>Avertissement ?</translatorcomment>
+        <translation>Alarmant</translation>
+    </message>
+    <message>
+        <source>Poor</source>
+        <translation>Mauvais</translation>
+    </message>
+    <message>
+        <source>UI Responsiveness</source>
+        <translatorcomment>ou IU, ou UI?</translatorcomment>
+        <translation>Réactivité de l&apos;interface utilisateur</translation>
+    </message>
+    <message>
+        <source>Frame Consistency</source>
+        <translation>Uniformité dans les images</translation>
+    </message>
+    <message>
+        <source>Stutter Prevention</source>
+        <translation>Prévention des saccades</translation>
+    </message>
+    <message>
+        <source>P99 Quality</source>
+        <translation>Qualité P99</translation>
+    </message>
+    <message>
+        <source>Startup Speed</source>
+        <translation>Vitesse de démarrage</translation>
+    </message>
+    <message>
+        <source>Share of frames on the %1 FPS target, with frames near it counting half</source>
+        <translation>Proportion d&apos;images atteignant l&apos;objectif de %1&#xa0;FPS. Les images s&apos;en approchant comptant pour moitié</translation>
+    </message>
+    <message>
+        <source>Share of frames on the %1 FPS target (&lt;= %2 ms)</source>
+        <translation>Proportion d&apos;images atteignant l&apos;objectif de %1&#xa0;FPS (&lt;= %2&#xa0;ms)</translation>
+    </message>
+    <message>
+        <source>Share of frames faster than half the target, %1 FPS (%2 ms). Slower frames cause noticeable UI freezes</source>
+        <translation>Proportion d&apos;images plus rapides que la moitié de l&apos;objectif de %1&#xa0;FPS (%2&#xa0;ms). Les images plus lentes provoquent des gels perceptibles de l&apos;interface.</translation>
+    </message>
+    <message>
+        <source>Stands in for the 99th percentile frame time: failed frames (&gt; %1 ms) count %2 times</source>
+        <translation>Représente le 99e centile du temps d&apos;image&#xa0;: les images ayant échoué (&gt; %1&#xa0;ms) comptent %2 fois.</translation>
+    </message>
+    <message>
+        <source>Stands in for the time to steady state: share of frames on target minus share of stuttering frames</source>
+        <translation>Indique le temps nécessaire pour atteindre un état stable&#xa0;: la proportion d&apos;images atteignant l&apos;objectif moins la proportion d&apos;images provoquant des saccades.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 on target, %2 near target of %n frame(s)</source>
+        <translation>
+            <numerusform>%1 atteignant l&apos;objectif, %2 proches de l&apos;objectif d&apos;une image</numerusform>
+            <numerusform>%1 atteignant l&apos;objectif, %2 proches de l&apos;objectif de %n images</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n frame(s) on target</source>
+        <translation>
+            <numerusform>%1 sur une image atteignant l&apos;objectif</numerusform>
+            <numerusform>%1 sur %n images atteignant l&apos;objectif</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n frame(s) stuttering</source>
+        <translation>
+            <numerusform>%1 sur une image provoquant une saccade</numerusform>
+            <numerusform>%1 sur %n images provoquant une saccade</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 of %n frame(s) failed</source>
+        <translation>
+            <numerusform>%1 sur une image n&apos;atteignant pas l&apos;objectif</numerusform>
+            <numerusform>%1 sur %n images n&apos;atteignant pas l&apos;objectif</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1% on target, %2% stuttering</source>
+        <translation>%1% atteignant l&apos;objectif, %2% provoquant une saccade</translation>
+    </message>
+    <message>
+        <source>The performance score is the sum of the points of five factors. Each factor rates the frame times of the GUI thread from 0 (worst) to 100 (best) and contributes up to %1 points, its score divided by %2. Findings do not affect the score.</source>
+        <translation>Le score de performance est la somme des points des cinq facteurs. Chaque facteur note les temps d&apos;image du thread d&apos;interface graphique de 0 (le pire) à 100 (le meilleure) et contribue jusqu&apos;à %1 points. Son score est ensuite divisé par %2. Les observations n&apos;affectent pas le score.</translation>
+    </message>
+    <message>
+        <source>Factor</source>
+        <translation>Coefficient</translation>
+    </message>
+    <message>
+        <source>Measured</source>
+        <translation>Mesurées</translation>
+    </message>
+    <message>
+        <source>Score</source>
+        <translation>Score</translation>
+    </message>
+    <message>
+        <source>From 0 (worst) to 100 (best). Below %1, the factor is rated lower than &quot;Excellent&quot; and highlighted.</source>
+        <translation>De 0 (le pire) à 100 (le meilleur). En dessous de %1, la catégorie n&apos;est pas marquée «&#xa0;Excellent&#xa0;» et est mise en avant.</translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <translation>Points</translation>
+    </message>
+    <message>
+        <source>The factor&apos;s score divided by %1, rounded.</source>
+        <translation>Le score de la catégorie divisé par %1 et arrondi.</translation>
+    </message>
+    <message>
+        <source>Lost</source>
+        <translation>Perdues</translation>
+    </message>
+    <message>
+        <source>Points below the maximum of %1 per factor.</source>
+        <translation>Les points en dessous d&apos;un maximum de %1 par catégorie.</translation>
+    </message>
+    <message>
+        <source>Performance score</source>
+        <translation>Score de performance</translation>
+    </message>
+    <message>
+        <source>Lowers the score</source>
+        <translation>Diminue le score</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n occurrence(s)</source>
+        <translation>
+            <numerusform>une occurrence</numerusform>
+            <numerusform>%n occurrences</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Why:</source>
+        <translation>Raison&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Suggestion:</source>
+        <translation>Suggestion&#xa0;:</translation>
+    </message>
+    <message>
+        <source>FPS measured (median)
+Target: %1 FPS</source>
+        <translation>FPS mesuré (médiane)
+Objectif&#xa0;: %1&#xa0;FPS</translation>
+    </message>
+    <message>
+        <source>On Target (&gt;= %1 FPS, &lt;= %2 ms)</source>
+        <translation>Atteignant l&apos;objectif (&gt;= %1&#xa0;FPS, &lt;= %2&#xa0;ms)</translation>
+    </message>
+    <message>
+        <source>Near Target (%1-%2 ms)</source>
+        <translation>Proche de l&apos;objectif (%1-%2&#xa0;ms)</translation>
+    </message>
+    <message>
+        <source>Failed (&lt; %1 FPS, &gt; %2 ms)</source>
+        <translation>Échouées (&lt; %1&#xa0;FPS, &gt; %2&#xa0;ms)</translation>
+    </message>
+    <message>
+        <source>Measured frames, rated against the %1 FPS target</source>
+        <translation>Images mesurées, évaluées par rapport à l&apos;objectif de %1&#xa0;FPS</translation>
+    </message>
+    <message>
+        <source>Score Breakdown (Target: %1 FPS)</source>
+        <translation>Détail du score (objectif&#xa0;: %1&#xa0;FPS)</translation>
+    </message>
+    <message>
+        <source>Dashboard</source>
+        <translation>Tableau de bord</translation>
+    </message>
+    <message>
+        <source>Performance Rating</source>
+        <translation>Évaluation des performances</translation>
+    </message>
+    <message>
+        <source>Performance score from 0 to 100: the points of the five factors below, added up</source>
+        <translation>Score de performance de 0 à 100&#xa0;: la somme des points des cinq catégories ci-dessous</translation>
+    </message>
+    <message>
+        <source>Show Breakdown</source>
+        <translation>Afficher la répartition</translation>
+    </message>
+    <message>
+        <source>Score Breakdown</source>
+        <translation>Détails du score</translation>
+    </message>
+    <message>
+        <source>Show in Timeline</source>
+        <translation>Afficher dans la ligne temporelle</translation>
+    </message>
+    <message>
+        <source>FPS</source>
+        <translation>FPS</translation>
+    </message>
+    <message>
+        <source>There is nothing to show.
+Either no trace has been taken, or it contains no animation events or findings.</source>
+        <translation>Il n&apos;y a rien à montrer.
+Soit aucune trace n&apos;a été enregistrée, soit elle ne contient aucun événement d&apos;animation ni résultat.</translation>
+    </message>
+    <message>
+        <source>Frame Rate</source>
+        <translation>Taux de rafraîchissement</translation>
+    </message>
+    <message>
+        <source>Frame Time Analysis</source>
+        <translation>Analyse du temps par image</translation>
+    </message>
+    <message>
+        <source>Multifactor Performance Analysis</source>
+        <translation>Analyse de performance multifacteur</translation>
+    </message>
+    <message>
+        <source>Score from 0 (worst) to 100 (best). Contributes up to %1 points to the performance score.</source>
+        <translation>Score de 0 (le pire) à 100 (le meilleur). Contribue jusqu&apos;à %1 points dans le score de performance.</translation>
+    </message>
+    <message>
+        <source>Findings</source>
+        <translation>Observations</translation>
+    </message>
+    <message>
+        <source>Hide Breakdown</source>
+        <translation>Cacher la répartition</translation>
+    </message>
+    <message>
+        <source>Slowest frame: %1 ms at %2</source>
+        <translation>Image la plus lente&#xa0;: %1&#xa0;ms à %2</translation>
+    </message>
+    <message>
+        <source>Export Findings...</source>
+        <translation>Exporter les observations…</translation>
+    </message>
+    <message>
+        <source>Export Findings</source>
+        <translation>Exporter les observations</translation>
+    </message>
+    <message>
+        <source>JSON Files (*.json);;All Files (*)</source>
+        <translation>Fichiers JSON (*.json);;Tous les fichiers (*)</translation>
+    </message>
+    <message>
+        <source>Connect to a running QML debug server</source>
+        <translation>Connecter à un serveur de débogage QML</translation>
+    </message>
+    <message>
+        <source>Host:</source>
+        <translation>Hôte&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Port:</source>
+        <translation>Port&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>Enregistrement</translation>
+    </message>
+    <message>
+        <source>Could not connect to the QML debug server.</source>
+        <translation>Impossible de se connecter au serveur de débogage QML.</translation>
+    </message>
+    <message>
+        <source>The application finished before it sent any profiling data.</source>
+        <translation>L&apos;application s&apos;est terminée avant d&apos;avoir envoyé une quelconque donnée de profilage.</translation>
+    </message>
+    <message>
+        <source>Providers:</source>
+        <translation>Fournisseurs&#xa0;:</translation>
+    </message>
+    <message>
+        <source>All providers</source>
+        <translation>Tous les fournisseurs</translation>
+    </message>
+    <message>
+        <source>Tracepoint providers to record, separated by commas, for example &quot;qtcore, qtquick&quot;. Leave empty to record every provider the application has.</source>
+        <translation>Fournisseurs de point de trace à enregistrer, séparés par des virgules. Par exemple «&#xa0;qtcore, qtquick&#xa0;». Laissez vide pour enregistrer tous les fournisseurs que l&apos;application possède.</translation>
+    </message>
+    <message>
+        <source>Trace directory:</source>
+        <translation>Répertoire de trace&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Temporary directory</source>
+        <translation>Répertoire temporaire</translation>
+    </message>
+    <message>
+        <source>Where to write the traces. Every recording gets a new directory of its own here, so nothing already in this one is written over. Leave empty to use the temporary location.</source>
+        <translation>Où enregistrer les traces. Chaque enregistrement est placé dans un nouveau répertoire et donc, rien n&apos;est écrasé dans ce répertoire. Laissez vide pour utiliser le répertoire temporaire.</translation>
+    </message>
+    <message>
+        <source>No trace was written to &quot;%1&quot;. Applications record Qt tracepoints only when their Qt was configured with &quot;-trace ctf&quot;.</source>
+        <translation>Aucune trace n&apos;a été écrite dans «&#xa0;%1&#xa0;». Les applications n&apos;enregistrent les points de trace Qt que lorsque leur Qt a été configuré avec «&#xa0;-trace ctf&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No tracepoints were recorded. The application reached none of them, or it was stopped before Qt wrote the first events out.</source>
+        <translation>Aucune point de trace n&apos;a été enregistré. L&apos;application n&apos;en a atteint aucun ou elle a été stoppée avant que Qt n&apos;écrive le premier événement.</translation>
+    </message>
+    <message>
+        <source>Qt Tracepoints</source>
+        <translation>Points de trace Qt</translation>
+    </message>
+    <message>
+        <source>Recording...</source>
+        <translation>Enregistrement en cours…</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Pause recording without ending it.</source>
+        <translation>Met en pause l&apos;enregistrement sans l&apos;arrêter.</translation>
+    </message>
+    <message>
+        <source>Stop Recording</source>
+        <translation>Arrêter l’enregistrement</translation>
+    </message>
+    <message>
+        <source>Stop recording and load the captured trace.</source>
+        <translatorcomment>tooltip</translatorcomment>
+        <translation>Arrête l&apos;enregistrement et charge la trace recueillie.</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Reprendre</translation>
+    </message>
+    <message>
+        <source>Continue recording.</source>
+        <translatorcomment>Tooltip</translatorcomment>
+        <translation>Continue l&apos;enregistrement.</translation>
+    </message>
+    <message>
+        <source>Paused %1</source>
+        <translation>%1 en pause</translation>
+    </message>
+    <message>
+        <source>Recording %1...</source>
+        <translation>Enregistrement en cours de %1…</translation>
+    </message>
+    <message>
+        <source>Waiting for capture of %1...</source>
+        <translation>En attente de la capture de %1…</translation>
+    </message>
+    <message>
+        <source>Processing captured samples...</source>
+        <translation>Analyse des échantillons recueillis…</translation>
+    </message>
+    <message>
+        <source>Stopping...</source>
+        <translation>En cours d&apos;arrêt…</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded: the recording was stopped before it was resumed.</source>
+        <translation>Rien n&apos;a été enregistré&#xa0;: l&apos;enregistrement a été stoppé avant d&apos;avoir été repris.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded: the target exited before the recording was resumed.</source>
+        <translation>Rien n&apos;a été enregistré&#xa0;: la cible s&apos;est terminée avant la reprise de l&apos;enregistrement.</translation>
+    </message>
+    <message>
+        <source>Executable:</source>
+        <translation>Exécutable&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Arguments:</source>
+        <translation>Arguments&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Working directory:</source>
+        <translation>Répertoire de travail&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Set an executable to launch, or choose a different start mode.</source>
+        <translation>Définissez un exécutable à lancer ou choisissez un autre mode de démarrage.</translation>
+    </message>
+    <message>
+        <source>The process to profile could not be started.</source>
+        <translation>Le processus à profiler n&apos;a pas pu être démarré.</translation>
+    </message>
+    <message>
+        <source>Call Stacks</source>
+        <translation>Piles d&apos;appels</translation>
+    </message>
+    <message>
+        <source>Cannot read the sampler trace.</source>
+        <translation>Impossible de lire la trace de l&apos;échantillonneur.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n sample(s) were lost because the profiler could not keep up.</source>
+        <translation>
+            <numerusform>un échantillon a été perdu car le profileur n&apos;a pas pu garder le rythme.</numerusform>
+            <numerusform>%n échantillons ont été perdus car le profileur n&apos;a pas pu garder le rythme.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The system throttled sampling %n time(s) because samples were requested faster than it could take them.</source>
+        <translation>
+            <numerusform>Le système a limité l&apos;échantillonnage une fois car les échantillons ont été demandés plus rapidement qu&apos;il ne pouvait les prélever.</numerusform>
+            <numerusform>Le système a limité l&apos;échantillonnage %n fois car les échantillons ont été demandés plus rapidement qu&apos;il ne pouvait les prélever.</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The trace does not show everything that ran: %1 Time spent where samples are missing is underrepresented. Record with a lower sampling frequency to avoid this.</source>
+        <translation>La trace ne montre pas l&apos;intégralité de l&apos;exécution&#xa0;: %1 le temps passé là où les échantillons sont manquants est sous-représenté. Enregistrez avec une fréquence d&apos;échantillonnage inférieure pour éviter cela.</translation>
+    </message>
+    <message>
+        <source>Cannot write &quot;%1&quot;.</source>
+        <translation>Impossible d&apos;écrire «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot open the sample data stream.</source>
+        <translation>Impossible d&apos;ouvrir le flux de données d&apos;échantillons.</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is not a sampler trace.</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;est pas une trace d&apos;échantillons.</translation>
+    </message>
+    <message>
+        <source>Profile:</source>
+        <translation>Profil&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Start Recording</source>
+        <translation>Démarrer l&apos;enregistrement</translation>
+    </message>
+    <message>
+        <source>Start recording with the selected backend.</source>
+        <translation>Démarre l&apos;enregistrement avec le moteur sélectionné.</translation>
+    </message>
+    <message>
+        <source>Start Paused</source>
+        <translation>Démarrer en pause</translation>
+    </message>
+    <message>
+        <source>Connect to the target, but record nothing until recording is resumed.</source>
+        <translation>Se connecte à la cible mais n&apos;enregistre rien tant que l&apos;enregistrement n&apos;est pas repris.</translation>
+    </message>
+    <message>
+        <source>Backend:</source>
+        <translation>Backend&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Cannot set the sampling interval to %1 µs (error 0x%2).</source>
+        <extracomment>micro seconds</extracomment>
+        <translation>Impossible de définir l&apos;intervalle d&apos;échantillonnage à %1 µs (erreur 0x%2).</translation>
+    </message>
+    <message>
+        <source>Access denied when starting the kernel logger. Run %1 as administrator.</source>
+        <translation>Accès refusé lors du démarrage du système de journalisation du noyau. Exécutez %1 en tant qu&apos;administrateur.</translation>
+    </message>
+    <message>
+        <source>Cannot start the NT Kernel Logger (error 0x%1). Another profiler may be using it.</source>
+        <translation>Impossible de démarrer le système de journalisation du noyau NT (erreur 0x%1). Un autre profileur est peut-être en train de l&apos;utiliser.</translation>
+    </message>
+    <message>
+        <source>Cannot attach to the kernel logger (error %1).</source>
+        <translation>Impossible de s&apos;attacher au système de journalisation du noyau (erreur %1).</translation>
+    </message>
+    <message>
+        <source>Cannot enable profiling on the kernel logger (error 0x%1).</source>
+        <translation>Impossible d&apos;activer le profilage sur le système de journalisation du noyau (erreur 0x%1).</translation>
+    </message>
+    <message>
+        <source>Cannot enable stack walking (error 0x%1).</source>
+        <translation>Impossible d&apos;activer le parcours de la pile (erreur 0x%1).</translation>
+    </message>
+    <message>
+        <source>Cannot open target process (PID %1). Make sure that the process is running and accessible.</source>
+        <translation>Impossible d&apos;ouvrir le processus cible (PID %1). Assurez-vous que le processus est en cours d&apos;exécution et accessible.</translation>
+    </message>
+    <message>
+        <source>Cannot enable profiling privilege. Run %1 as administrator.</source>
+        <translation>Impossible d&apos;activer le privilège de profilage. Exécutez %1 en tant qu&apos;administrateur.</translation>
+    </message>
+    <message>
+        <source>No samples were captured. The target may have exited, or the sampling interval may be too low.</source>
+        <translation>Aucun échantillon n&apos;a été enregistré. La cible s&apos;est peut-être terminée ou l&apos;intervalle d&apos;échantillonnage est trop court.</translation>
+    </message>
+</context>
+<context>
     <name>QtC::ProjectExplorer</name>
     <message>
         <source>Unable to Add Dependency</source>
@@ -47597,7 +53378,7 @@ Vous pouvez trouver des explications supplémentaires dans la vue «&#xa0;Sortie
     </message>
     <message>
         <source>Targets:</source>
-        <translation>Cibles :</translation>
+        <translation>Cibles&#xa0;:</translation>
     </message>
     <message>
         <source>Make:</source>
@@ -47796,18 +53577,18 @@ Vous pouvez trouver des explications supplémentaires dans la vue «&#xa0;Sortie
         <translation>&lt;a href=&quot;%1&quot;&gt;&lt;b&gt;%1&lt;/b&gt;&lt;/a&gt; défini à &lt;b&gt;%2&lt;/b&gt; (désactivé)</translation>
     </message>
     <message>
-        <source>Use &lt;b&gt;%1&lt;/b&gt;</source>
+        <source>Use %1</source>
         <extracomment>%1 is &quot;System Environment&quot; or some such.</extracomment>
-        <translation>Utiliser &lt;b&gt;%1&lt;/b&gt;</translation>
+        <translation>Utiliser %1</translation>
     </message>
     <message>
-        <source>&lt;b&gt;No environment changes&lt;/b&gt;</source>
-        <translation>&lt;b&gt;Aucune modification de l’environnement&lt;/b&gt;</translation>
+        <source>No environment changes</source>
+        <translation>Aucune modification de l&apos;environnement</translation>
     </message>
     <message>
-        <source>Use &lt;b&gt;%1&lt;/b&gt; and</source>
-        <extracomment>Yup, word puzzle. The Set/Unset phrases above are appended to this. %1 is &quot;System Environment&quot; or some such.</extracomment>
-        <translation>Utiliser &lt;b&gt;%1&lt;/b&gt; et</translation>
+        <source>Use %1 and %2</source>
+        <extracomment>%1 is &quot;System Environment&quot; or some such. %2 is the list of the Set/Unset phrases above, starting on a new line.</extracomment>
+        <translation>Utiliser %1 et %2</translation>
     </message>
     <message>
         <source>Files in Any Project</source>
@@ -47846,10 +53627,6 @@ En excluant : %2
         <translation>Renommer…</translation>
     </message>
     <message>
-        <source>New name for build configuration &lt;b&gt;%1&lt;/b&gt;:</source>
-        <translation>Nouveau nom pour la configuration de la compilation &lt;b&gt;%1&lt;/b&gt; :</translation>
-    </message>
-    <message>
         <source>Clone Configuration</source>
         <extracomment>Title of a the cloned BuildConfiguration window, text of the window
 ----------
@@ -47873,6 +53650,10 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>Nouvelle configuration</translation>
     </message>
     <message>
+        <source>New name for build configuration &quot;%1&quot;:</source>
+        <translation>Nouveau nom pour la configuration de la compilation «&#xa0;%1&#xa0;»&#xa0;:</translation>
+    </message>
+    <message>
         <source>Cancel Build &amp;&amp; Remove Build Configuration</source>
         <translation>Annuler la compilation et supprimer la configuration de compilation</translation>
     </message>
@@ -47881,24 +53662,24 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>Ne pas supprimer</translation>
     </message>
     <message>
-        <source>Remove Build Configuration %1?</source>
-        <translation>Supprimer la configuration de compilation %1&#xa0;?</translation>
+        <source>Remove Build Configuration &quot;%1&quot;?</source>
+        <translation>Supprimer la configuration de compilation «&#xa0;%1&#xa0;»&#xa0;?</translation>
     </message>
     <message>
-        <source>The build configuration &lt;b&gt;%1&lt;/b&gt; is currently being built.</source>
-        <translation>La configuration de compilation &lt;b&gt;%1&lt;/b&gt; est actuellement en construction.</translation>
+        <source>The build configuration &quot;%1&quot; is currently being built.</source>
+        <translation>La configuration de compilation «&#xa0;%1&#xa0;» est en cours.</translation>
     </message>
     <message>
-        <source>Do you want to cancel the build process and remove the Build Configuration anyway?</source>
+        <source>Do you want to cancel the build process and remove the build configuration anyway?</source>
         <translation>Voulez-vous annuler la compilation et supprimer la configuration de compilation&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Do you really want to delete the build configuration &quot;%1&quot;?</source>
+        <translation>Voulez-vous vraiment supprimer la configuration de compilation «&#xa0;%1&#xa0;»&#xa0;?</translation>
     </message>
     <message>
         <source>Remove Build Configuration?</source>
         <translation>Supprimer la configuration de compilation&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Do you really want to delete build configuration &lt;b&gt;%1&lt;/b&gt;?</source>
-        <translation>Voulez-vous vraiment supprimer la configuration de compilation &lt;b&gt;%1&lt;/b&gt;&#xa0;?</translation>
     </message>
     <message>
         <source>compile-output.txt</source>
@@ -48159,6 +53940,14 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>L’exécutable de la configuration d’exécution.</translation>
     </message>
     <message>
+        <source>No remote executable set. The application was not deployed to the device, or deployment produced no runnable file.</source>
+        <translation>Aucun exécutable distant n&apos;est défini. L&apos;application n&apos;a pas été déployée sur le périphérique ou le déploiement n&apos;a produit aucun fichier exécutable.</translation>
+    </message>
+    <message>
+        <source>Alternatively, set an alternate executable on the device.</source>
+        <translation>Autrement, définissez un exécutable alternatif sur le périphérique.</translation>
+    </message>
+    <message>
         <source>Run on %{Device:Name}</source>
         <extracomment>Shown in Run configuration if no executable is given</extracomment>
         <translation>Exécuter sur %{Device:Name}</translation>
@@ -48177,6 +53966,26 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>Il n&apos;y a pas d&apos;autre configuration d&apos;exécution.</translation>
     </message>
     <message>
+        <source>Remove Deploy Configuration &quot;%1&quot;?</source>
+        <translation>Supprimer la configuration de déploiement «&#xa0;%1&#xa0;»&#xa0;?</translation>
+    </message>
+    <message>
+        <source>The deploy configuration &quot;%1&quot; is currently being built.</source>
+        <translation>La configuration de déploiement «&#xa0;%1&#xa0;» est actuellement en construction.</translation>
+    </message>
+    <message>
+        <source>Do you want to cancel the build process and remove the deploy configuration anyway?</source>
+        <translation>Voulez-vous annuler le processus de compilation et supprimer la configuration de déploiement&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Do you really want to delete the deploy configuration &quot;%1&quot;?</source>
+        <translation>Voulez-vous vraiment supprimer la configuration de déploiement «&#xa0;%1&#xa0;»&#xa0;?</translation>
+    </message>
+    <message>
+        <source>New name for deploy configuration &quot;%1&quot;:</source>
+        <translation>Nouveau nom pour la configuration de déploiement «&#xa0;%1&#xa0;»&#xa0;:</translation>
+    </message>
+    <message>
         <source>Clone into This...</source>
         <translation>Cloner dans…</translation>
     </message>
@@ -48185,8 +53994,12 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>Supprimer la configuration d’exécution&#xa0;?</translation>
     </message>
     <message>
-        <source>Do you really want to delete the run configuration &lt;b&gt;%1&lt;/b&gt;?</source>
-        <translation>Êtes-vous sûr(e) de vouloir supprimer la configuration d’exécution &lt;b&gt;%1&lt;/b&gt;&#xa0;?</translation>
+        <source>Do you really want to delete the run configuration &quot;%1&quot;?</source>
+        <translation>Voulez-vous vraiment supprimer la configuration d&apos;exécution «&#xa0;%1&#xa0;»&#xa0;?</translation>
+    </message>
+    <message>
+        <source>New name for run configuration &quot;%1&quot;:</source>
+        <translation>Nouveau nom pour la configuration d&apos;exécution «&#xa0;%1&#xa0;»&#xa0;:</translation>
     </message>
     <message>
         <source>Remove Run Configurations?</source>
@@ -48195,10 +54008,6 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
     <message>
         <source>Do you really want to delete all run configurations?</source>
         <translation>Voulez-vous vraiment supprimer toutes les configurations d&apos;exécution&#xa0;?</translation>
-    </message>
-    <message>
-        <source>New name for run configuration &lt;b&gt;%1&lt;/b&gt;:</source>
-        <translation>Nouveau nom pour la configuration d’exécution &lt;b&gt;%1&lt;/b&gt; :</translation>
     </message>
     <message>
         <source>Cancel Build &amp;&amp; Remove Deploy Configuration</source>
@@ -48213,28 +54022,8 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>Configuration de déploiement active&#xa0;:</translation>
     </message>
     <message>
-        <source>Remove Deploy Configuration %1?</source>
-        <translation>Supprimer la configuration de déploiement %1&#xa0;?</translation>
-    </message>
-    <message>
-        <source>The deploy configuration &lt;b&gt;%1&lt;/b&gt; is currently being built.</source>
-        <translation>La configuration de déploiement &lt;b&gt;%1&lt;/b&gt; est actuellement en construction.</translation>
-    </message>
-    <message>
-        <source>Do you want to cancel the build process and remove the Deploy Configuration anyway?</source>
-        <translation>Voulez-vous annuler le processus de compilation et supprimer la configuration de déploiement&#xa0;?</translation>
-    </message>
-    <message>
         <source>Remove Deploy Configuration?</source>
         <translation>Supprimer la configuration de déploiement&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Do you really want to delete deploy configuration &lt;b&gt;%1&lt;/b&gt;?</source>
-        <translation>Voulez-vous vraiment supprimer la configuration de déploiement &lt;b&gt;%1&lt;/b&gt;&#xa0;?</translation>
-    </message>
-    <message>
-        <source>New name for deploy configuration &lt;b&gt;%1&lt;/b&gt;:</source>
-        <translation>Nouveau nom pour la configuration de déploiement &lt;b&gt;%1&lt;/b&gt; :</translation>
     </message>
     <message>
         <source>Bulk Remove...</source>
@@ -48281,20 +54070,12 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>&amp;Commencer le débogage</translation>
     </message>
     <message>
-        <source>Open With</source>
-        <translation>Ouvrir avec</translation>
-    </message>
-    <message>
         <source>New Project...</source>
         <translation>Nouveau projet…</translation>
     </message>
     <message>
         <source>Ctrl+Shift+O</source>
         <translation>Ctrl+Maj+O</translation>
-    </message>
-    <message>
-        <source>Open File</source>
-        <translation>Ouvrir le fichier</translation>
     </message>
     <message>
         <source>Close Project</source>
@@ -48417,6 +54198,18 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
         <translation>Problèmes de renommage</translation>
     </message>
     <message>
+        <source>Set up executable file &quot;%1&quot; as a project?</source>
+        <translation>Configurer le fichier exécutable «&#xa0;%1&#xa0;» en tant que projet&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Set Up</source>
+        <translation>Configurer</translation>
+    </message>
+    <message>
+        <source>Building &quot;%1&quot; is disabled: %2</source>
+        <translation>Compilation de «&#xa0;%1&#xa0;» désactivée&#xa0;: %2</translation>
+    </message>
+    <message>
         <source>A build is still in progress.</source>
         <translation>Une compilation est toujours en cours.</translation>
     </message>
@@ -48439,6 +54232,10 @@ Title of a the cloned RunConfiguration window, text of the window</extracomment>
     <message>
         <source>SSH executable:</source>
         <translation>Exécutable SSH&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Ninja</source>
+        <translation>Ninja</translation>
     </message>
     <message>
         <source>SDKs</source>
@@ -48581,12 +54378,44 @@ Souhaitez-vous les ignorer&#xa0;?</translation>
         <translation>Compiler le projet actif</translation>
     </message>
     <message>
+        <source>Build Subproject</source>
+        <translation>Compiler le sous-projet</translation>
+    </message>
+    <message>
+        <source>Build Subproject &quot;%1&quot;</source>
+        <translation>Compiler le sous-projet «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+Shift+B</source>
+        <translation>Ctrl+Alt+Maj+B</translation>
+    </message>
+    <message>
+        <source>Clean Subproject</source>
+        <translation>Nettoyer le sous-projet</translation>
+    </message>
+    <message>
+        <source>Rebuild Subproject</source>
+        <translation>Recompiler le sous-projet</translation>
+    </message>
+    <message>
         <source>Build Project for All Configurations</source>
         <translation>Compiler le projet pour toutes les configurations</translation>
     </message>
     <message>
         <source>Build Project &quot;%1&quot; for All Configurations</source>
         <translation>Compiler le projet «&#xa0;%1&#xa0;» pour toutes les configurations</translation>
+    </message>
+    <message>
+        <source>Build File</source>
+        <translation>Compiler le fichier</translation>
+    </message>
+    <message>
+        <source>Build File &quot;%1&quot;</source>
+        <translation>Compiler le fichier «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Ctrl+Alt+B</source>
+        <translation>Ctrl+Alt+B</translation>
     </message>
     <message>
         <source>Build for &amp;Run Configuration</source>
@@ -48645,8 +54474,12 @@ Souhaitez-vous les ignorer&#xa0;?</translation>
         <translation>Fermer tous les projets sauf «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
-        <source>Properties...</source>
-        <translation>Propriétés…</translation>
+        <source>Switch Active Project</source>
+        <translation>Changer de projet actif</translation>
+    </message>
+    <message>
+        <source>Makes one of the open projects the active project.</source>
+        <translation>Définit l&apos;un des projets ouverts en tant que projet actif.</translation>
     </message>
     <message>
         <source>Remove...</source>
@@ -48683,6 +54516,10 @@ Souhaitez-vous les ignorer&#xa0;?</translation>
     <message>
         <source>Quick Switch Kit Selector</source>
         <translation>Sélecteur rapide de kit</translation>
+    </message>
+    <message>
+        <source>Could not remove files from project &quot;%1&quot;: %2</source>
+        <translation>Impossible de retirer les fichiers du projet «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
     </message>
     <message>
         <source>Enable %1 Plugin</source>
@@ -48815,10 +54652,6 @@ Souhaitez-vous les ignorer&#xa0;?</translation>
         <translation>Les projets suivants n’ont pas réussi à supprimer automatiquement le fichier : %1</translation>
     </message>
     <message>
-        <source>Building &quot;%1&quot; is disabled: %2&lt;br&gt;</source>
-        <translation>La compilation de «&#xa0;%1&#xa0;» est désactivée : %2&lt;br&gt;</translation>
-    </message>
-    <message>
         <source>A build is in progress.</source>
         <translation>Une compilation est en cours.</translation>
     </message>
@@ -48877,10 +54710,6 @@ Souhaitez-vous les ignorer&#xa0;?</translation>
 Please try again.</source>
         <translation>Le fichier «&#xa0;%1&#xa0;» n’a pas été supprimé, car le projet a été modifié entre-temps.
 Veuillez réessayer.</translation>
-    </message>
-    <message>
-        <source>Could not remove file &quot;%1&quot; from project &quot;%2&quot;.</source>
-        <translation>Impossible de supprimer le fichier «&#xa0;%1&#xa0;» du projet «&#xa0;%2&#xa0;».</translation>
     </message>
     <message>
         <source>_copy</source>
@@ -49054,6 +54883,10 @@ Veuillez réessayer.</translation>
         <translation>Impossible d’enregistrer la session dans le fichier «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
+        <source>Open this project?</source>
+        <translation>Ouvrir ce projet&#xa0;?</translation>
+    </message>
+    <message>
         <source>Failed to load settings from &quot;%1&quot;: %2</source>
         <translation>Impossible de charger les paramètres depuis «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
     </message>
@@ -49066,8 +54899,9 @@ Veuillez réessayer.</translation>
         <translation>Est un fichier, mais devrait être un répertoire.</translation>
     </message>
     <message>
-        <source>Could not restore the following project files:&lt;br&gt;&lt;b&gt;%1&lt;/b&gt;</source>
-        <translation>Impossible de restaurer les fichiers de projet suivants : &lt;br&gt;&lt;b&gt;%1&lt;/b&gt;</translation>
+        <source>Could not restore the following project files: %1</source>
+        <extracomment>%1 is a list of project file paths</extracomment>
+        <translation>Impossible de restaurer les fichiers suivants du projet&#xa0;: %1</translation>
     </message>
     <message>
         <source>Keep projects in Session</source>
@@ -49180,6 +55014,10 @@ Veuillez réessayer.</translation>
     <message>
         <source>Add linker library search paths to run environment</source>
         <translation>Ajouter les chemins de recherche de la bibliothèque de l’éditeur de liens à l’environnement d’exécution</translation>
+    </message>
+    <message>
+        <source>Always ask before closing tabs of running applications</source>
+        <translation>Toujours demander avant de fermer les onglets des applications en cours d&apos;exécution</translation>
     </message>
     <message>
         <source>Create suitable run configurations automatically</source>
@@ -49399,6 +55237,10 @@ Veuillez réessayer.</translation>
         <translation>Aucun port libre n&apos;a été trouvé.</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; is still running.&lt;br/&gt;Force it to quit?</source>
+        <translation>«&#xa0;%1&#xa0;» est toujours en cours d&apos;exécution.&lt;br/&gt;Forcer son arrêt&#xa0;?</translation>
+    </message>
+    <message>
         <source>Cannot run: No command given.</source>
         <translation>Exécution impossible : aucune commande n’a été donnée.</translation>
     </message>
@@ -49476,10 +55318,6 @@ Veuillez réessayer.</translation>
         <translation>Supprimer toutes les cibles manquantes</translation>
     </message>
     <message>
-        <source>Click to enable target, click again to make active</source>
-        <translation>Cliquez pour activer la cible, cliquez une nouvelle fois pour qu&apos;elle soit courante</translation>
-    </message>
-    <message>
         <source>Vanished Targets</source>
         <translation>Cibles manquantes</translation>
     </message>
@@ -49498,6 +55336,10 @@ Veuillez réessayer.</translation>
     <message>
         <source>Project Selector</source>
         <translation>Sélecteur de projet</translation>
+    </message>
+    <message>
+        <source>The kit &quot;%1&quot; is currently being built.</source>
+        <translation>Le kit «&#xa0;%1&#xa0;» est actuellement en cours de compilation.</translation>
     </message>
     <message>
         <source>Active Project</source>
@@ -49798,6 +55640,14 @@ You should not mix multiple test frameworks in a project.</source>
         <translation>Vous devez indiquer à Qt Creator quel cadriciel de test utiliser dans le projet.
 
 Vous ne devez pas mélanger plusieurs cadriciels de tests dans un même projet.</translation>
+    </message>
+    <message>
+        <source>Qt6 and higher</source>
+        <translation>Qt6 ou supérieur</translation>
+    </message>
+    <message>
+        <source>Qt5 and higher</source>
+        <translation>Qt5 ou supérieur</translation>
     </message>
     <message>
         <source>Test Information</source>
@@ -50350,36 +56200,8 @@ Pour développer une application complête, créer un projet Qt&#xa0;Quick&#xa0;
         <translation>Générer le code d’installation</translation>
     </message>
     <message>
-        <source>Creates a vertex shader in Vulkan-compatible GLSL. Vertex shaders transform the positions, normals and texture coordinates of triangles, points and lines to be rendered.
-Use this when targeting Qt6 or later.</source>
-        <translation>Crée un vertex shader GLSL compatible avec Vulkan. Les vertex shaders transforment les positions, les normales et les coordonnées de textures des triangles, des points et des lignes à afficher.
-Utilisez ceci avec Qt&#xa0;6 ou supérieur.</translation>
-    </message>
-    <message>
-        <source>Vertex Shader (Vulkan-compatible)</source>
-        <translation>Vertex shader (compatible Vulkan)</translation>
-    </message>
-    <message>
-        <source>Creates a fragment shader in Vulkan-compatible GLSL. Fragment shaders generate the final pixel colors for triangles, points and lines to be rendered.
-Use this when targeting Qt6 or later.</source>
-        <translation>Crée un fragment shader GLSL compatible Vulkan. Les fragment shaders génèrent la couleur finale des pixels des triangles, des points et des lignes à afficher.
-Utilisez ceci avec Qt 6 ou supérieur.</translation>
-    </message>
-    <message>
-        <source>Fragment Shader (Vulkan-compatible)</source>
-        <translation>Fragment shader (compatible Vulkan)</translation>
-    </message>
-    <message>
         <source>Generate initialization and cleanup code</source>
         <translation>Génère le code d’initialisation et de nettoyage</translation>
-    </message>
-    <message>
-        <source>Qt 6 and higher</source>
-        <translation>Qt&#xa0;6 ou supérieur</translation>
-    </message>
-    <message>
-        <source>Qt 5 and higher</source>
-        <translation>Qt&#xa0;5 ou supérieur</translation>
     </message>
     <message>
         <source>CMake with Qt 5 Compatibility</source>
@@ -50522,6 +56344,10 @@ Sélectionne un Qt optimisé pour bureaux pour compiler l&apos;application, si d
     <message>
         <source>This wizard creates a simple unit test project using Qt Test.</source>
         <translation>Cet assistant crée un projet simple de tests unitaires utilisant Qt&#xa0;Test.</translation>
+    </message>
+    <message>
+        <source>CMake for Qt5 and Qt 6</source>
+        <translation>CMake pour Qt5 ou Qt6</translation>
     </message>
     <message>
         <source>Creates a new unit test project using Qt Test. Unit tests allow you to verify that the code is fit for use and that there are no regressions.</source>
@@ -50678,10 +56504,6 @@ Sélectionne un Qt optimisé pour bureaux pour compiler l&apos;application, si d
     <message>
         <source>Catch2 Test Project</source>
         <translation>Projet de tests Catch2</translation>
-    </message>
-    <message>
-        <source>CMake for Qt 5 and Qt 6</source>
-        <translation>CMake pour Qt&#xa0;5 ou Qt&#xa0;6</translation>
     </message>
     <message>
         <source>Python Class</source>
@@ -51067,20 +56889,16 @@ Display name of the build build step list. Used as part of the labels in the pro
         <translation>&lt;b&gt;Kit :&lt;/b&gt; %1</translation>
     </message>
     <message>
-        <source>%1</source>
-        <translation>%1</translation>
-    </message>
-    <message>
-        <source>Kit: &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</source>
-        <translation>Kit : &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</translation>
-    </message>
-    <message>
         <source>&lt;style type=text/css&gt;a:link {color: rgb(128, 128, 255);}&lt;/style&gt;The project &lt;b&gt;%1&lt;/b&gt; is not yet configured&lt;br/&gt;&lt;br/&gt;You can configure it in the &lt;a href=&quot;projectmode&quot;&gt;Projects mode&lt;/a&gt;&lt;br/&gt;</source>
         <translation>&lt;style type=text/css&gt;a:link {color: rgb(128, 128, 255);}&lt;/style&gt;Le projet &lt;b&gt;%1&lt;/b&gt; n’est pas encore configuré&lt;br/&gt;&lt;br/&gt;Vous pouvez le configurer dans le &lt;a href=&quot;projectmode&quot;&gt;mode Projets&lt;/a&gt;&lt;br/&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Build:&lt;/b&gt; %1</source>
         <translation>&lt;b&gt;Compilation :&lt;/b&gt; %1</translation>
+    </message>
+    <message>
+        <source>Filter run targets</source>
+        <translation>Filtrer les cibles d&apos;exécution</translation>
     </message>
     <message>
         <source>&lt;b&gt;Deploy:&lt;/b&gt; %1</source>
@@ -51091,20 +56909,24 @@ Display name of the build build step list. Used as part of the labels in the pro
         <translation>&lt;b&gt;Exécution :&lt;/b&gt; %1</translation>
     </message>
     <message>
-        <source>Project: &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</source>
-        <translation>Projet : &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</translation>
+        <source>Project: %1</source>
+        <translation>Projet&#xa0;: %1</translation>
     </message>
     <message>
-        <source>Build: &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</source>
-        <translation>Compilation : &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</translation>
+        <source>Kit: %1</source>
+        <translation>Kit&#xa0;: %1</translation>
     </message>
     <message>
-        <source>Deploy: &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</source>
-        <translation>Déploiement : &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</translation>
+        <source>Build: %1</source>
+        <translation>Compiler&#xa0;: %1</translation>
     </message>
     <message>
-        <source>Run: &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</source>
-        <translation>Exécution : &lt;b&gt;%1&lt;/b&gt;&lt;br/&gt;</translation>
+        <source>Deploy: %1</source>
+        <translation>Déployer&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Run: %1</source>
+        <translation>Exécuter&#xa0;: %1</translation>
     </message>
     <message>
         <source>Clone of %1</source>
@@ -51259,6 +57081,18 @@ Display name of the build build step list. Used as part of the labels in the pro
         <translation>Le kit n’est pas adapté au projet</translation>
     </message>
     <message>
+        <source>Double-click to enable the kit, double-click again to make it active</source>
+        <translation>Double-cliquez pour activer le kit, double-cliquez une nouvelle fois pour le rendre actif</translation>
+    </message>
+    <message>
+        <source>Double-click to make active</source>
+        <translation>Double-cliquer pour rendre actif</translation>
+    </message>
+    <message>
+        <source>Set as Active Kit</source>
+        <translation>Définir comme kit actif</translation>
+    </message>
+    <message>
         <source>Enable Kit for Project &quot;%1&quot;</source>
         <translation>Activer le kit pour le projet «&#xa0;%1&#xa0;»</translation>
     </message>
@@ -51277,10 +57111,6 @@ Display name of the build build step list. Used as part of the labels in the pro
     <message>
         <source>Disable Kit &quot;%1&quot; in This Project?</source>
         <translation>Désactiver le kit «&#xa0;%1&#xa0;» dans ce projet&#xa0;?</translation>
-    </message>
-    <message>
-        <source>The kit &lt;b&gt;%1&lt;/b&gt; is currently being built.</source>
-        <translation>Le kit &lt;b&gt;%1&lt;/b&gt; est actuellement en cours de compilation.</translation>
     </message>
     <message>
         <source>Do you want to cancel the build process and remove the kit anyway?</source>
@@ -51388,10 +57218,6 @@ Display name of the deploy build step list. Used as part of the labels in the pr
         <translation>Invalide</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;center&gt;&lt;i&gt;%1&lt;/i&gt; is still running.&lt;center/&gt;&lt;center&gt;Force it to quit?&lt;/center&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;center&gt;&lt;i&gt;%1&lt;/i&gt; fonctionne toujours.&lt;center/&gt;&lt;center&gt;Le forcer à quitter ? &lt;/center&gt;&lt;/body&gt;&lt;/html&gt;</translation>
-    </message>
-    <message>
         <source>Show in Editor</source>
         <translation>Afficher dans l’éditeur</translation>
     </message>
@@ -51482,6 +57308,10 @@ fails because Clang does not understand the target architecture.</source>
         <translation>MSVC</translation>
     </message>
     <message>
+        <source>Cannot find &quot;cmd.exe&quot;.</source>
+        <translation>Impossible de trouver «&#xa0;cmd.exe&#xa0;».</translation>
+    </message>
+    <message>
         <source>Falling back to use the cached environment for &quot;%1&quot; after:</source>
         <translation>Utilisation de l’environnement mis en cache pour «&#xa0;%1&#xa0;» après :</translation>
     </message>
@@ -51531,10 +57361,6 @@ fails because Clang does not understand the target architecture.</source>
         <source>None</source>
         <comment>Toolchain bundle display name</comment>
         <translation>Aucun</translation>
-    </message>
-    <message>
-        <source>&lt;nobr&gt;&lt;b&gt;ABI:&lt;/b&gt; %1</source>
-        <translation>&lt;nobr&gt;&lt;b&gt;ABI :&lt;/b&gt; %1</translation>
     </message>
     <message>
         <source>Not all compilers are set up correctly.</source>
@@ -51629,6 +57455,10 @@ Activez cette option si vous envisagez de créer des binaires x86 32 bits sans u
         <translation>Duplication de compilateurs détectée</translation>
     </message>
     <message>
+        <source>&lt;b&gt;ABI:&lt;/b&gt; %1</source>
+        <translation>&lt;b&gt;ABI&#xa0;:&lt;/b&gt; %1</translation>
+    </message>
+    <message>
         <source>Compilers</source>
         <translation>Compilateurs</translation>
     </message>
@@ -51679,6 +57509,10 @@ Activez cette option si vous envisagez de créer des binaires x86 32 bits sans u
     <message>
         <source>Close Other Tabs</source>
         <translation>Fermer tous les autres onglets</translation>
+    </message>
+    <message>
+        <source>Close All Non-Running Tabs</source>
+        <translation>Fermer tous les onglets stoppés</translation>
     </message>
     <message>
         <source>Show &amp;App Output</source>
@@ -51739,6 +57573,54 @@ Activez cette option si vous envisagez de créer des binaires x86 32 bits sans u
         <translation>Abandonner l&apos;excédant de la sortie</translation>
     </message>
     <message>
+        <source>Android Logcat</source>
+        <translation>Logcat Android</translation>
+    </message>
+    <message>
+        <source>Compact</source>
+        <translation>Compact</translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>View mode:</source>
+        <translation>Mode de visualisation&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Show date and time</source>
+        <translation>Afficher la date et l&apos;heure</translation>
+    </message>
+    <message>
+        <source>Shows when the line was logged, in the format yyyy-MM-dd hh:mm:ss.zzz.</source>
+        <translation>Affiche le moment de journalisation de la ligne, dans le format aaaa-MM-jj hh:mm:ss.zzz.</translation>
+    </message>
+    <message>
+        <source>Show process and thread IDs</source>
+        <translation>Afficher les identifiants de processus et thread</translation>
+    </message>
+    <message>
+        <source>Shows the IDs of the emitting process and thread, for example &quot;1483-1507&quot;.</source>
+        <translation>Affiche les identifiants du processus et du thread émetteur, par exemple «&#xa0;1483-1507&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Show tag</source>
+        <translation>Afficher l&apos;étiquette</translation>
+    </message>
+    <message>
+        <source>Shows the log tag of the emitter, for example &quot;ActivityManager&quot;.</source>
+        <translation>Affiche l&apos;étiquette du journal de l&apos;émetteur, par exemple «&#xa0;ActivityManager&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Show package name</source>
+        <translation>Afficher le nom du paquet</translation>
+    </message>
+    <message>
+        <source>Shows the package name of the emitting application, for example &quot;do.main.mypackage&quot;.</source>
+        <translation>Affiche le nom du paquet de l&apos;application émettrice, par exemple «&#xa0;do.main.monpaquet&#xa0;».</translation>
+    </message>
+    <message>
         <source>Clear old output on a new run</source>
         <translation>Effacer l’ancienne sortie lors d’une nouvelle exécution</translation>
     </message>
@@ -51762,7 +57644,7 @@ Activez cette option si vous envisagez de créer des binaires x86 32 bits sans u
         <source>Customize background color of the application output.
 Note: existing output will not get recolored.</source>
         <translation>Personnalise la couleur de fond de la sortie de l&apos;application.
-Note&#xa0;: les sorties existantes ne seront pas modifiées.</translation>
+Remarque&#xa0;: les sorties existantes ne seront pas modifiées.</translation>
     </message>
     <message>
         <source>Limit output to %1 characters</source>
@@ -51870,7 +57752,7 @@ Note&#xa0;: les sorties existantes ne seront pas modifiées.</translation>
     </message>
     <message>
         <source>Available device types:</source>
-        <translation>Types de périphérique disponibles : </translation>
+        <translation>Types de périphérique disponibles&#xa0;:</translation>
     </message>
     <message>
         <source>&amp;Device:</source>
@@ -52032,10 +57914,6 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Un périphérique portant ce nom existe déjà.</translation>
     </message>
     <message>
-        <source>Leave empty to look up executable in $PATH</source>
-        <translation>Laisser vide pour rechercher un exécutable dans la variable d&apos;environnement PATH</translation>
-    </message>
-    <message>
         <source>Search in PATH</source>
         <translation>Recherche dans PATH</translation>
     </message>
@@ -52064,8 +57942,34 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Configurer les kits pour les chaînes de compilation du périphérique.</translation>
     </message>
     <message>
+        <source>Leave empty to search in C:\Qt</source>
+        <translation>Laissez vide pour chercher dans C:\Qt</translation>
+    </message>
+    <message>
+        <source>Leave empty to search in $HOME/Qt</source>
+        <translation>Laissez vide pour chercher dans $HOME/Qt</translation>
+    </message>
+    <message>
         <source>Device is not connected.</source>
         <translation>Le périphérique n&apos;est pas connecté.</translation>
+    </message>
+    <message>
+        <source>Searching for %1...</source>
+        <translation>Recherche de %1 en cours…</translation>
+    </message>
+    <message>
+        <source>%1: not found</source>
+        <extracomment>%1 = tool name</extracomment>
+        <translation>%1&#xa0;: non trouvé</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <extracomment>%1 = tool name, %2 = tool path</extracomment>
+        <translation>%1&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Leave empty to look up executable in PATH</source>
+        <translation>Laissez vide pour chercher l&apos;exécutable dans PATH</translation>
     </message>
     <message>
         <source>Enter lists and ranges like this: &quot;1024,1026-1028,1030&quot;.</source>
@@ -52078,6 +57982,10 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
     <message>
         <source>The file &quot;%1&quot; cannot be handled by the device &quot;%2&quot;.</source>
         <translation>Le fichier «&#xa0;%1&#xa0;» ne peut être pris en charge par le périphérique «&#xa0;%2&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Device environment is not available yet.</source>
+        <translation>L&apos;environnement du périphérique n&apos;est pas encore prêt.</translation>
     </message>
     <message>
         <source>Sourcing a script is not supported on this platform.</source>
@@ -52118,6 +58026,30 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
     <message>
         <source>Auto-Detection</source>
         <translation>Détection automatique</translation>
+    </message>
+    <message>
+        <source>Create Kits Now</source>
+        <translation>Créer les kits maintenant</translation>
+    </message>
+    <message>
+        <source>Set up kits for this device&apos;s detected toolchains.</source>
+        <translation>Configure les kits pour les chaînes de compilation détectées sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>Press &quot;Run Auto-Detection Now&quot; to detect tools.</source>
+        <translation>Cliquez sur «&#xa0;Exécuter l&apos;autodétection maintenant&#xa0;» pour détecter les outils.</translation>
+    </message>
+    <message>
+        <source>Done.</source>
+        <translation>Fait.</translation>
+    </message>
+    <message>
+        <source>No new kits created.</source>
+        <translation>Aucun nouveau kit n&apos;a été créé.</translation>
+    </message>
+    <message>
+        <source>Created kit &quot;%1&quot;.</source>
+        <translation>Kit «&#xa0;%1&#xa0;» créé.</translation>
     </message>
     <message>
         <source>localSource() not implemented for this device type.</source>
@@ -52199,10 +58131,6 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
     <message>
         <source>Removing toolchain: %1.</source>
         <translation>Suppression de la chaîne de compilation&#xa0;: %1.</translation>
-    </message>
-    <message>
-        <source>Toolchain: %1.</source>
-        <translation>Chaîne de compilation&#xa0;: %1.</translation>
     </message>
     <message>
         <source>Expected a JSON object for toolchain detection, got: %1.</source>
@@ -52351,7 +58279,9 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
     </message>
     <message>
         <source>%1 on %2</source>
-        <extracomment>&lt;abi&gt; on &lt;device display name&gt;</extracomment>
+        <extracomment>&lt;abi&gt; on &lt;device display name&gt;
+----------
+%1 is the compiler name, %2 is the device name.</extracomment>
         <translation>%1 sur %2</translation>
     </message>
     <message>
@@ -52379,6 +58309,10 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Kit trouvé&#xa0;: %1.</translation>
     </message>
     <message>
+        <source>Kept incomplete kit: %1.</source>
+        <translation>Kit incomplet gardé&#xa0;: %1.</translation>
+    </message>
+    <message>
         <source>Removing kits for device: %1.</source>
         <translation>Suppression des kits pour le périphérique&#xa0;: %1.</translation>
     </message>
@@ -52387,20 +58321,12 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Suppression du kit&#xa0;: %1.</translation>
     </message>
     <message>
-        <source>Kit: %1.</source>
-        <translation>Kit&#xa0;: %1.</translation>
-    </message>
-    <message>
         <source>Kit name and icon.</source>
         <translation>Nom du kit et icône.</translation>
     </message>
     <message>
         <source>Mark as Mutable</source>
         <translation>Marquer comme mutable</translation>
-    </message>
-    <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;The name of the kit suitable for generating directory names. This value is used for the variable &lt;i&gt;%1&lt;/i&gt;, which for example determines the name of the shadow build directory.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Le nom du kit permettant de générer des noms de répertoire. Cette valeur est utilisée pour la variable &lt;i&gt;%1&lt;/i&gt;, qui détermine par exemple le nom du répertoire de compilation de l’ombre.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
     </message>
     <message>
         <source>File system name:</source>
@@ -52421,6 +58347,10 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
     <message>
         <source>Display name is not unique.</source>
         <translation>Le nom d’affichage n’est pas unique.</translation>
+    </message>
+    <message>
+        <source>The name of the kit suitable for generating directory names. This value is used for the variable %1, which for example determines the name of the shadow build directory.</source>
+        <translation>Le nom d&apos;un kit adapté pour générer les noms des répertoires. La valeur est utilisée par la variable %1, qui, par exemple, détermine le nom du répertoire de compilation séparé.</translation>
     </message>
     <message>
         <source>Set as the default kit to use when creating a new project.</source>
@@ -52833,6 +58763,11 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Kit importé</translation>
     </message>
     <message>
+        <source>The following kits can be used for project %1:</source>
+        <comment>%1: Project name</comment>
+        <translation>Les kits suivants peuvent être utilisés pour le projet %1&#xa0;:</translation>
+    </message>
+    <message>
         <source>No suitable kits found.</source>
         <translation>Aucun kit approprié n’a été trouvé.</translation>
     </message>
@@ -52855,11 +58790,6 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
     <message>
         <source>Select Kits for Your Project</source>
         <translation>Sélectionner un kit pour votre projet</translation>
-    </message>
-    <message>
-        <source>The following kits can be used for project &lt;b&gt;%1&lt;/b&gt;:</source>
-        <comment>%1: Project name</comment>
-        <translation>Les kits suivants peuvent être utilisés pour le projet &lt;b&gt;%1&lt;/b&gt; :</translation>
     </message>
     <message>
         <source>Kit Selection</source>
@@ -53063,6 +58993,20 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Vérification des ports disponibles…</translation>
     </message>
     <message>
+        <source>Created directory: &quot;%1&quot;.</source>
+        <translation>Le répertoire «&#xa0;%1&#xa0;» a été créé.</translation>
+    </message>
+    <message>
+        <source>Copied %1/%2: &quot;%3&quot; -&gt; &quot;%4&quot;.
+</source>
+        <translation>%1 sur %2 copiés&#xa0;: «&#xa0;%3&#xa0;» -&gt; «&#xa0;%4&#xa0;».
+</translation>
+    </message>
+    <message>
+        <source>Failed to deploy files.</source>
+        <translation>Échec du déploiement des fichiers.</translation>
+    </message>
+    <message>
         <source>No device set for test transfer.</source>
         <translation>Aucun dispositif n’est défini pour le transfert de test.</translation>
     </message>
@@ -53243,16 +59187,16 @@ Les ports locaux et distants sont déterminés automatiquement.</translation>
         <translation>Le «&#xa0;items&#xa0;» de %1 («&#xa0;%2&#xa0;») n’est pas une liste JSON.</translation>
     </message>
     <message>
-        <source>At least one required feature is not present.</source>
-        <translation>Au moins une caractéristique requise n’est pas présente.</translation>
-    </message>
-    <message>
         <source>Platform is not supported.</source>
         <translation>La plate-forme n’est pas prise en charge.</translation>
     </message>
     <message>
-        <source>At least one preferred feature is not present.</source>
-        <translation>Au moins une caractéristique préférée n’est pas présente.</translation>
+        <source>At least one required feature is not present: %1.</source>
+        <translation>Au moins une fonctionnalité requise est absente&#xa0;: %1.</translation>
+    </message>
+    <message>
+        <source>At least one preferred feature is not present: %1.</source>
+        <translation>Au moins une fonctionnalité préférée est absente&#xa0;: %1.</translation>
     </message>
     <message>
         <source>Feature list is set and not of type list.</source>
@@ -53796,10 +59740,6 @@ Que doit faire %1 maintenant&#xa0;?</translation>
         <translation>Utiliser les versions debug des cadriciels (DYLD_IMAGE_SUFFIX=_debug)</translation>
     </message>
     <message>
-        <source>Run as root user</source>
-        <translation>Exécuter en tant que super-utilisateur</translation>
-    </message>
-    <message>
         <source>Run as User</source>
         <translation>Exécuter en tant qu&apos;utilisateur</translation>
     </message>
@@ -53981,8 +59921,8 @@ Ces fichiers sont préservés.</numerusform>
         <translation>indisponible</translation>
     </message>
     <message>
-        <source>Clone the configuration to change it. Or, make the changes in the .qtcreator/project.json file.</source>
-        <translation>Cloner la configuration ou modifier le fichier .qtcreator/project.json pour la modifier.</translation>
+        <source>Clone the configuration to change it, or edit the &quot;%1&quot; file.</source>
+        <translation>Clonez la configuration pour la modifier, ou éditez le fichier «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Workspace Manager</source>
@@ -54042,6 +59982,18 @@ Ces fichiers sont préservés.</numerusform>
         <source>None</source>
         <comment>Add to project: None</comment>
         <translation>Aucun</translation>
+    </message>
+    <message>
+        <source>Searching for toolchains...</source>
+        <translation>Recherche en cours des chaînes de compilation…</translation>
+    </message>
+    <message>
+        <source>No new toolchains found.</source>
+        <translation>Aucune nouvelle chaîne de compilation n&apos;a été trouvée.</translation>
+    </message>
+    <message>
+        <source>Found toolchain: %1</source>
+        <translation>Chaîne de compilation trouvée&#xa0;: %1</translation>
     </message>
     <message>
         <source>None</source>
@@ -54605,6 +60557,14 @@ Choisissez un chemin différent.</translation>
         <translation>Supprimer tous les interpréteurs Python qui n’ont pas d’exécutable valide.</translation>
     </message>
     <message>
+        <source>Searching for Python interpreters...</source>
+        <translation>Recherche en cours des interpréteurs Python…</translation>
+    </message>
+    <message>
+        <source>No new Python interpreters found.</source>
+        <translation>Aucun nouvel interpréteur Python n&apos;a été trouvé.</translation>
+    </message>
+    <message>
         <source>Venv creation failed:
 %1</source>
         <translation>Échec de la création du venv&#xa0;:
@@ -54637,10 +60597,6 @@ Choisissez un chemin différent.</translation>
     <message>
         <source>Removing Python: %1.</source>
         <translation>Suppression de Python&#xa0;: %1.</translation>
-    </message>
-    <message>
-        <source>Python: %1.</source>
-        <translation>Python&#xa0;: %1.</translation>
     </message>
     <message>
         <source>Python</source>
@@ -54764,6 +60720,178 @@ Choisissez un chemin différent.</translation>
     </message>
 </context>
 <context>
+    <name>QtC::QDoc</name>
+    <message>
+        <source>QDoc Editor</source>
+        <translation>Éditeur QDoc</translation>
+    </message>
+    <message>
+        <source>Show Editor</source>
+        <translation>Afficher l&apos;éditeur</translation>
+    </message>
+    <message>
+        <source>Show Preview</source>
+        <translation>Afficher la prévisualisation</translation>
+    </message>
+    <message>
+        <source>A command or macro QDoc does not know, usually a typo such as \macOS</source>
+        <translation>Une commande ou macro que QDoc ne connaît pas, probablement une faute de frappe comme \macOS</translation>
+    </message>
+    <message>
+        <source>A command QDoc still accepts but advises replacing, such as \bold</source>
+        <translation>Une commande que QDoc continue d&apos;accepter, mais qu&apos;il est conseillé de remplacer, telle que \bold</translation>
+    </message>
+    <message>
+        <source>A missing &quot;}&quot;, \endcode, \endlist or other terminator</source>
+        <translation>Un «&#xa0;}&#xa0;», \endcode, \endlist ou autre terminateur manquant</translation>
+    </message>
+    <message>
+        <source>\li outside a list or table, a stray \end..., \target outside a cell</source>
+        <translation>\li hors d&apos;une liste ou d&apos;un tableau, un \end errant…, une \target hors d&apos;une cellule</translation>
+    </message>
+    <message>
+        <source>A command argument QDoc cannot use, or a required one that is missing</source>
+        <translation>Un argument de commande que QDoc ne peut pas utiliser ou un argument nécessaire mais manquant</translation>
+    </message>
+    <message>
+        <source>An unrecognized \list style hint</source>
+        <translation>Une indication de style de \list non reconnue</translation>
+    </message>
+    <message>
+        <source>\sa entries not separated by commas</source>
+        <translation>Entrées \sa non séparées par des virgules</translation>
+    </message>
+    <message>
+        <source>A full stop closing a \sa list, which QDoc drops and then reports as a missing comma</source>
+        <translation>Un point fermant une liste \sa, que QDoc ignore puis signale comme une virgule manquante</translation>
+    </message>
+    <message>
+        <source>\sa naming no targets at all</source>
+        <translation>Nom de \sa sans cible</translation>
+    </message>
+    <message>
+        <source>The same \target or \keyword name twice, making one unreachable</source>
+        <translation>Le même nom de \target ou \keyword est utilisé deux fois, rendant l&apos;un d&apos;eux inatteignable</translation>
+    </message>
+    <message>
+        <source>A macro invoked with too few arguments, or one with no definition</source>
+        <translation>Une macro invoquée avec trop peu d&apos;arguments ou une macro sans définition</translation>
+    </message>
+    <message>
+        <source>A \code language not listed in codelanguages</source>
+        <translation>Un langage pour \code qui n&apos;est pas listé dans codelanguages</translation>
+    </message>
+    <message>
+        <source>A \brief that does not end with a full stop, which is common in Qt</source>
+        <translation>Un \brief qui ne se termine pas par un point, ce qui est courant dans Qt</translation>
+    </message>
+    <message>
+        <source>A .qdoc comment documenting nothing, with no \class, \page or similar</source>
+        <translation>Un commentaire .qdoc ne documentant rien, sans \class, \page ou similaire</translation>
+    </message>
+    <message>
+        <source>\a naming something absent from the signature</source>
+        <translation>\a nommant quelque chose absent de la signature</translation>
+    </message>
+    <message>
+        <source>\sa pointing at the thing being documented</source>
+        <translation>\sa pointant vers l&apos;élément en cours de documentation</translation>
+    </message>
+    <message>
+        <source>Problems inside text pulled in by a macro or \include, which is not written in this file</source>
+        <translation>Problèmes dans le texte récupéré par une macro ou \include, qui n&apos;est pas écrit dans ce fichier</translation>
+    </message>
+    <message>
+        <source>An \image not found in imagedirs</source>
+        <translation>Un \image introuvable dans imagedirs</translation>
+    </message>
+    <message>
+        <source>A \snippet whose file or marker does not exist</source>
+        <translation>Un \snippet dont le fichier ou le marqueur n&apos;existe pas</translation>
+    </message>
+    <message>
+        <source>An \include target that cannot be found</source>
+        <translation>Une cible \include qui ne peut pas être trouvée</translation>
+    </message>
+    <message>
+        <source>An \image with no textual description</source>
+        <translation>Un \image sans description textuelle</translation>
+    </message>
+    <message>
+        <source>A \printto or \skipto that matched nothing</source>
+        <translation>Un \printto ou \skipto qui ne correspond à rien</translation>
+    </message>
+    <message>
+        <source>A problem reading the .qdocconf: bad include(), missing =, unterminated string</source>
+        <translation>Un problème de lecture de .qdocconf&#xa0;: mauvais include(), = manquant, chaîne de caractères non terminée</translation>
+    </message>
+    <message>
+        <source>A directory named by the .qdocconf that does not exist</source>
+        <translation>Un répertoire référencé par le .qdocconf qui n&apos;existe pas</translation>
+    </message>
+    <message>
+        <source>A $variable the .qdocconf expands but nothing defines, which the documentation build usually passes in</source>
+        <translation>Une $variable que .qdocconf développe mais qui n&apos;est jamais définie, que la compilation de documentation transmet généralement</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translatorcomment>Pas certain que ce soit le meilleur mot, pour un niveau de journalisation parmi Hint, Info, Warning, Error</translatorcomment>
+        <translation>Éteint</translation>
+    </message>
+    <message>
+        <source>Hint</source>
+        <translation>Indication</translation>
+    </message>
+    <message>
+        <source>Info</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>Warning</source>
+        <translation>Avertissement</translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation>Erreur</translation>
+    </message>
+    <message>
+        <source>Report markup problems</source>
+        <translation>Signaler les problèmes de syntaxe</translation>
+    </message>
+    <message>
+        <source>Warnings the .qdocconf silences:</source>
+        <translation>Avertissements que le .qdocconf rend silencieux&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Report One Level Quieter</source>
+        <translation>Signaler à un niveau de sévérité inférieur</translation>
+    </message>
+    <message>
+        <source>Report as Usual</source>
+        <translation>Signaler tel quel</translation>
+    </message>
+    <message>
+        <source>Do Not Report</source>
+        <translation>Ne pas signaler</translation>
+    </message>
+    <message>
+        <source>in text pulled in by a macro or \include</source>
+        <translation>dans le texte amené par une macro ou \include</translation>
+    </message>
+    <message>
+        <source>silenced by &quot;spurious&quot; in the .qdocconf</source>
+        <translation>rendu silencieux par «&#xa0;spurious&#xa0;» dans le fichier .qdocconf</translation>
+    </message>
+    <message>
+        <source>QDoc</source>
+        <translation>QDoc</translation>
+    </message>
+    <message>
+        <source>Problems in QDoc markup.</source>
+        <translation>Problèmes de syntaxe dans le QDoc.</translation>
+    </message>
+</context>
+<context>
     <name>QtC::QbsProjectManager</name>
     <message>
         <source>Build variant:</source>
@@ -54862,10 +60990,6 @@ Choisissez un chemin différent.</translation>
         <translation>Retirer en premier</translation>
     </message>
     <message>
-        <source>Build</source>
-        <translation>Compilation</translation>
-    </message>
-    <message>
         <source>Qbs Build</source>
         <translation>Compilation Qbs</translation>
     </message>
@@ -54892,46 +61016,6 @@ Choisissez un chemin différent.</translation>
     <message>
         <source>Reparse Qbs</source>
         <translation>Recommencer l’analyse Qbs</translation>
-    </message>
-    <message>
-        <source>Build File</source>
-        <translation>Compiler le fichier</translation>
-    </message>
-    <message>
-        <source>Build File &quot;%1&quot;</source>
-        <translation>Compiler le fichier «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Ctrl+Alt+B</source>
-        <translation>Ctrl+Alt+B</translation>
-    </message>
-    <message>
-        <source>Build Product</source>
-        <translation>Compiler le produit</translation>
-    </message>
-    <message>
-        <source>Build Product &quot;%1&quot;</source>
-        <translation>Compiler le produit «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Ctrl+Alt+Shift+B</source>
-        <translation>Ctrl+Alt+Maj+B</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Nettoyer</translation>
-    </message>
-    <message>
-        <source>Clean Product</source>
-        <translation>Nettoyer le produit</translation>
-    </message>
-    <message>
-        <source>Rebuild</source>
-        <translation>Recompiler</translation>
-    </message>
-    <message>
-        <source>Rebuild Product</source>
-        <translation>Recompiler le produit</translation>
     </message>
     <message>
         <source>Could not split properties.</source>
@@ -55026,6 +61110,10 @@ Vous avez rarement besoin de ceci.</translation>
     <message>
         <source>Fatal Qbs error: %1</source>
         <translation>Erreur Qbs fatale : %1</translation>
+    </message>
+    <message>
+        <source>For qbs projects, mark the product installable (&quot;install: true&quot;) and set its install directory (&quot;qbs.installDir&quot;).</source>
+        <translation>Pour les projets qbs, indiquez que le produit peut être installé («&#xa0;install: true&#xa0;») et définissez son répertoire d&apos;installation («&#xa0;qbs.installDir&#xa0;»).</translation>
     </message>
     <message>
         <source>Could not write project file &quot;%1&quot;: %2</source>
@@ -55210,10 +61298,6 @@ Vous avez rarement besoin de ceci.</translation>
     <message>
         <source>Restore Default App</source>
         <translation>Restaurer l&apos;application par défaut</translation>
-    </message>
-    <message>
-        <source>WizardPage</source>
-        <translation>WizardPage</translation>
     </message>
     <message>
         <source>Device Settings</source>
@@ -55461,50 +61545,6 @@ Vous avez rarement besoin de ceci.</translation>
     <message>
         <source>Run qmake</source>
         <translation>Exécuter qmake</translation>
-    </message>
-    <message>
-        <source>Build</source>
-        <translation>Compilation</translation>
-    </message>
-    <message>
-        <source>Build &quot;%1&quot;</source>
-        <translation>Compiler «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Rebuild</source>
-        <translation>Recompiler</translation>
-    </message>
-    <message>
-        <source>Clean</source>
-        <translation>Nettoyer</translation>
-    </message>
-    <message>
-        <source>Build &amp;Subproject</source>
-        <translation>Compiler le &amp;sous-projet</translation>
-    </message>
-    <message>
-        <source>Build &amp;Subproject &quot;%1&quot;</source>
-        <translation>Compiler le &amp;sous-projet «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Rebuild Subproject</source>
-        <translation>Recompiler le sous-projet</translation>
-    </message>
-    <message>
-        <source>Clean Subproject</source>
-        <translation>Nettoyer le sous-projet</translation>
-    </message>
-    <message>
-        <source>Build File</source>
-        <translation>Compiler le fichier</translation>
-    </message>
-    <message>
-        <source>Build File &quot;%1&quot;</source>
-        <translation>Compiler le fichier «&#xa0;%1&#xa0;»</translation>
-    </message>
-    <message>
-        <source>Ctrl+Alt+B</source>
-        <translation>Ctrl+Alt+B</translation>
     </message>
     <message>
         <source>Add Library...</source>
@@ -55765,6 +61805,10 @@ Vous avez rarement besoin de ceci.</translation>
         <translation>Le projet fait partie de sources Qt qui ne correspondent pas au Qt défini dans le kit.</translation>
     </message>
     <message>
+        <source>For qmake projects, set &quot;target.path&quot; and add &quot;INSTALLS += target&quot; in the project file.</source>
+        <translation>Pour les projets qmake, définissez «&#xa0;target.path&#xa0;» et ajoutez «&#xa0;INSTALLS += target&#xa0;» dans le fichier du projet.</translation>
+    </message>
+    <message>
         <source>&quot;%1&quot; is used by qmake, but &quot;%2&quot; is configured in the kit.
 Please update your kit (%3) or choose a mkspec for qmake that matches your target environment better.</source>
         <translation>«&#xa0;%1&#xa0;» est utilisé par qmake, mais «&#xa0;%2&#xa0;» est configuré dans le kit.
@@ -55800,7 +61844,7 @@ Veuillez mettre à jour votre kit (%3) ou choisir un mkspec pour qmake qui corre
     </message>
     <message>
         <source>Running in &quot;%1&quot;: %2.</source>
-        <translation>Exécution dans «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+        <translation>Exécution dans «&#xa0;%1&#xa0;»&#xa0;: %2.</translation>
     </message>
     <message>
         <source>Library:</source>
@@ -55861,6 +61905,10 @@ Veuillez mettre à jour votre kit (%3) ou choisir un mkspec pour qmake qui corre
     <message>
         <source>File does not match filter.</source>
         <translation>Le fichier ne correspond pas au filtre.</translation>
+    </message>
+    <message>
+        <source>The following snippet will be added to the file &quot;%1&quot;:</source>
+        <translation>L’extrait de code suivant va être ajouté au fichier «&#xa0;%1&#xa0;»&#xa0;:</translation>
     </message>
     <message>
         <source>Platform:</source>
@@ -55973,10 +62021,6 @@ Ajoute la bibliothèque et les chemins d’inclusion dans le fichier .pro.</tran
     <message>
         <source>Choose the project file of the library to link to</source>
         <translation>Choisir le fichier projet de la bibliothèque vers laquelle faire un lien</translation>
-    </message>
-    <message>
-        <source>The following snippet will be added to the&lt;br&gt;&lt;b&gt;%1&lt;/b&gt; file:</source>
-        <translation>L’extrait de code suivant va être ajouté au &lt;br&gt; fichier &lt;b&gt;%1&lt;/b&gt; :</translation>
     </message>
     <message>
         <source>%1 Dynamic</source>
@@ -57074,14 +63118,6 @@ Erreur&#xa0;:
         <translation>Supprimer les clés d&apos;animation sélectionnées</translation>
     </message>
     <message>
-        <source>Design Tokens</source>
-        <translation>Jetons d&apos;apparence</translation>
-    </message>
-    <message>
-        <source>Design Tokens view</source>
-        <translation>Vue des jetons d&apos;apparence</translation>
-    </message>
-    <message>
         <source>Invalid QML Source</source>
         <translation>Source QML invalide</translation>
     </message>
@@ -57263,7 +63299,7 @@ Erreur&#xa0;:
     </message>
     <message>
         <source> ms</source>
-        <translation>ms</translation>
+        <translation>&#xa0;ms</translation>
     </message>
     <message>
         <source>Duration of animation.</source>
@@ -58096,16 +64132,21 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
         <translation>Qt Creator</translation>
     </message>
     <message>
+        <source>Set the path to the Qt Design Studio application to enable the &quot;Open in Qt Design Studio&quot; feature. If Qt Design Studio was installed alongside Qt Creator with the Qt Online Installer, it is used by default. If Qt Creator was installed separately, select %1 to link it with a Qt installation from the Qt Online Installer.</source>
+        <extracomment>%1 is a link labeled &quot;Link with Qt&quot;.</extracomment>
+        <translation>Définissez le chemin de l&apos;application Qt&#xa0;Design&#xa0;Studio pour activer la fonctionnalité «&#xa0;Ouvrir dans Qt&#xa0;Design&#xa0;Studio&#xa0;». Si Qt&#xa0;Design&#xa0;Studio est installé avec Qt&#xa0;Creator grâce à l&apos;installateur Qt&#xa0;Online&#xa0;Installer, cette installation est utilisée par défaut. Si Qt&#xa0;Creator a été installé séparément, sélectionnez %1 pour le lier à une installation de Qt provenant de Qt&#xa0;Online&#xa0;Installer.</translation>
+    </message>
+    <message>
+        <source>Link with Qt</source>
+        <translation>Lier avec Qt</translation>
+    </message>
+    <message>
         <source>Only for Qt Quick UI</source>
         <translation>Seulement pour Qt&#xa0;Quick&#xa0;UI</translation>
     </message>
     <message>
         <source>Formatting</source>
         <translation>Formatage</translation>
-    </message>
-    <message>
-        <source>Set the path to the Qt Design Studio application to enable the &quot;Open in Qt Design Studio&quot; feature. If you have Qt Design Studio installed alongside Qt Creator with the Qt Online Installer, it is used as the default. Use &lt;a href=&quot;linwithqt&quot;&gt;&quot;Link with Qt&quot;&lt;/a&gt; to link an offline installation of Qt Creator to a Qt Online Installer.</source>
-        <translation>Définissez le chemin de l&apos;application Qt&#xa0;Design&#xa0;Studio pour activer la fonctionnalité «&#xa0;Ouvrir dans Qt&#xa0;Design&#xa0;Studio&#xa0;». Si Qt&#xa0;Design&#xa0;Studio est installé avec Qt&#xa0;Creation grâce à Qt&#xa0;Online&#xa0;Installer, il est utilisé par défaut. Utilisez &lt;a href=&quot;linwithqt&quot;&gt;&quot;Lier avec Qt&quot;&lt;/a&gt; pour relier une installation hors ligne de Qt&#xa0;Creation à Qt&#xa0;Online&#xa0;Installer.</translation>
     </message>
     <message>
         <source>Install Qt Design Studio</source>
@@ -58136,6 +64177,10 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
     <message>
         <source>Custom qmlls executable &quot;%1&quot; does not seem to be a qmlls executable and was disabled.</source>
         <translation>L&apos;exécutable personnalisé qmlls «&#xa0;%1&#xa0;» ne semble pas être un exécutable qmlls et a été désactivé.</translation>
+    </message>
+    <message>
+        <source>No PySide import paths were found.</source>
+        <translation>Aucun chemin d&apos;importation de PySide n&apos;a été trouvé.</translation>
     </message>
     <message>
         <source>Use Global Settings</source>
@@ -58458,17 +64503,16 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
         <translation>L&apos;exécutable du runtime QML à utiliser sur le périphérique.</translation>
     </message>
     <message>
+        <source>QML runtime</source>
+        <translation>Runtime QML</translation>
+    </message>
+    <message>
         <source>&amp;QML/JS</source>
         <translation>&amp;QML/JS</translation>
     </message>
     <message>
         <source>Reset Code Model</source>
         <translation>Restaurer le modèle de code</translation>
-    </message>
-    <message>
-        <source>Global</source>
-        <comment>Settings</comment>
-        <translation>Globale</translation>
     </message>
     <message>
         <source>Qt</source>
@@ -58528,12 +64572,7 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
     </message>
     <message>
         <source>&quot;%1&quot;: %2. No version.</source>
-        <extracomment>%1=exceutable, %2=error</extracomment>
         <translation>«&#xa0;%1&#xa0;»&#xa0;: %2. Aucune version.</translation>
-    </message>
-    <message>
-        <source>QmlFormat not found. Using fallback output options.</source>
-        <translation>QmlFormat introuvable. Utilisation des options de sortie de secours.</translation>
     </message>
     <message>
         <source>Cannot run &quot;%1&quot; or some other error occurred. Using fallback output options.</source>
@@ -58541,7 +64580,6 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
     </message>
     <message>
         <source>&quot;%1&quot;: %2. Using fallback output options.</source>
-        <extracomment>%1=exceutable, %2=error</extracomment>
         <translation>«&#xa0;%1&#xa0;»&#xa0;: %2. Utilisation des options de sortie de secours.</translation>
     </message>
     <message>
@@ -58593,6 +64631,10 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
         <translation>Sélection du formateur</translation>
     </message>
     <message>
+        <source>qmlformat not found. Using fallback output options.</source>
+        <translation>qmlformat n&apos;a pas été trouvé. Utilisation des options de sortie de rechange.</translation>
+    </message>
+    <message>
         <source>Preview</source>
         <translation>Prévisualisation</translation>
     </message>
@@ -58630,819 +64672,6 @@ Veuillez compiler l’application qmldump à partir de la page d’options à pr
     <message>
         <source>Start the QML Preview for the project before selecting a specific file for preview.</source>
         <translation>Démarrer la prévisualisation QML pour le projet avant de sélectionner un fichier pour la prévisualisation.</translation>
-    </message>
-</context>
-<context>
-    <name>QtC::Profiler</name>
-    <message>
-        <source>QML Profiler</source>
-        <translation>Profileur QML</translation>
-    </message>
-    <message>
-        <source>&amp;Port:</source>
-        <translation>&amp;Port :</translation>
-    </message>
-    <message>
-        <source>Start QML Profiler</source>
-        <translation>Démarrer le profileur QML</translation>
-    </message>
-    <message>
-        <source>Select an externally started QML-debug enabled application.&lt;p&gt;Commonly used command-line arguments are:</source>
-        <translation>Sélectionner une application QML externe prête pour le débogage. &lt;p&gt;Les arguments de la ligne de commande habituels sont&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Source code not available</source>
-        <translation>Code source non disponible</translation>
-    </message>
-    <message>
-        <source>Calls</source>
-        <translation>Appels</translation>
-    </message>
-    <message>
-        <source>Memory</source>
-        <translation>Mémoire</translation>
-    </message>
-    <message>
-        <source>Various Events</source>
-        <translation>Évènements divers</translation>
-    </message>
-    <message>
-        <source>others</source>
-        <translation>autres</translation>
-    </message>
-    <message>
-        <source>The QML Profiler can be used to find performance bottlenecks in applications using QML.</source>
-        <translation>Le profileur QML peut être utilisé pour trouver les goulots d’étranglement des applications QML.</translation>
-    </message>
-    <message>
-        <source>QML Profiler Options</source>
-        <translation>Options de profilage pour QML</translation>
-    </message>
-    <message>
-        <source>Load QML Trace</source>
-        <translation>Charger une trace QML</translation>
-    </message>
-    <message>
-        <source>QML Profiler (Attach to Waiting Application)</source>
-        <translation>Profileur QML (attacher à l’application en attente)</translation>
-    </message>
-    <message>
-        <source>Save QML Trace</source>
-        <translation>Enregistrer la trace QML</translation>
-    </message>
-    <message>
-        <source>Application finished before loading profiled data.
-Please use the stop button instead.</source>
-        <translation>L’application s’est terminée avant le chargement des données de profilage.
-Veuillez utiliser le bouton d’arrêt à la place.</translation>
-    </message>
-    <message>
-        <source>Search timeline event notes.</source>
-        <translation>Rechercher les notes d&apos;événements de la ligne temporelle.</translation>
-    </message>
-    <message>
-        <source>Hide or show event categories.</source>
-        <translation>Cache ou affiche les catégories d&apos;événements.</translation>
-    </message>
-    <message>
-        <source>Disable Profiling</source>
-        <translation>Désactive le profilage</translation>
-    </message>
-    <message>
-        <source>Enable Profiling</source>
-        <translation>Active le profilage</translation>
-    </message>
-    <message>
-        <source>A QML Profiler analysis is still in progress.</source>
-        <translation>Une analyse avec le profileur QML est toujours en cours.</translation>
-    </message>
-    <message>
-        <source>Start QML Profiler analysis.</source>
-        <translation>Démarrer une analyse avec le profileur QML.</translation>
-    </message>
-    <message>
-        <source>The application finished before a connection could be established. No data was loaded.</source>
-        <translation>L&apos;application s&apos;est terminée avant qu&apos;une connexion ne puisse être établie. Aucune donnée n&apos;a été chargée.</translation>
-    </message>
-    <message>
-        <source>%1 s</source>
-        <translation>%1 s</translation>
-    </message>
-    <message>
-        <source>Elapsed: %1</source>
-        <translation>Écoulé : %1</translation>
-    </message>
-    <message>
-        <source>QML traces (*%1 *%2)</source>
-        <translation>Traces QML (*%1 *%2)</translation>
-    </message>
-    <message>
-        <source>You are about to discard the profiling data, including unsaved notes. Do you want to continue?</source>
-        <translation>Vous allez perdre les données de profilage, ainsi que les notes non enregistrées. Souhaitez-vous continuer&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Starting a new profiling session will discard the previous data, including unsaved notes.
-Do you want to save the data first?</source>
-        <translation>Le démarrage d&apos;une nouvelle session de profilage entrainera la perte des données précédentes, ainsi que des notes non enregistrées.
-Souhaitez-vous enregistrer les données avant&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Discard data</source>
-        <translation>Abandonner les données</translation>
-    </message>
-    <message>
-        <source>Pixmap Cache</source>
-        <translation>Cache de pixmap</translation>
-    </message>
-    <message>
-        <source>Scene Graph</source>
-        <translation>Graphe de scène</translation>
-    </message>
-    <message>
-        <source>Painting</source>
-        <translation>Dessin</translation>
-    </message>
-    <message>
-        <source>Compiling</source>
-        <translation>Compilation</translation>
-    </message>
-    <message>
-        <source>Creating</source>
-        <translation>Création</translation>
-    </message>
-    <message>
-        <source>Handling Signal</source>
-        <translation>Gestion du signal</translation>
-    </message>
-    <message>
-        <source>Input Events</source>
-        <translation>Événements d&apos;entrée</translation>
-    </message>
-    <message>
-        <source>Debug Messages</source>
-        <translation>Messages de débogage</translation>
-    </message>
-    <message>
-        <source>Quick3D</source>
-        <translation>Quick3D</translation>
-    </message>
-    <message>
-        <source>Failed to replay QML events from stash file.</source>
-        <translation>Impossible de rejouer les événements QML depuis le fichier de réserve.</translation>
-    </message>
-    <message>
-        <source>anonymous function</source>
-        <translation>fonction anonyme</translation>
-    </message>
-    <message>
-        <source>Cannot open temporary trace file to store events.</source>
-        <translation>Impossible d&apos;ouvrir le fichier temporaire de trace pour stocker les événements.</translation>
-    </message>
-    <message>
-        <source>Could not re-open temporary trace file.</source>
-        <translation>Impossible de réouvrir le fichier temporaire de trace.</translation>
-    </message>
-    <message>
-        <source>Read past end in temporary trace file.</source>
-        <translation>Lecture après la fin du fichier temporaire de trace.</translation>
-    </message>
-    <message>
-        <source>Extended Event Statistics</source>
-        <translation>Statistiques d’évènements étendues</translation>
-    </message>
-    <message>
-        <source>Location</source>
-        <translation>Emplacement</translation>
-    </message>
-    <message>
-        <source>Memory Allocation</source>
-        <translation>Allocation mémoire</translation>
-    </message>
-    <message>
-        <source>Memory Usage</source>
-        <translation>Utilisation de la mémoire</translation>
-    </message>
-    <message>
-        <source>Memory Allocated</source>
-        <translation>Mémoire allouée</translation>
-    </message>
-    <message>
-        <source>Memory Freed</source>
-        <translation>Mémoire libérée</translation>
-    </message>
-    <message>
-        <source>Total</source>
-        <translation>Total</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n byte(s)</source>
-        <translation>
-            <numerusform>%n octet</numerusform>
-            <numerusform>%n octets</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Allocated</source>
-        <translation>Alloué</translation>
-    </message>
-    <message>
-        <source>Deallocated</source>
-        <translation>Désalloué</translation>
-    </message>
-    <message>
-        <source>Deallocations</source>
-        <translation>Désallocations</translation>
-    </message>
-    <message>
-        <source>Heap Allocation</source>
-        <translation>Allocation sur le tas</translation>
-    </message>
-    <message>
-        <source>Large Item Allocation</source>
-        <translation>Allocation de grands éléments</translation>
-    </message>
-    <message>
-        <source>Heap Usage</source>
-        <translation>Utilisation du tas</translation>
-    </message>
-    <message>
-        <source>Type</source>
-        <translation>Type</translation>
-    </message>
-    <message>
-        <source>Time in Percent</source>
-        <translation>Temps en pourcentage</translation>
-    </message>
-    <message>
-        <source>Self Time in Percent</source>
-        <translatorcomment>Contexte de &quot;self&quot; ?</translatorcomment>
-        <translation>Temps interne en pourcentage</translation>
-    </message>
-    <message>
-        <source>Self Time</source>
-        <translatorcomment>Contexte de &quot;self&quot; ?</translatorcomment>
-        <translation>Temps interne</translation>
-    </message>
-    <message>
-        <source>Mean Time</source>
-        <translation>Temps moyen</translation>
-    </message>
-    <message>
-        <source>Median Time</source>
-        <translation>Temps médian</translation>
-    </message>
-    <message>
-        <source>Longest Time</source>
-        <translation>Plus long temps</translation>
-    </message>
-    <message>
-        <source>Main program</source>
-        <translation>Programme principal</translation>
-    </message>
-    <message>
-        <source>+%1 in recursive calls</source>
-        <translation>+%1 dans les appels récursifs</translation>
-    </message>
-    <message>
-        <source>Shortest Time</source>
-        <translation>Plus court temps</translation>
-    </message>
-    <message>
-        <source>called recursively</source>
-        <translation>appelée de manière récursive</translation>
-    </message>
-    <message>
-        <source>Could not re-read events from temporary trace file: %1</source>
-        <translation>Impossible de relire les événements du fichier temporaire de trace&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Create</source>
-        <translation>Créer</translation>
-    </message>
-    <message>
-        <source>Binding</source>
-        <translatorcomment>Vérifier le contexte</translatorcomment>
-        <translation>Liaison</translation>
-    </message>
-    <message>
-        <source>Signal</source>
-        <translation>Signal</translation>
-    </message>
-    <message>
-        <source>Caller</source>
-        <translation>Appelant</translation>
-    </message>
-    <message>
-        <source>Callee Description</source>
-        <translation>Description de l’appelé</translation>
-    </message>
-    <message>
-        <source>Caller Description</source>
-        <translation>Description de l’appelant</translation>
-    </message>
-    <message>
-        <source>&lt;bytecode&gt;</source>
-        <translation>&lt;bytecode&gt;</translation>
-    </message>
-    <message>
-        <source>Main Program</source>
-        <translation>Programme principal</translation>
-    </message>
-    <message numerus="yes">
-        <source>Profiling application: %n events</source>
-        <translation>
-            <numerusform>Profilage de l&apos;application&#xa0;: %n événement</numerusform>
-            <numerusform>Profilage de l&apos;application&#xa0;: %n événements</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Profiling application</source>
-        <translation>Profilage de l’application</translation>
-    </message>
-    <message>
-        <source>No QML events recorded</source>
-        <translation>Aucun évènement QML enregistré</translation>
-    </message>
-    <message numerus="yes">
-        <source>Loading buffered data: %n events</source>
-        <translation>
-            <numerusform>Chargement des données en tampon&#xa0;: %n événement</numerusform>
-            <numerusform>Chargement des données en tampon&#xa0;: %n événements</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>Loading offline data: %n events</source>
-        <translation>
-            <numerusform>Chargement des données hors ligne&#xa0;: %n événement</numerusform>
-            <numerusform>Chargement des données hors ligne&#xa0;: %n événements</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Waiting for data</source>
-        <translation>En attente de données</translation>
-    </message>
-    <message>
-        <source>Analyze Current Range</source>
-        <translation>Analyser la plage actuelle</translation>
-    </message>
-    <message>
-        <source>Analyze Full Range</source>
-        <translation>Analyser toute la plage</translation>
-    </message>
-    <message>
-        <source>JavaScript</source>
-        <translation>JavaScript</translation>
-    </message>
-    <message>
-        <source>Animations</source>
-        <translation>Animations</translation>
-    </message>
-    <message>
-        <source>GUI Thread</source>
-        <translation>Thread de la GUI</translation>
-    </message>
-    <message>
-        <source>Render Thread</source>
-        <translation>Thread de rendu</translation>
-    </message>
-    <message>
-        <source>Framerate</source>
-        <translation>Taux de rafraîchissement</translation>
-    </message>
-    <message>
-        <source>Context</source>
-        <translation>Contexte</translation>
-    </message>
-    <message>
-        <source>Error while parsing trace data file: %1</source>
-        <translation>Erreur pendant l’analyse du fichier de données de traçage : %1</translation>
-    </message>
-    <message>
-        <source>Invalid magic: %1</source>
-        <translation>Valeur magique invalide&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Unknown data stream version: %1</source>
-        <translation>Version du flux de données inconnue&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Excessive number of event types: %1</source>
-        <translation>Nombre excessif de type d&apos;événements&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Invalid type index %1</source>
-        <translation>Index de type invalide %1</translation>
-    </message>
-    <message>
-        <source>Corrupt data before position %1.</source>
-        <translation>Données corrompues avant la position %1.</translation>
-    </message>
-    <message>
-        <source>Error writing trace file.</source>
-        <translation>Erreur lors de l’écriture du fichier de traces.</translation>
-    </message>
-    <message>
-        <source>Could not re-read events from temporary trace file: %1
-Saving failed.</source>
-        <translation>Impossible de relire les événements du fichier temporaire de trace&#xa0;: %1
-Enregistrement échoué.</translation>
-    </message>
-    <message>
-        <source>Compile</source>
-        <translation>Compilation</translation>
-    </message>
-    <message>
-        <source>Debug Message</source>
-        <translation>Message de débogage</translation>
-    </message>
-    <message>
-        <source>Warning Message</source>
-        <translation>Message d&apos;avertissement</translation>
-    </message>
-    <message>
-        <source>Critical Message</source>
-        <translation>Message critique</translation>
-    </message>
-    <message>
-        <source>Fatal Message</source>
-        <translation>Message fatal</translation>
-    </message>
-    <message>
-        <source>Info Message</source>
-        <translation>Message d&apos;information</translation>
-    </message>
-    <message>
-        <source>Unknown Message %1</source>
-        <translation>Message inconnu %1</translation>
-    </message>
-    <message>
-        <source>Message</source>
-        <translation>Message</translation>
-    </message>
-    <message>
-        <source>Mouse Events</source>
-        <translation>Événements de souris</translation>
-    </message>
-    <message>
-        <source>Keyboard Events</source>
-        <translation>Événements de clavier</translation>
-    </message>
-    <message>
-        <source>Key Press</source>
-        <translation>Appui de touche</translation>
-    </message>
-    <message>
-        <source>Key Release</source>
-        <translation>Relachement de touche</translation>
-    </message>
-    <message>
-        <source>Key</source>
-        <translation>Touche</translation>
-    </message>
-    <message>
-        <source>Modifiers</source>
-        <translation>Modificateurs</translation>
-    </message>
-    <message>
-        <source>Double Click</source>
-        <translation>Double clic</translation>
-    </message>
-    <message>
-        <source>Mouse Press</source>
-        <translation>Appui de souris</translation>
-    </message>
-    <message>
-        <source>Mouse Release</source>
-        <translation>Relachement de souris</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Bouton</translation>
-    </message>
-    <message>
-        <source>Mouse Move</source>
-        <translation>Déplacement de souris</translation>
-    </message>
-    <message>
-        <source>X</source>
-        <translation>X</translation>
-    </message>
-    <message>
-        <source>Y</source>
-        <translation>Y</translation>
-    </message>
-    <message>
-        <source>Mouse Wheel</source>
-        <translation>Molette de souris</translation>
-    </message>
-    <message>
-        <source>Angle X</source>
-        <translation>Angle X</translation>
-    </message>
-    <message>
-        <source>Angle Y</source>
-        <translation>Angle Y</translation>
-    </message>
-    <message>
-        <source>Keyboard Event</source>
-        <translation>Événement de clavier</translation>
-    </message>
-    <message>
-        <source>Mouse Event</source>
-        <translation>Événement de souris</translation>
-    </message>
-    <message>
-        <source>Unknown</source>
-        <translation>Inconnue</translation>
-    </message>
-    <message>
-        <source>Cache Size</source>
-        <translation>Taille du cache</translation>
-    </message>
-    <message>
-        <source>Image Cached</source>
-        <translation>Image mise en cache</translation>
-    </message>
-    <message>
-        <source>Image Loaded</source>
-        <translation>Image chargée</translation>
-    </message>
-    <message>
-        <source>Load Error</source>
-        <translation>Erreur de chargement</translation>
-    </message>
-    <message>
-        <source>File</source>
-        <translation>Fichier</translation>
-    </message>
-    <message>
-        <source>Width</source>
-        <translation>Largeur</translation>
-    </message>
-    <message>
-        <source>Height</source>
-        <translation>Hauteur</translation>
-    </message>
-    <message>
-        <source>QML Profiler Settings</source>
-        <translation>Paramètres du profileur QML</translation>
-    </message>
-    <message>
-        <source>Flush data while profiling:</source>
-        <translation>Vidage des données pendant le profilage&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Periodically flush pending data to the profiler. This reduces the delay when loading the
-data and the memory usage in the application. It distorts the profile as the flushing
-itself takes time.</source>
-        <translation>Vide périodiquement les données du profileur en attente. Cela réduit le délai lors du chargement des données
-et l&apos;utilisation mémoire de l&apos;application. Cela impacte le profilage sachant que le vidage
-prend lui aussi du temps.</translation>
-    </message>
-    <message>
-        <source>Flush interval (ms):</source>
-        <translation>Intervalle de vidage (ms)&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Process data only when process ends:</source>
-        <translation>Traiter les données que lorsque le processus se termine&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Only process data when the process being profiled ends, not when the current recording
-session ends. This way multiple recording sessions can be aggregated in a single trace,
-for example if multiple QML engines start and stop sequentially during a single run of
-the program.</source>
-        <translation>Traite les données uniquement lorsque le processus profilé se termine et non lorsque la session d&apos;enregistrement
-se termine. De cette façon, plusieurs sessions d&apos;enregistrements peuvent être rassemblés en une trace,
-notamment lorsque plusieurs moteurs QML démarrent et s&apos;arrêtent au cours d&apos;un seul programme.</translation>
-    </message>
-    <message>
-        <source>Frame</source>
-        <translation>Trame</translation>
-    </message>
-    <message>
-        <source>Frame Delta</source>
-        <translation>Écart entre trames</translation>
-    </message>
-    <message>
-        <source>View3D</source>
-        <translation>Vue 3D</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <comment>All frames</comment>
-        <translation>Toutes</translation>
-    </message>
-    <message>
-        <source>None</source>
-        <comment>Compare Frame: None</comment>
-        <translation>Aucune</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <comment>All View3D frames</comment>
-        <translation>Toutes</translation>
-    </message>
-    <message>
-        <source>Quick3D Frame</source>
-        <translation>Trame Quick3D</translation>
-    </message>
-    <message>
-        <source>Select View3D</source>
-        <translation>Sélectionner une View3D</translation>
-    </message>
-    <message>
-        <source>Compare Frame</source>
-        <translation>Comparaison de trame</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <comment>Compare Frame: All</comment>
-        <translation>Toutes</translation>
-    </message>
-    <message>
-        <source>Render Frame</source>
-        <translation>Trame de rendu</translation>
-    </message>
-    <message>
-        <source>Synchronize Frame</source>
-        <translation>Trame de synchronisation</translation>
-    </message>
-    <message>
-        <source>Prepare Frame</source>
-        <translation>Trame de préparation</translation>
-    </message>
-    <message>
-        <source>Mesh Load</source>
-        <translation>Chargement de modèle</translation>
-    </message>
-    <message>
-        <source>Custom Mesh Load</source>
-        <translation>Chargement de modèle personnalisé</translation>
-    </message>
-    <message>
-        <source>Texture Load</source>
-        <translation>Chargement de texture</translation>
-    </message>
-    <message>
-        <source>Generate Shader</source>
-        <translation>Génération de shader</translation>
-    </message>
-    <message>
-        <source>Load Shader</source>
-        <translation>Chargement de shader</translation>
-    </message>
-    <message>
-        <source>Particle Update</source>
-        <translation>Mise à jour des particules</translation>
-    </message>
-    <message>
-        <source>Render Call</source>
-        <translation>Appel de rendu</translation>
-    </message>
-    <message>
-        <source>Render Pass</source>
-        <translation>Passe de rendu</translation>
-    </message>
-    <message>
-        <source>Event Data</source>
-        <translation>Événement de donnée</translation>
-    </message>
-    <message>
-        <source>Mesh Memory consumption</source>
-        <translation>Consommation de mémoire du modèle</translation>
-    </message>
-    <message>
-        <source>Texture Memory consumption</source>
-        <translation>Consommation de mémoire de la texture</translation>
-    </message>
-    <message>
-        <source>Mesh Unload</source>
-        <translation>Déchargement de modèle</translation>
-    </message>
-    <message>
-        <source>Custom Mesh Unload</source>
-        <translation>Déchargement de modèle personnalisé</translation>
-    </message>
-    <message>
-        <source>Texture Unload</source>
-        <translation>Déchargement de texture</translation>
-    </message>
-    <message>
-        <source>Unknown Unload Message %1</source>
-        <translation>Message de déchargement inconnu %1</translation>
-    </message>
-    <message>
-        <source>Description</source>
-        <translation>Description</translation>
-    </message>
-    <message>
-        <source>Draw Calls</source>
-        <translation>Appels de dessin</translation>
-    </message>
-    <message>
-        <source>Render Passes</source>
-        <translation>Passes de rendu</translation>
-    </message>
-    <message>
-        <source>Total Memory Usage</source>
-        <translation>Utilisation mémoire totale</translation>
-    </message>
-    <message>
-        <source>Primitives</source>
-        <translation>Primitives</translation>
-    </message>
-    <message>
-        <source>Instances</source>
-        <translation>Instances</translation>
-    </message>
-    <message>
-        <source>Render Thread Details</source>
-        <translation>Détails du thread de rendu</translation>
-    </message>
-    <message>
-        <source>Polish</source>
-        <translation>Polissage</translation>
-    </message>
-    <message>
-        <source>Wait</source>
-        <translation>Attente</translation>
-    </message>
-    <message>
-        <source>GUI Thread Sync</source>
-        <translation>Synchronisation du thread de la GUI</translation>
-    </message>
-    <message>
-        <source>Render Thread Sync</source>
-        <translation>Synchronisation du thread de rendu</translation>
-    </message>
-    <message>
-        <source>Render</source>
-        <translation>Rendu</translation>
-    </message>
-    <message>
-        <source>Swap</source>
-        <translation>Échange</translation>
-    </message>
-    <message>
-        <source>Render Preprocess</source>
-        <translation>Pré-traitement du rendu</translation>
-    </message>
-    <message>
-        <source>Render Update</source>
-        <translation>Mise à jour du rendu</translation>
-    </message>
-    <message>
-        <source>Render Bind</source>
-        <translation>Liaison de rendu</translation>
-    </message>
-    <message>
-        <source>Render Render</source>
-        <translation>Affichage du rendu</translation>
-    </message>
-    <message>
-        <source>Material Compile</source>
-        <translation>Compilation de matériau</translation>
-    </message>
-    <message>
-        <source>Glyph Render</source>
-        <translation>Rendu de glyphe</translation>
-    </message>
-    <message>
-        <source>Glyph Upload</source>
-        <translation>Envoi de glyphe</translation>
-    </message>
-    <message>
-        <source>Texture Bind</source>
-        <translation>Liaison de texture</translation>
-    </message>
-    <message>
-        <source>Texture Convert</source>
-        <translation>Conversion de texture</translation>
-    </message>
-    <message>
-        <source>Texture Swizzle</source>
-        <translation>Mélange de texture</translation>
-    </message>
-    <message>
-        <source>Texture Upload</source>
-        <translation>Envoi de texture</translation>
-    </message>
-    <message>
-        <source>Texture Mipmap</source>
-        <translation>Mipmap de texture</translation>
-    </message>
-    <message>
-        <source>Texture Delete</source>
-        <translation>Suppression de texture</translation>
-    </message>
-    <message>
-        <source>Stage</source>
-        <translation>Étage</translation>
-    </message>
-    <message>
-        <source>Glyphs</source>
-        <translation>Glyphes</translation>
     </message>
 </context>
 <context>
@@ -59675,8 +64904,8 @@ Veuilllez nettoyer le répertoire de compilation avant de recompiler.
         <translation>«&#xa0;%1&#xa0;» a échoué (code de sortie %2).</translation>
     </message>
     <message>
-        <source>Failed to generate deployable package!</source>
-        <translation>Échec lors de la génération du paquet déployable&#xa0;!</translation>
+        <source>Failed to generate deployable package.</source>
+        <translation>Échec lors de la génération d&apos;un paquet déployable.</translation>
     </message>
     <message>
         <source>&quot;%1&quot; crashed.</source>
@@ -59719,16 +64948,16 @@ Veuilllez nettoyer le répertoire de compilation avant de recompiler.
         <translation>Enregistrer le projet en tant que ressource</translation>
     </message>
     <message>
-        <source>Generating deployable package. Please wait...</source>
-        <translation>Génération du paquet déployable. Veuillez patienter…</translation>
+        <source>Generating deployable package...</source>
+        <translation>Génération d&apos;un paquet déployable en cours…</translation>
     </message>
     <message>
-        <source>Failed to generate deployable package!
+        <source>Failed to generate deployable package.
 
-Please check the output pane for more information.</source>
-        <translation>Échec lors de la génération du paquet déployable&#xa0;!
+For more information, see General Messages.</source>
+        <translation>Échec lors de la génération d&apos;un paquet déployable.
 
-Veuillez vérifier le panneau de sortie pour plus d&apos;informations.</translation>
+Pour plus d&apos;informations, consultez la sortie des messages généraux.</translation>
     </message>
     <message>
         <source>Successfully generated deployable package.</source>
@@ -59786,6 +65015,10 @@ Veuillez vérifier le panneau de sortie pour plus d&apos;informations.</translat
         <translation>Fichier d&apos;environnement de la plateforme de développement de logiciel QNX.</translation>
     </message>
     <message>
+        <source>QNX sdpenv.sh</source>
+        <translation>sdpenv.sh QNX</translation>
+    </message>
+    <message>
         <source>File suffix does not match OS type.</source>
         <translation>Le suffixe du fichier ne correspond pas au type de système d&apos;exploitation.</translation>
     </message>
@@ -59795,7 +65028,7 @@ Veuillez vérifier le panneau de sortie pour plus d&apos;informations.</translat
     </message>
     <message>
         <source>New QNX Device Configuration Setup</source>
-        <translation>Configuration du nouveau périphérique QNX</translation>
+        <translation>Configuration d&apos;un nouveau périphérique QNX</translation>
     </message>
     <message>
         <source>QNX Device</source>
@@ -59819,100 +65052,6 @@ Veuillez vérifier le panneau de sortie pour plus d&apos;informations.</translat
         <translation>QNX</translation>
     </message>
     <message>
-        <source>Configuration Information:</source>
-        <translation>Informations de la configuration :</translation>
-    </message>
-    <message>
-        <source>Name:</source>
-        <translation>Nom :</translation>
-    </message>
-    <message>
-        <source>Version:</source>
-        <translation>Version :</translation>
-    </message>
-    <message>
-        <source>Host:</source>
-        <translation>Hôte :</translation>
-    </message>
-    <message>
-        <source>Target:</source>
-        <translation>Cible :</translation>
-    </message>
-    <message>
-        <source>Compiler:</source>
-        <translation>Compilateur&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Architectures:</source>
-        <translation>Architectures&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Select QNX Environment File</source>
-        <translation>Sélectionner le fichier d’environnement QNX</translation>
-    </message>
-    <message>
-        <source>Warning</source>
-        <translation>Avertissement</translation>
-    </message>
-    <message>
-        <source>Remove QNX Configuration</source>
-        <translation>Supprimer la configuration QNX</translation>
-    </message>
-    <message>
-        <source>Add...</source>
-        <translation>Ajouter…</translation>
-    </message>
-    <message>
-        <source>Create Kit for %1</source>
-        <translation>Créer un kit pour %1</translation>
-    </message>
-    <message>
-        <source>Remove</source>
-        <translation>Supprimer</translation>
-    </message>
-    <message>
-        <source>Configuration already exists.</source>
-        <translation>La configuration existe déjà.</translation>
-    </message>
-    <message>
-        <source>Configuration is not valid.</source>
-        <translation>La configuration n&apos;est pas valide.</translation>
-    </message>
-    <message>
-        <source>Are you sure you want to remove:
- %1?</source>
-        <translation>Voulez-vous vraiment supprimer :
-%1&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Cannot Set Up QNX Configuration</source>
-        <translation>Impossible de mettre en place la configuration QNX</translation>
-    </message>
-    <message>
-        <source>Debugger for %1 (%2)</source>
-        <translation>Débogueur pour %1 (%2)</translation>
-    </message>
-    <message>
-        <source>QCC for %1 (%2)</source>
-        <translation>QCC pour %1 (%2)</translation>
-    </message>
-    <message>
-        <source>Kit for %1 (%2)</source>
-        <translation>Kit pour %1 (%2)</translation>
-    </message>
-    <message>
-        <source>The following errors occurred while activating the QNX configuration:</source>
-        <translation>Les erreurs suivantes se sont produites lors de l&apos;activation de la configuration QNX&#xa0;:</translation>
-    </message>
-    <message>
-        <source>- No GCC compiler found.</source>
-        <translation>- Aucun compilateur GCC trouvé.</translation>
-    </message>
-    <message>
-        <source>- No targets found.</source>
-        <translation>- Aucune cible trouvée.</translation>
-    </message>
-    <message>
         <source>Preparing remote side...</source>
         <translation>Préparation de la partie distante…</translation>
     </message>
@@ -59930,8 +65069,20 @@ Veuillez vérifier le panneau de sortie pour plus d&apos;informations.</translat
         <translation>&amp;ABI :</translation>
     </message>
     <message>
-        <source>Warning: &quot;slog2info&quot; is not found on the device, debug output not available.</source>
-        <translation>Avertissement&#xa0;: «&#xa0;slog2info&#xa0;» n&apos;a pas été trouvé sur le périphérique. La sortie de débogage est indisponible.</translation>
+        <source>QCC for %1</source>
+        <translation>QCC pour %1</translation>
+    </message>
+    <message>
+        <source>QNX Debugger (%1)</source>
+        <translation>Débogueur QNX (%1)</translation>
+    </message>
+    <message>
+        <source>Found QNX debugger: %1</source>
+        <translation>Débogueur QNX trouvé&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Searching for QNX debuggers...</source>
+        <translation>Recherche des débogueurs QNX en cours…</translation>
     </message>
     <message>
         <source>Cannot show slog2info output. Error: %1</source>
@@ -59985,6 +65136,10 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
     <message>
         <source>Local file &quot;%1&quot; does not exist.</source>
         <translation>Le fichier local «&#xa0;%1&#xa0;» n&apos;existe pas.</translation>
+    </message>
+    <message>
+        <source>Deployment failed. Make sure the device has enough free disk space and that the remote directory &quot;%1&quot; is writable.</source>
+        <translation>Déploiement échoué. Assurez-vous que le périphérique dispose de suffisamment d&apos;espace disque libre et que le répertoire distant «&#xa0;%1&#xa0;» est accessible en écriture.</translation>
     </message>
     <message>
         <source>No device configuration set.</source>
@@ -60067,19 +65222,6 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <translation>La version de Qt est invalide : %1</translation>
     </message>
     <message>
-        <source>The qmake command &quot;%1&quot; was not found or is not executable.</source>
-        <extracomment>%1: Path to qmake executable</extracomment>
-        <translation>La commande qmake «&#xa0;%1&#xa0;» n’a pas été trouvée ou n’est pas exécutable.</translation>
-    </message>
-    <message>
-        <source>No qmake path set</source>
-        <translation>Chemin de qmake non spécifié</translation>
-    </message>
-    <message>
-        <source>qmake does not exist or is not executable</source>
-        <translation>qmake n’existe pas ou n’est pas exécutable</translation>
-    </message>
-    <message>
         <source>Qt version has no name</source>
         <translation>La version de Qt n’a pas de nom</translation>
     </message>
@@ -60122,6 +65264,10 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
     <message>
         <source>Name</source>
         <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Reading Qt version information...</source>
+        <translation>Lecture des informations de version de Qt en cours…</translation>
     </message>
     <message>
         <source>Remove</source>
@@ -60182,10 +65328,6 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
     <message>
         <source>mkspec:</source>
         <translation>mkspec :</translation>
-    </message>
-    <message>
-        <source>qmake:</source>
-        <translation>qmake :</translation>
     </message>
     <message>
         <source>Default:</source>
@@ -60288,6 +65430,19 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <translation>La version actuelle de qmake de Qt.</translation>
     </message>
     <message>
+        <source>No qtpaths or qmake path set</source>
+        <translation>Aucun qtpaths ou qmake n&apos;est défini</translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not exist or is not executable</source>
+        <translation>«&#xa0;%1&#xa0;» n&apos;existe pas ou n&apos;est pas exécutable</translation>
+    </message>
+    <message>
+        <source>The qtpaths or qmake command &quot;%1&quot; was not found or is not executable.</source>
+        <extracomment>%1: Path to qtpaths or qmake executable</extracomment>
+        <translation>La commande qtpaths ou qmake «&#xa0;%1&#xa0;» n&apos;a pas été trouvée ou n&apos;est pas exécutable.</translation>
+    </message>
+    <message>
         <source>Timeout running &quot;%1&quot;.</source>
         <translation>Délai d’attente pour l’exécution de «&#xa0;%1&#xa0;».</translation>
     </message>
@@ -60372,6 +65527,10 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <translation>Les ABI suivantes ne sont actuellement pas prises en charge : %1</translation>
     </message>
     <message>
+        <source>%1 (reading information...)</source>
+        <translation>%1 (lecture des informations en cours…)</translation>
+    </message>
+    <message>
         <source>Error</source>
         <translation>Erreur</translation>
     </message>
@@ -60402,20 +65561,8 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <translation>Aucune</translation>
     </message>
     <message>
-        <source>Select a qmake Executable</source>
-        <translation>Sélectionner un exécutable qmake</translation>
-    </message>
-    <message>
         <source>Qt Version Already Known</source>
         <translation>Version de Qt déjà connue</translation>
-    </message>
-    <message>
-        <source>Qmake Not Executable</source>
-        <translation>Qmake n’est pas un exécutable</translation>
-    </message>
-    <message>
-        <source>The qmake executable %1 could not be added: %2</source>
-        <translation>L’exécutable qmake %1 n’a pas pu être ajouté : %2</translation>
     </message>
     <message>
         <source>Linking with a Qt installation automatically registers Qt versions and kits, and other tools that were installed with that Qt installer, in this %1 installation. Other %1 installations are not affected.</source>
@@ -60474,6 +65621,10 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <translation>Impossible d’écrire sur «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
+        <source>Clone</source>
+        <translation>Cloner</translation>
+    </message>
+    <message>
         <source>The Qt version selected must match the device type.</source>
         <translation>La version de Qt sélectionnée doit correspondre au type de périphérique.</translation>
     </message>
@@ -60486,8 +65637,20 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <translation>Tous les environnements cibles possibles ne peuvent être pris en charge à cause de compilateurs manquants.</translation>
     </message>
     <message>
+        <source>Select a qtpaths or qmake Executable</source>
+        <translation>Sélection d&apos;un exécutable qtpaths ou qmake</translation>
+    </message>
+    <message>
         <source>This Qt version was already registered as &quot;%1&quot;.</source>
         <translation>Cette version de Qt a déjà été enregistré comme «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>%1 Not Executable</source>
+        <translation>%1 n&apos;est pas un exécutable</translation>
+    </message>
+    <message>
+        <source>The %1 executable &quot;%2&quot; could not be added: %3</source>
+        <translation>L&apos;exécutable %1 «&#xa0;%2&#xa0;» n&apos;a pas pu être ajouté&#xa0;: %3</translation>
     </message>
     <message>
         <source>Incompatible Qt Versions</source>
@@ -60515,7 +65678,7 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
     </message>
     <message>
         <source>&lt;p&gt;The project you are about to open is located in the write-protected location:&lt;/p&gt;&lt;blockquote&gt;%1&lt;/blockquote&gt;&lt;p&gt;Please select a writable location below and click &quot;Copy Project and Open&quot; to open a modifiable copy of the project or click &quot;Keep Project and Open&quot; to open the project in location.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Note:&lt;/b&gt; You will not be able to alter or compile your project in the current location.&lt;/p&gt;</source>
-        <translation>&lt;p&gt;Le projet que vous vous apprêtez à ouvrir se trouve dans un emplacement accessible en lecture seule :&lt;/p&gt;&lt;blockquote&gt;%1&lt;/blockquote&gt;&lt;p&gt;Veuillez sélectionner un emplacement accessible en écriture et cliquer sur «&#xa0;Copier le projet et l’ouvrir&#xa0;» pour ouvrir une copie modifiable. Cliquez sur «&#xa0;Conserver le projet et l’ouvrir&#xa0;» pour ouvrir le projet à l’emplacement actuel.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Remarque :&lt;/b&gt; vous ne pourrez pas modifier ou compiler votre projet à l’emplacement actuel.&lt;/p&gt;</translation>
+        <translation>&lt;p&gt;Le projet que vous vous apprêtez à ouvrir se trouve dans un emplacement accessible en lecture seule&#xa0;:&lt;/p&gt;&lt;blockquote&gt;%1&lt;/blockquote&gt;&lt;p&gt;Veuillez sélectionner un emplacement accessible en écriture et cliquer sur «&#xa0;Copier le projet et l’ouvrir&#xa0;» pour ouvrir une copie modifiable. Cliquez sur «&#xa0;Conserver le projet et l’ouvrir&#xa0;» pour ouvrir le projet à l’emplacement actuel.&lt;/p&gt;&lt;p&gt;&lt;b&gt;Remarque&#xa0;:&lt;/b&gt; vous ne pourrez pas modifier ou compiler votre projet à l’emplacement actuel.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&amp;Location:</source>
@@ -60573,10 +65736,6 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
     <message>
         <source>Removing Qt: %1.</source>
         <translation>Suppression de Qt&#xa0;: %1.</translation>
-    </message>
-    <message>
-        <source>Qt: %1.</source>
-        <translation>Qt&#xa0;: %1.</translation>
     </message>
     <message>
         <source>Expected String, got: %1.</source>
@@ -60745,6 +65904,18 @@ Voulez-vous vraiment continuer&#xa0;?</translation>
         <source>Core.json not found for Qt at &quot;%1&quot;</source>
         <translation>Le fichier Core.json pour Qt n&apos;a pas été trouvé à l&apos;emplacement «&#xa0;%1&#xa0;»</translation>
     </message>
+    <message>
+        <source>Searching for Qt versions...</source>
+        <translation>Recherche en cours des versions de Qt…</translation>
+    </message>
+    <message>
+        <source>Found Qt version: %1</source>
+        <translation>Version de Qt trouvée&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>No new Qt versions found.</source>
+        <translation>Aucune nouvelle version de Qt n&apos;a été trouvée.</translation>
+    </message>
 </context>
 <context>
     <name>QtC::RemoteLinux</name>
@@ -60785,7 +65956,8 @@ Si vous n’avez pas encore de clé privée, vous pouvez également en créer un
     <message>
         <source>The new device configuration will now be created.
 In addition, device connectivity will be tested.</source>
-        <translation>La configuration du nouveau périphérique va maintenant être créée. En plus, la connectivité du périphérique sera testée. </translation>
+        <translation>La configuration du nouveau périphérique va maintenant être créée.
+En plus, la connectivité du périphérique sera testée.</translation>
     </message>
     <message>
         <source>Key Deployment</source>
@@ -60833,7 +66005,7 @@ In addition, device connectivity will be tested.</source>
     </message>
     <message>
         <source>Executable on device:</source>
-        <translation>Exécutable sur le périphérique : </translation>
+        <translation>Exécutable sur le périphérique&#xa0;:</translation>
     </message>
     <message>
         <source>Remote path not set</source>
@@ -60924,7 +66096,7 @@ In addition, device connectivity will be tested.</source>
     </message>
     <message>
         <source>All files successfully deployed.</source>
-        <translation>Tous les fichiers ont été déployés avec succès. </translation>
+        <translation>Tous les fichiers ont été déployés avec succès.</translation>
     </message>
     <message>
         <source>Incremental deployment</source>
@@ -60932,7 +66104,7 @@ In addition, device connectivity will be tested.</source>
     </message>
     <message>
         <source>Command line:</source>
-        <translation>Ligne de commande : </translation>
+        <translation>Ligne de commande&#xa0;:</translation>
     </message>
     <message>
         <source>Upload files via SFTP</source>
@@ -60959,10 +66131,6 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
     <message>
         <source>SSH connection failure:</source>
         <translation>Échec de connexion SSH&#xa0;:</translation>
-    </message>
-    <message>
-        <source>Run Auto-Detection Now</source>
-        <translation>Exécuter la détection automatique maintenant</translation>
     </message>
     <message>
         <source>Cannot send control signal to the %1 device. The device might have been disconnected.</source>
@@ -61025,6 +66193,10 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
         <translation>Établissement de la connexion initiale au périphérique «&#xa0;%1&#xa0;». Cela peut prendre un certain temps.</translation>
     </message>
     <message>
+        <source>Device is not connected.</source>
+        <translation>Le périphérique n&apos;est pas connecté.</translation>
+    </message>
+    <message>
         <source>Accessible host paths:</source>
         <translation>Chemins de l&apos;hôte accessible&#xa0;:</translation>
     </message>
@@ -61041,6 +66213,14 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
     <message>
         <source>Signal operation canceled.</source>
         <translation>Opération de signal annulée.</translation>
+    </message>
+    <message>
+        <source>Failed to connect to the device and run &quot;uname&quot;.</source>
+        <translation>Impossible de se connecter au périphérique et d&apos;exécuter «&#xa0;uname&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Failed to connect to the device and run &quot;uname&quot;: %1</source>
+        <translation>Impossible de se connecter au périphérique et d&apos;exécuter «&#xa0;uname&#xa0;»&#xa0;: %1</translation>
     </message>
     <message>
         <source>Establishing a Connection</source>
@@ -61092,6 +66272,10 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
         <translation>Connecté (solution de repli)</translation>
     </message>
     <message>
+        <source>Connecting...</source>
+        <translation>Connexion en cours…</translation>
+    </message>
+    <message>
         <source>Auto-connection to device &quot;%1&quot; failed.</source>
         <translation>Connexion automatique au périphérique «&#xa0;%1&#xa0;» échouée.</translation>
     </message>
@@ -61110,21 +66294,6 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
     <message>
         <source>&quot;sftp&quot; binary &quot;%1&quot; does not exist.</source>
         <translation>Le binaire «&#xa0;sftp&#xa0;» «&#xa0;%1&#xa0;» n&apos;existe pas.</translation>
-    </message>
-    <message>
-        <source>Created directory: &quot;%1&quot;.</source>
-        <translation>Le répertoire «&#xa0;%1&#xa0;» a été créé.</translation>
-    </message>
-    <message>
-        <source>Copied %1/%2: &quot;%3&quot; -&gt; &quot;%4&quot;.
-</source>
-        <extracomment>%1/%2 = progress in the form 4/15, %3 and %4 = source and target file paths</extracomment>
-        <translation>%1 sur %2 copiés&#xa0;: «&#xa0;%3&#xa0;» -&gt; «&#xa0;%4&#xa0;».
-</translation>
-    </message>
-    <message>
-        <source>Failed to deploy files.</source>
-        <translation>Échec de déploiement des fichiers.</translation>
     </message>
     <message>
         <source>Deploy Public Key</source>
@@ -61263,10 +66432,6 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
         <translation>Processus distant terminé avec succès.</translation>
     </message>
     <message>
-        <source>Deploy to Remote Linux Host</source>
-        <translation>Déploiement sur une hôte Linux distante</translation>
-    </message>
-    <message>
         <source>Packaging finished successfully.</source>
         <translation>Paquetage terminé avec succès.</translation>
     </message>
@@ -61355,12 +66520,8 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
         <translation>Type de machine :</translation>
     </message>
     <message>
-        <source>WizardPage</source>
-        <translation>WizardPage</translation>
-    </message>
-    <message>
         <source>The name to identify this configuration:</source>
-        <translation>Le nom pour identifier cette configuration : </translation>
+        <translation>Le nom pour identifier cette configuration&#xa0;:</translation>
     </message>
     <message>
         <source>The device&apos;s host name or IP address:</source>
@@ -61388,7 +66549,7 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
     </message>
     <message>
         <source>New Remote Linux Device Configuration Setup</source>
-        <translation>Nouvelle configuration de périphérique Linux distant</translation>
+        <translation>Configuration d&apos;un nouveau périphérique Linux distant</translation>
     </message>
     <message>
         <source>No device for the path: &quot;%1&quot;.</source>
@@ -61584,6 +66745,10 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
         <translation>Exécutable rsync&#xa0;:</translation>
     </message>
     <message>
+        <source>Rsync</source>
+        <translation>Rsync</translation>
+    </message>
+    <message>
         <source>No device configured for the run configuration.</source>
         <translation>Aucun périphérique n&apos;est configuré pour la configuration d&apos;exécution.</translation>
     </message>
@@ -61602,6 +66767,150 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
     <message>
         <source>Connect to the target device</source>
         <translation>Se connecter au périphérique cible</translation>
+    </message>
+    <message>
+        <source>Remote macOS</source>
+        <translation>macOS distant</translation>
+    </message>
+    <message>
+        <source>Remote macOS Device</source>
+        <translation>Périphérique macOS distant</translation>
+    </message>
+    <message>
+        <source>New Remote macOS Device Configuration Setup</source>
+        <translation>Configuration d&apos;un nouveau périphérique macOS distant</translation>
+    </message>
+    <message>
+        <source>No free port found on the device.</source>
+        <translation>Aucun port libre n&apos;a été trouvé sur le périphérique.</translation>
+    </message>
+    <message>
+        <source>No free port found on this host.</source>
+        <translation>Aucun port libre n&apos;a été trouvé sur cet hôte.</translation>
+    </message>
+    <message>
+        <source>Deploy to Remote Host</source>
+        <translation>Déploiement sur l&apos;hôte distant</translation>
+    </message>
+    <message>
+        <source>Command failed (exit code %1): %2</source>
+        <translation>Commande échouée (code de sortie %1)&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Failed to copy file &quot;%1&quot; to &quot;%2&quot;: %3</source>
+        <translation>Échec de la copie du fichier «&#xa0;%1&#xa0;» vers «&#xa0;%2&#xa0;»&#xa0;: %3</translation>
+    </message>
+    <message>
+        <source>Failed to rename file &quot;%1&quot; to &quot;%2&quot;: %3</source>
+        <translation>Impossible de renommer le fichier «&#xa0;%1&#xa0;» en «&#xa0;%2&#xa0;»&#xa0;: %3</translation>
+    </message>
+    <message>
+        <source>Cannot determine size of &quot;%1&quot;.</source>
+        <translation>Impossible de déterminer la taille de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot parse the size of &quot;%1&quot;.</source>
+        <translation>Impossible de lire la taille de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot determine free space for &quot;%1&quot;.</source>
+        <translation>Impossible de déterminer l&apos;espace libre restant pour «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot parse the free space for &quot;%1&quot;.</source>
+        <translation>Impossible de lire l&apos;espace libre restant pour «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot determine modification time of &quot;%1&quot;.</source>
+        <translation>Impossible d&apos;obtenir la date de modification de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot determine permissions of &quot;%1&quot;.</source>
+        <translation>Impossible de déterminer les permissions de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot determine information about &quot;%1&quot; (exit code %2): %3</source>
+        <translation>Impossible d&apos;obtenir des informations sur «&#xa0;%1&#xa0;» (code de sortie %2)&#xa0;: %3</translation>
+    </message>
+    <message>
+        <source>Cannot read the device environment.</source>
+        <translation>Impossible de lire l&apos;environnement du périphérique.</translation>
+    </message>
+    <message>
+        <source>Failed reading file &quot;%1&quot;: %2</source>
+        <translation>Échec de la lecture du fichier «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Cannot write file &quot;%1&quot;: %2</source>
+        <translation>Impossible d&apos;écrire le fichier «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
+    </message>
+    <message>
+        <source>Failed to run PowerShell on the device: %1</source>
+        <translation>Échec lors de l&apos;exécution de PowerShell sur le périphérique&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>The remote host does not appear to be a Windows machine with PowerShell available.</source>
+        <translation>L&apos;hôte distant ne semble pas être une machine Windows disposant de PowerShell.</translation>
+    </message>
+    <message>
+        <source>Unsupported remote architecture &quot;%1&quot;.</source>
+        <translation>Architecture distante non prise en charge «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>No SFTP client is configured.</source>
+        <translation>Aucun client SFTP n&apos;est configuré.</translation>
+    </message>
+    <message>
+        <source>Failed to transfer the CmdBridge: %1</source>
+        <translation>Échec du transfert de CmdBridge&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Remote Windows</source>
+        <translation>Windows distant</translation>
+    </message>
+    <message>
+        <source>Remote Windows Device</source>
+        <translation>Périphérique Windows distant</translation>
+    </message>
+    <message>
+        <source>CDB extension directory:</source>
+        <translation>Répertoire d&apos;extension CDB&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Device directory holding the qtcreatorcdbext subdirectories, that is, the &quot;lib&quot; directory of a Qt Creator installed on the device. Required to debug the device&apos;s binaries with CDB.</source>
+        <translation>Le répertoire du périphérique contenant les sous-répertoires qtcreatorcdbext, autrement dit, le répertoire «&#xa0;lib&#xa0;» de Qt&#xa0;Creator installé sur le périphérique. Celui-ci est nécessaire pour déboguer les binaires du périphérique avec CDB.</translation>
+    </message>
+    <message>
+        <source>No file access for device &quot;%1&quot;.</source>
+        <translation>Aucun accès aux fichiers pour le périphérique «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Interrupting a process is not supported on a remote Windows device.</source>
+        <translation>L&apos;interruption d&apos;un processus n&apos;est pas prise en charge sur un périphérique Windows distant.</translation>
+    </message>
+    <message>
+        <source>Auto-connection to device &quot;%1&quot; failed. Switching auto-connection off.</source>
+        <translation>Échec de la connexion automatique au périphérique «&#xa0;%1&#xa0;». Désactivation de la connexion automatique.</translation>
+    </message>
+    <message>
+        <source>CDB for %1</source>
+        <translation>CDB pour %1</translation>
+    </message>
+    <message>
+        <source>Registered CDB debugger &quot;%1&quot;.</source>
+        <translation>Débogueur CDB enregistré «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>New Remote Windows Device Configuration Setup</source>
+        <translation>Configuration d&apos;un nouveau périphérique Windows distant</translation>
+    </message>
+    <message>
+        <source>Connecting to device and checking for Windows...</source>
+        <translation>En cours de connexion au périphérique et recherche de Windows…</translation>
+    </message>
+    <message>
+        <source>The device is a Windows machine and is reachable.</source>
+        <translation>Le périphérique est une machine Windows et est accessible.</translation>
     </message>
 </context>
 <context>
@@ -61769,6 +67078,29 @@ Le processus de contrôle n&apos;a pas pu démarrer.</translation>
     <message>
         <source>Could not copy the file to %1.</source>
         <translation>La copie du fichier dans «&#xa0;%1&#xa0;» a échoué.</translation>
+    </message>
+    <message>
+        <source>Remove Files</source>
+        <translation>Retirer les fichiers</translation>
+    </message>
+    <message numerus="yes">
+        <source>Remove these %n files from the resource file?</source>
+        <translation>
+            <numerusform>Retirer le fichier du fichier de ressources&#xa0;?</numerusform>
+            <numerusform>Retirer les %n fichiers du fichier de ressources&#xa0;?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;Delete files permanently</source>
+        <translation>Supprimer &amp;définitivement les fichiers</translation>
+    </message>
+    <message>
+        <source>Files Already Present</source>
+        <translation>Fichiers déjà présents</translation>
+    </message>
+    <message>
+        <source>The following files are already in the resource and were not added again:</source>
+        <translation>Les fichiers suivants sont déjà dans les ressources et n&apos;ont pas été ajoutés&#xa0;:</translation>
     </message>
     <message>
         <source>The file name is empty.</source>
@@ -63807,7 +69139,7 @@ Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Revert all pending changes to the repository?</source>
-        <translation>Rétablir tous les changements en attente du dépôt&#xa0;? </translation>
+        <translation>Rétablir tous les changements en attente du dépôt&#xa0;?</translation>
     </message>
     <message>
         <source>Revert failed: %1</source>
@@ -63820,6 +69152,10 @@ Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;».</translation>
     <message>
         <source>The file has been changed. Do you want to revert it?</source>
         <translation>Le fichier a été modifié. Voulez-vous le rétablir&#xa0;?</translation>
+    </message>
+    <message>
+        <source>Cannot revert &quot;%1&quot;: %2</source>
+        <translation>Impossible de rétablir «&#xa0;%1&#xa0;»&#xa0;: %2</translation>
     </message>
     <message>
         <source>Another commit is currently being executed.</source>
@@ -64072,12 +69408,44 @@ Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;».</translation>
         <translation>Active le suivi de la souris dans le terminal.</translation>
     </message>
     <message>
-        <source>Enable live reflow (experimental)</source>
-        <translation>Activer le réagencement en direct (expérimental)</translation>
+        <source>Allow programs to set the clipboard</source>
+        <translation>Permettre aux programmes de modifier le presse-papier</translation>
     </message>
     <message>
-        <source>Wraps and reflows text when resizing the terminal. Note that this does not work properly with all shells and prompts.</source>
-        <translation>Décale et réagence le texte lors du redimensionnement du terminal. Notez que cela ne fonctionne pas correctement avec tous les shell et invite de commandes.</translation>
+        <source>Lets a program running in the terminal replace the clipboard contents using an escape sequence. Reading the clipboard is never allowed.</source>
+        <translation>Permet à un programme s&apos;exécutant dans le terminal de remplacer le contenu du presse-papier grâce à une séquence d&apos;échappement. La lecture du presse-papier n&apos;est jamais autorisée.</translation>
+    </message>
+    <message>
+        <source>Confirm pasting control characters</source>
+        <translation>Confirmer le collage de caractères de contrôle</translation>
+    </message>
+    <message>
+        <source>Asks before pasting text that contains control characters into a program that did not announce it can handle them. Such a paste can run commands the text only appears to contain.</source>
+        <translation>Demande avant de coller du texte contenant des caractères de contrôle dans un programme qui n&apos;a pas annoncé pouvoir les gérer. Un tel collage peut n&apos;exécuter que les commandes que le texte semble contenir.</translation>
+    </message>
+    <message>
+        <source>Console host:</source>
+        <translation>Console hôte&#xa0;:</translation>
+    </message>
+    <message>
+        <source>A directory holding conpty.dll and OpenConsole.exe to run the terminals through. If empty, the downloaded console host is used, or the one that comes with Windows if none was downloaded.</source>
+        <translation>Un répertoire contenant conpty.dll et OpenConsole.exe pour exécuter les terminaux. Si vide, la console hôte téléchargée est utilisée, ou celle fournie avec Windows si aucune n&apos;a été téléchargée.</translation>
+    </message>
+    <message>
+        <source>Download...</source>
+        <translation>Télécharger…</translation>
+    </message>
+    <message>
+        <source>A picture that a program prints into the terminal is not shown: the console host that comes with Windows passes on only the text.</source>
+        <translation>Une image affichée par un programme dans le terminal ne s&apos;affiche pas&#xa0;: la console hôte fournie avec Windows ne transmet que le texte.</translation>
+    </message>
+    <message>
+        <source>A picture that a program prints into the terminal is shown.</source>
+        <translation>Une image affichée par un programme dans le terminal est affichée.</translation>
+    </message>
+    <message>
+        <source>Console Host</source>
+        <translation>Console hôte</translation>
     </message>
     <message>
         <source>Load Theme...</source>
@@ -64148,6 +69516,18 @@ Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;».</translation>
         <translation>Le processus s&apos;est terminé avec le code&#xa0;: %1.</translation>
     </message>
     <message>
+        <source>Unsafe Paste</source>
+        <translation>Collage non sécurisé</translation>
+    </message>
+    <message>
+        <source>The text to paste contains control characters, and the program running in the terminal did not announce that it handles a paste as one. Pasting it can run commands that the text only appears to contain.
+%1
+Paste anyway?</source>
+        <translation>Le texte à coller contient des caractères de contrôle, et le programme en cours d&apos;exécution dans le terminal n&apos;a pas annoncé gérer un tel collage. Coller ce texte peut exécuter que les commandes que le texte semble contenir.
+%1
+Coller tout de même&#xa0;?</translation>
+    </message>
+    <message>
         <source>Copy</source>
         <translation>Copier</translation>
     </message>
@@ -64187,6 +69567,63 @@ Impossible d&apos;ouvrir le fichier «&#xa0;%1&#xa0;».</translation>
     <message>
         <source>Close Terminal</source>
         <translation>Fermer le terminal</translation>
+    </message>
+    <message>
+        <source>Download Console Host</source>
+        <translatorcomment>Titre de la dialogue</translatorcomment>
+        <translation>Téléchargement de la console hôte</translation>
+    </message>
+    <message>
+        <source>Download the console host %1 from nuget.org?</source>
+        <translation>Télécharger la console hôte %1 depuis nuget.org&#xa0;?</translation>
+    </message>
+    <message>
+        <source>A program running in the terminal can print a picture as well as text. The console host that comes with Windows passes on only the text, so the picture never arrives. This one, which Microsoft publishes under the MIT license, passes on both.</source>
+        <translation>Un programme en cours d&apos;exécution dans le terminal peut aussi bien afficher une image que du texte. La console hôte fournie avec Windows ne gère que du texte et l&apos;image n&apos;arrive jamais. Cette version, que Microsoft publie sous licence MIT, gère les deux.</translation>
+    </message>
+    <message>
+        <source>Project: %1</source>
+        <translation>Projet&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>License: %1</source>
+        <translation>Licence&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Download</source>
+        <translation>Télécharger</translation>
+    </message>
+    <message>
+        <source>The package holds no console host for %1.</source>
+        <translation>Le paquet ne contient pas de console hôte pour %1.</translation>
+    </message>
+    <message>
+        <source>There is no console host for this platform.</source>
+        <translation>Il n&apos;y a pas de console hôte pour cette plateforme.</translation>
+    </message>
+    <message>
+        <source>Downloading console host...</source>
+        <translation>Téléchargement de la console hôte…</translation>
+    </message>
+    <message>
+        <source>Downloading the console host failed: %1</source>
+        <translation>Échec lors du téléchargement de la console hôte&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Verifying package integrity...</source>
+        <translation>Vérification de l&apos;intégrité du paquet…</translation>
+    </message>
+    <message>
+        <source>The downloaded package is not the one that was expected.</source>
+        <translation>Le paquet téléchargé n&apos;est pas celui qui était attendu.</translation>
+    </message>
+    <message>
+        <source>Unpacking console host...</source>
+        <translation>Décompression de la console hôte…</translation>
+    </message>
+    <message>
+        <source>Unpacking the console host failed: %1</source>
+        <translation>Échec lors de la décompression de la console hôte&#xa0;: %1</translation>
     </message>
 </context>
 <context>
@@ -64462,11 +69899,11 @@ En outre, Maj+Entrée insère un caractère d’échappement à la position du c
     </message>
     <message>
         <source>Doxygen allows &quot;@&quot; and &quot;\&quot; to start commands.
-By default, &quot;@&quot; is used if the surrounding comment starts with &quot;/**&quot; or &quot;///&quot;, and &quot;\&quot; is used
-if the comment starts with &quot;/*!&quot; or &quot;//!&quot;.</source>
-        <translation>Doxygen permet d&apos;utiliser «&#xa0;@&#xa0;» et «&#xa0;\&#xa0;» pour démarrer une commande.
-Par défaut, «&#xa0;@&#xa0;» est utilisé si le commentaire l&apos;englobant commence avec «&#xa0;/**&#xa0;» ou «&#xa0;///&#xa0;» et «&#xa0;\&#xa0;» est utilisé
-si le commentaire débute avec «&#xa0;/*!&#xa0;» ou «&#xa0;//!&#xa0;».</translation>
+        By default, &quot;@&quot; is used if the surrounding comment starts with &quot;/**&quot; or &quot;///&quot;, and &quot;\&quot; is used
+        if the comment starts with &quot;/*!&quot; or &quot;//!&quot;.</source>
+        <translation>Doxygen autorise les symboles «&#xa0;@&#xa0;» et «&#xa0;\&#xa0;» pour démarrer une commande.
+        Par défaut, «&#xa0;@&#xa0;» est utilisé si le commentaire englobant débute avec «&#xa0;/**&#xa0;» ou «&#xa0;///&#xa0;», et «&#xa0;\&#xa0;» est utilisé
+        si le commentaire débute avec «&#xa0;/*!&#xa0;» ou «&#xa0;//!&#xa0;».</translation>
     </message>
     <message>
         <source>Documentation Comments</source>
@@ -64738,6 +70175,10 @@ Une valeur inférieure à 100 % peut entraîner un chevauchement et un mauvais a
         <translation>Choisir l’encodage…</translation>
     </message>
     <message>
+        <source>Paste &amp;Without Formatting</source>
+        <translation>Coller sans la mise en forme (&amp;W)</translation>
+    </message>
+    <message>
         <source>Auto-&amp;indent Selection</source>
         <translation>&amp;Indenter automatiquement la sélection</translation>
     </message>
@@ -64786,12 +70227,20 @@ Une valeur inférieure à 100 % peut entraîner un chevauchement et un mauvais a
         <translation>Commenter/décommenter la &amp;sélection</translation>
     </message>
     <message>
+        <source>Cut Lines</source>
+        <translation>Couper les lignes</translation>
+    </message>
+    <message>
         <source>Copy &amp;Line</source>
         <translation>Copier la &amp;ligne</translation>
     </message>
     <message>
         <source>Ctrl+Ins</source>
         <translation>Ctrl+Ins</translation>
+    </message>
+    <message>
+        <source>Copy Lines</source>
+        <translation>Copier les lignes</translation>
     </message>
     <message>
         <source>Sort Lines</source>
@@ -64908,6 +70357,10 @@ Une valeur inférieure à 100 % peut entraîner un chevauchement et un mauvais a
     <message>
         <source>Join Lines</source>
         <translation>Joindre les lignes</translation>
+    </message>
+    <message>
+        <source>Delete Lines</source>
+        <translation>Supprimer les lignes</translation>
     </message>
     <message>
         <source>Delete Line from Cursor On</source>
@@ -65032,10 +70485,6 @@ Une valeur inférieure à 100 % peut entraîner un chevauchement et un mauvais a
     <message>
         <source>Ctrl+Down</source>
         <translation>Ctrl+Bas</translation>
-    </message>
-    <message>
-        <source>Paste Without Formatting</source>
-        <translation>Coller sans la mise en forme</translation>
     </message>
     <message>
         <source>Ctrl+Alt+Shift+V</source>
@@ -65457,6 +70906,14 @@ Utilisé pour marquer la fonction contenant l’utilisation du symbole.</transla
         <translation>Nom du concept.</translation>
     </message>
     <message>
+        <source>Template Parameter</source>
+        <translation>Paramètre de template</translation>
+    </message>
+    <message>
+        <source>Name of a template type parameter.</source>
+        <translation>Nom d&apos;un paramètre de type template.</translation>
+    </message>
+    <message>
         <source>Namespace</source>
         <translation>Espace de nom</translation>
     </message>
@@ -65625,52 +71082,76 @@ Ne s’applique pas aux espaces blancs dans les commentaires et dans les chaîne
         <translation>S’applique aux caractères ajoutés dans les différences (dans l’éditeur de différences face à face).</translation>
     </message>
     <message>
+        <source>Merge Conflict Current Change</source>
+        <translation>Changement actuel du conflit de fusion</translation>
+    </message>
+    <message>
+        <source>Applied to the current (&quot;ours&quot;) side of a merge conflict.</source>
+        <translation>Appliqué au côté actuel («&#xa0;le nôtre&#xa0;») d&apos;un conflit de fusion.</translation>
+    </message>
+    <message>
+        <source>Merge Conflict Incoming Change</source>
+        <translation>Changement entrant du conflit de fusion</translation>
+    </message>
+    <message>
+        <source>Applied to the incoming (&quot;theirs&quot;) side of a merge conflict.</source>
+        <translation>Appliqué au côté entrant («&#xa0;le leur&#xa0;») d&apos;un conflit de fusion.</translation>
+    </message>
+    <message>
+        <source>Merge Conflict Base</source>
+        <translation>Base du conflit de fusion</translation>
+    </message>
+    <message>
+        <source>Applied to the common ancestor (&quot;base&quot;) section of a merge conflict, shown with diff3 conflict style.</source>
+        <translation>Appliqué à la section de l&apos;ancêtre commun («&#xa0;base&#xa0;») lors d&apos;un conflit de fusion, affiché avec le style des conflits de diff3.</translation>
+    </message>
+    <message>
         <source>Log Change Line</source>
         <translation>Journaliser les lignes modifiées</translation>
     </message>
     <message>
-        <source>Applied to lines describing changes in VCS log.</source>
-        <translation>S’applique aux lignes décrivant les changements dans le journal VCS.</translation>
+        <source>Applied to lines describing changes in version control log.</source>
+        <translation>Appliqué aux lignes décrivant les changements dans le journal du contrôle de version.</translation>
+    </message>
+    <message>
+        <source>Applied to author names in version control log.</source>
+        <translation>Appliqué aux noms des auteurs dans le journal du contrôle de version.</translation>
+    </message>
+    <message>
+        <source>Applied to commit dates in version control log.</source>
+        <translation>Appliqué aux dates des commits dans le journal du contrôle de version.</translation>
+    </message>
+    <message>
+        <source>Applied to commit hashes in version control log.</source>
+        <translation>Appliqué aux hash des commits dans le journal du contrôle de version.</translation>
+    </message>
+    <message>
+        <source>Applied to commit decorations in version control log.</source>
+        <translation>Appliqué aux décorations des commits dans le journal du contrôle de version.</translation>
+    </message>
+    <message>
+        <source>Applied to commit subjects in version control log.</source>
+        <translation>Appliqué aux sujets des commits dans le journal du contrôle de version.</translation>
     </message>
     <message>
         <source>Log Author Name</source>
         <translation>Journaliser les noms d’auteur</translation>
     </message>
     <message>
-        <source>Applied to author names in VCS log.</source>
-        <translation>S’applique aux noms d’auteur dans le journal VCS.</translation>
-    </message>
-    <message>
         <source>Log Commit Date</source>
         <translation>Journaliser les dates de commit</translation>
-    </message>
-    <message>
-        <source>Applied to commit dates in VCS log.</source>
-        <translation>S’applique aux dates de commit dans le journal VCS.</translation>
     </message>
     <message>
         <source>Log Commit Hash</source>
         <translation>Journaliser les hash de commit</translation>
     </message>
     <message>
-        <source>Applied to commit hashes in VCS log.</source>
-        <translation>S’applique aux hash de commit dans le journal VCS.</translation>
-    </message>
-    <message>
         <source>Log Decoration</source>
         <translation>Journaliser les décorations</translation>
     </message>
     <message>
-        <source>Applied to commit decorations in VCS log.</source>
-        <translation>S’applique aux décorations de commit dans le journal VCS.</translation>
-    </message>
-    <message>
         <source>Log Commit Subject</source>
         <translation>Journaliser les sujets de commit</translation>
-    </message>
-    <message>
-        <source>Applied to commit subjects in VCS log.</source>
-        <translation>S’applique aux sujets de commit dans le journal VCS.</translation>
     </message>
     <message>
         <source>Underline color of error diagnostics.</source>
@@ -65715,6 +71196,14 @@ Ne s’applique pas aux espaces blancs dans les commentaires et dans les chaîne
     <message>
         <source>Underline color of the contexts of info diagnostics.</source>
         <translation>Couleur de soulignement des diagnostics d&apos;information contextuelle.</translation>
+    </message>
+    <message>
+        <source>Spelling Error</source>
+        <translation>Erreur d&apos;orthographe</translation>
+    </message>
+    <message>
+        <source>Underline color of misspelled words.</source>
+        <translation>Couleur du soulignage des mots mal orthographiés.</translation>
     </message>
     <message>
         <source>Output Argument</source>
@@ -66330,7 +71819,7 @@ Ne s’applique pas aux espaces blancs dans les commentaires et dans les chaîne
     </message>
     <message>
         <source>Could not find definition.</source>
-        <translation>Impossible de trouver la définition</translation>
+        <translation>Impossible de trouver la définition.</translation>
     </message>
     <message>
         <source>The text is too large to be displayed (%1 MB).</source>
@@ -66484,42 +71973,28 @@ Exclus : %3
         <translation>Indentation pour retour arrière :</translation>
     </message>
     <message>
-        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;
-Specifies how backspace interacts with indentation.
-
-&lt;ul&gt;
-&lt;li&gt;None: No interaction at all. Regular plain backspace behavior.
-&lt;/li&gt;
-
-&lt;li&gt;Follows Previous Indents: In leading white space it will take the cursor back to the nearest indentation level used in previous lines.
-&lt;/li&gt;
-
-&lt;li&gt;Unindents: If the character behind the cursor is a space it behaves as a backtab.
-&lt;/li&gt;
-&lt;/ul&gt;&lt;/body&gt;&lt;/html&gt;
-</source>
-        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;
-Spécifie comment retour arrière se comporte avec l’indentation.
-
-&lt;ul&gt;
-&lt;li&gt;Aucune : aucune interaction. Comportement habituel de la touche retour arrière.
-&lt;/li&gt;
-
-&lt;li&gt;Suit l’indentation qui précède : dans des espaces de début de ligne, ramène le curseur au niveau d’indentation le plus proche utilisé dans les lignes précédentes.
-&lt;/li&gt;
-
-&lt;li&gt;Désindente : si le caractère après le curseur est une espace, se comporte comme une tabulation arrière.
-&lt;/li&gt;
-&lt;/ul&gt;&lt;/body&gt;&lt;/html&gt;
-</translation>
-    </message>
-    <message>
         <source>Follows Previous Indents</source>
         <translation>Suit l’indentation qui précède</translation>
     </message>
     <message>
         <source>Unindents</source>
         <translation>Désindente</translation>
+    </message>
+    <message>
+        <source>Specifies how backspace interacts with indentation.</source>
+        <translation>Définit le comportement de la touche retour arrière avec l&apos;indentation.</translation>
+    </message>
+    <message>
+        <source>None: No interaction at all. Regular plain backspace behavior.</source>
+        <translation>Aucune&#xa0;: aucune interaction. Comportement standard de la touche retour arrière.</translation>
+    </message>
+    <message>
+        <source>Follows Previous Indents: In leading whitespace, moves the cursor back to the nearest indentation level used in previous lines.</source>
+        <translation>Suit les indentations précédentes&#xa0;: pour les espaces blancs en début de ligne, déplace le curseur en arrière, au niveau d&apos;indentation le plus proche utilisé dans les lignes précédentes.</translation>
+    </message>
+    <message>
+        <source>Unindents: If the character behind the cursor is a space, works like Backtab.</source>
+        <translation>Désindenter&#xa0;: si le caractère avant le curseur est un espace, fonctionne comme une tabulation arrière.</translation>
     </message>
     <message>
         <source>Prefer single line comments</source>
@@ -66560,10 +72035,6 @@ Spécifie comment retour arrière se comporte avec l’indentation.
     <message>
         <source>Skip clean whitespace for file types:</source>
         <translation>Ne pas tenir compte des espaces blancs pour les types de fichier:</translation>
-    </message>
-    <message>
-        <source>For the file patterns listed, do not trim trailing whitespace.</source>
-        <translation>Pour les motifs de fichiers énumérés, ne pas enlever les espaces blancs au début et à la fin.</translation>
     </message>
     <message>
         <source>List of wildcard-aware file patterns, separated by commas or semicolons.</source>
@@ -66660,6 +72131,10 @@ Notez que les BOM UTF-8 sont peu courants et traités de manière incorrecte par
     <message>
         <source>Clean indentation</source>
         <translation>Nettoyer l’indentation</translation>
+    </message>
+    <message>
+        <source>For the file patterns listed, do not clean whitespace: neither trailing whitespace nor indentation.</source>
+        <translation>Pour les modèles de fichier listés, ne pas nettoyer les espaces blancs&#xa0;: que ce soit les espaces en fin de ligne ou l&apos;indentation.</translation>
     </message>
     <message>
         <source>&amp;Ensure newline at end of file</source>
@@ -66825,6 +72300,46 @@ francis : en effet, une erreur de ma part --&gt; validé.</translatorcomment>
         <translation>Affiche les tabulations et les espaces.</translation>
     </message>
     <message>
+        <source>Indent wrapped lines</source>
+        <translation>Indenter les lignes renvoyées à la ligne</translation>
+    </message>
+    <message>
+        <source>Aligns the continuation of a wrapped line with the indentation of the line (vim&apos;s &quot;breakindent&quot;).</source>
+        <translation>Aligne la suite de la ligne renvoyée à la ligne avec l&apos;indentation de la ligne (option «&#xa0;breakindent&#xa0;» de Vim).</translation>
+    </message>
+    <message>
+        <source>Minimum text width:</source>
+        <translation>Largeur minimale du texte&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Columns of text kept after the indent of a wrapped line (vim&apos;s &quot;breakindentopt=min&quot;).</source>
+        <translation>Colonnes d&apos;un texte gardées après l&apos;indentation d&apos;une ligne renvoyée (option «&#xa0;breakindentopt=min&#xa0;» de Vim).</translation>
+    </message>
+    <message>
+        <source>Extra indent:</source>
+        <translation>Indentation supplémentaire&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Columns added to (or, if negative, removed from) the indent of a wrapped line (vim&apos;s &quot;breakindentopt=shift&quot;).</source>
+        <translation>Colonnes ajoutées à (ou, si valeur négative, retirées de) l&apos;indentation de la ligne renvoyée (option «&#xa0;breakindentopt=shift&#xa0;» de Vim).</translation>
+    </message>
+    <message>
+        <source>Wrapped line marker</source>
+        <translation>Marquage de ligne renvoyée à la ligne</translation>
+    </message>
+    <message>
+        <source>Text shown at the beginning of a wrapped line (vim&apos;s &quot;showbreak&quot;). Applies whether or not wrapped lines are indented.</source>
+        <translation>Le texte affiché au début d&apos;une ligne renvoyée à la ligne (option «&#xa0;showbreak&#xa0;» de Vim). S&apos;applique que la ligne renvoyée à la ligne soit indentée ou non.</translation>
+    </message>
+    <message>
+        <source>Show marker before the indent</source>
+        <translation>Afficher le marquage avant l&apos;indentation</translation>
+    </message>
+    <message>
+        <source>Draws the wrapped line marker before the indent of the wrapped line instead of in front of its text (vim&apos;s &quot;breakindentopt=sbr&quot;). Has no visible effect unless &quot;Indent wrapped lines&quot; is also enabled.</source>
+        <translation>Dessine le marquage de ligne avant l&apos;indentation des renvois à la ligne au lieu du début du texte (option «&#xa0;breakindentopt=sbr&#xa0;» de Vim). Cela n&apos;a d&apos;effet visible que si l&apos;option «&#xa0;Indenter les lignes renvoyées à la ligne&#xa0;» est aussi active.</translation>
+    </message>
+    <message>
         <source>&amp;Highlight selection</source>
         <translation>&amp;Mettre en avant la sélection</translation>
     </message>
@@ -66832,6 +72347,14 @@ francis : en effet, une erreur de ma part --&gt; validé.</translatorcomment>
         <source>Adds a colored background and a marker to the scrollbar to occurrences of the selected text.</source>
         <translatorcomment>occurences ? apparitions ?</translatorcomment>
         <translation>Ajoute un fond coloré et une marque dans la barre de défilement pour les occurences du texte sélectionné.</translation>
+    </message>
+    <message>
+        <source>Mark diff changes with +/- &amp;signs</source>
+        <translation>Marquer les changements du diff avec les &amp;symboles +/-</translation>
+    </message>
+    <message>
+        <source>Shows &quot;+&quot; and &quot;-&quot; signs next to added and removed lines in the inline diff, so the changes can be told apart without relying on color.</source>
+        <translation>Affiche les symboles «&#xa0;+&#xa0;» et «&#xa0;-&#xa0;» à côté des lignes ajoutées et supprimées dans le diff en ligne, afin de permettre de les différencier sans couleur.</translation>
     </message>
     <message>
         <source>Next to editor content</source>
@@ -66852,6 +72375,10 @@ francis : en effet, une erreur de ma part --&gt; validé.</translatorcomment>
     <message>
         <source>Line Annotations</source>
         <translation>Annotations de ligne</translation>
+    </message>
+    <message>
+        <source>Check Spelling</source>
+        <translation>Vérification orthographique</translation>
     </message>
     <message>
         <source>Enable minimap</source>
@@ -67304,6 +72831,69 @@ Influence l’indentation des lignes de continuation.
         <source>Plain Text Editor</source>
         <translation>Éditeur de texte</translation>
     </message>
+    <message numerus="yes">
+        <source>... (%n more removed lines)</source>
+        <translation>
+            <numerusform>… (une ligne supplémentaire supprimée)</numerusform>
+            <numerusform>… (%n lignes supplémentaires supprimées)</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Choose Current Change</source>
+        <translation>Choisir le changement actuel</translation>
+    </message>
+    <message>
+        <source>Choose Incoming Change</source>
+        <translation>Choisir le changement entrant</translation>
+    </message>
+    <message>
+        <source>Choose Both</source>
+        <translation>Choisir les deux</translation>
+    </message>
+    <message>
+        <source>No Spelling Suggestions</source>
+        <translation>Aucune suggestion</translation>
+    </message>
+    <message>
+        <source>Add &quot;%1&quot; to Dictionary</source>
+        <translation>Ajouter «&#xa0;%1&#xa0;» au dictionnaire</translation>
+    </message>
+    <message>
+        <source>Ignore &quot;%1&quot;</source>
+        <translation>Ignorer «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>&lt;Default&gt;</source>
+        <translation>&lt;Par défaut&gt;</translation>
+    </message>
+    <message>
+        <source>English, if a dictionary for it is installed, otherwise the system language.</source>
+        <translation>Anglais, si le dictionnaire est installé, sinon la langue du système.</translation>
+    </message>
+    <message>
+        <source>Check comments and text files</source>
+        <translation>Vérifier les commentaires et les fichiers texte</translation>
+    </message>
+    <message>
+        <source>Marks misspelled words in the comments of source files and in the text of files that are prose, such as Markdown.</source>
+        <translation>Marque les mots mal orthographiés des commentaires des fichiers sources et dans les fichiers de texte, tels que le Markdown.</translation>
+    </message>
+    <message>
+        <source>Check string literals</source>
+        <translation>Vérifier les chaînes de caractères littérales</translation>
+    </message>
+    <message>
+        <source>Marks misspelled words in string literals as well.</source>
+        <translation>Marque aussi les mots mal orthographiés dans les chaînes de caractères littérales.</translation>
+    </message>
+    <message>
+        <source>Language:</source>
+        <translation>Langue&#xa0;:</translation>
+    </message>
+    <message>
+        <source>The dictionary to check against. It applies to submit messages as well.</source>
+        <translation>Le dictionnaire à utiliser pour la vérification. Cela s&apos;applique aussi au message d&apos;envoi.</translation>
+    </message>
 </context>
 <context>
     <name>QtC::Todo</name>
@@ -67419,10 +73009,6 @@ Influence l’indentation des lignes de continuation.
         <translation>Il y a déjà un mot-clé avec ce nom.</translation>
     </message>
     <message>
-        <source>&lt;Enter regular expression to exclude&gt;</source>
-        <translation>&lt;Saisir l’expression rationnelle pour exclure&gt;</translation>
-    </message>
-    <message>
         <source>Regular expressions for file paths to be excluded from scanning.</source>
         <translation>Expressions régulières pour les chemins d’accès aux fichiers à exclure de l’analyse.</translation>
     </message>
@@ -67433,82 +73019,6 @@ Influence l’indentation des lignes de continuation.
 </context>
 <context>
     <name>QtC::Tracing</name>
-    <message>
-        <source>Selection</source>
-        <translation>Sélection</translation>
-    </message>
-    <message>
-        <source>Start</source>
-        <translation>Démarrer</translation>
-    </message>
-    <message>
-        <source>End</source>
-        <translation>Fin</translation>
-    </message>
-    <message>
-        <source>Duration</source>
-        <translation>Durée</translation>
-    </message>
-    <message>
-        <source>Close</source>
-        <translation>Fermer</translation>
-    </message>
-    <message>
-        <source>Jump to previous event.</source>
-        <translation>Sauter à l’évènement précédent.</translation>
-    </message>
-    <message>
-        <source>Jump to next event.</source>
-        <translation>Sauter à l’évènement suivant.</translation>
-    </message>
-    <message>
-        <source>Show zoom slider.</source>
-        <translation>Afficher le curseur de zoom.</translation>
-    </message>
-    <message>
-        <source>Select range.</source>
-        <translation>Sélectionner l’intervalle.</translation>
-    </message>
-    <message>
-        <source>View event information on mouseover.</source>
-        <translation>Afficher les informations sur l’évènement au passage de la souris.</translation>
-    </message>
-    <message>
-        <source>Collapse category</source>
-        <translation>Réduire la catégorie</translation>
-    </message>
-    <message>
-        <source>Expand category</source>
-        <translation>Développer la catégorie</translation>
-    </message>
-    <message>
-        <source>others</source>
-        <translation>autres</translation>
-    </message>
-    <message>
-        <source>unknown</source>
-        <translation>inconnu</translation>
-    </message>
-    <message>
-        <source>No data available</source>
-        <translation>Aucune donnée n’est disponible</translation>
-    </message>
-    <message>
-        <source>Edit note</source>
-        <translation>Modifier la note</translation>
-    </message>
-    <message>
-        <source>Collapse</source>
-        <translation>Réduire</translation>
-    </message>
-    <message>
-        <source>Expand</source>
-        <translation>Développer</translation>
-    </message>
-    <message>
-        <source>[unknown]</source>
-        <translation>[inconnu]</translation>
-    </message>
     <message>
         <source>Could not open %1 for writing.</source>
         <translation>Impossible d’ouvrir %1 en écriture.</translation>
@@ -67522,6 +73032,74 @@ Influence l’indentation des lignes de continuation.
 The trace data is lost.</source>
         <translation>Impossible de relire les évènements du fichier de trace temporaire : %1
 Les données de la trace sont perdues.</translation>
+    </message>
+    <message>
+        <source>Reset Flame Graph</source>
+        <translation>Réinitialiser le graphique en flamme</translation>
+    </message>
+    <message>
+        <source>Paused</source>
+        <translation>En pause</translation>
+    </message>
+    <message>
+        <source>Show All Categories</source>
+        <translation>Afficher toutes les catégories</translation>
+    </message>
+    <message>
+        <source>Move Up</source>
+        <translation>Déplacer vers le haut</translation>
+    </message>
+    <message>
+        <source>Move Down</source>
+        <translation>Déplacer vers le bas</translation>
+    </message>
+    <message>
+        <source>Hide &quot;%1&quot;</source>
+        <translation>Cacher «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Show Only &quot;%1&quot;</source>
+        <translation>Afficher seulement «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Categories</source>
+        <translation>Catégories</translation>
+    </message>
+    <message>
+        <source>Details</source>
+        <translation>Détails</translation>
+    </message>
+    <message>
+        <source>Copy Value</source>
+        <translation>Copier la valeur</translation>
+    </message>
+    <message>
+        <source>Range start: %1, end: %2, duration: %3</source>
+        <translation>Plage (début, fin, durée)&#xa0;: %1, %2, %3</translation>
+    </message>
+    <message>
+        <source>No item selected</source>
+        <translation>Aucun élément sélectionné</translation>
+    </message>
+    <message>
+        <source>Show or Hide Categories (%1 hidden)</source>
+        <translation>Afficher ou cacher les catégories (%1 cachées)</translation>
+    </message>
+    <message>
+        <source>Show or Hide Categories</source>
+        <translation>Afficher ou cacher les catégories</translation>
+    </message>
+    <message>
+        <source>Drag to move this category. Right-click for more options.</source>
+        <translation>Glisser pour déplacer cette catégorie. Faites un clic droit pour obtenir plus d&apos;options.</translation>
+    </message>
+    <message>
+        <source>Some categories are hidden from the timeline. Click to choose which ones to show.</source>
+        <translation>Certaines catégories sont cachées de la ligne temporelle. Cliquez pour choisir celles à afficher.</translation>
+    </message>
+    <message>
+        <source>%1 hidden</source>
+        <translation>%1 cachées</translation>
     </message>
 </context>
 <context>
@@ -67905,11 +73483,11 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
     </message>
     <message>
         <source>Invalid path &quot;%1&quot;.</source>
-        <translation>Chemin invalide «&#xa0;%1&#xa0;»</translation>
+        <translation>Chemin invalide «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Cannot execute &quot;%1&quot;.</source>
-        <translation>Impossible d’exécuter «&#xa0;%1&#xa0;»</translation>
+        <translation>Impossible d’exécuter «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Alternatives</source>
@@ -67920,8 +73498,200 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
         <translation>Le chemin ne peut pas être vide.</translation>
     </message>
     <message>
+        <source>Favorites</source>
+        <translation>Favoris</translation>
+    </message>
+    <message>
+        <source>Locations</source>
+        <translation>Emplacements</translation>
+    </message>
+    <message>
+        <source>Devices</source>
+        <translation>Périphériques</translation>
+    </message>
+    <message>
+        <source>Directory</source>
+        <translation>Répertoire</translation>
+    </message>
+    <message>
+        <source>%1 File</source>
+        <translatorcomment>%1 est une extension (ex : JPG)</translatorcomment>
+        <translation>Fichier %1</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Fichier</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Taille</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Date Modified</source>
+        <translation>Date de modification</translation>
+    </message>
+    <message>
+        <source>/path/to/folder</source>
+        <translatorcomment>Placeholder</translatorcomment>
+        <translation>/chemin/vers/répertoire</translation>
+    </message>
+    <message>
+        <source>Go to the folder:</source>
+        <translation>Aller au répertoire&#xa0;:</translation>
+    </message>
+    <message>
         <source>File name:</source>
         <translation>Nom du fichier :</translation>
+    </message>
+    <message>
+        <source>Save As:</source>
+        <translation>Enregistrer sous&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Open File</source>
+        <translation>Ouvrir un fichier</translation>
+    </message>
+    <message>
+        <source>New Folder</source>
+        <translation>Nouveau dossier</translation>
+    </message>
+    <message>
+        <source>Name of new folder inside &quot;%1&quot;:</source>
+        <translation>Nom du nouveau répertoire dans «&#xa0;%1&#xa0;»&#xa0;:</translation>
+    </message>
+    <message>
+        <source>untitled folder</source>
+        <translation>répertoire sans nom</translation>
+    </message>
+    <message>
+        <source>A file or folder named &quot;%1&quot; already exists.</source>
+        <translation>Un fichier ou un répertoire nommé «&#xa0;%1&#xa0;» existe déjà.</translation>
+    </message>
+    <message>
+        <source>Could not create folder &quot;%1&quot;.</source>
+        <translation>Impossible de créer le répertoire «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Move to Bin</source>
+        <translation>Déplacer vers la corbeille</translation>
+    </message>
+    <message>
+        <source>Could not move the following to the bin:
+%1</source>
+        <translatorcomment>%1 est une liste rassemblant 1 ou plusieurs éléments</translatorcomment>
+        <translation>Impossible de déplacer les éléments suivants vers la corbeille&#xa0;:
+%1</translation>
+    </message>
+    <message>
+        <source>%1 copy</source>
+        <translatorcomment>Ce sera le nom d&apos;un fichier que l&apos;on duplique. %1 est le nom du fichier. Par exemple : mon_fichier copie</translatorcomment>
+        <translation>%1 copie</translation>
+    </message>
+    <message>
+        <source>%1 copy %2</source>
+        <translatorcomment>Ce sera le nom d&apos;un fichier dont le nom d&apos;une copie existe déjà. %1 est le nom du fichier, %2 le nombre. Par exemple : mon_fichier copie 2</translatorcomment>
+        <translation>%1 copie %2</translation>
+    </message>
+    <message>
+        <source>Copying Files</source>
+        <translation>Copie des fichiers</translation>
+    </message>
+    <message>
+        <source>Copying
+%1</source>
+        <translation>Copie de
+%1</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Coller</translation>
+    </message>
+    <message>
+        <source>Could not paste the following:
+%1</source>
+        <translation>Impossible de coller les éléments suivants&#xa0;:
+%1</translation>
+    </message>
+    <message>
+        <source>Icons view</source>
+        <translation>Vue en icônes</translation>
+    </message>
+    <message>
+        <source>List view</source>
+        <translation>Vue en liste</translation>
+    </message>
+    <message>
+        <source>Show hidden files</source>
+        <translation>Afficher les fichiers cachés</translation>
+    </message>
+    <message>
+        <source>Hide filtered files</source>
+        <translation>Cacher les fichiers filtrés</translation>
+    </message>
+    <message>
+        <source>Show full paths in ComboBox</source>
+        <translation>Afficher les chemins complets dans ComboBox</translation>
+    </message>
+    <message>
+        <source>Use classic layout</source>
+        <translation>Utiliser l&apos;agencement classique</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Reculer</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>Avancer</translation>
+    </message>
+    <message>
+        <source>Go to parent directory</source>
+        <translation>Aller au répertoire parent</translation>
+    </message>
+    <message>
+        <source>Go to folder</source>
+        <translation>Aller au répertoire</translation>
+    </message>
+    <message>
+        <source>View options</source>
+        <translation>Options de visualisation</translation>
+    </message>
+    <message>
+        <source>Search</source>
+        <translation>Rechercher</translation>
+    </message>
+    <message>
+        <source>File Name</source>
+        <translation>Nom du fichier</translation>
+    </message>
+    <message>
+        <source>Files of type:</source>
+        <translation>Type de fichiers&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Rename...</source>
+        <translation>Renommer…</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Copier</translation>
+    </message>
+    <message>
+        <source>Open Directory</source>
+        <translation>Ouvrir le répertoire</translation>
+    </message>
+    <message>
+        <source>Replace</source>
+        <translatorcomment>Pour remplacer un fichier qui existe déjà.</translatorcomment>
+        <translation>Remplacer</translation>
     </message>
     <message>
         <source>Path:</source>
@@ -68000,10 +73770,6 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
         <translation>Sélectionner l’emplacement</translation>
     </message>
     <message>
-        <source>File Changed</source>
-        <translation>Fichier modifié</translation>
-    </message>
-    <message>
         <source>Details</source>
         <translation>Détails</translation>
     </message>
@@ -68026,51 +73792,6 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
     <message>
         <source>Clear text</source>
         <translation>Effacer le texte</translation>
-    </message>
-    <message>
-        <source>The unsaved file &lt;i&gt;%1&lt;/i&gt; has been changed on disk. Do you want to reload it and discard your changes?</source>
-        <translation>Le fichier non enregistré &lt;i&gt;%1&lt;/i&gt; a été modifié sur le disque. Voulez-vous le recharger et annuler vos modifications&#xa0;?</translation>
-    </message>
-    <message>
-        <source>The file &lt;i&gt;%1&lt;/i&gt; has been changed on disk. Do you want to reload it?</source>
-        <translation>Le fichier &lt;i&gt;%1&lt;/i&gt; a été modifié sur le disque. Voulez-vous le recharger&#xa0;?</translation>
-    </message>
-    <message>
-        <source>The default behavior can be set in %1 &gt; Preferences &gt; Environment &gt; System.</source>
-        <comment>macOS</comment>
-        <translation>Le comportement par défaut peut être défini dans %1 &gt; Préférences &gt; Environnement &gt; Système.</translation>
-    </message>
-    <message>
-        <source>The default behavior can be set in Edit &gt; Preferences &gt; Environment &gt; System.</source>
-        <translation>Le comportement par défaut peut être défini dans Édition &gt; Préférences &gt; Environnement &gt; Système.</translation>
-    </message>
-    <message>
-        <source>&amp;Close</source>
-        <translation>&amp;Fermer</translation>
-    </message>
-    <message>
-        <source>No to All &amp;&amp; &amp;Diff</source>
-        <translation>Non à tout et &amp;diff</translation>
-    </message>
-    <message>
-        <source>File Has Been Removed</source>
-        <translation>Le fichier a été supprimé</translation>
-    </message>
-    <message>
-        <source>The file %1 has been removed from disk. Do you want to save it under a different name, or close the editor?</source>
-        <translation>Le fichier %1 a été supprimé du disque. Voulez-vous l’enregistrer sous un autre nom ou fermer l’éditeur&#xa0;?</translation>
-    </message>
-    <message>
-        <source>C&amp;lose All</source>
-        <translation>Tout f&amp;ermer</translation>
-    </message>
-    <message>
-        <source>Save &amp;as...</source>
-        <translation>Enregistrer &amp;sous…</translation>
-    </message>
-    <message>
-        <source>&amp;Save</source>
-        <translation>&amp;Enregistrer</translation>
     </message>
     <message>
         <source>&amp;Show Details</source>
@@ -68213,6 +73934,10 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
         <translation>La fonction «&#xa0;%1&#xa0;» n&apos;est pas implémentée pour «&#xa0;%2&#xa0;».</translation>
     </message>
     <message>
+        <source>Determining the home directory is not supported for this device.</source>
+        <translation>La détermination du répertoire personnel n&apos;est pas prise en charge par ce périphérique.</translation>
+    </message>
+    <message>
         <source>createSymLink is not implemented for &quot;%1&quot;.</source>
         <translation>createSymLink n&apos;est pas implémentée pour «&#xa0;%1&#xa0;».</translation>
     </message>
@@ -68223,6 +73948,10 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
     <message>
         <source>Failed to remove watcher for &quot;%1&quot;.</source>
         <translation>Échec lors de la suppression de l&apos;observateur pour «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot determine the home directory of user &quot;%1&quot;.</source>
+        <translation>Impossible de déterminer le répertoire personnel de l&apos;utilisateur «&#xa0;%1&#xa0;».</translation>
     </message>
     <message>
         <source>Could not create file &quot;%1&quot;.</source>
@@ -68280,6 +74009,14 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
         <translation>Échec lors de la vérification visant à déterminer si «&#xa0;%1&#xa0;» et «&#xa0;%2&#xa0;» correspondent au même fichier&#xa0;: %3</translation>
     </message>
     <message>
+        <source>Invalid user name &quot;%1&quot;.</source>
+        <translation>Nom d&apos;utilisateur invalide «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Cannot determine the home directory of &quot;~%1&quot;.</source>
+        <translation>Impossible de déterminer le répertoire personnel de «&#xa0;~%1&#xa0;».</translation>
+    </message>
+    <message>
         <source>Failed creating temporary directory &quot;%1&quot; (too many tries).</source>
         <translation>Impossible de créer le répertoire temporaire «&#xa0;%1&#xa0;» (trop d&apos;essais).</translation>
     </message>
@@ -68334,6 +74071,10 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
     <message>
         <source>Cannot write file %1: %2</source>
         <translation>Impossible d’écrire dans le fichier %1 : %2</translation>
+    </message>
+    <message>
+        <source>File was not opened for writing.</source>
+        <translation>Le fichier n&apos;a pas été ouvert en écriture.</translation>
     </message>
     <message>
         <source>Cannot write file %1. Disk full?</source>
@@ -68408,6 +74149,10 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
         <translation>«&#xa0;%1&#xa0;» est un objet ELF non valide (%2)</translation>
     </message>
     <message>
+        <source>&quot;%1&quot; cannot be read as an ELF object</source>
+        <translation>«&#xa0;%1&#xa0;» ne peut être lu en tant qu&apos;objet ELF</translation>
+    </message>
+    <message>
         <source>&quot;%1&quot; is not an ELF object (file too small)</source>
         <translation>«&#xa0;%1&#xa0;» n’est un objet ELF (fichier trop petit)</translation>
     </message>
@@ -68441,6 +74186,26 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
     <message>
         <source>section name %1 of %2 behind end of file</source>
         <translation>Le nom de section %1 de %2 est après la fin du fichier</translation>
+    </message>
+    <message>
+        <source>Compressed section &quot;%1&quot; is too small.</source>
+        <translation>La section compressée «&#xa0;%1&#xa0;» est trop petite.</translation>
+    </message>
+    <message>
+        <source>Section &quot;%1&quot; uses unsupported compression type %2.</source>
+        <translation>La section «&#xa0;%1&#xa0;» utilise le type de compression %2 qui n&apos;est pas pris en charge.</translation>
+    </message>
+    <message>
+        <source>Compressed section &quot;%1&quot; is too large.</source>
+        <translation>La section compressée «&#xa0;%1&#xa0;» est trop grosse.</translation>
+    </message>
+    <message>
+        <source>Could not uncompress section &quot;%1&quot;.</source>
+        <translation>Impossible de décompresser la section «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>section &quot;%1&quot; reaches beyond the end of the file</source>
+        <translation>la section «&#xa0;%1&#xa0;» dépasse la fin du fichier</translation>
     </message>
     <message>
         <source>Delete</source>
@@ -68516,14 +74281,6 @@ Appuyez sur Entrée pour fermer cette fenêtre…</translation>
     <message>
         <source>Could not find temporary directory on device %1</source>
         <translation>Impossible de trouver le répertoire temporaire sur le périphérique %1</translation>
-    </message>
-    <message>
-        <source>Could not create temporary file: %1</source>
-        <translation>Impossible de créer un fichier temporaire&#xa0;: %1</translation>
-    </message>
-    <message>
-        <source>Could not create temporary directory: %1</source>
-        <translation>Impossible de créer un répertoire temporaire&#xa0;: %1</translation>
     </message>
     <message>
         <source>No device hook set.</source>
@@ -68674,11 +74431,16 @@ Pour suffixer une variable, utilisez VARIABLE+=VALEUR.
 Pour préfixer une variable, utilisez VARIABLE=+VALEUR.
 Les variables existantes peuvent être référencées dans une VALEUR avec ${AUTRE}.
 Pour effacer une variable, placez son nom sur une ligne avec rien d&apos;autre sur celle-ci.
-Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires.</translation>
+Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires.
+</translation>
     </message>
     <message>
-        <source>Get variables from text file or shell script:</source>
-        <translation>Récupérer les variables depuis un fichier texte ou un script shell&#xa0;:</translation>
+        <source>Get variables from file:</source>
+        <translation>Obtenir les variables depuis un fichier&#xa0;:</translation>
+    </message>
+    <message>
+        <source>File is a shell script</source>
+        <translation>Le fichier est un script shell</translation>
     </message>
     <message>
         <source>&amp;OK</source>
@@ -68939,8 +74701,64 @@ Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires
         <translation>Raison inconnue.</translation>
     </message>
     <message>
+        <source>Archive expands to more than %1 bytes.</source>
+        <translation>L&apos;archive se décompresse sur plus de %1 octets.</translation>
+    </message>
+    <message>
+        <source>The name is empty.</source>
+        <translation>Le nom est vide.</translation>
+    </message>
+    <message>
+        <source>The path &quot;%1&quot; is absolute.</source>
+        <translation>Le chemin «&#xa0;%1&#xa0;» est absolu.</translation>
+    </message>
+    <message>
+        <source>The path &quot;%1&quot; points outside the destination.</source>
+        <translation>Le chemin «&#xa0;%1&#xa0;» pointe en dehors de la destination.</translation>
+    </message>
+    <message>
         <source>Not an archive.</source>
         <translation>Ce n&apos;est pas une archive.</translation>
+    </message>
+    <message>
+        <source>Archive contains more than %1 entries.</source>
+        <translation>L&apos;archive contient plus de %1 entrées.</translation>
+    </message>
+    <message>
+        <source>Rejected archive entry: The name is not valid UTF-8.</source>
+        <translation>Entrée d&apos;archive rejetée&#xa0;: le nom n&apos;est pas de l&apos;UTF-8 valide.</translation>
+    </message>
+    <message>
+        <source>Rejected archive entry: %1</source>
+        <translation>Entrée d&apos;archive rejetée&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Rejected archive link target: The name is not valid UTF-8.</source>
+        <translation>Cible du lien d&apos;archive rejetée&#xa0;: le nom n&apos;est pas de l&apos;UTF-8 valide.</translation>
+    </message>
+    <message>
+        <source>Rejected archive link target: %1</source>
+        <translation>Cible du lien d&apos;archive rejetée&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Out of memory while extracting &quot;%1&quot;.</source>
+        <translation>Mémoire insuffisante pour l&apos;extraction de «&#xa0;%1&#xa0;».</translation>
+    </message>
+    <message>
+        <source>Archive extraction is not supported on this platform.</source>
+        <translation>L&apos;extraction d&apos;une archive n&apos;est pas supportée sur cette plateforme.</translation>
+    </message>
+    <message>
+        <source>Not compressed data.</source>
+        <translation>Aucune donnée compressée.</translation>
+    </message>
+    <message>
+        <source>Compressed data expands to more than %1 bytes.</source>
+        <translation>Les données compressées se décompressent sur plus de %1 octets.</translation>
+    </message>
+    <message>
+        <source>gzip decompression is not supported on this platform.</source>
+        <translation>la décompression gzip n&apos;est pas prise en charge sur cette plateforme.</translation>
     </message>
     <message>
         <source>Canceled.</source>
@@ -69048,6 +74866,46 @@ Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires
         <translatorcomment>Titre de fenêtre</translatorcomment>
         <translation>Sélectionnez un émulateur de terminal</translation>
     </message>
+    <message>
+        <source>Expand All</source>
+        <translation>Tout développer</translation>
+    </message>
+    <message>
+        <source>Copy JSON</source>
+        <translation>Copier le JSON</translation>
+    </message>
+    <message>
+        <source>Client Message</source>
+        <translation>Message du client</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>Messages</translation>
+    </message>
+    <message>
+        <source>Server Message</source>
+        <translation>Message du serveur</translation>
+    </message>
+    <message>
+        <source>Log File</source>
+        <translation>Fichier journal</translation>
+    </message>
+    <message>
+        <source>&lt;Select&gt;</source>
+        <translation>&lt;Sélectionner&gt;</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Journal</translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <translation>Inconnue</translation>
+    </message>
+    <message>
+        <source>Zoom: %1%</source>
+        <translation>Zoom&#xa0;: %1%</translation>
+    </message>
 </context>
 <context>
     <name>QtC::Valgrind</name>
@@ -69117,7 +74975,7 @@ Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires
     </message>
     <message>
         <source>Unexpected exception caught during parsing.</source>
-        <translation>Exception inattendue lors du parsage. </translation>
+        <translation>Exception inattendue lors de l&apos;analyse.</translation>
     </message>
     <message>
         <source>Description</source>
@@ -69197,7 +75055,7 @@ Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires
     </message>
     <message>
         <source>%</source>
-        <translation> %</translation>
+        <translation>&#xa0;%</translation>
     </message>
     <message>
         <source>Show additional information for events in tooltips</source>
@@ -69206,6 +75064,24 @@ Les lignes débutant avec «&#xa0;##&#xa0;» seront traitées comme commentaires
     <message>
         <source>Valgrind Suppression File (*.supp)</source>
         <translation>Fichier de suppression Valgrind (*.supp)</translation>
+    </message>
+    <message>
+        <source>No</source>
+        <comment>Detect self-modifying code?</comment>
+        <translation>Non</translation>
+    </message>
+    <message>
+        <source>Only on Stack</source>
+        <translation>Uniquement sur la pile</translation>
+    </message>
+    <message>
+        <source>Everywhere</source>
+        <translation>Partout</translation>
+    </message>
+    <message>
+        <source>Everywhere Except in File-Backed Mappings</source>
+        <translatorcomment>Peut être : https://stackoverflow.com/questions/41529420/mmap-file-backed-mapping-vs-anonymous-mapping-in-linux</translatorcomment>
+        <translation>Partout sauf dans les projections supportées par fichier</translation>
     </message>
     <message>
         <source>Extra Memcheck arguments:</source>
@@ -69684,16 +75560,23 @@ Lorsqu’un problème est détecté, l’application s’interrompt et peut êtr
         <translation>Memcheck : une erreur s’est produite lors de l’analyse de la sortie de Valgrind : %1</translation>
     </message>
     <message numerus="yes">
-        <source>Memory Analyzer Tool finished. %n issues were found.</source>
+        <source>Memory Analyzer Tool finished. %n issue(s) found.</source>
         <translation>
-            <numerusform>L’outil d’analyse de la mémoire a terminé. %n problème a été trouvé.</numerusform>
+            <numerusform>L’outil d’analyse de la mémoire a terminé. %n problème trouvé.</numerusform>
             <numerusform>L’outil d’analyse de la mémoire a terminé. %n problèmes ont été trouvés.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Log file processed. %n issues were found.</source>
+        <source>%n issue(s) hidden by the current filter.</source>
         <translation>
-            <numerusform>Fichier journal traité. un problème a été trouvé.</numerusform>
+            <numerusform>un problème caché par le filtre actuel.</numerusform>
+            <numerusform>%n problèmes cachés par le filtre actuel.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Log file processed. %n issue(s) found.</source>
+        <translation>
+            <numerusform>Fichier journal traité. %n problème trouvé.</numerusform>
             <numerusform>Fichier journal traité. %n problèmes ont été trouvés.</numerusform>
         </translation>
     </message>
@@ -70294,20 +76177,12 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
         <translation>Insérez le nom…</translation>
     </message>
     <message>
-        <source>File Error</source>
-        <translation>Erreur de fichier</translation>
-    </message>
-    <message>
         <source>&amp;Close</source>
         <translation>&amp;Fermer</translation>
     </message>
     <message>
         <source>&amp;Keep Editing</source>
         <translation>&amp;Continuer l&apos;édition</translation>
-    </message>
-    <message>
-        <source>Submit Message Check Failed</source>
-        <translation>La vérification du message de submit a échoué</translation>
     </message>
     <message>
         <source>Executing %1</source>
@@ -70424,14 +76299,14 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
         <translation>Sélectionner le répertoire pour le dépôt</translation>
     </message>
     <message>
-        <source>Commit</source>
-        <comment>name of &quot;commit&quot; action of the VCS.</comment>
-        <extracomment>Name of the &quot;commit&quot; action of the VCS</extracomment>
-        <translation>Commit</translation>
-    </message>
-    <message>
         <source>Initial checkout task not implemented.</source>
         <translation>La tâche de checkout initial n&apos;a pas été implémentée.</translation>
+    </message>
+    <message>
+        <source>Commit</source>
+        <comment>name of &quot;commit&quot; action of the version control system.</comment>
+        <extracomment>Name of the &quot;commit&quot; action of the version control system</extracomment>
+        <translation>Commit</translation>
     </message>
     <message>
         <source>Close Commit Editor</source>
@@ -70466,14 +76341,6 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
         <translation>Le dépôt est déjà sous gestion de versions</translation>
     </message>
     <message>
-        <source>Repository Created</source>
-        <translation>Dépôt créé</translation>
-    </message>
-    <message>
-        <source>Repository Creation Failed</source>
-        <translation>Échec lors de la création du dépôt</translation>
-    </message>
-    <message>
         <source>A version control repository has been created in %1.</source>
         <translation>Un dépôt sous gestionnaire de versions à été créé dans %1.</translation>
     </message>
@@ -70496,6 +76363,10 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
     <message>
         <source>&amp;Describe Change %1</source>
         <translation>&amp;Décrire le changement %1</translation>
+    </message>
+    <message>
+        <source>Version Control Description</source>
+        <translation>Description du contrôle de version</translation>
     </message>
     <message>
         <source>Send to CodePaster...</source>
@@ -70538,8 +76409,8 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
         <translation>&quot;vcsId&quot; («&#xa0;%1&#xa0;») est invalide pour la page «&#xa0;VcsConfiguration&#xa0;». Les valeurs possibles sont&#xa0;: %2.</translation>
     </message>
     <message>
-        <source>Please configure &lt;b&gt;%1&lt;/b&gt; now.</source>
-        <translation>Veuillez configurer &lt;b&gt;%1&lt;/b&gt; maintenant. </translation>
+        <source>Configure %1.</source>
+        <translation>Configurer %1.</translation>
     </message>
     <message>
         <source>No known version control selected.</source>
@@ -70576,8 +76447,20 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
         <translation>Retour à la ligne pour le message de soumission à</translation>
     </message>
     <message>
-        <source>Show VCS file status with refresh interval</source>
-        <translation>Rafraîchir le statut VCS du fichier à intervalle régulier</translation>
+        <source>Show file status with refresh interval</source>
+        <translation>Afficher le statut du fichier avec un intervalle d&apos;actualisation</translation>
+    </message>
+    <message>
+        <source>Check spelling of submit messages</source>
+        <translation>Vérifier orthographiquement les messages d&apos;envoi</translation>
+    </message>
+    <message>
+        <source>Marks misspelled words in a submit message. Set the language in Preferences &gt; Text Editor &gt; Display.</source>
+        <translation>Marquer les mots mal orthographiés dans un message d&apos;envoi. Définissez la langue dans Préférences &gt; Éditeur de texte &gt; Affichage.</translation>
+    </message>
+    <message>
+        <source>Reset Version Control Cache</source>
+        <translation>Réinitialiser le cache du contrôle de version</translation>
     </message>
     <message>
         <source>Request file status updates from files and reflect them on the project tree.</source>
@@ -70590,10 +76473,6 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
     <message>
         <source>Specifies the file status update refresh interval.</source>
         <translation>Indique l&apos;intervalle de rafraîchissement de l&apos;état du fichier.</translation>
-    </message>
-    <message>
-        <source>Reset VCS Cache</source>
-        <translation>Réinitialiser le cache VCS</translation>
     </message>
     <message>
         <source>Reset information about which version control system handles which directory.</source>
@@ -70613,13 +76492,13 @@ Vérifiez les paramètres pour vous assurer que Valgrind est installé et dispon
     </message>
     <message>
         <source>&amp;SSH prompt command:</source>
-        <translation>Invite de commande &amp;SSH : </translation>
+        <translation>Invite de commande &amp;SSH&#xa0;:</translation>
     </message>
     <message>
         <source>Specifies a command that is executed to graphically prompt for a password,
 should a repository require SSH-authentication (see documentation on SSH and the environment variable SSH_ASKPASS).</source>
         <translation>Spécifie une commande qui est exécutée pour demander graphiquement un mot de passe 
-si un dépôt requiert une authentification SSH (voir la documentation sur SSH et la variable d’environnement SSH_ASKPASS). </translation>
+si un dépôt requiert une authentification SSH (voir la documentation sur SSH et la variable d’environnement SSH_ASKPASS).</translation>
     </message>
     <message>
         <source>Open URL in Browser...</source>
@@ -70725,6 +76604,18 @@ si un dépôt requiert une authentification SSH (voir la documentation sur SSH e
         <translation>Décocher les éléments sélectionnés</translation>
     </message>
     <message>
+        <source>Cannot open user fields file: %1</source>
+        <translation>Impossible d&apos;ouvrir le fichier de champs utilisateur&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Submit message check failed: %1</source>
+        <translation>Échec de vérification du message d&apos;envoi&#xa0;: %1</translation>
+    </message>
+    <message>
+        <source>Submit message check cannot run remotely.</source>
+        <translation>La vérification du message d&apos;envoi ne peut pas être exécutée à distance.</translation>
+    </message>
+    <message>
         <source>&amp;Undo</source>
         <translation>Annu&amp;ler</translation>
     </message>
@@ -70761,6 +76652,10 @@ si un dépôt requiert une authentification SSH (voir la documentation sur SSH e
         <translation>&amp;Copier dans le presse-papiers&#xa0;: «&#xa0;%1&#xa0;»</translation>
     </message>
     <message>
+        <source>Cannot open user/alias configuration file: %1</source>
+        <translation>Impossible d&apos;ouvrir le fichier de configuration utilisateur/alias&#xa0;: %1</translation>
+    </message>
+    <message>
         <source>Name of the version control system in use by the current project.</source>
         <translation>Nom du système de contrôle de version en cours d&apos;utilisation dans le projet actual.</translation>
     </message>
@@ -70771,6 +76666,77 @@ si un dépôt requiert une authentification SSH (voir la documentation sur SSH e
     <message>
         <source>The top level path to the repository the current project is in.</source>
         <translation>Le chemin de haut niveau pour le dépôt dans lequel le projet se trouve.</translation>
+    </message>
+    <message>
+        <source>Staged Changes</source>
+        <translation>Changements indexés</translation>
+    </message>
+    <message>
+        <source>Conflicts</source>
+        <translation>Conflits</translation>
+    </message>
+    <message>
+        <source>Changes</source>
+        <translation>Modifications</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Message</translation>
+    </message>
+    <message>
+        <source>Commit</source>
+        <translation>Commiter</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Rafraîchir</translation>
+    </message>
+    <message>
+        <source>No changes</source>
+        <translation>Aucun changement</translation>
+    </message>
+    <message>
+        <source>Diff</source>
+        <translation>Diff</translation>
+    </message>
+    <message>
+        <source>Unstage</source>
+        <translation>Désindexer</translation>
+    </message>
+    <message>
+        <source>Stage</source>
+        <translation>Indexer</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ajouter</translation>
+    </message>
+    <message>
+        <source>Revert...</source>
+        <translation>Rétablir…</translation>
+    </message>
+    <message>
+        <source>Discard the changes to &quot;%1&quot;?</source>
+        <translation>Annuler les changements de «&#xa0;%1&#xa0;»&#xa0;?</translation>
+    </message>
+    <message numerus="yes">
+        <source>Discard the changes to %n selected files?</source>
+        <translation>
+            <numerusform>Annuler les changements dans le fichier sélectionné&#xa0;?</numerusform>
+            <numerusform>Annuler les changements dans les %n fichiers sélectionnés&#xa0;?</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Revert</source>
+        <translation>Rétablir</translation>
+    </message>
+    <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
+        <source>Annotate</source>
+        <translation>Annoter</translation>
     </message>
 </context>
 <context>
@@ -70805,7 +76771,7 @@ si un dépôt requiert une authentification SSH (voir la documentation sur SSH e
     </message>
     <message>
         <source>Note: %1 supports Qt %2 for WebAssembly and higher. Your installed lower Qt version(s) are not supported.</source>
-        <translation>Remarque : %1 prend en charge Qt %2 pour WebAssembly et les versions supérieures. Les versions inférieures de Qt que vous avez installées ne sont pas prises en charge.</translation>
+        <translation>Remarque&#xa0;: %1 prend en charge Qt %2 pour WebAssembly et les versions supérieures. Les versions inférieures de Qt que vous avez installées ne sont pas prises en charge.</translation>
     </message>
     <message>
         <source>Adding directories to PATH:</source>
@@ -71094,12 +77060,108 @@ si un dépôt requiert une authentification SSH (voir la documentation sur SSH e
         <translation>Affiche des icônes et du texte dans le sélecteur de mode.</translation>
     </message>
     <message>
-        <source>When Zen Mode is Active</source>
-        <translation>Lorsque le mode zen est actif</translation>
+        <source>Determines the style to use for the global mode selector in %1 (see View &gt; Modes) when Zen mode or distraction free mode is active.</source>
+        <extracomment>%1=Qt Creator</extracomment>
+        <translation>Détermine le style à utiliser pour le sélecteur de mode dans %1 (voir Vue &gt; Modes) lorsque le mode zen ou sans distraction est actif.</translation>
+    </message>
+    <message>
+        <source>When Zen Mode or Distraction Free Mode Is Active</source>
+        <translation>Lorsque le mode zen ou sans distraction est actif</translation>
     </message>
     <message>
         <source>Mode selector:</source>
         <translation>Sélecteur de mode&#xa0;:</translation>
+    </message>
+</context>
+<context>
+    <name>QtC::Zephyr</name>
+    <message>
+        <source>Zephyr SDK (toolchain) not installed.</source>
+        <translation>SDK Zephyr (chaîne de compilation) non installé.</translation>
+    </message>
+    <message>
+        <source>Run &quot;west sdk install&quot; in &quot;%1&quot;</source>
+        <translation>Exécuter «&#xa0;west sdk install&#xa0;» dans «&#xa0;%1&#xa0;»</translation>
+    </message>
+    <message>
+        <source>Board:</source>
+        <translation>Carte&#xa0;:</translation>
+    </message>
+    <message>
+        <source>For example, qemu_x86</source>
+        <translation>Par exemple, qemu_x86</translation>
+    </message>
+    <message>
+        <source>Extra arguments:</source>
+        <translation>Arguments supplémentaires&#xa0;:</translation>
+    </message>
+    <message>
+        <source>West Build</source>
+        <translation>Compilation West</translation>
+    </message>
+    <message>
+        <source>QML project file:</source>
+        <translation>Fichier de projet QML&#xa0;:</translation>
+    </message>
+    <message>
+        <source>QML Project Export</source>
+        <translation>Export de projet QML</translation>
+    </message>
+    <message>
+        <source>West Clean</source>
+        <translation>Nettoyage West</translation>
+    </message>
+    <message>
+        <source>West Flash</source>
+        <translation>Flash West</translation>
+    </message>
+    <message>
+        <source>Flash with West</source>
+        <translation>Flasher avec West</translation>
+    </message>
+    <message>
+        <source>Zephyr</source>
+        <translation>Zephyr</translation>
+    </message>
+    <message>
+        <source>Build</source>
+        <translation>Compilation</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Défaut</translation>
+    </message>
+    <message>
+        <source>Run with West</source>
+        <translation>Exécuter avec West</translation>
+    </message>
+    <message>
+        <source>west executable:</source>
+        <translation>Exécutable west&#xa0;:</translation>
+    </message>
+    <message>
+        <source>west</source>
+        <translation>west</translation>
+    </message>
+    <message>
+        <source>Workspace directory:</source>
+        <translation>Répertoire de travail&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Directory containing .west/</source>
+        <translation>Répertoire contenant .west/</translation>
+    </message>
+    <message>
+        <source>qmlprojectexporter:</source>
+        <translation>qmlprojectexporter&#xa0;:</translation>
+    </message>
+    <message>
+        <source>Optional, for Qt for MCUs projects</source>
+        <translation>Optionnel, pour les projets Qt pour MCU</translation>
+    </message>
+    <message>
+        <source>West Build Tool</source>
+        <translation>Outil de compilation West</translation>
     </message>
 </context>
 <context>
@@ -71390,8 +77452,7 @@ si un dépôt requiert une authentification SSH (voir la documentation sur SSH e
     </message>
     <message>
         <source>Members:</source>
-        <translation>
-Membres&#xa0;:</translation>
+        <translation>Membres&#xa0;:</translation>
     </message>
     <message>
         <source>Component</source>
@@ -73602,13 +79663,6 @@ Elle est utilisée pour calculer la taille totale implicite.</translation>
     </message>
 </context>
 <context>
-    <name>SocialButton</name>
-    <message>
-        <source>Text</source>
-        <translation>Texte</translation>
-    </message>
-</context>
-<context>
     <name>SpatialSoundSection</name>
     <message>
         <source>Spatial Sound</source>
@@ -74839,25 +80893,6 @@ atteint le début ou la fin.</translation>
     </message>
 </context>
 <context>
-    <name>Styles</name>
-    <message>
-        <source>Style</source>
-        <translation>Style</translation>
-    </message>
-    <message>
-        <source>All</source>
-        <translation>Tous</translation>
-    </message>
-    <message>
-        <source>Light</source>
-        <translation>Light</translation>
-    </message>
-    <message>
-        <source>Dark</source>
-        <translation>Dark</translation>
-    </message>
-</context>
-<context>
     <name>Surface3DSpecifics</name>
     <message>
         <source>Surface</source>
@@ -75052,13 +81087,6 @@ Elle est utilisée pour calculer la taille totale implicite.</translation>
     </message>
 </context>
 <context>
-    <name>Tag</name>
-    <message>
-        <source>tag name</source>
-        <translation>nom d&apos;étiquette</translation>
-    </message>
-</context>
-<context>
     <name>TargetDirection3DSection</name>
     <message>
         <source>Particle Target Direction</source>
@@ -75103,42 +81131,6 @@ Elle est utilisée pour calculer la taille totale implicite.</translation>
     <message>
         <source>Sets the magnitude variation in position change per second.</source>
         <translation>Définit la variation de l&apos;amplitude du changement de position par seconde.</translation>
-    </message>
-</context>
-<context>
-    <name>TestControlPanel</name>
-    <message>
-        <source>X</source>
-        <translation>X</translation>
-    </message>
-    <message>
-        <source>Theme</source>
-        <translation>Thème</translation>
-    </message>
-    <message>
-        <source>light</source>
-        <translation>clair</translation>
-    </message>
-    <message>
-        <source>dark</source>
-        <translation>sombre</translation>
-    </message>
-    <message>
-        <source></source>
-        <translation></translation>
-    </message>
-    <message>
-        <source>Basic</source>
-        <translation>Basique</translation>
-    </message>
-    <message>
-        <source>Community</source>
-        <translatorcomment>Ou garder community?</translatorcomment>
-        <translation>Communautaire</translation>
-    </message>
-    <message>
-        <source>&lt;</source>
-        <translation>&lt;</translation>
     </message>
 </context>
 <context>
@@ -75831,30 +81823,6 @@ Elle est utilisée pour calculer la taille totale implicite.</translation>
     </message>
 </context>
 <context>
-    <name>ThumbnailDelegate</name>
-    <message>
-        <source>Overwrite Example?</source>
-        <translation>Écraser l&apos;exemple&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Example already exists.&lt;br&gt;Do you want to replace it?</source>
-        <translation>L&apos;exemple existe déjà. &lt;br&gt;Souhaitez-vous le remplacer&#xa0;?</translation>
-    </message>
-    <message>
-        <source>Downloading...</source>
-        <translation>Téléchargement…</translation>
-    </message>
-    <message>
-        <source>Extracting...</source>
-        <translation>Extraction…</translation>
-    </message>
-    <message>
-        <source>Recently Downloaded</source>
-        <translatorcomment>Pluriels?</translatorcomment>
-        <translation>Récemment téléchargé</translation>
-    </message>
-</context>
-<context>
     <name>TiltShiftSection</name>
     <message>
         <source>Tilt Shift</source>
@@ -75900,6 +81868,50 @@ Elle est utilisée pour calculer la taille totale implicite.</translation>
     <message>
         <source>Specifies if the tilt shift is inverted.</source>
         <translation>Détermine si le tilt shift est inversé.</translation>
+    </message>
+</context>
+<context>
+    <name>Timeline::FlameGraphWidget</name>
+    <message>
+        <source>others</source>
+        <translation>autres</translation>
+    </message>
+    <message>
+        <source>unknown</source>
+        <translation>inconnu</translation>
+    </message>
+    <message>
+        <source>Various Events</source>
+        <translation>Évènements divers</translation>
+    </message>
+</context>
+<context>
+    <name>Timeline::TimelineWidget</name>
+    <message>
+        <source>Jump to Previous Event</source>
+        <translation>Sauter à l’évènement précédent</translation>
+    </message>
+    <message>
+        <source>Jump to Next Event</source>
+        <translation>Sauter à l’évènement suivant</translation>
+    </message>
+    <message>
+        <source>Select Range</source>
+        <translation>Sélectionner l’intervalle</translation>
+    </message>
+    <message>
+        <source>View Event Information on Mouseover</source>
+        <translation>Afficher les informations sur l’événement au survol de la souris</translation>
+    </message>
+    <message>
+        <source>SW</source>
+        <extracomment>Short for &quot;software&quot;, shown on a narrow toolbar button.</extracomment>
+        <translatorcomment>Pour logiciel?</translatorcomment>
+        <translation>Log.</translation>
+    </message>
+    <message>
+        <source>Renders the timeline with the software (QPainter) backend instead of the hardware-accelerated (QCanvasPainter) one.</source>
+        <translation>Effectue le rendu de la ligne temporelle en utilisant le moteur logiciel (QPainter) plutôt que le moteur accéléré par le matériel (QCanvasPainter).</translation>
     </message>
 </context>
 <context>
@@ -76060,104 +82072,6 @@ Elle est utilisée pour calculer la taille totale implicite.</translation>
     <message>
         <source>Texture name</source>
         <translation>Nom de texture</translation>
-    </message>
-</context>
-<context>
-    <name>TourModel</name>
-    <message>
-        <source>Welcome Page</source>
-        <translation>Page de bienvenue</translation>
-    </message>
-    <message>
-        <source>The welcome page of Qt Design Studio.</source>
-        <translation>La page de bienvenue de Qt&#xa0;Design&#xa0;Studio.</translation>
-    </message>
-    <message>
-        <source>Workspaces</source>
-        <translation>Espaces de travail</translation>
-    </message>
-    <message>
-        <source>Introduction to the most important workspaces.</source>
-        <translation>Introduction aux principaux espaces de travail.</translation>
-    </message>
-    <message>
-        <source>Top Toolbar</source>
-        <translation>Barre d&apos;outils haute</translation>
-    </message>
-    <message>
-        <source>Short explanation of the top toolbar.</source>
-        <translation>Courte explication à propos de la barre d&apos;outils haute.</translation>
-    </message>
-    <message>
-        <source>States</source>
-        <translation>États</translation>
-    </message>
-    <message>
-        <source>An introduction to states.</source>
-        <translation>Une introduction aux états.</translation>
-    </message>
-    <message>
-        <source>Sorting Components</source>
-        <translation>Tri des composants</translation>
-    </message>
-    <message>
-        <source>A way to organize multiple components.</source>
-        <translation>Une méthode pour organiser les nombreux composants.</translation>
-    </message>
-    <message>
-        <source>Connecting Components</source>
-        <translation>Connexion des composants</translation>
-    </message>
-    <message>
-        <source>A way to connect components with actions.</source>
-        <translation>Une méthode pour connecter les composants avec les actions.</translation>
-    </message>
-    <message>
-        <source>Adding Assets</source>
-        <translation>Ajout de ressources</translation>
-    </message>
-    <message>
-        <source>A way to add new assets to the project.</source>
-        <translation>Une méthode pour ajouter des ressources au projet.</translation>
-    </message>
-    <message>
-        <source>Creating 2D Animation</source>
-        <translation>Création d&apos;animation 2D</translation>
-    </message>
-    <message>
-        <source>A way to create a 2D Animation.</source>
-        <translation>Une méthode pour créer des animations 2D.</translation>
-    </message>
-    <message>
-        <source>Border and Arc</source>
-        <translation>Bordure et arc</translation>
-    </message>
-    <message>
-        <source>Work with Border and Arc Studio Components.</source>
-        <translation>Travailler avec les composants bordure et arc du Studio.</translation>
-    </message>
-    <message>
-        <source>Ellipse and Pie</source>
-        <translation>Ellipse et diagramme</translation>
-    </message>
-    <message>
-        <source>Work with Ellipse and Pie Studio Components.</source>
-        <translation>Travailler avec les composants ellipse et diagramme du Studio.</translation>
-    </message>
-    <message>
-        <source>Complex Shapes</source>
-        <translation>Formes complexes</translation>
-    </message>
-    <message>
-        <source>Work with Polygon, Triangle and Rectangle Studio Components.</source>
-        <translation>Travailler avec les composants polygone, triangle et rectangle du Studio.</translation>
-    </message>
-</context>
-<context>
-    <name>TourRestartButton</name>
-    <message>
-        <source>Restart</source>
-        <translation>Redémarrer</translation>
     </message>
 </context>
 <context>
@@ -76341,6 +82255,33 @@ Voulez-vous vraiment le supprimer&#xa0;?</translation>
     <message>
         <source>Built-in primitive</source>
         <translation>Primitive intégrée</translation>
+    </message>
+</context>
+<context>
+    <name>Utils::FileSystemModel</name>
+    <message>
+        <source>Directory</source>
+        <translation>Répertoire</translation>
+    </message>
+    <message>
+        <source>File</source>
+        <translation>Fichier</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Taille</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Date Modified</source>
+        <translation>Date de modification</translation>
     </message>
 </context>
 <context>
@@ -76879,289 +82820,6 @@ Voulez-vous vraiment le supprimer&#xa0;?</translation>
     <message>
         <source>Select a component to see its properties.</source>
         <translation>Sélectionnez un composant pour voir ses propriétés.</translation>
-    </message>
-</context>
-<context>
-    <name>itemlibrary</name>
-    <message>
-        <source>Item</source>
-        <translation>Élément</translation>
-    </message>
-    <message>
-        <source>Rectangle</source>
-        <translation>Rectangle</translation>
-    </message>
-    <message>
-        <source>Text</source>
-        <translation>Texte</translation>
-    </message>
-    <message>
-        <source>Text Edit</source>
-        <translation>Éditeur de texte</translation>
-    </message>
-    <message>
-        <source>Text Input</source>
-        <translation>Texte en entrée</translation>
-    </message>
-    <message>
-        <source>Mouse Area</source>
-        <translation>Zone de souris</translation>
-    </message>
-    <message>
-        <source>Image</source>
-        <translation>Image</translation>
-    </message>
-    <message>
-        <source>Animated Image</source>
-        <translation>Image animée</translation>
-    </message>
-    <message>
-        <source>Animated Sprite</source>
-        <translation>Sprite animé</translation>
-    </message>
-    <message>
-        <source>Border Image</source>
-        <translation>Image avec bordure</translation>
-    </message>
-    <message>
-        <source>Flickable</source>
-        <translation>Flickable</translation>
-    </message>
-    <message>
-        <source>Grid View</source>
-        <translation>Vue en grille</translation>
-    </message>
-    <message>
-        <source>List View</source>
-        <translation>Vue en liste</translation>
-    </message>
-    <message>
-        <source>Path View</source>
-        <translation>Vue en chemin</translation>
-    </message>
-    <message>
-        <source>Focus Scope</source>
-        <translation>Portée de focus</translation>
-    </message>
-    <message>
-        <source>Column</source>
-        <translation>Colonne</translation>
-    </message>
-    <message>
-        <source>Row</source>
-        <translation>Ligne</translation>
-    </message>
-    <message>
-        <source>Grid</source>
-        <translation>Grille</translation>
-    </message>
-    <message>
-        <source>Flow</source>
-        <translation>Flux</translation>
-    </message>
-    <message>
-        <source>Property</source>
-        <translation>Propriété</translation>
-    </message>
-    <message>
-        <source>Pause</source>
-        <translation>Pause</translation>
-    </message>
-    <message>
-        <source>Sequential</source>
-        <translation>Séquentiel</translation>
-    </message>
-    <message>
-        <source>Parallel</source>
-        <translation>Parallèle</translation>
-    </message>
-    <message>
-        <source>Script</source>
-        <translation>Script</translation>
-    </message>
-    <message>
-        <source>Color</source>
-        <translation>Couleur</translation>
-    </message>
-    <message>
-        <source>Number</source>
-        <translation>Nombre</translation>
-    </message>
-    <message>
-        <source>Loader</source>
-        <translation>Chargeur</translation>
-    </message>
-    <message>
-        <source>Repeater</source>
-        <translation>Répéteur</translation>
-    </message>
-    <message>
-        <source>Busy Indicator</source>
-        <translation>Indicateur d&apos;occupation</translation>
-    </message>
-    <message>
-        <source>Button</source>
-        <translation>Bouton</translation>
-    </message>
-    <message>
-        <source>Check Box</source>
-        <translation>Case à cocher</translation>
-    </message>
-    <message>
-        <source>Check Delegate</source>
-        <translation>Délégué de case à cocher</translation>
-    </message>
-    <message>
-        <source>Combo Box</source>
-        <translation>Liste déroulante</translation>
-    </message>
-    <message>
-        <source>Control</source>
-        <translation>Contrôle</translation>
-    </message>
-    <message>
-        <source>Delay Button</source>
-        <translation>Bouton avec un retard</translation>
-    </message>
-    <message>
-        <source>Dial</source>
-        <translation>Cadran</translation>
-    </message>
-    <message>
-        <source>Frame</source>
-        <translation>Cadre</translation>
-    </message>
-    <message>
-        <source>Group Box</source>
-        <translation>Boîte de groupe</translation>
-    </message>
-    <message>
-        <source>Item Delegate</source>
-        <translation>Délégué d&apos;élément</translation>
-    </message>
-    <message>
-        <source>Label</source>
-        <translation>Libellé</translation>
-    </message>
-    <message>
-        <source>Page</source>
-        <translation>Page</translation>
-    </message>
-    <message>
-        <source>Page Indicator</source>
-        <translation>Indicateur de page</translation>
-    </message>
-    <message>
-        <source>Pane</source>
-        <translation>Panneau</translation>
-    </message>
-    <message>
-        <source>Progress Bar</source>
-        <translation>Barre de progression</translation>
-    </message>
-    <message>
-        <source>Radio Button</source>
-        <translation>Bouton radio</translation>
-    </message>
-    <message>
-        <source>Radio Delegate</source>
-        <translation>Délégué de bouton radio</translation>
-    </message>
-    <message>
-        <source>Range Slider</source>
-        <translation>Slider de plage</translation>
-    </message>
-    <message>
-        <source>Round Button</source>
-        <translation>Bouton arrondi</translation>
-    </message>
-    <message>
-        <source>Slider</source>
-        <translation>Slider</translation>
-    </message>
-    <message>
-        <source>Spin Box</source>
-        <translation>Spin Box</translation>
-    </message>
-    <message>
-        <source>Scroll View</source>
-        <translation>Vue défilante</translation>
-    </message>
-    <message>
-        <source>Stack View</source>
-        <translation>Vue en tas</translation>
-    </message>
-    <message>
-        <source>Swipe Delegate</source>
-        <translation>Délégué de vue en balayage</translation>
-    </message>
-    <message>
-        <source>Swipe View</source>
-        <translation>Vue en balayage</translation>
-    </message>
-    <message>
-        <source>Switch</source>
-        <translation>Interrupteur</translation>
-    </message>
-    <message>
-        <source>Switch Delegate</source>
-        <translation>Délégué d&apos;interrupteur</translation>
-    </message>
-    <message>
-        <source>Tab Bar</source>
-        <translation>Barre d&apos;onglets</translation>
-    </message>
-    <message>
-        <source>Tab Button</source>
-        <translation>Bouton d&apos;onglet</translation>
-    </message>
-    <message>
-        <source>Text Area</source>
-        <translation>Zone de texte</translation>
-    </message>
-    <message>
-        <source>Text Field</source>
-        <translation>Champ de texte</translation>
-    </message>
-    <message>
-        <source>Tool Bar</source>
-        <translation>Barre d&apos;outils</translation>
-    </message>
-    <message>
-        <source>Tool Button</source>
-        <translation>Bouton de barre d&apos;outils</translation>
-    </message>
-    <message>
-        <source>Tool Separator</source>
-        <translation>Séparateur d&apos;outil</translation>
-    </message>
-    <message>
-        <source>Tumbler</source>
-        <translation>Tumbler</translation>
-    </message>
-    <message>
-        <source>Views</source>
-        <translation>Vues</translation>
-    </message>
-    <message>
-        <source>Positioner</source>
-        <translation>Positionneur</translation>
-    </message>
-    <message>
-        <source>Animation</source>
-        <translation>Animation</translation>
-    </message>
-    <message>
-        <source>Instancers</source>
-        <translation>Instanciateur</translation>
-    </message>
-    <message>
-        <source>Basic</source>
-        <translation>Basique</translation>
-    </message>
-    <message>
-        <source>Controls 2</source>
-        <translation>Controls&#xa0;2</translation>
     </message>
 </context>
 <context>
