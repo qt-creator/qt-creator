@@ -980,6 +980,39 @@ void CtfLoaderTest::testClearedViewsShowTheNextTraceWhole()
     QCOMPARE(laneNames, (QStringList{"alpha (17)", "beta (42)"}));
 }
 
+void CtfLoaderTest::testClearingDuringALoadShowsTheNextTrace()
+{
+    QTemporaryDir before;
+    QTemporaryDir after;
+    QVERIFY(before.isValid());
+    QVERIFY(after.isValid());
+    const FilePath beforePath = FilePath::fromString(before.path());
+    const FilePath afterPath = FilePath::fromString(after.path());
+    QVERIFY(beforePath.pathAppended("metadata").writeFileContents(metadata()));
+    QVERIFY(beforePath.pathAppended("channel_0")
+                .writeFileContents(channel(17, "alpha", {{0, 1000}, {1, 3000}})));
+    QVERIFY(afterPath.pathAppended("metadata").writeFileContents(metadata()));
+    QVERIFY(afterPath.pathAppended("channel_0")
+                .writeFileContents(channel(99, "gamma", {{0, 1000}, {1, 3000}})));
+
+    Timeline::TimelineDetailsWidget details;
+    CtfPlainViewManager manager(&details);
+    QSignalSpy loaded(&manager, &CtfPlainViewManager::loadFinished);
+
+    // A trace that is rewritten while it is still being read is reloaded by
+    // clearing the views and loading again. The load under way has not reported
+    // yet, as that takes the event loop, which has not run since it started.
+    manager.loadCtf2(beforePath);
+    manager.clear();
+    manager.loadCtf2(afterPath);
+    QVERIFY(loaded.wait());
+
+    QStringList laneNames;
+    for (const CtfTimelineModel *model : manager.traceManager()->getSortedThreads())
+        laneNames.append(model->displayName());
+    QCOMPARE(laneNames, QStringList{"gamma (99)"});
+}
+
 void CtfLoaderTest::testRestrictionToASilentProviderSaysSo()
 {
     QTemporaryDir dir;

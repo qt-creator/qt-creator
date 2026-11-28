@@ -17,6 +17,8 @@
 #include <coreplugin/actionmanager/actioncontainer.h>
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/coreconstants.h>
+#include <coreplugin/editormanager/documentmodel.h>
+#include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/helpmanager.h>
 #include <coreplugin/modemanager.h>
 
@@ -265,17 +267,23 @@ void runCMakeWithProfiling(BuildSystem *buildSystem)
     QTC_ASSERT(cmakeBuildSystem, return );
 
     if (ProjectExplorerPlugin::saveModifiedFiles()) {
+        const FilePath traceFile = TemporaryDirectory::masterDirectoryFilePath()
+                                   / "cmake-profile.json";
+
+        // CMake rewrites the trace while it runs. A view still open on the previous trace
+        // would reload the half-written file on every change notification.
+        if (IDocument *previousTrace = DocumentModel::documentForFilePath(traceFile))
+            EditorManager::closeDocuments({previousTrace}, false);
+
         // cmakeBuildSystem->runCMakeWithProfiling() below will trigger Target::buildSystemUpdated
         // which will ensure that the "cmake-profile.json" has been created and we can load the viewer
-        QObject::connect(cmakeBuildSystem, &BuildSystem::updated, cmakeBuildSystem, [] {
+        QObject::connect(cmakeBuildSystem, &BuildSystem::updated, cmakeBuildSystem, [traceFile] {
             Core::Command *ctfVisualiserLoadTrace = Core::ActionManager::command(
                 Profiler::Constants::CtfVisualizerTaskLoadJson);
 
             if (ctfVisualiserLoadTrace) {
                 auto *action = ctfVisualiserLoadTrace->actionForContext(Core::Constants::C_GLOBAL);
-                const FilePath file = TemporaryDirectory::masterDirectoryFilePath()
-                                      / "cmake-profile.json";
-                action->setData(file.nativePath());
+                action->setData(traceFile.nativePath());
                 emit ctfVisualiserLoadTrace->action()->triggered();
             }
         }, Qt::SingleShotConnection);
