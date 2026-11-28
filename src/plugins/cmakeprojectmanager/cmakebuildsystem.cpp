@@ -247,6 +247,7 @@ void CMakeBuildSystem::triggerParsing()
 
     int reparseParameters = takeReparseParameters();
 
+    m_isProfilingRun = reparseParameters & REPARSE_PROFILING;
     m_waitingForParse = true;
     m_combinedScanAndParseResult = true;
 
@@ -3527,6 +3528,10 @@ void CMakeBuildSystem::combineScanAndParse(bool restoredFromBackup)
                                    "<p>Issues and \"Projects > Build\" settings "
                                    "show more information about the failure.</p>"));
     }
+
+    // A CMake run that was stopped or never started leaves no trace of this run.
+    if (std::exchange(m_isProfilingRun, false) && m_reader.cmakeExitedInLastParse())
+        emit profilingFinished();
 }
 
 void CMakeBuildSystem::checkAndReportError(QString &errorMessage)

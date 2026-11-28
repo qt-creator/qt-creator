@@ -34,6 +34,7 @@ public:
     void stopCMakeRun();
 
     bool isParsing() const;
+    bool cmakeExitedInLastParse() const;
 
     QList<CMakeBuildTarget> takeBuildTargets(QString &errorMessage);
     QSet<CMakeFileInfo> takeCMakeFileInfos(QString &errorMessage);
@@ -68,6 +69,7 @@ private:
     FileApiQtcData m_data;
     bool m_restoredFromBackup = false;
     bool m_lastCMakeFailed = false;
+    bool m_cmakeExited = false;
 
     BuildDirParameters m_parameters;
     QHash<Utils::FilePath, Utils::FilePaths> m_projectHeaders;

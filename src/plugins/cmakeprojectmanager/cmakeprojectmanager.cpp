@@ -275,9 +275,12 @@ void runCMakeWithProfiling(BuildSystem *buildSystem)
         if (IDocument *previousTrace = DocumentModel::documentForFilePath(traceFile))
             EditorManager::closeDocuments({previousTrace}, false);
 
-        // cmakeBuildSystem->runCMakeWithProfiling() below will trigger Target::buildSystemUpdated
-        // which will ensure that the "cmake-profile.json" has been created and we can load the viewer
-        QObject::connect(cmakeBuildSystem, &BuildSystem::updated, cmakeBuildSystem, [traceFile] {
+        // A profiling run that was superseded by another parse never finishes, and leaves
+        // its connection behind.
+        QObject::disconnect(cmakeBuildSystem, &CMakeBuildSystem::profilingFinished,
+                            nullptr, nullptr);
+        QObject::connect(cmakeBuildSystem, &CMakeBuildSystem::profilingFinished,
+                         cmakeBuildSystem, [traceFile] {
             Core::Command *ctfVisualiserLoadTrace = Core::ActionManager::command(
                 Profiler::Constants::CtfVisualizerTaskLoadJson);
 
