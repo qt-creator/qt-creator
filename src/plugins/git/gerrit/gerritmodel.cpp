@@ -115,7 +115,7 @@ QString GerritPatchSet::approvalsToHtml() const
 // and stay.
 static inline void applyApproval(int approval, int *total)
 {
-    if (approval < *total || (*total >= 0 && approval > *total))
+    if ((approval < 0 && approval < *total) || (*total >= 0 && approval > *total))
         *total = approval;
 }
 
@@ -915,6 +915,8 @@ private slots:
     void testQuery();
     void testPatchSets_data();
     void testPatchSets();
+    void testApprovalsColumn_data();
+    void testApprovalsColumn();
 };
 
 void GerritModelTest::testQuery_data()
@@ -1019,6 +1021,33 @@ void GerritModelTest::testPatchSets()
     QCOMPARE(change->patchSets.first().approvals.size(), change->currentPatchSet.approvals.size());
     if (numbers.size() > 1)
         QVERIFY(change->patchSets.last().approvals.isEmpty());
+}
+
+void GerritModelTest::testApprovalsColumn_data()
+{
+    QTest::addColumn<QList<int>>("votes");
+    QTest::addColumn<QString>("summary");
+
+    QTest::newRow("highest-first") << QList<int>{2, 1, 1} << QString("C: +2");
+    QTest::newRow("highest-middle") << QList<int>{1, 2, 1} << QString("C: +2");
+    QTest::newRow("highest-last") << QList<int>{1, 1, 2} << QString("C: +2");
+    QTest::newRow("negative-first") << QList<int>{-1, 2, -2} << QString("C: -2");
+    QTest::newRow("negative-last") << QList<int>{2, -2, -1} << QString("C: -2");
+}
+
+void GerritModelTest::testApprovalsColumn()
+{
+    QFETCH(QList<int>, votes);
+    QFETCH(QString, summary);
+
+    GerritPatchSet patchSet;
+    for (int vote : votes) {
+        GerritApproval approval;
+        approval.type = "Code-Review";
+        approval.approval = vote;
+        patchSet.approvals.append(approval);
+    }
+    QCOMPARE(patchSet.approvalsColumn(), summary);
 }
 
 void registerGerritModelTests(ExtensionSystem::IPlugin *plugin)
