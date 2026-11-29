@@ -2588,6 +2588,7 @@ private slots:
     void testRevisionFilenameCollision();
     void testRebaseActionSelection();
     void testSubmitMessageSpellCheck();
+    void testSubmitMessageCommentCleanup();
     void testGenerateCommitMessage_data();
     void testGenerateCommitMessage();
     void testCancelCommitMessageGeneration();
@@ -4405,6 +4406,21 @@ void GitTest::testRebaseActionSelection()
     selectText(withComment, todo.size(), withComment.size() - 1);
     QTest::keyClick(&widget, Qt::Key_P);
     QCOMPARE(widget.toPlainText(), QString("pick abc subject\np\n"));
+}
+
+void GitTest::testSubmitMessageCommentCleanup()
+{
+    for (const QString &marker : {QString("#"), QString(";")}) {
+        GitSubmitEditorWidget widget;
+        const QString message = "Merge branch 'topic'\n\n" + marker
+                                + " Conflicts:\n" + marker + "\tfile.cpp\n";
+        widget.setDescriptionText(message);
+        CommitData data(SimpleCommit);
+        data.commentMarker = marker;
+        widget.initialize({}, data);
+        QCOMPARE(widget.descriptionText(), QString("Merge branch 'topic'\n"));
+        QCOMPARE(widget.descriptionEdit()->toPlainText(), message);
+    }
 }
 
 void GitTest::testSubmitMessageSpellCheck()

@@ -107,7 +107,7 @@ public:
 GitSubmitEditorWidget::GitSubmitEditorWidget() :
     m_gitSubmitPanel(new GitSubmitPanel)
 {
-    m_highlighter = new GitSubmitHighlighter(QChar(), descriptionEdit());
+    m_highlighter = new GitSubmitHighlighter(QString(), descriptionEdit());
     const auto applyFontSettings = [this] {
         m_highlighter->setFontSettings(TextEditor::globalFontSettings().data());
         m_highlighter->rehighlight();
@@ -192,6 +192,7 @@ void GitSubmitEditorWidget::initialize(const FilePath &repository, const CommitD
         hideDescription();
     } else {
         m_highlighter->setCommentChar(data.commentMarker);
+        descriptionTextChanged();
         if (data.commentMarker != Constants::DEFAULT_COMMENT_CHAR)
             verifyDescription();
     }
