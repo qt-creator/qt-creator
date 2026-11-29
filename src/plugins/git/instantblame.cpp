@@ -1841,10 +1841,15 @@ void InstantBlameTest::testBlameGutterHover()
     TextEditorWidget widget;
     widget.setTextDocument(document);
     widget.resize(640, 300);
+    bool inAnnotationGutter = false;
     const TextEditorWidget::AnnotationGutter gutter{
         .lineItems = {0, 0, 1, 0},
         .items = {{"First commit annotation", "First commit", "first"},
-                  {"Second commit annotation", "Second commit", "second"}}
+                  {"Second commit annotation", "Second commit", "second"}},
+        .populateToolTip = [&inAnnotationGutter](int, QLayout *) {
+            inAnnotationGutter = true;
+            return false;
+        }
     };
     widget.setAnnotationGutter(gutter);
     widget.show();
@@ -1861,7 +1866,22 @@ void InstantBlameTest::testBlameGutterHover()
     const QColor thirdBefore = rowColor(2);
     const QColor fourthBefore = rowColor(3);
     QWidget *area = widget.extraArea();
-    const QPoint hoverPoint(area->width() / 2, rowY(1));
+    int gutterLeft = -1;
+    int gutterRight = -1;
+    for (int x = 0; x < area->width(); ++x) {
+        inAnnotationGutter = false;
+        const QPoint position(x, rowY(1));
+        QHelpEvent probe(QEvent::ToolTip, position, area->mapToGlobal(position));
+        widget.extraAreaToolTipEvent(&probe);
+        if (inAnnotationGutter) {
+            if (gutterLeft < 0)
+                gutterLeft = x;
+            gutterRight = x;
+        }
+    }
+    ToolTip::hideImmediately();
+    QVERIFY(gutterLeft >= 0);
+    const QPoint hoverPoint((gutterLeft + gutterRight) / 2, rowY(1));
     QMouseEvent hover(QEvent::MouseMove, hoverPoint, area->mapToGlobal(hoverPoint),
                       Qt::NoButton, Qt::NoButton, Qt::NoModifier);
     widget.extraAreaMouseEvent(&hover);
