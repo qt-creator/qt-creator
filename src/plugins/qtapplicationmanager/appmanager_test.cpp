@@ -1,0 +1,330 @@
+// Copyright (C) 2026 The Qt Company Ltd.
+// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
+
+#include "appmanager_test.h"
+
+#include "appmanagermanifest.h"
+#include "appmanagermanifestcache.h"
+
+#include <projectexplorer/taskhub.h>
+
+#include <utils/filepath.h>
+#include <utils/globalfilechangeblocker.h>
+
+#include <QSaveFile>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <memory>
+
+using namespace ProjectExplorer;
+
+namespace AppManager::Internal {
+
+static QByteArray package(const QByteArray &applications, const QByteArray &version = "1")
+{
+    return "formatVersion: " + version + "\nformatType: am-package\n---\n" + applications;
+}
+
+static const QByteArray validApp1 = "  - id: app1\n    code: main.qml\n    runtime: qml\n";
+static const QByteArray validApp3 = "  - id: app3\n    code: main.qml\n    runtime: qml\n";
+
+class ManifestTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testParse_data();
+    void testParse();
+};
+
+void ManifestTest::testParse_data()
+{
+    QTest::addColumn<QByteArray>("yaml");
+    QTest::addColumn<QStringList>("ids");
+    QTest::addColumn<QString>("types"); // E = error, W = warning
+    QTest::addColumn<QString>("firstMessage");
+    QTest::addColumn<int>("firstLine");
+
+    QTest::newRow("valid package")
+        << package("applications:\n" + validApp1
+                   + "  - id: app2\n    code: main.qml\n    runtime: native\n" + validApp3)
+        << QStringList{"app1", "app2", "app3"} << QString() << QString() << -1;
+    QTest::newRow("empty file")
+        << QByteArray() << QStringList() << "E" << "exactly two YAML documents" << -1;
+    QTest::newRow("header only")
+        << QByteArray("formatVersion: 1\nformatType: am-package\n") << QStringList() << "E"
+        << "exactly two YAML documents" << -1;
+    QTest::newRow("three documents")
+        << QByteArray("formatType: am-package\n---\na: b\n---\nc: d\n") << QStringList() << "E"
+        << "contains 3" << -1;
+    QTest::newRow("header without formatType")
+        << QByteArray("formatVersion: 1\n---\napplications: []\n") << QStringList() << "E"
+        << "no \"formatType\"" << 1;
+    QTest::newRow("unknown formatType")
+        << QByteArray("formatVersion: 1\nformatType: am-configuration\n---\na: b\n")
+        << QStringList() << "E" << "am-configuration" << 2;
+    QTest::newRow("application without runtime")
+        << package("applications:\n  - id: app1\n    code: main.qml\n") << QStringList() << "E"
+        << "\"runtime\"" << 5;
+    QTest::newRow("second application without code")
+        << package("applications:\n" + validApp1 + "  - id: app2\n    runtime: qml\n" + validApp3)
+        << QStringList{"app1", "app3"} << "E" << "\"app2\" has no \"code\"" << 8;
+    QTest::newRow("placeholder in the id")
+        << package("applications:\n  - id: app%1\n    runtime: qml\n") << QStringList() << "E"
+        << "\"app%1\" has no \"code\"" << 5;
+    QTest::newRow("no applications key")
+        << package("something: else\n") << QStringList() << "W" << "no applications" << 4;
+    QTest::newRow("applications is not a list")
+        << package("applications: nope\n") << QStringList() << "W" << "no applications" << 4;
+    QTest::newRow("applications is empty")
+        << package("applications: []\n") << QStringList() << "W" << "no applications" << 4;
+    QTest::newRow("body is a scalar")
+        << package("just text\n") << QStringList() << "E" << "must be a mapping" << 4;
+    QTest::newRow("tab indentation")
+        << package("applications:\n  - id: app1\n    code: main.qml\n\truntime: qml\n")
+        << QStringList() << "E" << QString() << 7;
+    QTest::newRow("unclosed quote")
+        << package("applications:\n  - id: \"app1\n    code: main.qml\n    runtime: qml\n")
+        << QStringList() << "EE" << "has no \"code\"" << 5;
+    QTest::newRow("runtime is a list")
+        << package("applications:\n  - id: app1\n    code: main.qml\n    runtime: [qml, native]\n")
+        << QStringList() << "E" << "\"runtime\"" << 5;
+    QTest::newRow("numeric id")
+        << package("applications:\n  - id: 42\n    code: main.qml\n    runtime: qml\n")
+        << QStringList{"42"} << QString() << QString() << -1;
+    QTest::newRow("same id twice")
+        << package("applications:\n" + validApp1 + validApp1)
+        << QStringList{"app1"} << "W" << "declared more than once" << 8;
+    QTest::newRow("legacy application")
+        << QByteArray("formatVersion: 1\nformatType: am-application\n---\nid: legacy\n"
+                      "code: main.qml\nruntime: qml\n")
+        << QStringList{"legacy"} << QString() << QString() << -1;
+    QTest::newRow("unsupported formatVersion")
+        << package("applications:\n" + validApp1, "99") << QStringList{"app1"} << "W"
+        << "formatVersion \"99\"" << 1;
+}
+
+void ManifestTest::testParse()
+{
+    QFETCH(QByteArray, yaml);
+    QFETCH(QStringList, ids);
+    QFETCH(QString, types);
+    QFETCH(QString, firstMessage);
+    QFETCH(int, firstLine);
+
+    const ManifestParseResult result = parseManifest(yaml);
+
+    QStringList actualIds;
+    for (const ManifestApplication &application : result.applications)
+        actualIds << application.id;
+    QString actualTypes;
+    for (const ManifestIssue &issue : result.issues)
+        actualTypes += issue.type == Task::Error ? 'E' : 'W';
+
+    QCOMPARE(actualIds, ids);
+    QCOMPARE(actualTypes, types);
+    if (types.isEmpty())
+        return;
+    QVERIFY(result.issues.first().message.contains(firstMessage));
+    QCOMPARE(result.issues.first().line, firstLine);
+}
+
+class ManifestCacheTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void cleanupTestCase();
+
+    void testFixingManifest();
+    void testManifestLeavesPackageTargets();
+    void testSharedManifest();
+    void testInvalidate();
+    void testInvalidateOfSeveralKeys();
+    void testClearedTasks();
+
+private:
+    bool m_blockWhileInactive = true;
+};
+
+static QVariantMap packageTarget(const Utils::FilePath &manifest)
+{
+    return {{"manifestFilePath", QVariant::fromValue(manifest)},
+            {"cmakeTarget", "target"},
+            {"packageFilePath", QVariant::fromValue(manifest.parentDir() / "app.ampkg")},
+            {"isBuiltinPackage", false}};
+}
+
+static const QByteArray brokenApp = "  - id: app1\n    code: main.qml\n";
+
+static bool replaceFile(const Utils::FilePath &file, const QByteArray &contents)
+{
+    // Saves like most editors do: the new file is renamed over the old one.
+    QSaveFile saveFile(file.toFSPathString());
+    return saveFile.open(QIODevice::WriteOnly) && saveFile.write(contents) == contents.size()
+           && saveFile.commit();
+}
+
+void ManifestCacheTest::initTestCase()
+{
+    // The watcher holds back its signals while the application is inactive.
+    m_blockWhileInactive = Utils::GlobalFileChangeBlocker::instance()->isBlockingWhileAppIsInactive();
+    Utils::GlobalFileChangeBlocker::instance()->setBlockingWhileAppIsInactive(false);
+}
+
+void ManifestCacheTest::cleanupTestCase()
+{
+    Utils::GlobalFileChangeBlocker::instance()->setBlockingWhileAppIsInactive(m_blockWhileInactive);
+}
+
+void ManifestCacheTest::testFixingManifest()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath manifest = Utils::FilePath::fromString(dir.filePath("info.yaml"));
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + brokenApp)));
+
+    QObject key;
+    const QVariantList targets{packageTarget(manifest)};
+    ManifestCache *cache = ManifestCache::instance();
+    QVERIFY(cache->targetsFor(&key, targets).isEmpty());
+    QCOMPARE(cache->reportedIssues(manifest).size(), 1);
+
+    QVERIFY(replaceFile(manifest, package("applications:\n" + validApp1)));
+    QTRY_COMPARE(cache->targetsFor(&key, targets).size(), 1);
+    QVERIFY(cache->reportedIssues(manifest).isEmpty());
+
+    // The watch has to survive the replacement.
+    QVERIFY(replaceFile(manifest, package("applications:\n" + brokenApp)));
+    QTRY_VERIFY(cache->targetsFor(&key, targets).isEmpty());
+    QCOMPARE(cache->reportedIssues(manifest).size(), 1);
+}
+
+void ManifestCacheTest::testManifestLeavesPackageTargets()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath broken = Utils::FilePath::fromString(dir.filePath("broken.yaml"));
+    const Utils::FilePath valid = Utils::FilePath::fromString(dir.filePath("valid.yaml"));
+    QVERIFY(broken.writeFileContents(package("applications:\n" + brokenApp)));
+    QVERIFY(valid.writeFileContents(package("applications:\n" + validApp1)));
+
+    QObject key;
+    ManifestCache *cache = ManifestCache::instance();
+    cache->targetsFor(&key, {packageTarget(broken), packageTarget(valid)});
+    QCOMPARE(cache->reportedIssues(broken).size(), 1);
+
+    QCOMPARE(cache->targetsFor(&key, {packageTarget(valid)}).size(), 1);
+    QVERIFY(cache->reportedIssues(broken).isEmpty());
+}
+
+void ManifestCacheTest::testSharedManifest()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath manifest = Utils::FilePath::fromString(dir.filePath("info.yaml"));
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + brokenApp)));
+
+    const QVariantList targets{packageTarget(manifest)};
+    ManifestCache *cache = ManifestCache::instance();
+    auto first = std::make_unique<QObject>();
+    auto second = std::make_unique<QObject>();
+    cache->targetsFor(first.get(), targets);
+    cache->targetsFor(second.get(), targets);
+    QCOMPARE(cache->reportedIssues(manifest).size(), 1);
+
+    first.reset();
+    QCOMPARE(cache->reportedIssues(manifest).size(), 1);
+
+    second.reset();
+    QVERIFY(cache->reportedIssues(manifest).isEmpty());
+}
+
+void ManifestCacheTest::testInvalidate()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath manifest = Utils::FilePath::fromString(dir.filePath("info.yaml"));
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + validApp1)));
+
+    QObject key;
+    const QVariantList targets{packageTarget(manifest)};
+    ManifestCache *cache = ManifestCache::instance();
+    QCOMPARE(cache->targetsFor(&key, targets).value(0).buildKey, QString("app1"));
+
+    // No file change is reported, as on a device path. Without the event loop the
+    // watcher cannot report one either.
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + validApp3)));
+    QCOMPARE(cache->targetsFor(&key, targets).value(0).buildKey, QString("app1"));
+    cache->invalidate(&key);
+    QCOMPARE(cache->targetsFor(&key, targets).value(0).buildKey, QString("app3"));
+}
+
+void ManifestCacheTest::testInvalidateOfSeveralKeys()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath manifest = Utils::FilePath::fromString(dir.filePath("info.yaml"));
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + brokenApp)));
+
+    QObject first;
+    QObject second;
+    const QVariantList targets{packageTarget(manifest)};
+    ManifestCache *cache = ManifestCache::instance();
+    cache->targetsFor(&first, targets);
+    cache->targetsFor(&second, targets);
+    QCOMPARE(cache->reportedIssues(manifest).size(), 1);
+
+    // The other entry must not keep the old error alive, whatever the order of the entries.
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + validApp1)));
+    cache->invalidate(&first);
+    QCOMPARE(cache->targetsFor(&first, targets).size(), 1);
+    QVERIFY(cache->reportedIssues(manifest).isEmpty());
+    QCOMPARE(cache->targetsFor(&second, targets).size(), 1);
+}
+
+void ManifestCacheTest::testClearedTasks()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath manifest = Utils::FilePath::fromString(dir.filePath("info.yaml"));
+    QVERIFY(manifest.writeFileContents(package("applications:\n" + brokenApp)));
+
+    int added = 0;
+    const QMetaObject::Connection connection
+        = connect(&ProjectExplorer::taskHub(), &ProjectExplorer::TaskHub::taskAdded, this,
+                  [&added, &manifest](const ProjectExplorer::Task &task) {
+            if (task.file() == manifest)
+                ++added;
+        });
+
+    QObject key;
+    const QVariantList targets{packageTarget(manifest)};
+    ManifestCache *cache = ManifestCache::instance();
+    cache->targetsFor(&key, targets);
+    QCOMPARE(added, 1);
+
+    // The user cleared the Issues pane, and the next parse finds the same problem.
+    ProjectExplorer::TaskHub::clearTasks();
+    cache->invalidate(&key);
+    cache->targetsFor(&key, targets);
+    QCOMPARE(added, 2);
+
+    disconnect(connection);
+}
+
+QObject *createAppManagerManifestTest()
+{
+    return new ManifestTest;
+}
+
+QObject *createAppManagerManifestCacheTest()
+{
+    return new ManifestCacheTest;
+}
+
+} // namespace AppManager::Internal
+
+#include "appmanager_test.moc"

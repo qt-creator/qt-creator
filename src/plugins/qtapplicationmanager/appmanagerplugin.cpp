@@ -8,11 +8,18 @@
 #include "appmanagerdeployconfigurationfactory.h"
 #include "appmanagerdeploypackagestep.h"
 #include "appmanagerinstallpackagestep.h"
+#include "appmanagermanifestcache.h"
 #include "appmanagercmakepackagestep.h"
+#include "appmanagerconstants.h"
 #include "appmanagerrunconfiguration.h"
 #include "appmanagerruncontrol.h"
+#include "appmanagertr.h"
+#ifdef WITH_TESTS
+#include "appmanager_test.h"
+#endif
 
 #include <extensionsystem/iplugin.h>
+#include <projectexplorer/taskhub.h>
 
 namespace AppManager::Internal {
 
@@ -23,6 +30,13 @@ class AppManagerPlugin final : public ExtensionSystem::IPlugin
 
     void initialize() final
     {
+        ProjectExplorer::TaskHub::addCategory(
+            {Constants::TASK_CATEGORY_APPMANAGER,
+             Tr::tr("Qt Application Manager"),
+             Tr::tr("Issues found in Qt Application Manager package manifests.")});
+
+        setupAppManagerManifestCache();
+
         setupAppManagerCMakePackageStep();
         setupAppManagerCreatePackageStep();
         setupAppManagerDeployPackageStep();
@@ -37,6 +51,11 @@ class AppManagerPlugin final : public ExtensionSystem::IPlugin
         setupAppManagerDebugWorker();
         setupAppManagerQmlToolingWorker();
         setupAppManagerPerfProfilerWorker();
+
+#ifdef WITH_TESTS
+        addTestCreator(createAppManagerManifestTest);
+        addTestCreator(createAppManagerManifestCacheTest);
+#endif
     }
 };
 

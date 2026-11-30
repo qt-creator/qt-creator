@@ -6,6 +6,7 @@
 #include "appmanagertargetinformation.h"
 
 #include "appmanagerconstants.h"
+#include "appmanagermanifestcache.h"
 
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
@@ -13,9 +14,8 @@
 #include <projectexplorer/runconfiguration.h>
 #include <projectexplorer/runcontrol.h>
 #include <projectexplorer/target.h>
-#include <projectexplorer/taskhub.h>
 
-#include <yaml-cpp/yaml.h>
+#include <utils/algorithm.h>
 
 using namespace ProjectExplorer;
 using namespace Utils;
@@ -28,73 +28,15 @@ QList<TargetInformation> TargetInformation::readFromProject(
     if (!bc)
         return {};
 
-    QList<TargetInformation> result;
     if (!bc->project()->rootProjectNode())
-        return result;
+        return {};
 
-    const QVariantList packageTargets
-        = bc->extraData(AppManager::Constants::APPMAN_PACKAGE_TARGETS).toList();
-//        qDebug() << "APPMAN TARGETS" << packageTargets;
-
-    for (const auto &packageTarget : packageTargets) {
-        const QVariantMap packageTargetMap = packageTarget.toMap();
-        const FilePath manifestFilePath = packageTargetMap.value("manifestFilePath").value<FilePath>();
-        const QString cmakeTarget = packageTargetMap.value("cmakeTarget").toString();
-        const FilePath packageFilePath = packageTargetMap.value("packageFilePath").value<FilePath>();
-        const bool isBuiltinPackage = packageTargetMap.value("isBuiltinPackage").toBool();
-
-        auto createTargetInformation = [buildKey, manifestFilePath, cmakeTarget, packageFilePath, isBuiltinPackage, &result](const YAML::Node &document) {
-            const QString id = QString::fromStdString(document["id"].as<std::string>());
-            const QString runtime = QString::fromStdString(document["runtime"].as<std::string>());
-            const QString code = QString::fromStdString(document["code"].as<std::string>());
-
-            if (!buildKey.isEmpty() && buildKey != id)
-                return;
-
-            TargetInformation ati;
-            ati.displayNameUniquifier = id + " [App]";
-            ati.displayName = id + " [App]";
-            ati.buildKey = id;
-            ati.manifest.filePath = manifestFilePath;
-            ati.manifest.id = id;
-            ati.manifest.runtime = runtime;
-            ati.manifest.code = code;
-            ati.isBuiltin = isBuiltinPackage;
-            ati.cmakeBuildTarget = cmakeTarget;
-            ati.packageFilePath = packageFilePath;
-
-//                qCritical() << "CREATE CONFIG: BUILTIN:" << isBuiltinPackage << id << "TARGET:" << cmakeTarget;
-
-            result.append(ati);
-        };
-
-        try {
-            const Utils::Result<QByteArray> localFileContents = manifestFilePath.fileContents();
-            if (!localFileContents.has_value())
-                throw std::runtime_error("Invalid empty file");
-
-            std::vector<YAML::Node> documents = YAML::LoadAll(*localFileContents);
-            if (documents.size() != 2)
-                throw std::runtime_error("Must contain exactly two documents");
-            YAML::Node header = documents[0];
-            YAML::Node document = documents[1];
-
-            std::string formatType = header["formatType"].as<std::string>();
-            if (formatType == "am-package") {
-                for (const auto &applicationNode : document["applications"])
-                    createTargetInformation(applicationNode);
-            } else if (formatType == "am-application") {
-                createTargetInformation(document);
-            } else {
-                throw std::runtime_error("unknown formatType");
-            }
-
-        } catch (const std::exception &e) {
-            const QString error = QString("Error parsing package manifest: %1").arg(QString::fromUtf8(e.what()));
-            TaskHub::addTask<BuildSystemTask>(Task::Error, error, manifestFilePath);
-        }
-    }
-    return result;
+    const QList<TargetInformation> all = ManifestCache::instance()->targets(bc);
+    if (buildKey.isEmpty())
+        return all;
+    return Utils::filtered(all, [&buildKey](const TargetInformation &ti) {
+        return ti.buildKey == buildKey;
+    });
 }
 
 TargetInformation::TargetInformation(const BuildConfiguration *bc)

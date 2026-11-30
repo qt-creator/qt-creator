@@ -21,7 +21,6 @@
 #include <remote/remote_constants.h>
 
 #include <utils/algorithm.h>
-#include <utils/filesystemwatcher.h>
 
 using namespace ProjectExplorer;
 using namespace Utils;
@@ -96,10 +95,6 @@ public:
 
     QList<RunConfigurationCreationInfo> availableCreators(BuildConfiguration *bc) const final
     {
-        QObject::connect(&m_fileSystemWatcher, &FileSystemWatcher::fileChanged,
-                         bc->project(), &Project::displayNameChanged,
-                         Qt::UniqueConnection);
-
         const auto buildTargets = TargetInformation::readFromProject(bc);
         const auto filteredTargets = Utils::filtered(buildTargets, [this, bc](const TargetInformation &ti) {
             const auto device = RunDeviceKitAspect::device(bc->kit());
@@ -117,16 +112,11 @@ public:
             rci.creationMode = RunConfigurationCreationInfo::AlwaysCreate;
             rci.projectFilePath = ti.manifest.filePath;
             rci.useTerminal = false;
-            if (!m_fileSystemWatcher.files().contains(ti.manifest.filePath)) {
-                m_fileSystemWatcher.addFile(ti.manifest.filePath, FileSystemWatcher::WatchAllChanges);
-            }
             return rci;
         });
 
         return result;
     }
-
-    mutable FileSystemWatcher m_fileSystemWatcher;
 };
 
 class AppManagerRunAndDebugConfigurationFactory final : public AppManagerRunConfigurationFactory

@@ -36,6 +36,10 @@ QtcPlugin {
         "appmanagerdeploypackagestep.h",
         "appmanagerinstallpackagestep.cpp",
         "appmanagerinstallpackagestep.h",
+        "appmanagermanifest.cpp",
+        "appmanagermanifest.h",
+        "appmanagermanifestcache.cpp",
+        "appmanagermanifestcache.h",
         "appmanagerplugin.cpp",
         "appmanagerrunconfiguration.cpp",
         "appmanagerrunconfiguration.h",
@@ -49,5 +53,11 @@ QtcPlugin {
         "appmanagerutilities.cpp",
         "appmanagerutilities.h",
     ]
-}
 
+    QtcTestFiles {
+        files: [
+            "appmanager_test.cpp",
+            "appmanager_test.h",
+        ]
+    }
+}

@@ -22,6 +22,8 @@ inline constexpr char INSTALL_PACKAGE_STEP_ID[] = "ApplicationManagerPlugin.Depl
 inline constexpr char RUNCONFIGURATION_ID[] = "ApplicationManagerPlugin.Run.Configuration";
 inline constexpr char RUNANDDEBUGCONFIGURATION_ID[] = "ApplicationManagerPlugin.RunAndDebug.Configuration";
 
+inline constexpr char TASK_CATEGORY_APPMANAGER[] = "Task.Category.AppManager";
+
 inline constexpr char EXTRADATA_TARGET_ID[] = "ApplicationManagerPlugin.ExtraData.Target";
 
 inline constexpr char APPMAN_PACKAGE_TARGETS[] = "ApplicationmanagerPackageTargets";

@@ -14,6 +14,8 @@ add_qtc_plugin(QtApplicationManagerIntegration
     appmanagerdeployconfigurationfactory.cpp appmanagerdeployconfigurationfactory.h
     appmanagerdeploypackagestep.cpp appmanagerdeploypackagestep.h
     appmanagerinstallpackagestep.cpp appmanagerinstallpackagestep.h
+    appmanagermanifest.cpp appmanagermanifest.h
+    appmanagermanifestcache.cpp appmanagermanifestcache.h
     appmanagercmakepackagestep.cpp appmanagercmakepackagestep.h
     appmanagerplugin.cpp
     appmanagerrunconfiguration.cpp appmanagerrunconfiguration.h
@@ -22,4 +24,11 @@ add_qtc_plugin(QtApplicationManagerIntegration
     appmanagertargetinformation.cpp appmanagertargetinformation.h
     appmanagertr.h
     appmanagerutilities.cpp appmanagerutilities.h
+)
+
+extend_qtc_plugin(QtApplicationManagerIntegration
+  CONDITION WITH_TESTS
+  SOURCES
+    appmanager_test.cpp
+    appmanager_test.h
 )
