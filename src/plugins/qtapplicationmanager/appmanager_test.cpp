@@ -9,9 +9,10 @@
 #include "appmanagertr.h"
 #include "appmanagerutilities.h"
 
-#include <projectexplorer/taskhub.h>
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
+#include <projectexplorer/devicesupport/sshparameters.h>
+#include <projectexplorer/taskhub.h>
 
 #include <remote/linuxdevice.h>
 #include <remote/remotelinux_constants.h>
@@ -426,6 +427,9 @@ private slots:
 
     void testCheckRunDevice_data();
     void testCheckRunDevice();
+
+    void testOnDevice();
+    void testGetToolFilePath();
 };
 
 void StepTest::testInstallFailureMessage_data()
@@ -609,6 +613,72 @@ void StepTest::testCheckRunDevice()
     QCOMPARE(bool(result), ok);
     if (device && !ok)
         QVERIFY2(result.error().contains("Test device"), qPrintable(result.error()));
+}
+
+static void setSshPort(const IDevice::Ptr &device, int port)
+{
+    SshParametersAspectContainer &ssh = device->sshParametersAspectContainer();
+    SshParameters params = ssh.sshParameters();
+    params.setPort(port);
+    ssh.setSshParameters(params);
+}
+
+static IDevice::Ptr sshDevice(const QString &user, int port)
+{
+    const Remote::LinuxDevice::Ptr device = Remote::LinuxDevice::create();
+    device->setupId(IDevice::ManuallyAdded);
+    device->setDisplayName("Test device");
+    SshParametersAspectContainer &ssh = device->sshParametersAspectContainer();
+    SshParameters params = ssh.sshParameters();
+    params.setHost("devhost");
+    params.setUserName(user);
+    params.setPort(port);
+    ssh.setSshParameters(params);
+    return device;
+}
+
+void StepTest::testOnDevice()
+{
+    const Utils::FilePath local = Utils::FilePath::fromString("/usr/bin/appman-controller");
+
+    QCOMPARE(onDevice({}, local), local);
+    QCOMPARE(onDevice(DeviceManager::defaultDesktopDevice(), local), local);
+
+    const IDevice::Ptr device = sshDevice("devuser", 2222);
+    const Utils::FilePath onRemote = onDevice(device, local);
+    QCOMPARE(onRemote, device->filePath("/usr/bin/appman-controller"));
+    QCOMPARE(onRemote.path(), local.path());
+    QVERIFY2(onRemote.toUrlishString().contains("devuser@devhost:2222"),
+             qPrintable(onRemote.toUrlishString()));
+
+    const Utils::FilePath otherPort = Utils::FilePath::fromString("ssh://devuser@devhost:2299/usr/bin/x");
+    const Utils::FilePath fixedPort = onDevice(device, otherPort);
+    QVERIFY2(fixedPort.toUrlishString().contains(":2222/usr/bin/x"),
+             qPrintable(fixedPort.toUrlishString()));
+    QVERIFY(!fixedPort.toUrlishString().contains("2299"));
+
+    const Utils::FilePath otherUser = Utils::FilePath::fromString("ssh://olduser@devhost:2222/usr/bin/x");
+    const Utils::FilePath fixedUser = onDevice(device, otherUser);
+    QVERIFY2(fixedUser.toUrlishString().contains("devuser@"), qPrintable(fixedUser.toUrlishString()));
+    QVERIFY(!fixedUser.toUrlishString().contains("olduser"));
+
+    setSshPort(device, 2333);
+    const Utils::FilePath changed = onDevice(device, onRemote);
+    QVERIFY2(changed.toUrlishString().contains(":2333/usr/bin/appman-controller"),
+             qPrintable(changed.toUrlishString()));
+}
+
+void StepTest::testGetToolFilePath()
+{
+    const IDevice::Ptr device = sshDevice("devuser", 2222);
+    const Utils::FilePath first = getToolFilePath("appman-controller", nullptr, device);
+    QVERIFY(first.toUrlishString().startsWith(device->rootPath().toUrlishString()));
+    QVERIFY(first.fileName() == "appman-controller");
+
+    setSshPort(device, 2333);
+    const Utils::FilePath second = getToolFilePath("appman-controller", nullptr, device);
+    QVERIFY(second != first);
+    QVERIFY2(second.toUrlishString().contains(":2333/"), qPrintable(second.toUrlishString()));
 }
 
 QObject *createAppManagerManifestTest()

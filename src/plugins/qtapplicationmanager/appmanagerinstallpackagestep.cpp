@@ -17,6 +17,7 @@
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/deployconfiguration.h>
 #include <projectexplorer/devicesupport/devicekitaspects.h>
+#include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/projectexplorerconstants.h>
 #include <projectexplorer/target.h>
@@ -56,10 +57,6 @@ AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, I
 {
     setDisplayName(Tr::tr("Install Application Manager package"));
 
-    controller.setDefaultPathValue(getToolFilePath(Constants::APPMAN_CONTROLLER,
-                                                   kit(),
-                                                   RunDeviceKitAspect::device(kit())));
-
     arguments.setSettingsKey(SETTINGSPREFIX "Arguments");
     arguments.setResetter([] { return QLatin1String(ArgumentsDefault); });
     arguments.resetArguments();
@@ -83,6 +80,9 @@ AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, I
     });
 
     const auto updateAspects = [this]  {
+        controller.setDefaultPathValue(getToolFilePath(Constants::APPMAN_CONTROLLER, kit(),
+                                                       RunDeviceKitAspect::device(kit())));
+
         if (customizeStep.value())
             return;
 
@@ -109,6 +109,8 @@ AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, I
             this, updateAspects);
     connect(project(), &Project::displayNameChanged, this, updateAspects);
     connect(&customizeStep, &BaseAspect::changed, this, updateAspects);
+    connect(buildConfiguration(), &BuildConfiguration::kitChanged, this, updateAspects);
+    connect(DeviceManager::instance(), &DeviceManager::deviceUpdated, this, updateAspects);
     updateAspects();
 }
 
@@ -120,9 +122,9 @@ FilePath AppManagerInstallPackageStep::resolvedPackageFile() const
 
 GroupItem AppManagerInstallPackageStep::deployRecipe()
 {
-    const FilePath controllerPath = controller().isEmpty() ?
-                                        FilePath::fromString(controller.defaultValue()) :
-                                        controller();
+    const FilePath controllerPath = controller().isEmpty()
+        ? getToolFilePath(Constants::APPMAN_CONTROLLER, kit(), RunDeviceKitAspect::device(kit()))
+        : onRunDevice(kit(), controller());
     const QString controllerArguments = arguments();
     CommandLine cmd(controllerPath);
     cmd.addArgs(controllerArguments, CommandLine::Raw);

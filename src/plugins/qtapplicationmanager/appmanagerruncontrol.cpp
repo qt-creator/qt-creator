@@ -47,7 +47,8 @@ static ProcessTask inferiorProcess(RunControl *runControl, QmlDebugServicesPrese
                                    bool suppressDefaultStdOutHandling = false)
 {
     const auto modifier = [runControl, qmlServices](Process &process) {
-        FilePath controller = runControl->aspectData<AppManagerControllerAspect>()->filePath;
+        FilePath controller = onRunDevice(runControl->kit(),
+                                          runControl->aspectData<AppManagerControllerAspect>()->filePath);
         QString appId = runControl->aspectData<AppManagerIdAspect>()->value;
         QString instanceId = runControl->aspectData<AppManagerInstanceIdAspect>()->value;
         QString documentUrl = runControl->aspectData<AppManagerDocumentUrlAspect>()->value;
@@ -111,7 +112,8 @@ public:
         setId("AppManagerRunWorkerFactory");
         setRecipeProducer([](RunControl *runControl) {
             const auto modifier = [runControl](Process &process) {
-                FilePath controller = runControl->aspectData<AppManagerControllerAspect>()->filePath;
+                FilePath controller = onRunDevice(runControl->kit(),
+                                          runControl->aspectData<AppManagerControllerAspect>()->filePath);
                 QString appId = runControl->aspectData<AppManagerIdAspect>()->value;
                 QString instanceId = runControl->aspectData<AppManagerInstanceIdAspect>()->value;
                 QString documentUrl = runControl->aspectData<AppManagerDocumentUrlAspect>()->value;

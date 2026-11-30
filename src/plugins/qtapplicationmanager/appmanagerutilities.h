@@ -24,6 +24,10 @@ Utils::Result<> checkPackageFile(const Utils::FilePath &packageFile);
 Utils::Result<> checkUploadInput(bool targetInformationValid, bool hasRunDevice,
                                  const Utils::FilePath &source);
 
+Utils::FilePath onDevice(const ProjectExplorer::IDevice::ConstPtr &device,
+                         const Utils::FilePath &path);
+Utils::FilePath onRunDevice(const ProjectExplorer::Kit *kit, const Utils::FilePath &path);
+
 struct StepInsertion
 {
     int index;

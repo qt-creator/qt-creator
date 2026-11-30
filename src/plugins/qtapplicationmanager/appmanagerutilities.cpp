@@ -7,6 +7,7 @@
 #include "appmanagerconstants.h"
 #include "appmanagertr.h"
 
+#include <projectexplorer/devicesupport/devicekitaspects.h>
 #include <projectexplorer/projectexplorerconstants.h>
 
 #include <remote/remotelinux_constants.h>
@@ -105,6 +106,18 @@ Result<> checkUploadInput(bool targetInformationValid, bool hasRunDevice, const 
                                   "installable Application Manager package."));
     }
     return ResultOk;
+}
+
+FilePath onDevice(const IDevice::ConstPtr &device, const FilePath &path)
+{
+    if (!device || device->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE)
+        return path;
+    return device->filePath(path.path());
+}
+
+FilePath onRunDevice(const Kit *kit, const FilePath &path)
+{
+    return onDevice(RunDeviceKitAspect::device(kit), path);
 }
 
 QList<StepInsertion> missingDeviceSteps(const QList<Id> &present, bool remoteRunDevice)

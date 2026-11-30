@@ -13,6 +13,7 @@
 #include "appmanagerutilities.h"
 
 #include <projectexplorer/devicesupport/devicekitaspects.h>
+#include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/environmentaspect.h>
@@ -51,6 +52,9 @@ public:
         });
 
         connect(buildSystem(), &BuildSystem::parsingFinished, this, &RunConfiguration::update);
+        connect(bc, &BuildConfiguration::kitChanged, this, &RunConfiguration::update);
+        connect(DeviceManager::instance(), &DeviceManager::deviceUpdated,
+                this, &RunConfiguration::update);
         connect(project(), &Project::displayNameChanged, this, &RunConfiguration::update);
     }
 
