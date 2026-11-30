@@ -52,6 +52,9 @@ namespace Core {
 static const char MCPMANAGER_SETTINGS_PAGE_ID[] = "AI.MCPMANAGER";
 static const char QT_DOCS_MCPSERVER_MANAGER_ID[] = "QTCREATOR.BUILTIN.QTDOCS.MCP.SERVER";
 static const char QT_GERRIT_MCPSERVER_MANAGER_ID[] = "QTCREATOR.BUILTIN.QTGERRIT.MCP.SERVER";
+static const char QT_DOCS_MCPSERVER_URL[] = "https://qt-docs-mcp.qt.io/mcp";
+static const char QT_GERRIT_MCPSERVER_URL[]
+    = "https://codereview.qt-project.org/plugins/mcp-tools/mcp";
 // --- MCP Registry Download & Cache ---
 
 static const char MCP_REGISTRY_URL[] = "https://qtccache.qt.io/mcp/registry.json";
@@ -1063,9 +1066,8 @@ public:
 
         enableDocsMcpServer.setLabelText(Tr::tr("Enable Qt Documentation MCP Server"));
         enableDocsMcpServer.setToolTip(
-            Tr::tr(
-                "When enabled, the Qt documentation MCP server from https://qt-docs-mcp.qt.io/mcp "
-                "will be used."));
+            Tr::tr("When enabled, the Qt documentation MCP server from %1 will be used.")
+                .arg(QLatin1String(QT_DOCS_MCPSERVER_URL)));
         enableDocsMcpServer.setDefaultValue(true);
         enableDocsMcpServer.setSettingsKey("EnableQtDocsServer");
 
@@ -1078,9 +1080,8 @@ public:
 
         enableGerritMcpServer.setLabelText(Tr::tr("Enable Qt Code Review MCP Server"));
         enableGerritMcpServer.setToolTip(
-            Tr::tr(
-                "When enabled, the Qt Gerrit code review MCP server from "
-                "https://codereview.qt-project.org/plugins/mcp-tools/mcp will be used."));
+            Tr::tr("When enabled, the Qt Gerrit code review MCP server from %1 will be used.")
+                .arg(QLatin1String(QT_GERRIT_MCPSERVER_URL)));
         enableGerritMcpServer.setDefaultValue(false);
         enableGerritMcpServer.setSettingsKey("EnableQtGerritServer");
 
@@ -1121,7 +1122,7 @@ public:
             QT_DOCS_MCPSERVER_MANAGER_ID,
             "Qt Documentation builtin server",
             McpManager::ConnectionType::Streamable_Http,
-            QUrl("https://qt-docs-mcp.qt.io/mcp"),
+            QUrl(QT_DOCS_MCPSERVER_URL),
             {},
             {}};
         QTC_CHECK(McpManager::registerMcpServer(serverInfo));
@@ -1133,7 +1134,7 @@ public:
             QT_GERRIT_MCPSERVER_MANAGER_ID,
             "Qt Code Review builtin server",
             McpManager::ConnectionType::Streamable_Http,
-            QUrl("https://codereview.qt-project.org/plugins/mcp-tools/mcp"),
+            QUrl(QT_GERRIT_MCPSERVER_URL),
             {},
             {}};
         QTC_CHECK(McpManager::registerMcpServer(serverInfo));
