@@ -5,6 +5,7 @@ Project {
         "aspects/aspects.qbs",
         "components/components.qbs",
         "crumblepath/crumblepath.qbs",
+        "detachablewidget/detachablewidget.qbs",
         "infolabel/infolabel.qbs",
         "layoutbuilder/layoutbuilder.qbs",
         "manhattanstyle/manhattanstyle.qbs",

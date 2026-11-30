@@ -1,6 +1,7 @@
 add_subdirectory(aspects)
 add_subdirectory(components)
 add_subdirectory(crumblepath)
+add_subdirectory(detachablewidget)
 add_subdirectory(infolabel)
 add_subdirectory(layoutbuilder)
 add_subdirectory(manhattanstyle)
