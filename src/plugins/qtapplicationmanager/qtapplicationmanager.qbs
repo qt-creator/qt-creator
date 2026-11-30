@@ -3,24 +3,14 @@ import qbs 1.0
 QtcPlugin {
     name: "QtApplicationManagerIntegration"
 
-    Depends { name: "Boot2Qt"; required: false }
     Depends { name: "Core" }
     Depends { name: "Debugger" }
     Depends { name: "ProjectExplorer" }
-    Depends { name: "QmakeProjectManager" }
-    Depends { name: "QmlJS" }
     Depends { name: "QtSupport" }
     Depends { name: "Remote" }
-    Depends { name: "ResourceEditor" }
-    Depends { name: "TextEditor" }
     Depends { name: "Utils" }
     Depends { name: "Qt"; submodules: ["widgets", "network"] }
     Depends { name: "YamlCpp" }
-
-    //Properties {
-    //    condition: Boot2Qt.present
-    //    cpp.defines: base.concat("HAVE_BOOT2QT")
-    //
 
     files: [
         "appmanagerconstants.h",
