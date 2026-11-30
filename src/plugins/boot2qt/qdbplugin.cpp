@@ -135,6 +135,7 @@ public:
     QdbStopApplicationStepFactory m_stopApplicationStepFactory;
     QdbMakeDefaultAppStepFactory m_makeDefaultAppStepFactory;
 
+    QdbDeployStepFactory m_connectStepFactory{Remote::Constants::ConnectStepId};
     QdbDeployStepFactory m_directUploadStepFactory{Remote::Constants::DirectUploadStepId};
     QdbDeployStepFactory m_rsyncDeployStepFactory{Remote::Constants::GenericDeployStepId};
     QdbDeployStepFactory m_makeInstallStepFactory{Remote::Constants::MakeInstallStepId};
