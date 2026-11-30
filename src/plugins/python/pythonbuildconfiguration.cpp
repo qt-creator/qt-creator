@@ -331,25 +331,41 @@ void PythonBuildConfiguration::updatePython(const FilePath &python)
     buildSystem()->requestParse();
 }
 
+static QList<TextEditor::TextDocument *> openDocuments(const Project *project)
+{
+    QList<TextEditor::TextDocument *> documents;
+    const FilePaths files = project->files(Project::AllFiles);
+    for (const FilePath &file : files) {
+        if (auto doc = TextEditor::TextDocument::textDocumentForFilePath(file))
+            documents.append(doc);
+    }
+    return documents;
+}
+
 void PythonBuildConfiguration::updateDocuments()
 {
-    if (isActive()) {
-        const FilePaths files = project()->files(Project::AllFiles);
-        for (const FilePath &file : files) {
-            if (auto doc = TextEditor::TextDocument::textDocumentForFilePath(file)) {
-                if (auto pyDoc = qobject_cast<PythonDocument *>(doc))
-                    pyDoc->updatePython(m_python);
-                else if (doc->mimeType() == Utils::Constants::QML_MIMETYPE)
-                    PySideInstaller::instance().checkPySideInstallation(m_python, doc);
-            }
-        }
+    if (!isActive())
+        return;
+    for (TextEditor::TextDocument *doc : openDocuments(project())) {
+        if (auto pyDoc = qobject_cast<PythonDocument *>(doc))
+            pyDoc->updatePython(m_python);
+        else if (doc->mimeType() == Utils::Constants::QML_MIMETYPE)
+            PySideInstaller::instance().checkPySideInstallation(m_python, doc);
     }
 }
 
 void PythonBuildConfiguration::handlePythonUpdated(const FilePath &python)
 {
-    if (!m_python.isEmpty() && python == m_python)
-        updatePython(python); // retrigger pyside check
+    if (m_python.isEmpty() || python != m_python)
+        return;
+    updatePython(python); // retrigger pyside check
+    // The path did not change, so updatePython() leaves the Python documents alone.
+    if (!isActive())
+        return;
+    for (TextEditor::TextDocument *doc : openDocuments(project())) {
+        if (auto pyDoc = qobject_cast<PythonDocument *>(doc))
+            pyDoc->recheckPySide();
+    }
 }
 
 static const char pythonKey[] = "python";

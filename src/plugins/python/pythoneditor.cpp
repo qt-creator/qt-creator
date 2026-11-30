@@ -303,6 +303,18 @@ void PythonDocument::updatePython(const FilePath &python)
     emit pythonUpdated(python);
 }
 
+/*!
+    Checks the PySide installation of the current interpreter again.
+
+    The interpreter can change without its path changing, for example when
+    a virtual environment is created at the path, or PySide is installed
+    into it.
+*/
+void PythonDocument::recheckPySide()
+{
+    PySideInstaller::instance().checkPySideInstallation(m_python, this);
+}
+
 class PythonEditorFactory final : public TextEditorFactory
 {
 public:

@@ -15,6 +15,7 @@ public:
 
     void updateCurrentPython();
     void updatePython(const Utils::FilePath &python);
+    void recheckPySide();
 
 signals:
     void pythonUpdated(const Utils::FilePath &python);
