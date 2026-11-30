@@ -258,29 +258,36 @@ void runCMake(BuildSystem *buildSystem)
         cmakeBuildSystem->runCMake();
 }
 
-void runCMakeWithProfiling(BuildSystem *buildSystem)
+FilePath runCMakeWithProfiling(BuildSystem *buildSystem)
 {
     auto cmakeBuildSystem = dynamic_cast<CMakeBuildSystem *>(buildSystem);
-    QTC_ASSERT(cmakeBuildSystem, return );
+    QTC_ASSERT(cmakeBuildSystem, return {});
 
-    if (ProjectExplorerPlugin::saveModifiedFiles()) {
-        // cmakeBuildSystem->runCMakeWithProfiling() below will trigger Target::buildSystemUpdated
-        // which will ensure that the "cmake-profile.json" has been created and we can load the viewer
-        QObject::connect(cmakeBuildSystem, &BuildSystem::updated, cmakeBuildSystem, [] {
+    if (!ProjectExplorerPlugin::saveModifiedFiles())
+        return {};
+
+    // The run below ends in BuildSystem::updated, by which time CMake has written the trace.
+    // Connect first in case that is emitted before the run returns. Each run writes a file
+    // of its own, which opens in an editor of its own, so earlier runs stay open to compare.
+    auto trace = std::make_shared<FilePath>();
+    const QMetaObject::Connection connection = QObject::connect(
+        cmakeBuildSystem, &BuildSystem::updated, cmakeBuildSystem, [trace] {
+            if (trace->isEmpty() || !trace->exists())
+                return;
             Core::Command *ctfVisualiserLoadTrace = Core::ActionManager::command(
                 Profiler::Constants::CtfVisualizerTaskLoadJson);
-
-            if (ctfVisualiserLoadTrace) {
-                auto *action = ctfVisualiserLoadTrace->actionForContext(Core::Constants::C_GLOBAL);
-                const FilePath file = TemporaryDirectory::masterDirectoryFilePath()
-                                      / "cmake-profile.json";
-                action->setData(file.nativePath());
-                emit ctfVisualiserLoadTrace->action()->triggered();
-            }
+            if (!ctfVisualiserLoadTrace)
+                return;
+            auto *action = ctfVisualiserLoadTrace->actionForContext(Core::Constants::C_GLOBAL);
+            action->setData(trace->toUrlishString());
+            emit ctfVisualiserLoadTrace->action()->triggered();
+            action->setData({});
         }, Qt::SingleShotConnection);
 
-        cmakeBuildSystem->runCMakeWithProfiling();
-    }
+    *trace = cmakeBuildSystem->runCMakeWithProfiling();
+    if (trace->isEmpty())
+        QObject::disconnect(connection);
+    return *trace;
 }
 void runSubprojectOperation(
     ProjectExplorer::BuildSystem *bs,

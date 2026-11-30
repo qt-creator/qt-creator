@@ -318,7 +318,7 @@ void FileApiReader::parse(bool forceCMakeRun,
                           bool forceInitialConfiguration,
                           bool forceExtraConfiguration,
                           bool debugging,
-                          bool profiling)
+                          const FilePath &profilingOutput)
 {
     qCDebug(cmakeFileApiMode) << "Parse called with arguments: ForceCMakeRun:" << forceCMakeRun
                               << " - forceConfiguration:" << forceInitialConfiguration
@@ -344,10 +344,9 @@ void FileApiReader::parse(bool forceCMakeRun,
         }
     }
 
-    if (profiling) {
-        const FilePath file = TemporaryDirectory::masterDirectoryFilePath() / "cmake-profile.json";
+    if (!profilingOutput.isEmpty()) {
         args << "--profiling-format=google-trace"
-             << "--profiling-output=" + file.path();
+             << "--profiling-output=" + profilingOutput.path();
     }
 
     qCDebug(cmakeFileApiMode) << "Parameters request these CMake arguments:" << args;

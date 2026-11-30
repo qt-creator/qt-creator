@@ -29,7 +29,7 @@ public:
                bool forceInitialConfiguration,
                bool forceExtraConfiguration,
                bool debugging,
-               bool profiling);
+               const Utils::FilePath &profilingOutput);
     void stop();
     void stopCMakeRun();
 

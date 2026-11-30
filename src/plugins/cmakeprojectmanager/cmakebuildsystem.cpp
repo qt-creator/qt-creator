@@ -74,6 +74,7 @@
 #include <utils/qtcprocess.h>
 
 #include <QClipboard>
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QGuiApplication>
@@ -285,7 +286,7 @@ void CMakeBuildSystem::triggerParsing()
                    reparseParameters & REPARSE_FORCE_INITIAL_CONFIGURATION,
                    reparseParameters & REPARSE_FORCE_EXTRA_CONFIGURATION,
                    (reparseParameters & REPARSE_DEBUG) && isDebuggable,
-                   reparseParameters & REPARSE_PROFILING);
+                   (reparseParameters & REPARSE_PROFILING) ? m_profilingOutput : FilePath());
 }
 
 void CMakeBuildSystem::requestDebugging()
@@ -3305,17 +3306,8 @@ void CMakeBuildSystem::setParametersAndRequestParse(const BuildDirParameters &pa
                                  << "setting parameters and requesting reparse"
                                  << reparseParametersString(reparseParameters);
 
-    const CMakeTool *tool = CMakeToolManager::cmakeToolForPath(parameters.cmakeExecutable);
-    if (!tool || !tool->isValid()) {
-        TaskHub::addTask<BuildSystemTask>(
-                    Task::Error, Tr::tr("The kit needs to define a CMake tool to parse this project."));
+    if (!checkCMakeTool(parameters))
         return;
-    }
-    if (!tool->hasFileApi()) {
-        TaskHub::addTask<BuildSystemTask>(
-                    Task::Error, CMakeKitAspect::msgUnsupportedVersion(tool->version().fullVersion));
-        return;
-    }
     QTC_ASSERT(parameters.isValid(), return );
 
     m_parameters = parameters;
@@ -3334,6 +3326,22 @@ void CMakeBuildSystem::setParametersAndRequestParse(const BuildDirParameters &pa
         qCDebug(cmakeBuildSystemLog) << "calling requestDelayedReparse";
         requestDelayedParse();
     }
+}
+
+bool CMakeBuildSystem::checkCMakeTool(const BuildDirParameters &parameters) const
+{
+    const CMakeTool *tool = CMakeToolManager::cmakeToolForPath(parameters.cmakeExecutable);
+    if (!tool || !tool->isValid()) {
+        TaskHub::addTask<BuildSystemTask>(
+                    Task::Error, Tr::tr("The kit needs to define a CMake tool to parse this project."));
+        return false;
+    }
+    if (!tool->hasFileApi()) {
+        TaskHub::addTask<BuildSystemTask>(
+                    Task::Error, CMakeKitAspect::msgUnsupportedVersion(tool->version().fullVersion));
+        return false;
+    }
+    return true;
 }
 
 // A build directory configured with another Qt keeps using it: CMake does not search again
@@ -3488,11 +3496,34 @@ void CMakeBuildSystem::runCMakeWithExtraArguments()
     reparse(REPARSE_FORCE_CMAKE_RUN | REPARSE_FORCE_EXTRA_CONFIGURATION | REPARSE_URGENT);
 }
 
-void CMakeBuildSystem::runCMakeWithProfiling()
+FilePath CMakeBuildSystem::runCMakeWithProfiling()
 {
     qCDebug(cmakeBuildSystemLog) << "Requesting parse due \"CMake Profiler\" command";
+
+    // The reparse below takes its parameters fresh as well. m_parameters is only set by a
+    // parse that started, so before the first one its build directory is empty, and the
+    // trace directory would end up relative to Qt Creator's working directory.
+    const BuildDirParameters parameters(this);
+    if (!checkCMakeTool(parameters) || parameters.buildDirectory.isEmpty())
+        return {};
+
+    // Next to the build directory's other Qt Creator files rather than in the temporary
+    // directory, so that the traces outlive the session, and on the device CMake runs on.
+    const FilePath dir = parameters.buildDirectory / ProjectExplorer::Constants::PROJECT_QTC_DIR
+                         / "cmake-profiles";
+    if (const Result<> made = dir.ensureWritableDir(); !made) {
+        TaskHub::addTask<BuildSystemTask>(Task::Error, made.error());
+        return {};
+    }
+    const QString baseName = QString("cmake-profile-%1")
+                                 .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"));
+    m_profilingOutput = dir / (baseName + ".json");
+    for (int i = 2; m_profilingOutput.exists(); ++i)
+        m_profilingOutput = dir / QString("%1-%2.json").arg(baseName).arg(i);
+
     reparse(REPARSE_FORCE_CMAKE_RUN | REPARSE_URGENT | REPARSE_FORCE_EXTRA_CONFIGURATION
             | REPARSE_PROFILING);
+    return m_profilingOutput;
 }
 
 void CMakeBuildSystem::stopCMakeRun()

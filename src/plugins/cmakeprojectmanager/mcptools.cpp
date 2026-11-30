@@ -118,10 +118,13 @@ static void runCMakeAndReportVerdict(
         },
         Qt::SingleShotConnection);
 
-    if (profiling)
-        runCMakeWithProfiling(bs);
-    else
+    if (!profiling) {
         runCMake(bs);
+    } else if (runCMakeWithProfiling(bs).isEmpty()) {
+        // No run started, so no parsingFinished will come. The build system task says why.
+        state->error = "Could not start the profiling run. See the build system issues.";
+        state->finished = true;
+    }
 
     using namespace std::chrono_literals;
     toolInterface.startTask(
@@ -256,7 +259,8 @@ void registerMcpTools()
                             {"description",
                              "'normal' (default): standard reconfigure. 'profiling': "
                              "reconfigure with profiling enabled and open the CTF Visualizer "
-                             "with the resulting profile."}}))
+                             "with the resulting profile. Each profiling run writes its own "
+                             "file under <build dir>/.qtcreator/cmake-profiles."}}))
             .outputSchema(verdictOutputSchema)
             .annotations(ToolAnnotations{}.readOnlyHint(false)),
         [](const Schema::CallToolRequestParams &params,

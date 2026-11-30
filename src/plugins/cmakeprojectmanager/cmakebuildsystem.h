@@ -124,7 +124,10 @@ public:
     void runCMake();
     void runCMakeAndScanProjectTree();
     void runCMakeWithExtraArguments();
-    void runCMakeWithProfiling();
+    // Runs CMake with profiling into a file of its own, so that earlier runs stay
+    // around to compare against. Returns the trace file, which exists once the
+    // run has finished.
+    Utils::FilePath runCMakeWithProfiling();
     void stopCMakeRun();
 
     bool persistCMakeState();
@@ -235,6 +238,9 @@ private:
                                       const int reparseParameters);
 
     bool mustApplyConfigurationChangesArguments(const BuildDirParameters &parameters);
+    // Adds a build system task and returns false if `parameters` name no CMake that can
+    // parse the project, in which case a reparse does not start.
+    bool checkCMakeTool(const BuildDirParameters &parameters) const;
 
     // State handling:
     // Parser states:
@@ -311,6 +317,7 @@ private:
     // Parsing state:
     BuildDirParameters m_parameters;
     int m_reparseParameters = REPARSE_DEFAULT;
+    Utils::FilePath m_profilingOutput;
     FileApiReader m_reader;
     mutable bool m_isHandlingError = false;
 

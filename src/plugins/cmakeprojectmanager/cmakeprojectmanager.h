@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <utils/filepath.h>
+
 namespace ProjectExplorer {
 enum class BuildAction;
 class BuildSystem;
@@ -19,7 +21,8 @@ void setupCMakeManager();
 void setupOnlineHelpManager();
 
 void runCMake(ProjectExplorer::BuildSystem *buildSystem);
-void runCMakeWithProfiling(ProjectExplorer::BuildSystem *buildSystem);
+// Returns the file the trace goes to, or nothing if the run did not start.
+Utils::FilePath runCMakeWithProfiling(ProjectExplorer::BuildSystem *buildSystem);
 void reloadCMakePresets(CMakeProject *project);
 
 void runSubprojectOperation(
