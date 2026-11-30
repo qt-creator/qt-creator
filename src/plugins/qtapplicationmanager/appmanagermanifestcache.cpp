@@ -40,6 +40,7 @@ public:
     QVariantList source;
     QList<TargetInformation> targets;
     QHash<FilePath, QList<ManifestIssue>> issues;
+    QHash<QString, FilePath> idOrigins;
     bool valid = false;
 };
 
@@ -60,6 +61,15 @@ public:
     QHash<FilePath, ReportedIssues> reported;
     FileSystemWatcher watcher;
 };
+
+static QString firstError(const QList<ManifestIssue> &issues)
+{
+    for (const ManifestIssue &issue : issues) {
+        if (issue.type == Task::Error)
+            return issue.message;
+    }
+    return {};
+}
 
 static ParsedManifest parseFile(const FilePath &manifestFilePath)
 {
@@ -125,6 +135,16 @@ static void update(CacheEntry *entry, QHash<FilePath, ParsedManifest> *cache,
         }
     }
     entry->issues = issues;
+
+    // A manifest that fails to parse declares nothing, but it is where the application was.
+    QHash<QString, FilePath> origins;
+    for (auto it = entry->idOrigins.cbegin(); it != entry->idOrigins.cend(); ++it) {
+        if (!firstError(issues.value(it.value())).isEmpty())
+            origins.insert(it.key(), it.value());
+    }
+    for (const TargetInformation &ti : std::as_const(targets))
+        origins.insert(ti.buildKey, ti.manifest.filePath);
+    entry->idOrigins = origins;
     entry->targets = targets;
     entry->source = packageTargets;
     entry->valid = true;
@@ -287,6 +307,35 @@ void ManifestCache::dropManifests(const QSet<FilePath> &files, const QObject *ex
         if (auto bc = qobject_cast<const BuildConfiguration *>(key))
             emit bc->project()->displayNameChanged();
     }
+}
+
+QString ManifestCache::errorFor(const QObject *key, const QString &appId) const
+{
+    const auto it = d->entries.constFind(key);
+    if (it == d->entries.constEnd())
+        return {};
+    const auto reasonIn = [](const FilePath &file, const QString &error) {
+        return Tr::tr("%1: %2").arg(file.toUserOutput(), error);
+    };
+
+    const FilePath origin = it->idOrigins.value(appId);
+    if (!origin.isEmpty()) {
+        const QString error = firstError(it->issues.value(origin));
+        return error.isEmpty() ? QString() : reasonIn(origin, error);
+    }
+
+    // No manifest is known to have declared the application, for example because the
+    // project was opened with a manifest that does not parse. Such a manifest declares nothing
+    // and may have been the one.
+    for (const QVariant &packageTarget : std::as_const(it->source)) {
+        const FilePath file = packageTarget.toMap().value("manifestFilePath").value<FilePath>();
+        if (!d->parsed.value(file).applications.isEmpty())
+            continue;
+        const QString error = firstError(it->issues.value(file));
+        if (!error.isEmpty())
+            return reasonIn(file, error);
+    }
+    return {};
 }
 
 void ManifestCache::manifestFileChanged(const FilePath &manifestFilePath)

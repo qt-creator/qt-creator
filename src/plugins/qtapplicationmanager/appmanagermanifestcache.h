@@ -23,6 +23,7 @@ public:
     static ManifestCache *instance();
 
     QList<TargetInformation> targets(const ProjectExplorer::BuildConfiguration *bc);
+    QString errorFor(const QObject *key, const QString &appId) const;
 
 private:
     friend void setupAppManagerManifestCache();

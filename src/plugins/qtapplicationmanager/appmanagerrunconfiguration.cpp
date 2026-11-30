@@ -6,6 +6,7 @@
 #include "appmanagerrunconfiguration.h"
 
 #include "appmanagerconstants.h"
+#include "appmanagermanifestcache.h"
 #include "appmanagerstringaspect.h"
 #include "appmanagertargetinformation.h"
 #include "appmanagertr.h"
@@ -15,6 +16,7 @@
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/environmentaspect.h>
+#include <projectexplorer/project.h>
 #include <projectexplorer/projectexplorerconstants.h>
 #include <projectexplorer/target.h>
 
@@ -49,6 +51,24 @@ public:
         });
 
         connect(buildSystem(), &BuildSystem::parsingFinished, this, &RunConfiguration::update);
+        connect(project(), &Project::displayNameChanged, this, &RunConfiguration::update);
+    }
+
+    QString disabledReason(Id runMode) const override
+    {
+        if (RunConfiguration::isEnabled(runMode) && !isDeclared()) {
+            const QString error = ManifestCache::instance()->errorFor(buildConfiguration(),
+                                                                      buildKey());
+            return !error.isEmpty() ? error
+                : Tr::tr("The application \"%1\" is not declared in any package manifest.")
+                      .arg(buildKey());
+        }
+        return RunConfiguration::disabledReason(runMode);
+    }
+
+    bool isEnabled(Id runMode) const override
+    {
+        return RunConfiguration::isEnabled(runMode) && isDeclared();
     }
 
     AppManagerControllerAspect controller{this};
@@ -56,6 +76,12 @@ public:
     AppManagerDocumentUrlAspect documentUrl{this};
     AppManagerRestartIfRunningAspect restartIfRunning{this};
     AppManagerInstanceIdAspect instanceId{this};
+
+private:
+    bool isDeclared() const
+    {
+        return !TargetInformation::readFromProject(buildConfiguration(), buildKey()).isEmpty();
+    }
 };
 
 class AppManagerRunAndDebugConfiguration final : public AppManagerRunConfiguration

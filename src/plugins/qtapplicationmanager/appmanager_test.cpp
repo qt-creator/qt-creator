@@ -144,6 +144,7 @@ private slots:
     void testInvalidate();
     void testInvalidateOfSeveralKeys();
     void testClearedTasks();
+    void testErrorFor();
     void testIssuesOfSeveralConfigurations();
 
 private:
@@ -314,6 +315,52 @@ void ManifestCacheTest::testClearedTasks()
     QCOMPARE(added, 2);
 
     disconnect(connection);
+}
+
+void ManifestCacheTest::testErrorFor()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath first = Utils::FilePath::fromString(dir.filePath("first.yaml"));
+    const Utils::FilePath second = Utils::FilePath::fromString(dir.filePath("second.yaml"));
+    QVERIFY(first.writeFileContents(package("applications:\n" + validApp1)));
+    QVERIFY(second.writeFileContents(package("applications:\n" + validApp3)));
+
+    QObject key;
+    const QVariantList targets{packageTarget(first), packageTarget(second)};
+    ManifestCache *cache = ManifestCache::instance();
+    QCOMPARE(cache->targetsFor(&key, targets).size(), 2);
+    QVERIFY(cache->errorFor(&key, "app1").isEmpty());
+
+    // The broken manifest declares nothing anymore, but the error belongs to its application.
+    QVERIFY(first.writeFileContents(package("applications:\n" + brokenApp)));
+    cache->invalidate(&key);
+    QCOMPARE(cache->targetsFor(&key, targets).size(), 1);
+    QVERIFY(cache->errorFor(&key, "app1").contains("first.yaml"));
+    QVERIFY(cache->errorFor(&key, "app3").isEmpty());
+    // An unknown application may have been in the manifest that does not parse.
+    QVERIFY(cache->errorFor(&key, "unknown").contains("first.yaml"));
+
+    // Once the manifest is valid and no longer declares the application, nothing is left to report.
+    QVERIFY(first.writeFileContents(package("applications:\n  - id: other\n    code: a\n"
+                                            "    runtime: qml\n")));
+    cache->invalidate(&key);
+    QCOMPARE(cache->targetsFor(&key, targets).size(), 2);
+    QVERIFY(cache->errorFor(&key, "app1").isEmpty());
+
+    // A manifest that still declares applications does not explain a missing one.
+    QVERIFY(first.writeFileContents(package("applications:\n  - id: other\n    code: a\n"
+                                            "    runtime: qml\n" + brokenApp)));
+    cache->invalidate(&key);
+    QCOMPARE(cache->targetsFor(&key, targets).size(), 2);
+    QVERIFY(cache->errorFor(&key, "app1").isEmpty());
+
+    // A manifest that is broken from the start has no history to look up.
+    QVERIFY(first.writeFileContents(package("applications:\n" + brokenApp)));
+    cache->invalidate(&key);
+    QObject fresh;
+    QCOMPARE(cache->targetsFor(&fresh, targets).size(), 1);
+    QVERIFY(cache->errorFor(&fresh, "app1").contains("first.yaml"));
 }
 
 void ManifestCacheTest::testIssuesOfSeveralConfigurations()
