@@ -16,8 +16,6 @@
     are part of the System UI or the base installation, while the latter
     are dynamically installed, updated, and uninstalled.
 
-    \note Enable the experimental Application Manager plugin to use it.
-
     To build a Qt Application Manager project, deploy it, and run selected apps
     in the System UI:
 
@@ -53,6 +51,18 @@
         \li \l {qt6_am_create_builtin_package}
         \li \l {qt6_am_create_installable_package}
     \endlist
+
+    \section1 Package manifests
+
+    \QC reads the \c info.yaml file of each package to create a run
+    configuration for every application in it. Errors in a manifest appear
+    in \l Issues under \uicontrol {Qt Application Manager} and as
+    annotations in the manifest file. They disappear when you save a
+    corrected file.
+
+    When you add or remove an application in a manifest, or add a package to
+    \c CMakeLists.txt, run CMake again to update the run configurations
+    (\uicontrol Build > \uicontrol {Run CMake}).
 
     \section1 Customize the installation
 
@@ -96,6 +106,9 @@
     automatically acknowledges the installation. If the System UI implemented
     a confirmation dialog, you can remove this flag to show the dialog to the
     user when installing the package.
+
+    If the installation fails, the error reported by the controller is shown
+    in \l Issues, and the full output in \l {Compile Output}.
 
     To install some other package, select \uicontrol {Customize step}, and
     then enter the path to the package file in \uicontrol {Package file}.
