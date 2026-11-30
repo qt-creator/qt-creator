@@ -101,10 +101,12 @@ private:
         const FilePath source = m_source;
         const FilePath destination = m_destination;
         const auto onSetup = [this, source, destination](FileStreamer &streamer) {
-            const Result<> exists = checkPackageFile(source);
-            if (!exists) {
-                emit addOutput(exists.error(), OutputFormat::ErrorMessage);
-                emit addTask(DeploymentTask(Task::Error, exists.error()));
+            Result<> result = checkRunDevice(RunDeviceKitAspect::device(kit()));
+            if (result)
+                result = checkPackageFile(source);
+            if (!result) {
+                emit addOutput(result.error(), OutputFormat::ErrorMessage);
+                emit addTask(DeploymentTask(Task::Error, result.error()));
                 return SetupResult::StopWithError;
             }
             streamer.setSource(source);

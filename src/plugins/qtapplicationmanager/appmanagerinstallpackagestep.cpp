@@ -132,9 +132,9 @@ GroupItem AppManagerInstallPackageStep::deployRecipe()
 
     const auto onCheck = [this, packageFile = resolvedPackageFile()] {
         const IDeviceConstPtr device = RunDeviceKitAspect::device(kit());
-        if (!device || device->type() != ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE)
-            return SetupResult::Continue;
-        const Result<> result = checkPackageFile(packageFile);
+        Result<> result = checkRunDevice(device);
+        if (result && device->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE)
+            result = checkPackageFile(packageFile);
         if (result)
             return SetupResult::Continue;
         addErrorMessage(result.error());

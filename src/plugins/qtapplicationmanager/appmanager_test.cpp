@@ -3,12 +3,18 @@
 
 #include "appmanager_test.h"
 
+#include "appmanagerconstants.h"
 #include "appmanagermanifest.h"
 #include "appmanagermanifestcache.h"
 #include "appmanagertr.h"
 #include "appmanagerutilities.h"
 
 #include <projectexplorer/taskhub.h>
+#include <projectexplorer/devicesupport/devicemanager.h>
+#include <projectexplorer/devicesupport/idevice.h>
+
+#include <remote/linuxdevice.h>
+#include <remote/remotelinux_constants.h>
 
 #include <utils/filepath.h>
 #include <utils/globalfilechangeblocker.h>
@@ -414,6 +420,12 @@ private slots:
 
     void testCheckUploadInput_data();
     void testCheckUploadInput();
+
+    void testMissingDeviceSteps_data();
+    void testMissingDeviceSteps();
+
+    void testCheckRunDevice_data();
+    void testCheckRunDevice();
 };
 
 void StepTest::testInstallFailureMessage_data()
@@ -523,6 +535,80 @@ void StepTest::testCheckUploadInput()
         QVERIFY(!result);
         QVERIFY2(result.error().contains(error), qPrintable(result.error()));
     }
+}
+
+static IDevice::Ptr remoteDevice(IDevice::DeviceState state)
+{
+    const Remote::LinuxDevice::Ptr device = Remote::LinuxDevice::create();
+    device->setupId(IDevice::ManuallyAdded);
+    device->setDisplayName("Test device");
+    device->setDeviceState(state);
+    return device;
+}
+
+void StepTest::testMissingDeviceSteps_data()
+{
+    QTest::addColumn<bool>("remote");
+    QTest::addColumn<QList<Utils::Id>>("present");
+    QTest::addColumn<QList<Utils::Id>>("expected");
+
+    const Utils::Id C = Remote::Constants::ConnectStepId;
+    const Utils::Id P = Constants::CMAKE_PACKAGE_STEP_ID;
+    const Utils::Id U = Constants::DEPLOY_PACKAGE_STEP_ID;
+    const Utils::Id I = Constants::INSTALL_PACKAGE_STEP_ID;
+
+    QTest::newRow("desktop") << false << QList<Utils::Id>{P, I} << QList<Utils::Id>{P, I};
+    QTest::newRow("remote, connect and upload missing")
+        << true << QList<Utils::Id>{P, I} << QList<Utils::Id>{C, P, U, I};
+    QTest::newRow("remote, complete")
+        << true << QList<Utils::Id>{C, P, U, I} << QList<Utils::Id>{C, P, U, I};
+    QTest::newRow("remote, connect missing")
+        << true << QList<Utils::Id>{P, U, I} << QList<Utils::Id>{C, P, U, I};
+    QTest::newRow("remote, upload missing")
+        << true << QList<Utils::Id>{C, P, I} << QList<Utils::Id>{C, P, U, I};
+    QTest::newRow("remote, no install step") << true << QList<Utils::Id>{P} << QList<Utils::Id>{C, P};
+    QTest::newRow("remote, connect in the wrong place")
+        << true << QList<Utils::Id>{P, I, C} << QList<Utils::Id>{P, U, I, C};
+    QTest::newRow("remote, empty") << true << QList<Utils::Id>() << QList<Utils::Id>{C};
+}
+
+void StepTest::testMissingDeviceSteps()
+{
+    QFETCH(bool, remote);
+    QFETCH(QList<Utils::Id>, present);
+    QFETCH(QList<Utils::Id>, expected);
+
+    QList<Utils::Id> steps = present;
+    for (const StepInsertion &insertion : missingDeviceSteps(present, remote))
+        steps.insert(insertion.index, insertion.id);
+    QCOMPARE(steps, expected);
+}
+
+void StepTest::testCheckRunDevice_data()
+{
+    QTest::addColumn<IDevice::ConstPtr>("device");
+    QTest::addColumn<bool>("ok");
+
+    QTest::newRow("null") << IDevice::ConstPtr() << false;
+    QTest::newRow("desktop") << DeviceManager::defaultDesktopDevice() << true;
+    QTest::newRow("unknown") << IDevice::ConstPtr(remoteDevice(IDevice::DeviceStateUnknown))
+                             << false;
+    QTest::newRow("disconnected")
+        << IDevice::ConstPtr(remoteDevice(IDevice::DeviceDisconnected)) << false;
+    QTest::newRow("connected") << IDevice::ConstPtr(remoteDevice(IDevice::DeviceConnected))
+                               << true;
+    QTest::newRow("ready") << IDevice::ConstPtr(remoteDevice(IDevice::DeviceReadyToUse)) << true;
+}
+
+void StepTest::testCheckRunDevice()
+{
+    QFETCH(IDevice::ConstPtr, device);
+    QFETCH(bool, ok);
+
+    const Utils::Result<> result = checkRunDevice(device);
+    QCOMPARE(bool(result), ok);
+    if (device && !ok)
+        QVERIFY2(result.error().contains("Test device"), qPrintable(result.error()));
 }
 
 QObject *createAppManagerManifestTest()

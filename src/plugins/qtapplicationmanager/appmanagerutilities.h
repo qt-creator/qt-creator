@@ -24,4 +24,14 @@ Utils::Result<> checkPackageFile(const Utils::FilePath &packageFile);
 Utils::Result<> checkUploadInput(bool targetInformationValid, bool hasRunDevice,
                                  const Utils::FilePath &source);
 
+struct StepInsertion
+{
+    int index;
+    Utils::Id id;
+};
+
+QList<StepInsertion> missingDeviceSteps(const QList<Utils::Id> &present, bool remoteRunDevice);
+
+Utils::Result<> checkRunDevice(const ProjectExplorer::IDevice::ConstPtr &device);
+
 } // AppManager::Internal

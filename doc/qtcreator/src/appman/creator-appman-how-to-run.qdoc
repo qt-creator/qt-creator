@@ -107,6 +107,9 @@
     a confirmation dialog, you can remove this flag to show the dialog to the
     user when installing the package.
 
+    \QC connects to the device before it deploys. A failed connection is
+    reported in \l Issues.
+
     If the installation fails, the error reported by the controller is shown
     in \l Issues, and the full output in \l {Compile Output}.
 

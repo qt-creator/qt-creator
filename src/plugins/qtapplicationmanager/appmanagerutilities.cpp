@@ -9,6 +9,8 @@
 
 #include <projectexplorer/projectexplorerconstants.h>
 
+#include <remote/remotelinux_constants.h>
+
 #include <qtsupport/baseqtversion.h>
 #include <qtsupport/qtkitaspect.h>
 
@@ -103,6 +105,35 @@ Result<> checkUploadInput(bool targetInformationValid, bool hasRunDevice, const 
                                   "installable Application Manager package."));
     }
     return ResultOk;
+}
+
+QList<StepInsertion> missingDeviceSteps(const QList<Id> &present, bool remoteRunDevice)
+{
+    if (!remoteRunDevice)
+        return {};
+
+    QList<Id> steps = present;
+    QList<StepInsertion> result;
+    const auto insert = [&](int index, Id id) {
+        steps.insert(index, id);
+        result.append({index, id});
+    };
+
+    if (!steps.contains(Remote::Constants::ConnectStepId))
+        insert(0, Remote::Constants::ConnectStepId);
+    const int install = steps.indexOf(Constants::INSTALL_PACKAGE_STEP_ID);
+    if (install >= 0 && !steps.contains(Constants::DEPLOY_PACKAGE_STEP_ID))
+        insert(install, Constants::DEPLOY_PACKAGE_STEP_ID);
+    return result;
+}
+
+Result<> checkRunDevice(const IDevice::ConstPtr &device)
+{
+    if (!device)
+        return ResultError(Tr::tr("No run device is set."));
+    if (device->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE || device->isUp())
+        return ResultOk;
+    return ResultError(Tr::tr("Device \"%1\" is not connected.").arg(device->displayName()));
 }
 
 } // AppManager::Internal
