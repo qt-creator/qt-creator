@@ -256,6 +256,8 @@ const Icon DEVICE_FRAME_TOOLBAR({
         {":/utils/images/deviceframe.png", Theme::IconsBaseColor}});
 const Icon FOLDABLE_TOOLBAR({
         {":/utils/images/foldable.png", Theme::IconsBaseColor}});
+const Icon POP_IN_TOOLBAR({
+        {":/utils/images/popin.png", Theme::IconsBaseColor}});
 const Icon POP_OUT_TOOLBAR({
         {":/utils/images/popout.png", Theme::IconsBaseColor}});
 const Icon POWER_TOOLBAR({
@@ -421,6 +423,7 @@ static QHash<QString, Icon> s_nameToIcon = {
     MAKE_ENTRY(PINNED),
     MAKE_ENTRY(PLUS_TOOLBAR),
     MAKE_ENTRY(PLUS),
+    MAKE_ENTRY(POP_IN_TOOLBAR),
     MAKE_ENTRY(POP_OUT_TOOLBAR),
     MAKE_ENTRY(POWER_TOOLBAR),
     MAKE_ENTRY(PREV_TOOLBAR),

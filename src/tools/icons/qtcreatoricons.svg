@@ -10024,6 +10024,26 @@
          sodipodi:nodetypes="ccccc" />
     </g>
     <g
+       id="src/libs/utils/images/popin">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="device_popin_background"
+         transform="translate(440,-152)"
+         style="display:inline" />
+      <path
+         id="device_popin_frame"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="m 432,288.5 h -5.5 v 9 h 9 V 292"
+         sodipodi:nodetypes="ccccc" />
+      <path
+         id="device_popin_arrow"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="m 437.5,286.5 -7,7 m 0,-3 v 3 h 3"
+         sodipodi:nodetypes="ccccc" />
+    </g>
+    <g
        transform="translate(-230,-42)"
        id="src/plugins/android/images/androiddevice">
       <use
