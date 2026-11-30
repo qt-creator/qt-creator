@@ -84,7 +84,7 @@ def printOutUnexported(svgIDs, scaleFactors):
         print("\n==== {} IDs for which all .pngs are missing:"
               .format(len(unexported)))
         print("\n".join(unexported))
-    if partiallyExported or unexported:
+    if (partiallyExported or unexported) and sys.stdin.isatty():
         input("\nPress Enter to continue...")
 
 
