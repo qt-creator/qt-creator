@@ -103,7 +103,7 @@ int main(int argc, char *argv[])
         qCDebug(dlWrapper) << "Environment variables to set:" << envVars;
 
     if (archiveUrl.isEmpty() || cmdLine.isEmpty()) {
-        qCWarning(dlWrapper).noquote() << commandLineParser.helpText();
+        report(commandLineParser.helpText());
         return 1;
     }
 

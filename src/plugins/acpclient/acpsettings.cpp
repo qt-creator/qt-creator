@@ -453,10 +453,16 @@ public:
                                          .arg(executable.toUserOutput())
                                          .arg(launchArguments.volatileValue());
                 templateCmdInfo->setText(info);
-                templateCmdInfo->setVisible(!isCustom);
+                templateCmdInfo->setVisible(!isCustom && !executable.isEmpty());
                 const bool executableCanBeFound
                     = executable.searchInPath(FileUtils::usefulExtraSearchPaths()).exists();
                 cmdNotFoundLabel->setVisible(!isCustom && !executableCanBeFound);
+                if (executable.isEmpty()) {
+                    cmdNotFoundLabel->setText(
+                        Tr::tr("This Agent provides no distribution that can run on this "
+                               "platform."));
+                    return;
+                }
                 QString warningText = Tr::tr("\"%1\" is needed for this Agent, but was not found.")
                                           .arg(executable.toUserOutput().toHtmlEscaped());
                 if (executable == "npx") {
@@ -548,43 +554,20 @@ public:
         name.setVolatileValue(selectedAgent.name());
         iconUrl.setVolatileValue(selectedAgent.icon().value_or(QString()));
 
-        if (selectedAgent.distribution().binary()) {
+        if (const std::optional<Acp::Registry::binaryTarget> binary = hostBinary(selectedAgent)) {
             const FilePath stubPath = (appInfo().libexec / "dlwrapper").withExecutableSuffix();
             launchCommand.setVolatileValue(stubPath.toUserOutput());
 
-            const QMap<QPair<OsType, OsArch>, std::optional<Acp::Registry::binaryTarget>>
-                platformToBinary{
-                    {qMakePair(OsTypeMac, OsArchArm64),
-                     selectedAgent.distribution().binary()->darwinminusaarch64()},
-                    {qMakePair(OsTypeMac, OsArchAMD64),
-                     selectedAgent.distribution().binary()->darwinminusx86_64()},
-                    {qMakePair(OsTypeLinux, OsArchArm64),
-                     selectedAgent.distribution().binary()->linuxminusaarch64()},
-                    {qMakePair(OsTypeLinux, OsArchAMD64),
-                     selectedAgent.distribution().binary()->linuxminusx86_64()},
-                    {qMakePair(OsTypeWindows, OsArchArm64),
-                     selectedAgent.distribution().binary()->windowsminusaarch64()},
-                    {qMakePair(OsTypeWindows, OsArchAMD64),
-                     selectedAgent.distribution().binary()->windowsminusx86_64()},
-                };
-            const auto it = platformToBinary.find(
-                qMakePair(HostOsInfo::hostOs(), HostOsInfo::hostArchitecture()));
-            if (it == platformToBinary.end() || !it.value().has_value()) {
-                qWarning() << "No suitable binary found for current platform";
-                return;
-            }
-            const auto binary = it.value().value();
-
             QStringList envChanges;
-            const QMap<QString, QString> env = binary.env().value_or(QMap<QString, QString>{});
+            const QMap<QString, QString> env = binary->env().value_or(QMap<QString, QString>{});
             for (const auto &[key, value] : env.asKeyValueRange())
                 envChanges.append("--env " + key + "=" + value);
 
             const QString cmdLine
-                = (QStringList{binary.cmd()} + binary.args().value_or(QStringList{})).join(" ");
+                = (QStringList{binary->cmd()} + binary->args().value_or(QStringList{})).join(" ");
 
             launchArguments.setVolatileValue(QString("--download %1 --version %2 %3 %4")
-                                                 .arg(binary.archive())
+                                                 .arg(binary->archive())
                                                  .arg(selectedAgent.version())
                                                  .arg(envChanges.join(" "))
                                                  .arg(cmdLine));
@@ -598,7 +581,34 @@ public:
             launchArguments.setVolatileValue(
                 selectedAgent.distribution().uvx()->package() + " "
                 + selectedAgent.distribution().uvx()->args().value_or(QStringList{}).join(" "));
+        } else {
+            launchCommand.setVolatileValue({});
+            launchArguments.setVolatileValue({});
         }
+    }
+
+    static std::optional<Acp::Registry::binaryTarget> hostBinary(
+        const Acp::Registry::ACPAgent &agent)
+    {
+        const auto binary = agent.distribution().binary();
+        if (!binary)
+            return std::nullopt;
+
+        const OsType os = HostOsInfo::hostOs();
+        const OsArch arch = HostOsInfo::hostArchitecture();
+        if (os == OsTypeMac && arch == OsArchArm64)
+            return binary->darwinminusaarch64();
+        if (os == OsTypeMac && arch == OsArchAMD64)
+            return binary->darwinminusx86_64();
+        if (os == OsTypeLinux && arch == OsArchArm64)
+            return binary->linuxminusaarch64();
+        if (os == OsTypeLinux && arch == OsArchAMD64)
+            return binary->linuxminusx86_64();
+        if (os == OsTypeWindows && arch == OsArchArm64)
+            return binary->windowsminusaarch64();
+        if (os == OsTypeWindows && arch == OsArchAMD64)
+            return binary->windowsminusx86_64();
+        return std::nullopt;
     }
 
     AcpSettings::ServerInfo toServerInfo() const
