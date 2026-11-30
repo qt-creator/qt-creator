@@ -7,7 +7,7 @@ accept_configuration:
 
 machine_type:
   Build:
-    cores: 8
+    cores: 4
   Test:
     cores: 8
 
