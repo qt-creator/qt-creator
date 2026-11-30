@@ -29,6 +29,7 @@
 #include "toolcalldetailwidget.h"
 
 #include <acp/acp.h>
+#include <acp/acpregistry.h>
 #include <acp/acpv2.h>
 
 #include <coreplugin/actionmanager/actionmanager.h>
@@ -594,6 +595,13 @@ private slots:
     void testHybridInitializeParams();
     void testInitializeDowngradeToV1();
     void testInitializeUnsupportedVersion();
+    void testLaunchFallback();
+    void testLaunchFallbackExhausted();
+    void testLaunchFallbackInputClosed();
+    void testLaunchFallbackAfterInitializeError();
+    void testLaunchFallbackCancelled();
+    void testRegistryLaunchCandidates();
+    void testRegistryTemplateFallbacks();
     void testInitializeMissingVersion();
     void testInitializeRejectedVersion();
     void testControllerConnectAndSession();
@@ -1933,6 +1941,226 @@ void AcpClientTest::testInitializeUnsupportedVersion()
     QVERIFY(!fixture.controller.isInitialized());
     QCOMPARE(fixture.errors.size(), 1);
     QVERIFY2(fixture.errors.first().contains("99"), qPrintable(fixture.errors.first()));
+}
+
+// An agent that cannot be started, or that exits before it answers, is started
+// the next way the registry offers, and only the console tells about it.
+void AcpClientTest::testLaunchFallback()
+{
+    ControllerFixture fixture;
+    AcpSettings::ServerInfo info = ControllerFixture::serverInfo({"--no-such-option"});
+    if (QTest::currentTestFailed())
+        return;
+    const Utils::FilePath binary = info.launchCommand.executable();
+    info.fallbackCommands = {Utils::CommandLine(binary.parentDir() / "no-such-acp-agent", {}),
+                             Utils::CommandLine(binary, {})};
+    QByteArray console;
+    QObject::connect(&fixture.controller, &AcpChatController::serverConsoleOutput,
+                     &fixture.controller, [&console](const QByteArray &data) { console += data; });
+
+    fixture.controller.connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(fixture.controller.isInitialized() || !fixture.errors.isEmpty(),
+                             15000);
+    QVERIFY2(fixture.errors.isEmpty(), qPrintable(fixture.errors.join("; ")));
+    QVERIFY(fixture.controller.isInitialized());
+    QVERIFY(!fixture.states.contains(AcpClientObject::State::Disconnected));
+    QCOMPARE(console.count("Trying"), 2);
+    QVERIFY2(console.contains("no-such-acp-agent"), console.constData());
+}
+
+// When no way to start the agent is left, the last failure is reported.
+void AcpClientTest::testLaunchFallbackExhausted()
+{
+    ControllerFixture fixture;
+    AcpSettings::ServerInfo info = ControllerFixture::serverInfo({"--no-such-option"});
+    if (QTest::currentTestFailed())
+        return;
+    const Utils::FilePath binary = info.launchCommand.executable();
+    info.fallbackCommands = {Utils::CommandLine(binary.parentDir() / "no-such-acp-agent", {})};
+
+    fixture.controller.connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!fixture.errors.isEmpty(), 15000);
+    QVERIFY(!fixture.controller.isInitialized());
+    QCOMPARE(fixture.errors.size(), 1);
+    QVERIFY2(fixture.errors.first().contains("no-such-acp-agent"),
+             qPrintable(fixture.errors.first()));
+    QVERIFY(!fixture.states.isEmpty());
+    QCOMPARE(fixture.states.last(), AcpClientObject::State::Disconnected);
+}
+
+// Closing the server's input is the user's decision, so it ends the startup
+// instead of starting the agent another way.
+void AcpClientTest::testLaunchFallbackInputClosed()
+{
+    ControllerFixture fixture;
+    AcpSettings::ServerInfo info = ControllerFixture::serverInfo({});
+    if (QTest::currentTestFailed())
+        return;
+    info.fallbackCommands = {info.launchCommand};
+    QByteArray console;
+    QObject::connect(&fixture.controller, &AcpChatController::serverConsoleOutput,
+                     &fixture.controller, [&console](const QByteArray &data) { console += data; });
+    QObject::connect(&fixture.controller, &AcpChatController::serverConsoleInputAcceptedChanged,
+                     &fixture.controller, [&fixture](bool accepted) {
+                         if (accepted)
+                             fixture.controller.closeServerConsoleInput();
+                     });
+
+    fixture.controller.connectToServer(info);
+    // The server exits on the end of its input, which is where a fallback would start.
+    QTRY_VERIFY_WITH_TIMEOUT(fixture.states.contains(AcpClientObject::State::Disconnected),
+                             15000);
+    QVERIFY(!fixture.controller.isInitialized());
+    QCOMPARE(fixture.errors.size(), 1);
+    QVERIFY2(fixture.errors.first().contains("input was closed"),
+             qPrintable(fixture.errors.first()));
+    QVERIFY2(!console.contains("Trying"), console.constData());
+}
+
+// The host binary comes first, then npx and uvx. Without a binary for the host
+// the packages are all there is.
+void AcpClientTest::testRegistryLaunchCandidates()
+{
+    using namespace Acp::Registry;
+    const binaryTarget target = binaryTarget()
+                                    .archive("https://example.com/agent.zip")
+                                    .cmd("./agent")
+                                    .addArg("--acp");
+    const binaryDistribution allPlatforms = binaryDistribution()
+                                                .darwinminusaarch64(target)
+                                                .darwinminusx86_64(target)
+                                                .linuxminusaarch64(target)
+                                                .linuxminusx86_64(target)
+                                                .windowsminusaarch64(target)
+                                                .windowsminusx86_64(target);
+    const ACPAgent::Distribution packages
+        = ACPAgent::Distribution()
+              .npx(packageDistribution().package("@acme/agent@1.2.3").addArg("--acp"))
+              .uvx(packageDistribution().package("acme-agent==1.2.3"));
+    ACPAgent agent = ACPAgent().id("acme").name("Acme").version("1.2.3");
+
+    agent.distribution(ACPAgent::Distribution(packages).binary(allPlatforms));
+    const QList<Utils::CommandLine> withBinary = registryLaunchCandidates(agent);
+    QCOMPARE(withBinary.size(), 3);
+    QCOMPARE(withBinary.at(0).executable().baseName(), QString("dlwrapper"));
+    QVERIFY2(withBinary.at(0).arguments().contains("--download https://example.com/agent.zip"),
+             qPrintable(withBinary.at(0).arguments()));
+    QVERIFY2(withBinary.at(0).arguments().contains("--version 1.2.3"),
+             qPrintable(withBinary.at(0).arguments()));
+    QVERIFY2(withBinary.at(0).arguments().endsWith("./agent --acp"),
+             qPrintable(withBinary.at(0).arguments()));
+    QCOMPARE(withBinary.at(1).executable(), Utils::FilePath::fromString("npx"));
+    QCOMPARE(withBinary.at(1).arguments(), QString("@acme/agent@1.2.3 --acp"));
+    QCOMPARE(withBinary.at(2).executable(), Utils::FilePath::fromString("uvx"));
+    QCOMPARE(withBinary.at(2).arguments().trimmed(), QString("acme-agent==1.2.3"));
+
+    agent.distribution(ACPAgent::Distribution(packages).binary(binaryDistribution()));
+    const QList<Utils::CommandLine> withoutBinary = registryLaunchCandidates(agent);
+    QCOMPARE(withoutBinary.size(), 2);
+    QCOMPARE(withoutBinary.at(0).executable(), Utils::FilePath::fromString("npx"));
+    QCOMPARE(withoutBinary.at(1).executable(), Utils::FilePath::fromString("uvx"));
+}
+
+// An agent that answers initialize has started, so its exit afterwards ends the
+// startup instead of starting it another way.
+void AcpClientTest::testLaunchFallbackAfterInitializeError()
+{
+    ControllerFixture fixture;
+    AcpSettings::ServerInfo info = ControllerFixture::serverInfo(
+        {"--reject-protocol-version", "--quit-after-initialize"});
+    if (QTest::currentTestFailed())
+        return;
+    info.fallbackCommands = {info.launchCommand};
+    QByteArray console;
+    QObject::connect(&fixture.controller, &AcpChatController::serverConsoleOutput,
+                     &fixture.controller, [&console](const QByteArray &data) { console += data; });
+
+    fixture.controller.connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(fixture.states.contains(AcpClientObject::State::Disconnected),
+                             15000);
+    QVERIFY(!fixture.controller.isInitialized());
+    QCOMPARE(fixture.errors.size(), 1);
+    QVERIFY2(fixture.errors.first().contains("Supported versions: 1."),
+             qPrintable(fixture.errors.first()));
+    QVERIFY2(!console.contains("Trying"), console.constData());
+}
+
+// Disconnecting while the next way to start the agent is queued ends the startup,
+// and the held-back disconnect is reported.
+void AcpClientTest::testLaunchFallbackCancelled()
+{
+    ControllerFixture fixture;
+    AcpSettings::ServerInfo info = ControllerFixture::serverInfo({"--no-such-option"});
+    if (QTest::currentTestFailed())
+        return;
+    // The second note comes from a command that cannot be found, so no process
+    // is torn down from within its own signal.
+    const Utils::FilePath binary = info.launchCommand.executable();
+    info.fallbackCommands = {Utils::CommandLine(binary.parentDir() / "no-such-acp-agent", {}),
+                             info.launchCommand};
+    QByteArray console;
+    bool queuedCallsDone = false;
+    QObject::connect(&fixture.controller, &AcpChatController::serverConsoleOutput,
+                     &fixture.controller, [&](const QByteArray &data) {
+                         console += data;
+                         if (!data.contains("Trying") || console.count("Trying") < 2)
+                             return;
+                         fixture.controller.disconnectFromServer();
+                         // Queued after the switch to the fallback, so it runs after it.
+                         QMetaObject::invokeMethod(
+                             &fixture.controller, [&queuedCallsDone] { queuedCallsDone = true; },
+                             Qt::QueuedConnection);
+                     });
+
+    fixture.controller.connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(queuedCallsDone, 15000);
+    QVERIFY(!fixture.controller.isInitialized());
+    QVERIFY(fixture.errors.isEmpty());
+    QVERIFY(!fixture.states.isEmpty());
+    QCOMPARE(fixture.states.last(), AcpClientObject::State::Disconnected);
+    QCOMPARE(fixture.states.count(AcpClientObject::State::Disconnected), 1);
+    QCOMPARE(console.count("Trying"), 2);
+}
+
+// A stored server starts the first way the template offers and keeps the others,
+// in order, without the registry. A custom server has none.
+void AcpClientTest::testRegistryTemplateFallbacks()
+{
+    using namespace Acp::Registry;
+    const binaryTarget target = binaryTarget()
+                                    .archive("https://example.com/agent.zip")
+                                    .cmd("./agent")
+                                    .addArg("--acp");
+    const binaryDistribution allPlatforms = binaryDistribution()
+                                                .darwinminusaarch64(target)
+                                                .darwinminusx86_64(target)
+                                                .linuxminusaarch64(target)
+                                                .linuxminusx86_64(target)
+                                                .windowsminusaarch64(target)
+                                                .windowsminusx86_64(target);
+    const ACPAgent agent
+        = ACPAgent().id("acme").name("Acme").version("1.2.3").distribution(
+            ACPAgent::Distribution()
+                .binary(allPlatforms)
+                .npx(packageDistribution().package("@acme/agent@1.2.3").addArg("--acp"))
+                .uvx(packageDistribution().package("acme-agent==1.2.3").addArg("--stdio")));
+    const ACPAgentRegistry registry = ACPAgentRegistry().addAgent(agent);
+    const QList<Utils::CommandLine> candidates = registryLaunchCandidates(agent);
+    QVERIFY(candidates.size() >= 2);
+
+    const AcpSettings::ServerInfo server = storedServerFromTemplates(registry, {"acme"});
+    QCOMPARE(server.launchCommand.executable(), candidates.first().executable());
+    QCOMPARE(server.launchCommand.arguments(), candidates.first().arguments());
+    QCOMPARE(server.fallbackCommands.size(), candidates.size() - 1);
+    for (qsizetype i = 1; i < candidates.size(); ++i) {
+        QCOMPARE(server.fallbackCommands.at(i - 1).executable(), candidates.at(i).executable());
+        QCOMPARE(server.fallbackCommands.at(i - 1).arguments(), candidates.at(i).arguments());
+    }
+    QCOMPARE(server.fallbackCommands.last().executable(), Utils::FilePath::fromString("uvx"));
+    QCOMPARE(server.fallbackCommands.last().arguments(), QString("acme-agent==1.2.3 --stdio"));
+
+    const AcpSettings::ServerInfo custom = storedServerFromTemplates(registry, {"acme", ""});
+    QVERIFY(custom.fallbackCommands.isEmpty());
 }
 
 // An agent that reports no version at all gets its own message rather than one

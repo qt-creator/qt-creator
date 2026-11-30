@@ -36,6 +36,8 @@
 #include <QUrl>
 #include <QUuid>
 
+#include <utility>
+
 static Q_LOGGING_CATEGORY(logController, "qtc.acpclient.controller", QtWarningMsg);
 
 using namespace Acp;
@@ -104,6 +106,7 @@ void AcpChatController::connectToServer(const AcpSettings::ServerInfo &serverInf
 {
     disconnectFromServer();
 
+    m_serverInfo = serverInfo;
     m_serverName = serverInfo.name;
     m_serverId = serverInfo.id;
     m_iconUrl = serverInfo.iconUrl;
@@ -142,10 +145,42 @@ void AcpChatController::connectToServer(const AcpSettings::ServerInfo &serverInf
     connect(m_elicitationHandler, &AcpElicitationHandler::elicitationCompletedByAgent,
             this, &AcpChatController::elicitationCompletedByAgent);
 
-    connect(m_client, &AcpClientObject::stateChanged,
-            this, &AcpChatController::connectionStateChanged);
-    connect(m_client, &AcpClientObject::errorOccurred,
-            this, &AcpChatController::errorOccurred);
+    // An agent that ends before it is initialized may still start another way, so
+    // until then its errors only go to the console while a fallback is left.
+    const auto canFallBack = [this] {
+        return !m_initialized && !m_serverInfo.fallbackCommands.isEmpty();
+    };
+    connect(m_client, &AcpClientObject::stateChanged, this,
+            [this, canFallBack](AcpClientObject::State state) {
+        if (state == AcpClientObject::State::Disconnected && canFallBack()) {
+            m_disconnectHeldBack = true;
+            return;
+        }
+        m_disconnectHeldBack = false;
+        emit connectionStateChanged(state);
+    });
+    connect(m_transport, &AcpTransport::finished, this, [this, canFallBack] {
+        if (!canFallBack()) {
+            // A fallback that fails before its client changes state does not
+            // report the disconnect itself.
+            if (std::exchange(m_disconnectHeldBack, false))
+                emit connectionStateChanged(AcpClientObject::State::Disconnected);
+            return;
+        }
+        m_fallbackPending = true;
+        // The transport is still emitting, so it must not be torn down here.
+        QMetaObject::invokeMethod(this, &AcpChatController::startFallback, Qt::QueuedConnection);
+        emit serverConsoleOutput(Tr::tr("Trying \"%1\" instead.\n")
+                                     .arg(m_serverInfo.fallbackCommands.first().toUserOutput())
+                                     .toUtf8());
+    });
+    connect(m_client, &AcpClientObject::errorOccurred, this,
+            [this, canFallBack](const QString &error) {
+        if (canFallBack())
+            emit serverConsoleOutput((error + '\n').toUtf8());
+        else
+            emit errorOccurred(error);
+    });
 
     // This goes out before anything can be typed into the server's console,
     // so console input always follows it on stdin.
@@ -153,6 +188,8 @@ void AcpChatController::connectToServer(const AcpSettings::ServerInfo &serverInf
         m_client->initializeRaw(buildInitializeParams(),
                                 [this](const QJsonObject &result,
                                        const std::optional<Error> &error) {
+            // An agent that answers has started, so a later exit is no failed start.
+            m_serverInfo.fallbackCommands.clear();
             if (error) {
                 emit errorOccurred(
                     Tr::tr("Initialization failed: %1").arg(initializeErrorMessage(*error)));
@@ -163,6 +200,16 @@ void AcpChatController::connectToServer(const AcpSettings::ServerInfo &serverInf
     });
 
     m_transport->start();
+}
+
+void AcpChatController::startFallback()
+{
+    if (!m_fallbackPending)
+        return;
+    AcpSettings::ServerInfo serverInfo = m_serverInfo;
+    serverInfo.launchCommand = serverInfo.fallbackCommands.takeFirst();
+    m_switchingToFallback = true;
+    connectToServer(serverInfo);
 }
 
 // The initialize request must parse for both v1 and v2 agents: the v2 shape
@@ -220,15 +267,22 @@ void AcpChatController::writeServerConsoleInput(const QByteArray &data)
 
 void AcpChatController::closeServerConsoleInput()
 {
+    // Ending the input is the user's call, not a failed start.
+    m_serverInfo.fallbackCommands.clear();
     if (m_transport)
         m_transport->closeConsoleInput();
 }
 
 void AcpChatController::disconnectFromServer()
 {
+    const bool switchingToFallback = std::exchange(m_switchingToFallback, false);
     const bool wasConnected
-       = m_client && m_client->state() != AcpClientObject::State::Disconnected;
+        = (m_client && m_client->state() != AcpClientObject::State::Disconnected)
+          || (m_disconnectHeldBack && !switchingToFallback);
+    if (!switchingToFallback)
+        m_disconnectHeldBack = false;
 
+    m_serverInfo = {};
     if (m_transport)
         m_transport->stop();
 
@@ -272,6 +326,7 @@ void AcpChatController::disconnectFromServer()
     m_systemPrompt.clear();
     m_systemPromptOverride = false;
     m_initialized = false;
+    m_fallbackPending = false;
 
     if (wasConnected)
         emit connectionStateChanged(AcpClientObject::State::Disconnected);

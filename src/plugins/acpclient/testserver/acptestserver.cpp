@@ -77,10 +77,13 @@ void Server::dispatch(const QJsonObject &message)
     const QString method = message.value("method").toString();
     const QJsonObject params = message.value("params").toObject();
 
-    if (!method.isEmpty() && !id.isUndefined())
+    if (!method.isEmpty() && !id.isUndefined()) {
         handleRequest(id, method, params);
-    else if (!method.isEmpty())
+        if (method == "initialize" && m_scenario.quitAfterInitialize)
+            m_quitRequested = true;
+    } else if (!method.isEmpty()) {
         handleNotification(method, params);
+    }
     // else: a response to one of the server's own requests that no one is
     // waiting for anymore (e.g. after a cancelled permission request) - ignore.
 }

@@ -14,6 +14,11 @@ QT_BEGIN_NAMESPACE
 class QWidget;
 QT_END_NAMESPACE
 
+namespace Acp::Registry {
+struct ACPAgent;
+struct ACPAgentRegistry;
+} // namespace Acp::Registry
+
 namespace AcpClient::Internal {
 
 class AcpSettings : public QObject
@@ -26,6 +31,8 @@ public:
         QString name;
         QString iconUrl;
         Utils::CommandLine launchCommand;
+        // Tried in order when the agent fails to start with launchCommand.
+        QList<Utils::CommandLine> fallbackCommands;
         Utils::EnvironmentChanges envChanges;
         QString systemPrompt;
         bool systemPromptOverride = false;
@@ -80,6 +87,9 @@ void updateAcpRegistryIfAllowed();
 void updateAcpRegistry();
 // The template selection of a server, as the ACP Servers page shows it.
 QWidget *createRegistryBrowserWidget();
+QList<Utils::CommandLine> registryLaunchCandidates(const Acp::Registry::ACPAgent &agent);
+AcpSettings::ServerInfo storedServerFromTemplates(
+    const Acp::Registry::ACPAgentRegistry &registry, const QStringList &templateIds);
 #endif
 
 } // namespace AcpClient::Internal

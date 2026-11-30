@@ -115,6 +115,7 @@ public:
     static QJsonObject buildInitializeParams();
 
 private:
+    void startFallback();
     void onInitializeResult(const QJsonObject &result);
     void setUpV1Adapter(const Acp::InitializeResponse &response);
     void setUpV2Adapter(const Acp::V2::InitializeResponse &response,
@@ -151,6 +152,10 @@ private:
     bool m_systemPromptOverride = false;
     bool m_initialized = false;
     std::optional<SubmittedPrompt> m_lastPrompt;
+    bool m_fallbackPending = false;
+    bool m_disconnectHeldBack = false;
+    bool m_switchingToFallback = false;
+    AcpSettings::ServerInfo m_serverInfo;
 };
 
 } // namespace AcpClient::Internal

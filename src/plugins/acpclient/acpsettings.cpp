@@ -369,6 +369,75 @@ private:
 
 };
 
+static std::optional<Acp::Registry::binaryTarget> hostBinary(
+    const Acp::Registry::ACPAgent &agent)
+{
+    const auto binary = agent.distribution().binary();
+    if (!binary)
+        return std::nullopt;
+
+    const OsType os = HostOsInfo::hostOs();
+    const OsArch arch = HostOsInfo::hostArchitecture();
+    if (os == OsTypeMac && arch == OsArchArm64)
+        return binary->darwinminusaarch64();
+    if (os == OsTypeMac && arch == OsArchAMD64)
+        return binary->darwinminusx86_64();
+    if (os == OsTypeLinux && arch == OsArchArm64)
+        return binary->linuxminusaarch64();
+    if (os == OsTypeLinux && arch == OsArchAMD64)
+        return binary->linuxminusx86_64();
+    if (os == OsTypeWindows && arch == OsArchArm64)
+        return binary->windowsminusaarch64();
+    if (os == OsTypeWindows && arch == OsArchAMD64)
+        return binary->windowsminusx86_64();
+    return std::nullopt;
+}
+
+// The ways the agent can be started on this host, in the order they are tried.
+static QList<CommandLine> launchCandidates(const Acp::Registry::ACPAgent &agent)
+{
+    QList<CommandLine> candidates;
+    if (const std::optional<Acp::Registry::binaryTarget> binary = hostBinary(agent)) {
+        const FilePath stubPath = (appInfo().libexec / "dlwrapper").withExecutableSuffix();
+
+        QStringList envChanges;
+        const QMap<QString, QString> env = binary->env().value_or(QMap<QString, QString>{});
+        for (const auto &[key, value] : env.asKeyValueRange())
+            envChanges.append("--env " + key + "=" + value);
+
+        const QString cmdLine
+            = (QStringList{binary->cmd()} + binary->args().value_or(QStringList{})).join(" ");
+
+        candidates.append(CommandLine(stubPath,
+                                      QString("--download %1 --version %2 %3 %4")
+                                          .arg(binary->archive(),
+                                               agent.version(),
+                                               envChanges.join(" "),
+                                               cmdLine),
+                                      CommandLine::Raw));
+    }
+    if (const auto npx = agent.distribution().npx()) {
+        candidates.append(CommandLine("npx",
+                                      npx->package() + " "
+                                          + npx->args().value_or(QStringList{}).join(" "),
+                                      CommandLine::Raw));
+    }
+    if (const auto uvx = agent.distribution().uvx()) {
+        candidates.append(CommandLine("uvx",
+                                      uvx->package() + " "
+                                          + uvx->args().value_or(QStringList{}).join(" "),
+                                      CommandLine::Raw));
+    }
+    return candidates;
+}
+
+#ifdef WITH_TESTS
+QList<CommandLine> registryLaunchCandidates(const Acp::Registry::ACPAgent &agent)
+{
+    return launchCandidates(agent);
+}
+#endif
+
 class AcpServerAspect : public AspectContainer
 {
 public:
@@ -403,6 +472,9 @@ public:
         launchArguments.setToolTip(
             Tr::tr("The arguments to launch the ACP server process."));
         launchArguments.setDisplayStyle(StringAspect::DisplayStyle::LineEditDisplay);
+
+        fallbackLaunches.setSettingsKey("fallbackLaunches");
+        fallbackLaunches.setVisible(false);
 
         environment.setSettingsKey("environment");
         environment.setLabelText(Tr::tr("Environment changes:"));
@@ -532,83 +604,49 @@ public:
     void applyRegistryTemplate()
     {
         const QString selectedId = registryBrowser.volatileValue();
-        if (selectedId.isEmpty())
+        if (selectedId.isEmpty()) {
+            fallbackLaunches.setVolatileValue({});
             return;
+        }
 
         if (!s_registry) {
             qWarning() << "No registry data available";
             return;
         }
 
-        const auto agent = std::find_if(
-            s_registry->agents().begin(),
-            s_registry->agents().end(),
-            [&selectedId](const Acp::Registry::ACPAgent &a) {
-                return a.id() == selectedId;
-            });
-        if (agent == s_registry->agents().end()) {
+        const Acp::Registry::ACPAgent *selectedAgent = registryAgent(selectedId);
+        if (!selectedAgent) {
             qWarning() << "Selected agent not found in registry:" << selectedId;
             return;
         }
-        const Acp::Registry::ACPAgent &selectedAgent = *agent;
-        name.setVolatileValue(selectedAgent.name());
-        iconUrl.setVolatileValue(selectedAgent.icon().value_or(QString()));
+        name.setVolatileValue(selectedAgent->name());
+        iconUrl.setVolatileValue(selectedAgent->icon().value_or(QString()));
 
-        if (const std::optional<Acp::Registry::binaryTarget> binary = hostBinary(selectedAgent)) {
-            const FilePath stubPath = (appInfo().libexec / "dlwrapper").withExecutableSuffix();
-            launchCommand.setVolatileValue(stubPath.toUserOutput());
-
-            QStringList envChanges;
-            const QMap<QString, QString> env = binary->env().value_or(QMap<QString, QString>{});
-            for (const auto &[key, value] : env.asKeyValueRange())
-                envChanges.append("--env " + key + "=" + value);
-
-            const QString cmdLine
-                = (QStringList{binary->cmd()} + binary->args().value_or(QStringList{})).join(" ");
-
-            launchArguments.setVolatileValue(QString("--download %1 --version %2 %3 %4")
-                                                 .arg(binary->archive())
-                                                 .arg(selectedAgent.version())
-                                                 .arg(envChanges.join(" "))
-                                                 .arg(cmdLine));
-        } else if (selectedAgent.distribution().npx()) {
-            launchCommand.setVolatileValue("npx");
-            launchArguments.setVolatileValue(
-                selectedAgent.distribution().npx()->package() + " "
-                + selectedAgent.distribution().npx()->args().value_or(QStringList{}).join(" "));
-        } else if (selectedAgent.distribution().uvx()) {
-            launchCommand.setVolatileValue("uvx");
-            launchArguments.setVolatileValue(
-                selectedAgent.distribution().uvx()->package() + " "
-                + selectedAgent.distribution().uvx()->args().value_or(QStringList{}).join(" "));
-        } else {
+        const QList<CommandLine> candidates = launchCandidates(*selectedAgent);
+        if (candidates.isEmpty()) {
             launchCommand.setVolatileValue({});
             launchArguments.setVolatileValue({});
+        } else {
+            launchCommand.setVolatileValue(candidates.first().executable().toUserOutput());
+            launchArguments.setVolatileValue(candidates.first().arguments());
         }
+        // Executable and arguments of each fallback in turn, so that they do not
+        // depend on the registry being loaded when the server is started.
+        QStringList fallbacks;
+        for (const CommandLine &candidate : candidates.mid(1))
+            fallbacks << candidate.executable().toUserOutput() << candidate.arguments();
+        fallbackLaunches.setVolatileValue(fallbacks);
     }
 
-    static std::optional<Acp::Registry::binaryTarget> hostBinary(
-        const Acp::Registry::ACPAgent &agent)
+    static const Acp::Registry::ACPAgent *registryAgent(const QString &agentId)
     {
-        const auto binary = agent.distribution().binary();
-        if (!binary)
-            return std::nullopt;
-
-        const OsType os = HostOsInfo::hostOs();
-        const OsArch arch = HostOsInfo::hostArchitecture();
-        if (os == OsTypeMac && arch == OsArchArm64)
-            return binary->darwinminusaarch64();
-        if (os == OsTypeMac && arch == OsArchAMD64)
-            return binary->darwinminusx86_64();
-        if (os == OsTypeLinux && arch == OsArchArm64)
-            return binary->linuxminusaarch64();
-        if (os == OsTypeLinux && arch == OsArchAMD64)
-            return binary->linuxminusx86_64();
-        if (os == OsTypeWindows && arch == OsArchArm64)
-            return binary->windowsminusaarch64();
-        if (os == OsTypeWindows && arch == OsArchAMD64)
-            return binary->windowsminusx86_64();
-        return std::nullopt;
+        if (!s_registry || agentId.isEmpty())
+            return nullptr;
+        for (const Acp::Registry::ACPAgent &agent : s_registry->agents()) {
+            if (agent.id() == agentId)
+                return &agent;
+        }
+        return nullptr;
     }
 
     AcpSettings::ServerInfo toServerInfo() const
@@ -621,6 +659,12 @@ public:
             FilePath::fromUserInput(launchCommand.value()),
             launchArguments.value(),
             CommandLine::Raw);
+        const QStringList fallbacks = fallbackLaunches.value();
+        for (qsizetype i = 0; i + 1 < fallbacks.size(); i += 2) {
+            info.fallbackCommands.append(CommandLine(FilePath::fromUserInput(fallbacks.at(i)),
+                                                     fallbacks.at(i + 1),
+                                                     CommandLine::Raw));
+        }
         info.envChanges = environment.value();
         info.systemPrompt = systemPrompt.value();
         info.systemPromptOverride = systemPromptMode.value() == 1;
@@ -635,6 +679,7 @@ public:
 
     FilePathAspect launchCommand{this};
     StringAspect launchArguments{this};
+    StringListAspect fallbackLaunches{this};
     EnvironmentChangesAspect environment{this};
     StringAspect systemPrompt{this};
     SelectionAspect systemPromptMode{this};
@@ -907,6 +952,26 @@ QWidget *createRegistryBrowserWidget()
     QWidget *widget = Layouting::Column{*browser}.emerge();
     browser->setParent(widget);
     return widget;
+}
+
+// Selects each of the templates in turn on a new server, stores the server and
+// reads it back without the registry.
+AcpSettings::ServerInfo storedServerFromTemplates(
+    const Acp::Registry::ACPAgentRegistry &registry, const QStringList &templateIds)
+{
+    const std::optional<Acp::Registry::ACPAgentRegistry> previousRegistry = s_registry;
+    s_registry = registry;
+    AcpServerAspect server;
+    for (const QString &templateId : templateIds)
+        server.registryBrowser.setVolatileValue(templateId);
+    server.apply();
+    Store stored;
+    server.toMap(stored);
+    s_registry = previousRegistry;
+
+    AcpServerAspect restored;
+    restored.fromMap(stored);
+    return restored.toServerInfo();
 }
 #endif
 

@@ -37,6 +37,7 @@ public:
     int protocolVersion = -1;      // --protocol-version <N>, -1 negotiates
     bool omitProtocolVersion = false; // --omit-protocol-version
     bool rejectProtocolVersion = false; // --reject-protocol-version
+    bool quitAfterInitialize = false; // --quit-after-initialize
     bool idleError = false;        // --idle-error
     bool idleUnparseable = false;  // --idle-unparseable
     bool emitNotice = false;       // --notice

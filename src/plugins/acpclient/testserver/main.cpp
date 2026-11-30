@@ -55,6 +55,7 @@ int main(int argc, char *argv[])
     parser.addOption({"reject-protocol-version",
                       "Answer initialize with an unsupported protocol version error "
                       "that names version 1 as supported."});
+    parser.addOption({"quit-after-initialize", "Exit after answering initialize."});
     parser.addOption({"idle-error",
                       "End the v2 turn with an idle state update carrying an unknown "
                       "stop reason and an error."});
@@ -123,6 +124,7 @@ int main(int argc, char *argv[])
         scenario.protocolVersion = parser.value("protocol-version").toInt();
     scenario.omitProtocolVersion = parser.isSet("omit-protocol-version");
     scenario.rejectProtocolVersion = parser.isSet("reject-protocol-version");
+    scenario.quitAfterInitialize = parser.isSet("quit-after-initialize");
     scenario.idleError = parser.isSet("idle-error");
     scenario.idleUnparseable = parser.isSet("idle-unparseable");
     scenario.emitNotice = parser.isSet("notice");
