@@ -90,4 +90,19 @@ Result<> checkPackageFile(const FilePath &packageFile)
     return ResultOk;
 }
 
+Result<> checkUploadInput(bool targetInformationValid, bool hasRunDevice, const FilePath &source)
+{
+    if (!targetInformationValid) {
+        return ResultError(Tr::tr("The package manifest of the selected run configuration is "
+                                  "missing or invalid."));
+    }
+    if (!hasRunDevice)
+        return ResultError(Tr::tr("No run device is set."));
+    if (source.isEmpty()) {
+        return ResultError(Tr::tr("No package file. Select a run configuration for an "
+                                  "installable Application Manager package."));
+    }
+    return ResultOk;
+}
+
 } // AppManager::Internal

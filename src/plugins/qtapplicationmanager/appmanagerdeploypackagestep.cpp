@@ -9,6 +9,7 @@
 #include "appmanagerstringaspect.h"
 #include "appmanagertargetinformation.h"
 #include "appmanagertr.h"
+#include "appmanagerutilities.h"
 
 #include <projectexplorer/buildstep.h>
 #include <projectexplorer/deployconfiguration.h>
@@ -77,29 +78,51 @@ public:
 private:
     bool init() final
     {
-        return TargetInformation(buildConfiguration()).isValid();
+        const IDeviceConstPtr device = RunDeviceKitAspect::device(kit());
+        m_source = packageFilePath().isEmpty() ? FilePath::fromString(packageFilePath.defaultValue())
+                                               : packageFilePath();
+        const FilePath targetDir = targetDirectory().isEmpty()
+                                       ? FilePath::fromString(targetDirectory.defaultValue())
+                                       : targetDirectory();
+        m_destination = device ? device->filePath(targetDir.path()).pathAppended(m_source.fileName())
+                               : FilePath();
+
+        const Result<> result = checkUploadInput(TargetInformation(buildConfiguration()).isValid(),
+                                                 bool(device), m_source);
+        if (!result) {
+            emit addOutput(result.error(), OutputFormat::ErrorMessage);
+            emit addTask(DeploymentTask(Task::DisruptingError, result.error()));
+        }
+        return bool(result);
     }
 
     GroupItem runRecipe() final
     {
-        const auto onSetup = [this](FileStreamer &streamer) {
-            const FilePath source = packageFilePath().isEmpty() ?
-                                        FilePath::fromString(packageFilePath.defaultValue()) :
-                                        packageFilePath();
-            const FilePath targetDir = targetDirectory().isEmpty() ?
-                                           FilePath::fromString(targetDirectory.defaultValue()) :
-                                           targetDirectory();
-            const FilePath target = RunDeviceKitAspect::device(kit())->filePath(targetDir.path())
-                                        .pathAppended(source.fileName());
+        const FilePath source = m_source;
+        const FilePath destination = m_destination;
+        const auto onSetup = [this, source, destination](FileStreamer &streamer) {
+            const Result<> exists = checkPackageFile(source);
+            if (!exists) {
+                emit addOutput(exists.error(), OutputFormat::ErrorMessage);
+                emit addTask(DeploymentTask(Task::Error, exists.error()));
+                return SetupResult::StopWithError;
+            }
             streamer.setSource(source);
-            streamer.setDestination(target);
-            emit addOutput("Starting uploading", OutputFormat::NormalMessage);
+            streamer.setDestination(destination);
+            emit addOutput(Tr::tr("Uploading %1 to %2...")
+                               .arg(source.toUserOutput(), destination.toUserOutput()),
+                           OutputFormat::NormalMessage);
+            return SetupResult::Continue;
         };
-        const auto onDone = [this](DoneWith result) {
-            if (result == DoneWith::Success)
+        const auto onDone = [this, source, destination](DoneWith result) {
+            if (result == DoneWith::Success) {
                 emit addOutput(Tr::tr("Uploading finished."), OutputFormat::NormalMessage);
-            else
-                emit addOutput(Tr::tr("Uploading failed."), OutputFormat::ErrorMessage);
+            } else if (result == DoneWith::Error) {
+                const QString message = Tr::tr("Uploading %1 to %2 failed.")
+                                            .arg(source.toUserOutput(), destination.toUserOutput());
+                emit addOutput(message, OutputFormat::ErrorMessage);
+                emit addTask(DeploymentTask(Task::Error, message));
+            }
         };
         return FileStreamerTask(onSetup, onDone);
     }
@@ -107,6 +130,9 @@ private:
     AppManagerCustomizeAspect customizeStep{this};
     FilePathAspect packageFilePath{this};
     FilePathAspect targetDirectory{this};
+
+    FilePath m_source;
+    FilePath m_destination;
 };
 
 // Factory

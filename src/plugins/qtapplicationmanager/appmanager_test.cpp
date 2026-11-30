@@ -411,6 +411,9 @@ private slots:
     void testCheckInstallInput_data();
     void testCheckInstallInput();
     void testCheckPackageFile();
+
+    void testCheckUploadInput_data();
+    void testCheckUploadInput();
 };
 
 void StepTest::testInstallFailureMessage_data()
@@ -488,6 +491,38 @@ void StepTest::testCheckPackageFile()
 
     QVERIFY(package.writeFileContents("x"));
     QVERIFY(checkPackageFile(package));
+}
+
+void StepTest::testCheckUploadInput_data()
+{
+    QTest::addColumn<bool>("validTarget");
+    QTest::addColumn<bool>("hasDevice");
+    QTest::addColumn<bool>("hasSource");
+    QTest::addColumn<QString>("error"); // substring, empty when the check passes
+
+    QTest::newRow("all fine") << true << true << true << QString();
+    QTest::newRow("invalid target information")
+        << false << true << true << "missing or invalid";
+    QTest::newRow("no device") << true << false << true << "No run device";
+    QTest::newRow("no package") << true << true << false << "No package file";
+}
+
+void StepTest::testCheckUploadInput()
+{
+    QFETCH(bool, validTarget);
+    QFETCH(bool, hasDevice);
+    QFETCH(bool, hasSource);
+    QFETCH(QString, error);
+
+    const Utils::Result<> result = checkUploadInput(
+        validTarget, hasDevice,
+        hasSource ? Utils::FilePath::fromString("/some/dir/app.ampkg") : Utils::FilePath());
+    if (error.isEmpty()) {
+        QVERIFY(result);
+    } else {
+        QVERIFY(!result);
+        QVERIFY2(result.error().contains(error), qPrintable(result.error()));
+    }
 }
 
 QObject *createAppManagerManifestTest()

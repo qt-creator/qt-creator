@@ -21,4 +21,7 @@ Utils::Result<> checkInstallInput(const Utils::FilePath &packageFile,
 
 Utils::Result<> checkPackageFile(const Utils::FilePath &packageFile);
 
+Utils::Result<> checkUploadInput(bool targetInformationValid, bool hasRunDevice,
+                                 const Utils::FilePath &source);
+
 } // AppManager::Internal
