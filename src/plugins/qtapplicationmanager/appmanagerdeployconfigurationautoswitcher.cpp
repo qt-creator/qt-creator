@@ -14,6 +14,8 @@
 #include <projectexplorer/runconfiguration.h>
 #include <projectexplorer/target.h>
 
+#include <QPointer>
+
 using namespace ProjectExplorer;
 
 namespace AppManager::Internal {
@@ -31,7 +33,7 @@ private:
     BuildConfiguration *m_buildConfiguration = nullptr;
     RunConfiguration *m_runConfiguration = nullptr;
     DeployConfiguration *m_deployConfiguration = nullptr;
-    QHash<RunConfiguration *, DeployConfiguration *> m_deployConfigurationsUsageHistory;
+    QHash<RunConfiguration *, QPointer<DeployConfiguration>> m_deployConfigurationsUsageHistory;
 };
 
 AppManagerDeployConfigurationAutoSwitcher::AppManagerDeployConfigurationAutoSwitcher()
@@ -48,6 +50,11 @@ void AppManagerDeployConfigurationAutoSwitcher::onActiveDeployConfigurationChang
         m_deployConfiguration = deployConfiguration;
         if (deployConfiguration) {
             if (auto runConfiguration = deployConfiguration->buildConfiguration()->activeRunConfiguration()) {
+                if (!m_deployConfigurationsUsageHistory.contains(runConfiguration)) {
+                    connect(runConfiguration, &QObject::destroyed, this, [this, runConfiguration] {
+                        m_deployConfigurationsUsageHistory.remove(runConfiguration);
+                    });
+                }
                 m_deployConfigurationsUsageHistory.insert(runConfiguration, deployConfiguration);
             }
         }
@@ -71,11 +78,11 @@ void AppManagerDeployConfigurationAutoSwitcher::onActiveRunConfigurationChanged(
         m_runConfiguration = runConfiguration;
         if (runConfiguration) {
             if (BuildConfiguration * const bc = runConfiguration->buildConfiguration()) {
-                const auto stored = m_deployConfigurationsUsageHistory.contains(runConfiguration);
-                if (stored) {
+                const QPointer<DeployConfiguration> stored
+                    = m_deployConfigurationsUsageHistory.value(runConfiguration);
+                if (stored && bc->deployConfigurations().contains(stored.data())) {
                     // deploy selection stored -> restore
-                    auto deployConfiguration = m_deployConfigurationsUsageHistory.value(runConfiguration, nullptr);
-                    bc->setActiveDeployConfiguration(deployConfiguration);
+                    bc->setActiveDeployConfiguration(stored);
                 } else if (auto activeDeployConfiguration = bc->activeDeployConfiguration()) {
                     // active deploy configuration exists
                     if (isApplicationManagerRunConfiguration(runConfiguration)) {
@@ -123,6 +130,8 @@ void AppManagerDeployConfigurationAutoSwitcher::onActiveBuildConfigChanged(Build
                     this, &AppManagerDeployConfigurationAutoSwitcher::onActiveRunConfigurationChanged);
             connect(bc, &BuildConfiguration::activeDeployConfigurationChanged,
                     this, &AppManagerDeployConfigurationAutoSwitcher::onActiveDeployConfigurationChanged);
+            connect(bc, &BuildConfiguration::removedRunConfiguration, this,
+                    [this](RunConfiguration *rc) { m_deployConfigurationsUsageHistory.remove(rc); });
         }
         onActiveRunConfigurationChanged(bc ? bc->activeRunConfiguration() : nullptr);
         onActiveDeployConfigurationChanged(bc ? bc->activeDeployConfiguration() : nullptr);

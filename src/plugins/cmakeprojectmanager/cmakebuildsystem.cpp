@@ -4137,7 +4137,8 @@ void CMakeBuildSystem::updateCMakeConfiguration()
                 }
             }
         }
-        packageTargets.append(packageTarget);
+        if (packageTarget.contains("manifestFilePath"))
+            packageTargets.append(packageTarget);
     }
     buildConfiguration()->setExtraData(AppManager::Constants::APPMAN_PACKAGE_TARGETS, packageTargets);
 
