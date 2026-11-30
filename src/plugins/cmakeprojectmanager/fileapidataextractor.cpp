@@ -414,7 +414,7 @@ static FilePaths importedLibraryDirectories(
             // its directory through the link line.
             if (artifact.suffix() == "lib" || artifact.suffix() == "a")
                 continue;
-            directories.append(buildDirectory.resolvePath(artifact).parentDir());
+            directories.append(buildDirectory.resolvePath(artifact.path()).parentDir());
         }
     }
     return directories;
@@ -495,6 +495,13 @@ private slots:
 
         QCOMPARE(importedLibraryDirectories(standalone, buildDirectory, importedById),
                  FilePaths());
+
+        // The reply names the artifacts by their path on the build device alone.
+        const FilePath remoteBuildDirectory = FilePath::fromParts(u"ssh", u"user@host", u"/b");
+        QCOMPARE(importedLibraryDirectories(app, remoteBuildDirectory, importedById),
+                 FilePaths{remoteBuildDirectory.withNewPath("/sdk/bin/x64")});
+        QCOMPARE(importedLibraryDirectories(viaModule, remoteBuildDirectory, importedById),
+                 FilePaths{remoteBuildDirectory.withNewPath("/b/plugins")});
     }
 };
 
