@@ -6,9 +6,19 @@
 
 #include <projectexplorer/devicesupport/idevice.h>
 
+#include <utils/result.h>
+
 namespace AppManager::Internal {
 
 Utils::FilePath getToolFilePath(const QString &toolname, const ProjectExplorer::Kit *kit,
                                 const ProjectExplorer::IDevice::ConstPtr &device);
+
+QString installFailureMessage(const QString &stdErr, int exitCode);
+
+Utils::Result<> checkInstallInput(const Utils::FilePath &packageFile,
+                                  const Utils::FilePath &controller,
+                                  bool hasRunDevice);
+
+Utils::Result<> checkPackageFile(const Utils::FilePath &packageFile);
 
 } // AppManager::Internal

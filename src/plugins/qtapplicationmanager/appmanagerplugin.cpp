@@ -55,6 +55,7 @@ class AppManagerPlugin final : public ExtensionSystem::IPlugin
 #ifdef WITH_TESTS
         addTestCreator(createAppManagerManifestTest);
         addTestCreator(createAppManagerManifestCacheTest);
+        addTestCreator(createAppManagerStepTest);
 #endif
     }
 };

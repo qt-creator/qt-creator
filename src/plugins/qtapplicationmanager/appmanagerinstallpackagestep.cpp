@@ -43,6 +43,8 @@ private:
     GroupItem deployRecipe() final;
 
 private:
+    FilePath resolvedPackageFile() const;
+
     AppManagerCustomizeAspect customizeStep{this};
     AppManagerControllerAspect controller{this};
     ProjectExplorer::ArgumentsAspect arguments{this};
@@ -66,7 +68,19 @@ AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, I
     packageFile.setLabelText(Tr::tr("Package file:"));
     packageFile.setEnabler(&customizeStep);
 
-    setInternalInitializer([this] { return isDeploymentPossible(); });
+    setInternalInitializer([this]() -> Result<> {
+        const Result<> possible = isDeploymentPossible();
+        if (!possible)
+            return possible;
+        const IDeviceConstPtr device = RunDeviceKitAspect::device(kit());
+        const Result<> result = checkInstallInput(
+            resolvedPackageFile(),
+            controller().isEmpty() ? FilePath::fromString(controller.defaultValue()) : controller(),
+            bool(device));
+        if (!result)
+            emit addTask(DeploymentTask(Task::DisruptingError, result.error()));
+        return result;
+    });
 
     const auto updateAspects = [this]  {
         if (customizeStep.value())
@@ -75,13 +89,13 @@ AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, I
         const TargetInformation targetInformation(buildConfiguration());
 
         IDeviceConstPtr device = RunDeviceKitAspect::device(kit());
-        if (device && device->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE) {
-            packageFile.setDefaultPathValue(targetInformation.packageFilePath);
-        } else {
-            const Utils::FilePath packageFilePath = targetInformation.runDirectory.pathAppended(
-                targetInformation.packageFilePath.fileName());
-            packageFile.setDefaultPathValue(packageFilePath);
-        }
+        const FilePath path
+            = device && device->type() == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE
+                  ? targetInformation.packageFilePath
+                  : targetInformation.runDirectory.pathAppended(
+                        targetInformation.packageFilePath.fileName());
+        packageFile.setValue(path);
+        packageFile.setDefaultPathValue(path);
 
         setStepEnabled(!targetInformation.isBuiltin);
     };
@@ -98,22 +112,36 @@ AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, I
     updateAspects();
 }
 
+FilePath AppManagerInstallPackageStep::resolvedPackageFile() const
+{
+    return packageFile().isEmpty() ? FilePath::fromString(packageFile.defaultValue())
+                                   : packageFile();
+}
+
 GroupItem AppManagerInstallPackageStep::deployRecipe()
 {
-    const TargetInformation targetInformation(buildConfiguration());
-
     const FilePath controllerPath = controller().isEmpty() ?
                                         FilePath::fromString(controller.defaultValue()) :
                                         controller();
     const QString controllerArguments = arguments();
-    const FilePath packageFilePath = packageFile().isEmpty() ?
-                                         FilePath::fromString(packageFile.defaultValue()) :
-                                         packageFile();
     CommandLine cmd(controllerPath);
     cmd.addArgs(controllerArguments, CommandLine::Raw);
-    cmd.addArg(packageFilePath.nativePath());
+    cmd.addArg(resolvedPackageFile().nativePath());
 
-    const auto setupHandler = [this, cmd](Process &process) {
+    const Storage<QString> stdErrStorage;
+
+    const auto onCheck = [this, packageFile = resolvedPackageFile()] {
+        const IDeviceConstPtr device = RunDeviceKitAspect::device(kit());
+        if (!device || device->type() != ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE)
+            return SetupResult::Continue;
+        const Result<> result = checkPackageFile(packageFile);
+        if (result)
+            return SetupResult::Continue;
+        addErrorMessage(result.error());
+        return SetupResult::StopWithError;
+    };
+
+    const auto setupHandler = [this, cmd, stdErrStorage](Process &process) {
         addProgressMessage(Tr::tr("Starting command \"%1\".").arg(cmd.displayName()));
 
         process.setCommand(cmd);
@@ -123,25 +151,38 @@ GroupItem AppManagerInstallPackageStep::deployRecipe()
         connect(proc, &Process::readyReadStandardOutput, this, [this, proc] {
             handleStdOutData(proc->readAllStandardOutput());
         });
-        connect(proc, &Process::readyReadStandardError, this, [this, proc] {
-            handleStdErrData(proc->readAllStandardError());
+        QString *stdErr = stdErrStorage.activeStorage();
+        connect(proc, &Process::readyReadStandardError, this, [this, proc, stdErr] {
+            const QString data = proc->readAllStandardError();
+            *stdErr += data;
+            handleStdErrData(data);
         });
     };
-    const auto doneHandler = [this](const Process &process, DoneWith result) {
+    const auto doneHandler = [this, stdErrStorage](const Process &process, DoneWith result) {
         if (result == DoneWith::Success) {
             addProgressMessage(Tr::tr("Command finished successfully."));
-        } else {
-            if (process.error() != ProcessError::UnknownError
-                || process.exitStatus() != ProcessExitStatus::NormalExit) {
-                addErrorMessage(Tr::tr("Process failed: %1").arg(process.errorString()));
-            } else if (process.exitCode() != 0) {
-                addErrorMessage(Tr::tr("Process finished with exit code %1.")
-                                    .arg(process.exitCode()));
-            }
+            return;
         }
+        QString message;
+        if (process.error() != ProcessError::UnknownError
+            || process.exitStatus() != ProcessExitStatus::NormalExit) {
+            message = Tr::tr("Process failed: %1").arg(process.errorString());
+        } else if (process.exitCode() != 0) {
+            message = installFailureMessage(*stdErrStorage, process.exitCode());
+        } else {
+            return;
+        }
+        DeploymentTask task(Task::Error, message);
+        task.setDetails(QString(*stdErrStorage).remove('\r').split('\n', Qt::SkipEmptyParts));
+        emit addOutput(message, OutputFormat::ErrorMessage);
+        emit addTask(task, 1);
     };
 
-    return ProcessTask(setupHandler, doneHandler);
+    return Group {
+        stdErrStorage,
+        onGroupSetup(onCheck),
+        ProcessTask(setupHandler, doneHandler)
+    };
 }
 
 // Factory

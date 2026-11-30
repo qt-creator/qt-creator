@@ -5,6 +5,8 @@
 
 #include "appmanagermanifest.h"
 #include "appmanagermanifestcache.h"
+#include "appmanagertr.h"
+#include "appmanagerutilities.h"
 
 #include <projectexplorer/taskhub.h>
 
@@ -398,6 +400,96 @@ void ManifestCacheTest::testIssuesOfSeveralConfigurations()
     QCOMPARE(cache->reportedIssues(second).size(), 1);
 }
 
+class StepTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testInstallFailureMessage_data();
+    void testInstallFailureMessage();
+
+    void testCheckInstallInput_data();
+    void testCheckInstallInput();
+    void testCheckPackageFile();
+};
+
+void StepTest::testInstallFailureMessage_data()
+{
+    QTest::addColumn<QString>("stdErr");
+    QTest::addColumn<QString>("expected");
+
+    const QString exitCodeText = "Installing the package failed with exit code 10.";
+    QTest::newRow("one error line")
+        << "ERROR: Could not resolve the instance-id\n"
+        << "Installing the package failed: Could not resolve the instance-id";
+    QTest::newRow("error line in the middle")
+        << "warning: x\nERROR: the reason\nsomething else\n"
+        << "Installing the package failed: the reason";
+    QTest::newRow("two error lines")
+        << "ERROR: first\nERROR: second\n" << "Installing the package failed: first";
+    QTest::newRow("no error line") << "just text\n" << exitCodeText;
+    QTest::newRow("empty") << QString() << exitCodeText;
+    QTest::newRow("crlf")
+        << "ERROR: the reason\r\nmore\r\n" << "Installing the package failed: the reason";
+}
+
+void StepTest::testInstallFailureMessage()
+{
+    QFETCH(QString, stdErr);
+    QFETCH(QString, expected);
+
+    QCOMPARE(installFailureMessage(stdErr, 10), expected);
+}
+
+void StepTest::testCheckInstallInput_data()
+{
+    QTest::addColumn<bool>("hasPackage");
+    QTest::addColumn<bool>("hasController");
+    QTest::addColumn<bool>("hasDevice");
+    QTest::addColumn<QString>("error"); // substring, empty when the check passes
+
+    QTest::newRow("all fine") << true << true << true << QString();
+    QTest::newRow("no device") << true << true << false << "No run device";
+    QTest::newRow("no controller") << true << false << true << "No controller";
+    QTest::newRow("no package") << false << true << true << "No package file";
+}
+
+void StepTest::testCheckInstallInput()
+{
+    QFETCH(bool, hasPackage);
+    QFETCH(bool, hasController);
+    QFETCH(bool, hasDevice);
+    QFETCH(QString, error);
+
+    const Utils::FilePath directory = Utils::FilePath::fromString("/some/dir");
+    const Utils::Result<> result = checkInstallInput(hasPackage ? directory / "app.ampkg"
+                                                                : Utils::FilePath(),
+                                                     hasController ? directory / "ctl"
+                                                                   : Utils::FilePath(),
+                                                     hasDevice);
+    if (error.isEmpty()) {
+        QVERIFY(result);
+    } else {
+        QVERIFY(!result);
+        QVERIFY2(result.error().contains(error), qPrintable(result.error()));
+    }
+}
+
+void StepTest::testCheckPackageFile()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath package = Utils::FilePath::fromString(dir.path()) / "app.ampkg";
+
+    const Utils::Result<> missing = checkPackageFile(package);
+    QVERIFY(!missing);
+    QVERIFY(missing.error().contains("does not exist"));
+    QVERIFY(!checkPackageFile(Utils::FilePath()));
+
+    QVERIFY(package.writeFileContents("x"));
+    QVERIFY(checkPackageFile(package));
+}
+
 QObject *createAppManagerManifestTest()
 {
     return new ManifestTest;
@@ -406,6 +498,11 @@ QObject *createAppManagerManifestTest()
 QObject *createAppManagerManifestCacheTest()
 {
     return new ManifestCacheTest;
+}
+
+QObject *createAppManagerStepTest()
+{
+    return new StepTest;
 }
 
 } // namespace AppManager::Internal

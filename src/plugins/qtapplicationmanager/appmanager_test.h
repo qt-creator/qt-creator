@@ -9,5 +9,6 @@ namespace AppManager::Internal {
 
 QObject *createAppManagerManifestTest();
 QObject *createAppManagerManifestCacheTest();
+QObject *createAppManagerStepTest();
 
 } // namespace AppManager::Internal

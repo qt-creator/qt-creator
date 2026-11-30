@@ -5,6 +5,7 @@
 #include "appmanagerutilities.h"
 
 #include "appmanagerconstants.h"
+#include "appmanagertr.h"
 
 #include <projectexplorer/projectexplorerconstants.h>
 
@@ -51,6 +52,42 @@ FilePath getToolFilePath(const QString &toolname, const Kit *kit, const IDevice:
     const QString name = getToolNameByDevice(toolname, device);
     const FilePath filePath = !path.isEmpty() ? path.pathAppended(name) : FilePath::fromString(name);
     return device ? device->filePath(filePath.path()) : filePath;
+}
+
+QString installFailureMessage(const QString &stdErr, int exitCode)
+{
+    const QString prefix = "ERROR:";
+    for (const QString &line : stdErr.split('\n')) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.startsWith(prefix)) {
+            return Tr::tr("Installing the package failed: %1")
+                .arg(trimmed.mid(prefix.size()).trimmed());
+        }
+    }
+    return Tr::tr("Installing the package failed with exit code %1.").arg(exitCode);
+}
+
+Result<> checkInstallInput(const FilePath &packageFile, const FilePath &controller,
+                           bool hasRunDevice)
+{
+    if (!hasRunDevice)
+        return ResultError(Tr::tr("No run device is set."));
+    if (controller.isEmpty())
+        return ResultError(Tr::tr("No controller program is set."));
+    if (packageFile.isEmpty()) {
+        return ResultError(Tr::tr("No package file. Select a run configuration for an "
+                                  "installable Application Manager package."));
+    }
+    return ResultOk;
+}
+
+Result<> checkPackageFile(const FilePath &packageFile)
+{
+    if (!packageFile.isFile()) {
+        return ResultError(Tr::tr("The package file \"%1\" does not exist.")
+                               .arg(packageFile.toUserOutput()));
+    }
+    return ResultOk;
 }
 
 } // AppManager::Internal
