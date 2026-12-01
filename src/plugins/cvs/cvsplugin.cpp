@@ -102,8 +102,8 @@ static inline bool messageBoxQuestion(const QString &title, const QString &quest
 class CvsDiffConfig : public VcsBaseEditorConfig
 {
 public:
-    CvsDiffConfig(QToolBar *toolBar)
-        : VcsBaseEditorConfig(toolBar)
+    CvsDiffConfig(TextEditor::TextEditorWidget *editor)
+        : VcsBaseEditorConfig(editor)
     {
         mapSetting(addToggleButton("-w", Tr::tr("Ignore Whitespace")),
                    &settings().diffIgnoreWhiteSpace);
@@ -123,7 +123,9 @@ class CvsClient : public VcsBaseClient
 public:
     explicit CvsClient() : VcsBaseClient(&Internal::settings())
     {
-        setDiffConfigCreator([](QToolBar *toolBar) { return new CvsDiffConfig(toolBar); });
+        setDiffConfigCreator([](TextEditor::TextEditorWidget *editor) {
+            return new CvsDiffConfig(editor);
+        });
     }
 
     ExitCodeInterpreter exitCodeInterpreter(VcsCommandTag cmd) const override

@@ -905,8 +905,8 @@ ShowController::ShowController(IDocument *document, const QString &id)
 class GitBlameConfig : public VcsBaseEditorConfig
 {
 public:
-    explicit GitBlameConfig(QToolBar *toolBar)
-        : VcsBaseEditorConfig(toolBar)
+    explicit GitBlameConfig(TextEditor::TextEditorWidget *editor)
+        : VcsBaseEditorConfig(editor)
     {
         mapSetting(addToggleButton(QString(), Tr::tr("Omit Path"),
                                    Tr::tr("Hide the file path of a change from the output.")),
@@ -938,7 +938,7 @@ class GitBaseConfig : public VcsBaseEditorConfig
 {
 public:
     GitBaseConfig(GitEditorWidget *editor)
-        : VcsBaseEditorConfig(editor->toolBar())
+        : VcsBaseEditorConfig(editor)
     {
         QAction *patienceAction = addToggleButton("--patience", Tr::tr("Patience"),
             Tr::tr("Use the patience algorithm for calculating the differences."));
@@ -947,7 +947,6 @@ public:
                                            Tr::tr("Ignore whitespace only changes."));
         mapSetting(ignoreWSAction, &settings().ignoreSpaceChangesInDiff);
 
-        QToolBar *toolBar = editor->toolBar();
         QAction *diffButton = addToggleButton(patchOption, Tr::tr("Diff"),
                                               Tr::tr("Show difference."));
         mapSetting(diffButton, &settings().logDiff);
@@ -955,11 +954,11 @@ public:
         connect(diffButton, &QAction::toggled, ignoreWSAction, &QAction::setVisible);
         patienceAction->setVisible(diffButton->isChecked());
         ignoreWSAction->setVisible(diffButton->isChecked());
-        auto filterAction = new QAction(Tr::tr("Filter"), toolBar);
+        auto filterAction = new QAction(Tr::tr("Filter"), this);
         filterAction->setToolTip(Tr::tr("Filter commits by message or content."));
         filterAction->setCheckable(true);
         connect(filterAction, &QAction::toggled, editor, &GitEditorWidget::toggleFilters);
-        toolBar->addAction(filterAction);
+        addAction(filterAction);
     }
 };
 
@@ -2602,7 +2601,7 @@ void GitClient::annotate(const Utils::FilePath &workingDir, const QString &file,
             encoding(EncodingSource, sourceFile), "blameFileName", id);
     VcsBaseEditorConfig *argWidget = editor->editorConfig();
     if (!argWidget) {
-        argWidget = new GitBlameConfig(editor->toolBar());
+        argWidget = new GitBlameConfig(editor);
         argWidget->setBaseArguments(extraOptions);
         connect(argWidget, &VcsBaseEditorConfig::commandExecutionRequested, this,
                 [this, workingDir, file, revision, extraOptions] {

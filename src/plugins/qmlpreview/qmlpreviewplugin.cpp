@@ -50,7 +50,6 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QTimer>
-#include <QToolBar>
 
 using namespace ProjectExplorer;
 using namespace QtTaskTree;
@@ -185,9 +184,6 @@ QmlPreviewPluginPrivate::QmlPreviewPluginPrivate(QmlPreviewPlugin *parent)
         TextEditor::TextEditorWidget *widget = textEditor->editorWidget();
         if (!widget)
             return;
-        QToolBar *toolBar = widget->toolBar();
-        if (!toolBar)
-            return;
 
         const QIcon icon = Utils::Icon({
             {":/utils/images/run_small.png", Utils::Theme::IconsRunToolBarColor},
@@ -195,7 +191,9 @@ QmlPreviewPluginPrivate::QmlPreviewPluginPrivate(QmlPreviewPlugin *parent)
         }).icon();
         Utils::ProxyAction *action = Utils::ProxyAction::proxyActionWithIcon(
                     Core::ActionManager::command(RUN_PREVIEW_ACTION_ID)->action(), icon);
-        toolBar->insertAction(nullptr, action);
+        action->setParent(widget);
+        widget->insertExtraToolBarAction(TextEditor::TextEditorWidget::Right, "QmlPreview.Run",
+                                         Tr::tr("QML Preview"), action);
     });
 
     connect(q, &QmlPreviewPlugin::previewedFileChanged, this, &QmlPreviewPluginPrivate::checkFile);

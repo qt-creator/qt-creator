@@ -33,8 +33,8 @@ namespace Fossil::Internal {
 class FossilDiffConfig : public VcsBaseEditorConfig
 {
 public:
-    FossilDiffConfig(FossilClient *client, QToolBar *toolBar) :
-        VcsBaseEditorConfig(toolBar)
+    FossilDiffConfig(FossilClient *client, TextEditor::TextEditorWidget *editor) :
+        VcsBaseEditorConfig(editor)
     {
         QTC_ASSERT(client, return);
 
@@ -54,8 +54,8 @@ public:
 class FossilAnnotateConfig : public VcsBaseEditorConfig
 {
 public:
-    FossilAnnotateConfig(FossilClient *client, QToolBar *toolBar) :
-        VcsBaseEditorConfig(toolBar)
+    FossilAnnotateConfig(FossilClient *client, TextEditor::TextEditorWidget *editor) :
+        VcsBaseEditorConfig(editor)
     {
         QTC_ASSERT(client, return);
 
@@ -78,8 +78,8 @@ public:
 class FossilLogCurrentFileConfig : public VcsBaseEditorConfig
 {
 public:
-    FossilLogCurrentFileConfig(FossilClient *client, QToolBar *toolBar) :
-        VcsBaseEditorConfig(toolBar)
+    FossilLogCurrentFileConfig(FossilClient *client, TextEditor::TextEditorWidget *editor) :
+        VcsBaseEditorConfig(editor)
     {
         QTC_ASSERT(client, return);
         addReloadButton();
@@ -89,8 +89,8 @@ public:
 class FossilLogConfig : public VcsBaseEditorConfig
 {
 public:
-    FossilLogConfig(QToolBar *toolBar)
-        : VcsBaseEditorConfig(toolBar)
+    FossilLogConfig(TextEditor::TextEditorWidget *editor)
+        : VcsBaseEditorConfig(editor)
     {
         addReloadButton();
         addLineageComboBox();
@@ -188,8 +188,8 @@ FossilSettings &FossilClient::settings() const
 FossilClient::FossilClient()
     : VcsBaseClient(&Internal::settings())
 {
-    setDiffConfigCreator([this](QToolBar *toolBar) {
-        return new FossilDiffConfig(this, toolBar);
+    setDiffConfigCreator([this](TextEditor::TextEditorWidget *editor) {
+        return new FossilDiffConfig(this, editor);
     });
 }
 
@@ -1045,7 +1045,7 @@ FossilClient::StatusItem FossilClient::parseStatusLine(const QString &line) cons
 
 VcsBaseEditorConfig *FossilClient::createAnnotateEditor(VcsBaseEditorWidget *editor)
 {
-    return new FossilAnnotateConfig(this, editor->toolBar());
+    return new FossilAnnotateConfig(this, editor);
 }
 
 VcsBaseEditorConfig *FossilClient::createLogCurrentFileEditor(VcsBaseEditorWidget *editor)
@@ -1055,12 +1055,12 @@ VcsBaseEditorConfig *FossilClient::createLogCurrentFileEditor(VcsBaseEditorWidge
     if (features.testFlag(TimelinePathFeature))
         return createLogEditor(editor);
 
-    return new FossilLogCurrentFileConfig(this, editor->toolBar());
+    return new FossilLogCurrentFileConfig(this, editor);
 }
 
 VcsBaseEditorConfig *FossilClient::createLogEditor(VcsBaseEditorWidget *editor)
 {
-    return new FossilLogConfig(editor->toolBar());
+    return new FossilLogConfig(editor);
 }
 
 FossilClient &fossilClient()

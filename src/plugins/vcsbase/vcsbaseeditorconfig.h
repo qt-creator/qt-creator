@@ -10,8 +10,9 @@
 QT_BEGIN_NAMESPACE
 class QAction;
 class QComboBox;
-class QToolBar;
 QT_END_NAMESPACE
+
+namespace TextEditor { class TextEditorWidget; }
 
 namespace Utils {
 class BoolAspect;
@@ -29,7 +30,7 @@ class VCSBASE_EXPORT VcsBaseEditorConfig : public QObject
     Q_OBJECT
 
 public:
-    explicit VcsBaseEditorConfig(QToolBar *toolBar);
+    explicit VcsBaseEditorConfig(TextEditor::TextEditorWidget *editor);
     ~VcsBaseEditorConfig() override;
 
     class VCSBASE_EXPORT ChoiceItem
@@ -82,10 +83,9 @@ protected:
     const QList<OptionMapping> &optionMappings() const;
     virtual QStringList argumentsForOption(const OptionMapping &mapping) const;
     void updateMappedSettings();
-
-private:
     void addAction(QAction *action);
 
+private:
     friend class Internal::VcsBaseEditorConfigPrivate;
     Internal::VcsBaseEditorConfigPrivate *const d;
 };

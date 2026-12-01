@@ -34,7 +34,6 @@
 #include <optional>
 
 QT_BEGIN_NAMESPACE
-class QToolBar;
 class QPrinter;
 class QMenu;
 class QPainter;
@@ -229,7 +228,6 @@ public:
     void setCursorPosition(int pos);
     Utils::StyledBarItemGroup *toolBarItems() const;
     QWidget *toolBarWidget() const;
-    QToolBar *toolBar() const;
 
     void print(QPrinter *);
 

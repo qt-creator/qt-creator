@@ -349,7 +349,7 @@ void VcsBaseClient::diff(const FilePath &workingDir, const QStringList &files)
     VcsBaseEditorConfig *editorConfig = editor->editorConfig();
     if (!editorConfig) {
         if (m_diffConfigCreator)
-            editorConfig = m_diffConfigCreator(editor->toolBar());
+            editorConfig = m_diffConfigCreator(editor);
         if (editorConfig) {
             // editor has been just created, createVcsEditor() didn't set a configuration widget yet
             connect(editor, &VcsBaseEditorWidget::diffChunkReverted,
@@ -395,7 +395,7 @@ void VcsBaseClient::log(const FilePath &workingDir,
     VcsBaseEditorConfig *editorConfig = editor->editorConfig();
     if (!editorConfig) {
         if (m_logConfigCreator)
-            editorConfig = m_logConfigCreator(editor->toolBar());
+            editorConfig = m_logConfigCreator(editor);
         if (editorConfig) {
             editorConfig->setBaseArguments(extraOptions);
             // editor has been just created, createVcsEditor() didn't set a configuration widget yet

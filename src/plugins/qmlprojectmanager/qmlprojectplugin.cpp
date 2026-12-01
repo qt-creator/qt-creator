@@ -57,7 +57,6 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QTimer>
-#include <QToolBar>
 
 using namespace Core;
 using namespace Debugger;
@@ -300,10 +299,7 @@ void QmlProjectPlugin::setupEditorToolButton()
         TextEditor::TextEditorWidget *widget = textEditor->editorWidget();
         if (!widget)
             return;
-        QToolBar *toolBar = widget->toolBar();
-        if (!toolBar)
-            return;
-        auto action = new QAction(this);
+        auto action = new QAction(widget);
         action->setIconText("QDS");
         const auto updateQdsAction = [action] {
             if (!qdsInstallationExists()) {
@@ -319,7 +315,9 @@ void QmlProjectPlugin::setupEditorToolButton()
         updateQdsAction();
         connect(&qdsSettings(), &QdsSettings::changed, action, updateQdsAction);
         cmd->augmentActionWithShortcutToolTip(action);
-        toolBar->addAction(action);
+        widget->insertExtraToolBarAction(TextEditor::TextEditorWidget::Right,
+                                         "QmlProject.OpenInQds", Tr::tr("Open in Qt Design Studio"),
+                                         action);
         connect(action, &QAction::triggered, editor, [editor] {
             openInQds(editor->document()->filePath());
         });

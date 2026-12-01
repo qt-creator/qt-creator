@@ -17,10 +17,7 @@
 
 #include <functional>
 
-QT_BEGIN_NAMESPACE
-class QToolBar;
-QT_END_NAMESPACE
-
+namespace TextEditor { class TextEditorWidget; }
 namespace Utils { class Process; }
 
 namespace VcsBase {
@@ -205,7 +202,7 @@ protected:
 
     virtual QStringList revisionSpec(const QString &/*revision*/) const { return {}; }
 
-    typedef std::function<VcsBaseEditorConfig *(QToolBar *)> ConfigCreator;
+    typedef std::function<VcsBaseEditorConfig *(TextEditor::TextEditorWidget *)> ConfigCreator;
     void setDiffConfigCreator(ConfigCreator creator);
     void setLogConfigCreator(ConfigCreator creator);
 

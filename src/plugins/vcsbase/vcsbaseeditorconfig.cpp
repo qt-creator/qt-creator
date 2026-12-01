@@ -5,6 +5,8 @@
 
 #include "vcsbasetr.h"
 
+#include <texteditor/texteditor.h>
+
 #include <utils/aspects.h>
 #include <utils/utilsicons.h>
 
@@ -60,18 +62,23 @@ private:
 class VcsBaseEditorConfigPrivate
 {
 public:
-    VcsBaseEditorConfigPrivate(QToolBar *toolBar) : m_toolBar(toolBar)
+    VcsBaseEditorConfigPrivate()
     {
-        if (!toolBar)
-            return;
-        toolBar->setContentsMargins(3, 0, 3, 0);
-        toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        m_toolBar->setContentsMargins(3, 0, 3, 0);
+        m_toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    }
+
+    ~VcsBaseEditorConfigPrivate()
+    {
+        if (m_ownsToolBar)
+            delete m_toolBar;
     }
 
     QStringList m_baseArguments;
     QList<VcsBaseEditorConfig::OptionMapping> m_optionMappings;
     QHash<QObject *, SettingMappingData> m_settingMapping;
-    QToolBar *m_toolBar;
+    QToolBar *m_toolBar = new QToolBar;
+    bool m_ownsToolBar = false;
 };
 
 } // namespace Internal
@@ -94,9 +101,17 @@ VcsBaseEditorConfig::ChoiceItem::ChoiceItem(const QString &text, const QVariant 
 {
 }
 
-VcsBaseEditorConfig::VcsBaseEditorConfig(QToolBar *toolBar) :
-    QObject(toolBar), d(new Internal::VcsBaseEditorConfigPrivate(toolBar))
+VcsBaseEditorConfig::VcsBaseEditorConfig(TextEditor::TextEditorWidget *editor)
+    : d(new Internal::VcsBaseEditorConfigPrivate)
 {
+    if (editor
+        && editor->insertExtraToolBarWidget(TextEditor::TextEditorWidget::Right,
+                                            "VcsBase.EditorConfig",
+                                            Tr::tr("Version Control Options"), d->m_toolBar)) {
+        setParent(d->m_toolBar);
+    } else {
+        d->m_ownsToolBar = true;
+    }
     connect(this, &VcsBaseEditorConfig::argumentsChanged,
             this, &VcsBaseEditorConfig::handleArgumentsChanged);
 }

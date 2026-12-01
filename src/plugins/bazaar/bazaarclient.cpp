@@ -28,8 +28,8 @@ namespace Bazaar::Internal {
 class BazaarDiffConfig : public VcsBaseEditorConfig
 {
 public:
-    explicit BazaarDiffConfig(QToolBar *toolBar)
-        : VcsBaseEditorConfig(toolBar)
+    explicit BazaarDiffConfig(TextEditor::TextEditorWidget *editor)
+        : VcsBaseEditorConfig(editor)
     {
         mapSetting(addToggleButton("-w", Tr::tr("Ignore Whitespace")),
                    &settings().diffIgnoreWhiteSpace);
@@ -53,8 +53,8 @@ public:
 class BazaarLogConfig : public VcsBaseEditorConfig
 {
 public:
-    BazaarLogConfig(QToolBar *toolBar)
-        : VcsBaseEditorConfig(toolBar)
+    BazaarLogConfig(TextEditor::TextEditorWidget *editor)
+        : VcsBaseEditorConfig(editor)
     {
         mapSetting(addToggleButton("--verbose", Tr::tr("Verbose"),
                                    Tr::tr("Show files changed in each revision.")),
@@ -79,8 +79,12 @@ public:
 
 BazaarClient::BazaarClient() : VcsBaseClient(&Internal::settings())
 {
-    setDiffConfigCreator([](QToolBar *toolBar) { return new BazaarDiffConfig(toolBar); });
-    setLogConfigCreator([](QToolBar *toolBar) { return new BazaarLogConfig(toolBar); });
+    setDiffConfigCreator([](TextEditor::TextEditorWidget *editor) {
+        return new BazaarDiffConfig(editor);
+    });
+    setLogConfigCreator([](TextEditor::TextEditorWidget *editor) {
+        return new BazaarLogConfig(editor);
+    });
 }
 
 BranchInfo BazaarClient::synchronousBranchQuery(const FilePath &repositoryRoot) const

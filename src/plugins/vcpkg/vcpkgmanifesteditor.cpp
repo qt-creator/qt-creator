@@ -22,12 +22,12 @@
 #include <texteditor/textdocument.h>
 #include <texteditor/texteditor.h>
 
+#include <QAction>
 #include <QDialogButtonBox>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPlainTextEdit>
-#include <QToolBar>
 
 using namespace ProjectExplorer;
 using namespace TextEditor;
@@ -96,7 +96,9 @@ public:
     {
         const QIcon vcpkgIcon = Utils::Icon({{":/vcpkg/images/vcpkgicon.png",
                                               Utils::Theme::IconsBaseColor}}).icon();
-        m_searchPkgAction = toolBar()->addAction(vcpkgIcon, Tr::tr("Add vcpkg Package..."));
+        m_searchPkgAction = new QAction(vcpkgIcon, Tr::tr("Add vcpkg Package..."), this);
+        insertExtraToolBarAction(Right, "Vcpkg.AddPackage", Tr::tr("Add vcpkg Package"),
+                                 m_searchPkgAction);
         connect(m_searchPkgAction, &QAction::triggered, this, [this] {
             const Search::VcpkgManifest package =
                 Search::showVcpkgPackageSearchDialog(documentToManifest());
@@ -108,14 +110,18 @@ public:
         });
 
         const QIcon cmakeIcon = ProjectExplorer::Icons::CMAKE_LOGO_TOOLBAR.icon();
-        m_cmakeCodeAction = toolBar()->addAction(cmakeIcon, Tr::tr("CMake Code..."));
+        m_cmakeCodeAction = new QAction(cmakeIcon, Tr::tr("CMake Code..."), this);
+        insertExtraToolBarAction(Right, "Vcpkg.CMakeCode", Tr::tr("vcpkg CMake Code"),
+                                 m_cmakeCodeAction);
         connect(m_cmakeCodeAction, &QAction::triggered, this, [this] {
             CMakeCodeDialog dlg(documentToManifest().dependencies);
             dlg.exec();
         });
 
-        QAction *optionsAction = toolBar()->addAction(Utils::Icons::SETTINGS_TOOLBAR.icon(),
-                                                      Core::ICore::msgShowSettings());
+        auto optionsAction = new QAction(Utils::Icons::SETTINGS_TOOLBAR.icon(),
+                                         Core::ICore::msgShowSettings(), this);
+        insertExtraToolBarAction(Right, "Vcpkg.Settings", Tr::tr("vcpkg Settings"),
+                                 optionsAction);
         connect(optionsAction, &QAction::triggered, [] {
             Core::ICore::showSettings(Constants::Settings::GENERAL_ID);
         });

@@ -128,7 +128,6 @@
 #include <QTime>
 #include <QTimeLine>
 #include <QTimer>
-#include <QToolBar>
 #include <QToolButton>
 
 #include <algorithm>
@@ -208,7 +207,6 @@ using ListTransformationMethod = void(QStringList &);
 static constexpr char dropProperty[] = "dropProp";
 const char OUTLINE_ID[] = "TextEditor.Outline";
 const char STRETCH_ID[] = "TextEditor.Stretch";
-const char EDITOR_TOOLS_ID[] = "TextEditor.Tools";
 const char LINE_ENDING_ID[] = "TextEditor.LineEnding";
 const char ENCODING_ID[] = "TextEditor.Encoding";
 const char CURSOR_POSITION_ID[] = "TextEditor.CursorPosition";
@@ -1070,8 +1068,6 @@ public:
                              QWidget *widget, QAction *action, ActionOwnership ownership);
     void removeExtraToolBarItem(const Key &id);
     void updateToolBarStretch();
-    void updateToolBarToolsVisible();
-    bool eventFilter(QObject *watched, QEvent *event) override;
     void updateFileLineEndingVisible();
     void updateTabSettingsButtonVisible();
 
@@ -1107,7 +1103,6 @@ public:
     TextEditorWidget *q;
     Utils::StyledBarItemGroup *m_toolBarItems = nullptr;
     Utils::StyledBar *m_toolBarWidget = nullptr;
-    QToolBar *m_toolBar = nullptr;
     class ExtraToolBarItem
     {
     public:
@@ -1530,8 +1525,6 @@ TextEditorWidgetPrivate::TextEditorWidgetPrivate(TextEditorWidget *parent)
     m_extraArea->setMouseTracking(true);
 
     m_toolBarItems = new Utils::StyledBarItemGroup;
-    m_toolBar = new QToolBar;
-    m_toolBar->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
 
     const int spacing = q->style()->pixelMetric(QStyle::PM_LayoutHorizontalSpacing) / 2;
     m_fileLineEnding = new QToolButton(q);
@@ -5296,14 +5289,11 @@ void TextEditorWidgetPrivate::updateCodeFoldingVisible()
 void TextEditorWidgetPrivate::setupToolBar()
 {
     m_toolBarItems->addStretch(STRETCH_ID);
-    m_toolBarItems->addItem(EDITOR_TOOLS_ID, Tr::tr("Editor Options"), m_toolBar);
     m_toolBarItems->addItem(LINE_ENDING_ID, Tr::tr("Line Endings"), m_fileLineEnding);
     m_toolBarItems->addItem(ENCODING_ID, Tr::tr("Text Encoding"), m_fileEncodingButton);
     m_toolBarItems->addItem(CURSOR_POSITION_ID, Tr::tr("Cursor Position"),
                             m_cursorPositionButton);
     m_toolBarItems->addItem(TAB_SETTINGS_ID, Tr::tr("Tab Settings"), m_tabSettingsButton);
-    m_toolBar->installEventFilter(this);
-    updateToolBarToolsVisible();
     updateFileLineEndingVisible();
     updateTabSettingsButtonVisible();
 }
@@ -5363,28 +5353,6 @@ void TextEditorWidgetPrivate::updateToolBarStretch()
         return isExpanding(item) && item.action && item.action->isVisible();
     });
     m_toolBarItems->setItemVisible(STRETCH_ID, !hasExpandingItem);
-}
-
-void TextEditorWidgetPrivate::updateToolBarToolsVisible()
-{
-    m_toolBarItems->setItemVisible(EDITOR_TOOLS_ID,
-                                   Utils::anyOf(m_toolBar->actions(), &QAction::isVisible));
-}
-
-bool TextEditorWidgetPrivate::eventFilter(QObject *watched, QEvent *event)
-{
-    if (watched == m_toolBar) {
-        switch (event->type()) {
-        case QEvent::ActionAdded:
-        case QEvent::ActionChanged:
-        case QEvent::ActionRemoved:
-            updateToolBarToolsVisible();
-            break;
-        default:
-            break;
-        }
-    }
-    return QObject::eventFilter(watched, event);
 }
 
 void TextEditorWidgetPrivate::updateFileLineEndingVisible()
@@ -13166,7 +13134,7 @@ QAction *TextEditorWidget::insertExtraToolBarWidget(Side side, const Key &id,
     QTC_ASSERT(widget, return nullptr);
     auto action = new QAction(d.get());
     const Key before = side == Left ? d->m_leftToolBarItems.value(0, STRETCH_ID)
-                                    : Key(EDITOR_TOOLS_ID);
+                                    : Key(LINE_ENDING_ID);
     if (!d->addExtraToolBarItem(before, id, displayName, widget, action,
                                 TextEditorWidgetPrivate::ActionOwnership::Owned)) {
         delete action;
@@ -13195,7 +13163,7 @@ void TextEditorWidget::insertExtraToolBarAction(Side side, const Key &id,
     auto button = new QToolButton;
     button->setDefaultAction(action);
     const Key before = side == Left ? d->m_leftToolBarItems.value(0, STRETCH_ID)
-                                    : Key(EDITOR_TOOLS_ID);
+                                    : Key(LINE_ENDING_ID);
     if (!d->addExtraToolBarItem(before, id, displayName, button, action,
                                 TextEditorWidgetPrivate::ActionOwnership::External)) {
         delete button;
@@ -13372,11 +13340,6 @@ QWidget *TextEditorWidget::toolBarWidget() const
         d->m_toolBarWidget->setSettingsKey("TextEditor/ToolBar");
     }
     return d->m_toolBarWidget;
-}
-
-QToolBar *TextEditorWidget::toolBar() const
-{
-    return d->m_toolBar;
 }
 
 void BaseTextEditor::select(int toPos)

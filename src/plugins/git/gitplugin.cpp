@@ -812,18 +812,21 @@ GitPluginPrivate::GitPluginPrivate()
     blameGutterAction->setIcon(Utils::Icons::CLOCK_TOOLBAR.icon());
     blameGutterAction->setCheckable(true);
     const auto updateBlameGutterButton = [
-        blameGutterAction, toolbar = std::make_shared<QPointer<QToolBar>>()] {
+        blameGutterAction, editor = std::make_shared<QPointer<TextEditorWidget>>()] {
+        const Key id = "Git.BlameGutter";
         auto *widget = TextEditorWidget::currentTextEditorWidget();
-        QToolBar *next = widget && !qobject_cast<VcsBaseEditorWidget *>(widget)
-                                 && blameGutterAction->isEnabled() ? widget->toolBar() : nullptr;
-        blameGutterAction->setChecked(next && widget->hasAnnotationGutter());
-        if (*toolbar == next)
+        TextEditorWidget *next = widget && !qobject_cast<VcsBaseEditorWidget *>(widget)
+                                         && blameGutterAction->isEnabled() ? widget : nullptr;
+        blameGutterAction->setChecked(next && next->hasAnnotationGutter());
+        if (*editor == next)
             return;
-        if (*toolbar)
-            (*toolbar)->removeAction(blameGutterAction);
-        *toolbar = next;
-        if (next)
-            next->addAction(blameGutterAction);
+        if (*editor)
+            (*editor)->removeExtraToolBarItem(id);
+        *editor = next;
+        if (next) {
+            next->insertExtraToolBarAction(TextEditorWidget::Right, id, Tr::tr("Blame Gutter"),
+                                           blameGutterAction);
+        }
     };
     connect(blameGutterAction, &QAction::changed, this, updateBlameGutterButton);
     connect(EditorManager::instance(), &EditorManager::currentEditorChanged, this,

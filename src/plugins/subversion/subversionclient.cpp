@@ -36,8 +36,8 @@ static Q_LOGGING_CATEGORY(Log, "qtc.vcs.svn", QtWarningMsg);
 class SubversionLogConfig : public VcsBaseEditorConfig
 {
 public:
-    explicit SubversionLogConfig(QToolBar *toolBar)
-        : VcsBaseEditorConfig(toolBar)
+    explicit SubversionLogConfig(TextEditor::TextEditorWidget *editor)
+        : VcsBaseEditorConfig(editor)
     {
         mapSetting(addToggleButton("--verbose", Tr::tr("Verbose"),
                                    Tr::tr("Show files changed in each revision")),
@@ -47,7 +47,9 @@ public:
 
 SubversionClient::SubversionClient() : VcsBaseClient(&Internal::settings())
 {
-    setLogConfigCreator([](QToolBar *toolBar) { return new SubversionLogConfig(toolBar); });
+    setLogConfigCreator([](TextEditor::TextEditorWidget *editor) {
+        return new SubversionLogConfig(editor);
+    });
 }
 
 bool SubversionClient::doCommit(const FilePath &repositoryRoot,
