@@ -38,6 +38,7 @@
 #include <utils/url.h>
 #include <utils/utilsicons.h>
 
+#include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QTimer>
 
@@ -949,6 +950,32 @@ bool RunControl::promptToStop(bool *optionalPrompt) const
     return showPromptToStopDialog(Tr::tr("Application Still Running"), msg,
                                   Tr::tr("Force &Quit"), Tr::tr("&Keep Running"),
                                   optionalPrompt);
+}
+
+/*!
+    Prompts to stop the application when \QC quits. Unlike promptToStop(),
+    the alternative to stopping it is to cancel quitting, because the
+    application cannot outlive \QC.
+*/
+
+bool RunControl::promptToStopOnQuit() const
+{
+    QTC_ASSERT(isRunning(), return true);
+
+    if (d->data.promptToStop)
+        return d->data.promptToStop(nullptr);
+
+    const QString appName = QGuiApplication::applicationDisplayName();
+    const QString msg = "<center>"
+                        + Tr::tr(
+                              "\"%1\" is still running.<br/>"
+                              "Quitting %2 stops it.")
+                              .arg(displayName(), appName)
+                        + "</center>";
+
+    return showPromptToStopDialog(Tr::tr("Application Still Running"), msg,
+                                  Tr::tr("Stop %1 and &Quit %2").arg(displayName(), appName),
+                                  Tr::tr("&Cancel"));
 }
 
 void RunControl::setPromptToStop(const std::function<bool (bool *)> &promptToStop)

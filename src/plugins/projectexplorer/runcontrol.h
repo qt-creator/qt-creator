@@ -160,6 +160,7 @@ public:
     void forceStop();
 
     bool promptToStop(bool *optionalPrompt = nullptr) const;
+    bool promptToStopOnQuit() const;
     void setPromptToStop(const std::function<bool(bool *)> &promptToStop);
 
     QString displayName() const;
