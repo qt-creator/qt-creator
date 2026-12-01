@@ -176,7 +176,7 @@ void BuiltinModelManagerSupport::globalRename(const CursorInEditor &data,
     info.snapshot.insert(info.doc);
     const QTextCursor &cursor = data.cursor();
     if (const CPlusPlus::Macro *macro = findCanonicalMacro(cursor, info.doc)) {
-        CppModelManager::renameMacroUsages(*macro, replacement);
+        CppModelManager::renameMacroUsages(*macro, replacement, callback);
     } else {
         Internal::CanonicalSymbol cs(info.doc, info.snapshot);
         CPlusPlus::Symbol *canonicalSymbol = cs(cursor);

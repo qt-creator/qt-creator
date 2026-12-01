@@ -74,7 +74,8 @@ public:
                       const std::function<void()> &callback = {});
 
     void findMacroUses(const CPlusPlus::Macro &macro);
-    void renameMacroUses(const CPlusPlus::Macro &macro, const QString &replacement = QString());
+    void renameMacroUses(const CPlusPlus::Macro &macro, const QString &replacement,
+                         const std::function<void()> &callback);
 
     void checkUnused(Core::SearchResult *search, const Utils::Link &link, CPlusPlus::Symbol *symbol,
                      const CPlusPlus::LookupContext &context, const Utils::LinkHandler &callback);
@@ -87,7 +88,7 @@ private:
                     const QString &replacement, const std::function<void ()> &callback,
                     bool replace);
     void findMacroUses(const CPlusPlus::Macro &macro, const QString &replacement,
-                       bool replace);
+                       const std::function<void()> &callback, bool replace);
     void findAll_helper(Core::SearchResult *search, CPlusPlus::Symbol *symbol,
                         const CPlusPlus::LookupContext &context, bool categorize);
     void createWatcher(const QFuture<CPlusPlus::Usage> &future, Core::SearchResult *search);

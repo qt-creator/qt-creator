@@ -165,7 +165,8 @@ public:
     static void findUsages(CPlusPlus::Symbol *symbol, const CPlusPlus::LookupContext &context);
 
     static void findMacroUsages(const CPlusPlus::Macro &macro);
-    static void renameMacroUsages(const CPlusPlus::Macro &macro, const QString &replacement);
+    static void renameMacroUsages(const CPlusPlus::Macro &macro, const QString &replacement,
+                                  const std::function<void()> &callback);
 
     static void finishedRefreshingSourceFiles(const QSet<Utils::FilePath> &files);
 

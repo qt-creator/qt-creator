@@ -129,6 +129,12 @@ void MyClass::runAgain() {}
     QTest::newRow("method name") << QByteArrayList{testClassHeader, newHeaderMethodName}
                                  << QByteArrayList{origSourceMethodName, newSourceMethodName}
                                  << QString("runAgain");
+
+    QTest::newRow("macro name")
+        << QByteArrayList{"#define MY_MACRO 1\n", "#define MY_NEW_MACRO 1\n"}
+        << QByteArrayList{"#include \"file.h\"\nint value = MY_@MACRO;\n",
+                          "#include \"file.h\"\nint value = MY_NEW_MACRO;\n"}
+        << QString("MY_NEW_MACRO");
 }
 
 void GlobalRenamingTest::test()

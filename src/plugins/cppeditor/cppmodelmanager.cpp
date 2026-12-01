@@ -1327,9 +1327,11 @@ void CppModelManager::findMacroUsages(const CPlusPlus::Macro &macro)
     d->m_findReferences->findMacroUses(macro);
 }
 
-void CppModelManager::renameMacroUsages(const CPlusPlus::Macro &macro, const QString &replacement)
+void CppModelManager::renameMacroUsages(const CPlusPlus::Macro &macro,
+                                        const QString &replacement,
+                                        const std::function<void()> &callback)
 {
-    d->m_findReferences->renameMacroUses(macro, replacement);
+    d->m_findReferences->renameMacroUses(macro, replacement, callback);
 }
 
 void CppModelManager::replaceSnapshot(const Snapshot &newSnapshot)

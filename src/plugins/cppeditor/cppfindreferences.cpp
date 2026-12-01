@@ -114,6 +114,16 @@ bool isProperUsage(const CPlusPlus::Usage &usage, const CPlusPlus::Symbol *symbo
                                     CPlusPlus::Usage::Tag::ConstructorDestructor});
 }
 
+// Files outside the projects and generated ones are not renamed by default, unless no
+// project is open at all.
+static bool selectedForReplacement(const FilePath &filePath)
+{
+    if (!ProjectManager::hasProjects())
+        return true;
+    const Node * const node = ProjectTree::nodeForFile(filePath);
+    return node && !node->isGenerated();
+}
+
 static QByteArray getSource(const FilePath &fileName, const WorkingCopy &workingCopy)
 {
     if (const auto source = workingCopy.source(fileName))
@@ -577,11 +587,8 @@ static void displayResults(SearchResult *search, const QFuture<CPlusPlus::Usage>
         item.setContainingFunctionName(result.containingFunction);
         item.setStyle(colorStyleForUsageType(result.tags));
         item.setUseTextEditorFont(true);
-        if (search->supportsReplace()) {
-            const Node * const node = ProjectTree::nodeForFile(result.path);
-            item.setSelectForReplacement(!ProjectManager::hasProjects()
-                                         || (node && !node->isGenerated()));
-        }
+        if (search->supportsReplace())
+            item.setSelectForReplacement(selectedForReplacement(result.path));
         search->addResult(item);
 
         if (parameters.prettySymbolName.isEmpty())
@@ -730,11 +737,11 @@ static void findMacroUses_helper(QPromise<CPlusPlus::Usage> &promise,
 
 void CppFindReferences::findMacroUses(const CPlusPlus::Macro &macro)
 {
-    findMacroUses(macro, QString(), false);
+    findMacroUses(macro, QString(), {}, false);
 }
 
 void CppFindReferences::findMacroUses(const CPlusPlus::Macro &macro, const QString &replacement,
-                                      bool replace)
+                                      const std::function<void()> &callback, bool replace)
 {
     SearchResult *search = SearchResultWindow::instance()->startNewSearch(
                 Tr::tr("C++ Macro Usages:"),
@@ -746,8 +753,11 @@ void CppFindReferences::findMacroUses(const CPlusPlus::Macro &macro, const QStri
                 QLatin1String("CppEditor"));
 
     search->setTextToReplace(replacement);
+    if (callback)
+        search->makeNonInteractive(callback);
     setupSearch(search);
-    SearchResultWindow::instance()->popup(IOutputPane::ModeSwitch | IOutputPane::WithFocus);
+    if (search->isInteractive())
+        SearchResultWindow::instance()->popup(IOutputPane::ModeSwitch | IOutputPane::WithFocus);
 
     connect(search, &SearchResult::activated, search, [](const SearchResultItem &item) {
         Core::EditorManager::openEditorAtSearchResult(item);
@@ -769,7 +779,7 @@ void CppFindReferences::findMacroUses(const CPlusPlus::Macro &macro, const QStri
         item.setMainRange(macro.line(), column, macro.nameToQString().size());
         item.setUseTextEditorFont(true);
         if (search->supportsReplace())
-            item.setSelectForReplacement(ProjectManager::projectForFile(filePath));
+            item.setSelectForReplacement(selectedForReplacement(filePath));
         search->addResult(item);
     }
 
@@ -783,10 +793,12 @@ void CppFindReferences::findMacroUses(const CPlusPlus::Macro &macro, const QStri
     connect(progress, &FutureProgress::clicked, search, &SearchResult::popup);
 }
 
-void CppFindReferences::renameMacroUses(const CPlusPlus::Macro &macro, const QString &replacement)
+void CppFindReferences::renameMacroUses(const CPlusPlus::Macro &macro,
+                                        const QString &replacement,
+                                        const std::function<void()> &callback)
 {
     const QString textToReplace = replacement.isEmpty() ? macro.nameToQString() : replacement;
-    findMacroUses(macro, textToReplace, true);
+    findMacroUses(macro, textToReplace, callback, true);
 }
 
 void CppFindReferences::checkUnused(Core::SearchResult *search, const Link &link,
