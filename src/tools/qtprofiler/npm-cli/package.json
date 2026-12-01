@@ -1,0 +1,14 @@
+{
+  "name": "@qtproject/qtprofiler-cli-platform",
+  "version": "0.0.0",
+  "description": "The qtprofiler-cli headless recorder for one platform",
+  "homepage": "https://www.qt.io/product/development-tools",
+  "license": "LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0",
+  "author": "The Qt Company Ltd.",
+  "files": [
+    "qtprofiler-cli",
+    "qtprofiler-cli.exe",
+    "LICENSES/"
+  ],
+  "preferUnplugged": true
+}

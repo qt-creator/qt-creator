@@ -15,3 +15,10 @@ export declare const files: {
     /** Qt's generic HTML shell, a working example of the above. */
     html: string;
 };
+
+/**
+ * Absolute path of the headless recorder qtprofiler-cli for a platform, using
+ * the names Node reports (defaults: this process's), or null when its platform package
+ * is not installed.
+ */
+export declare function cliPath(platform?: NodeJS.Platform, arch?: string): string | null;

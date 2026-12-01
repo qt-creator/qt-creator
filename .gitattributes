@@ -1,4 +1,5 @@
 dist/clang/patches/*.patch -diff -merge -text
+src/tools/qtprofiler/qt-patches/**/*.patch -text
 
 # Copied verbatim into a shell on the target, which may be a POSIX one
 # even when Qt Creator was built on Windows.

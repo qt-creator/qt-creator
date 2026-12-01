@@ -27,6 +27,25 @@ qtprofiler.directory;  // .../node_modules/@qtproject/qtprofiler-wasm/dist
 qtprofiler.files.wasm; // .../dist/qtprofiler.wasm
 ```
 
+## Headless recorder
+
+`qtprofiler-cli` is the headless recorder: a single statically linked
+executable that records traces for the viewer and speaks JSON-RPC on standard
+input and output with `--rpc`. It comes in a package per platform
+(`@qtproject/qtprofiler-cli-<platform>-<arch>` for `darwin-arm64`, `darwin-x64`,
+`linux-arm64`, `linux-x64`, `win32-arm64` and `win32-x64`) that this package lists as optional
+dependencies, so npm downloads only the one for the machine it installs on.
+The Linux executables need no shared library but glibc's, and run with glibc
+2.39 or newer.
+
+```js
+const { cliPath } = require('@qtproject/qtprofiler-wasm');
+const executable = cliPath(); // null where there is none for this platform
+```
+
+`npx qtprofiler-cli --help` runs it. Installing with `--omit=optional`, or
+copying `node_modules` to another platform, leaves `cliPath()` returning `null`.
+
 ## Opening a trace
 
 The application takes the same command line as the desktop viewer. Write the

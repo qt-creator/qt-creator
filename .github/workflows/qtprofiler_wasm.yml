@@ -1,7 +1,8 @@
 name: Qt Profiler WebAssembly
 
-# Builds the standalone qtprofiler for WebAssembly and packs it as the npm
-# package described in src/tools/qtprofiler/npm. Every push builds and packs;
+# Builds the standalone qtprofiler for WebAssembly and the headless recorder
+# qtprofiler-cli for each platform, and packs them as the npm package described
+# in src/tools/qtprofiler/npm. Every push builds and packs;
 # a v* tag, or a manual run given a version, also stages the package on npm.
 # A staged version is only public once a maintainer approves it with 2FA, on
 # npmjs.com or with "npm stage approve".
@@ -23,8 +24,110 @@ on:
         default: ''
 
 jobs:
+  cli:
+    name: qtprofiler-cli (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-latest }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm }
+          - { platform: darwin-arm64, runner: macos-latest }
+          - { platform: darwin-x64, runner: macos-15-intel }
+          - { platform: win32-x64, runner: windows-latest }
+          - { platform: win32-arm64, runner: windows-11-arm }
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    # Windows needs none: the Visual Studio environment below brings Ninja.
+    - name: Install build tools
+      if: runner.os != 'Windows'
+      run: |
+        case "$RUNNER_OS" in
+          Linux)
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ninja-build libgl-dev \
+              libxkbcommon-dev libfontconfig1-dev libfreetype-dev libdbus-1-dev
+            # The image's LLVM comes with a Clang CMake package whose static
+            # libraries are missing, which fails Qt Creator's configure. The
+            # tool links no Clang.
+            sudo rm -rf /usr/lib/cmake/clang-* /usr/lib/llvm-*/lib/cmake/clang
+            ;;
+          macOS) brew install ninja ;;
+        esac
+
+    - uses: ilammy/msvc-dev-cmd@v1
+      if: runner.os == 'Windows'
+      with:
+        arch: ${{ endsWith(matrix.platform, 'arm64') && 'arm64' || 'x64' }}
+
+    # Building the static Qt takes long and only changes with its options or
+    # patches. It is cached as soon as it is built, so that a failure in the
+    # build of the tool keeps it.
+    - name: Restore the static Qt
+      id: qt-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: builds/qtprofiler-cli-qt/install
+        key: qtprofiler-cli-qt-${{ matrix.platform }}-${{ hashFiles('scripts/build-qtprofiler-cli.py', 'src/tools/qtprofiler/qt-configure-options.txt', 'src/tools/qtprofiler-cli/qt-configure-options.txt', 'src/tools/qtprofiler/qt-patches/**') }}
+
+    - name: Build the static Qt
+      if: steps.qt-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: python scripts/build-qtprofiler-cli.py --qt-only
+
+    - name: Save the static Qt
+      if: steps.qt-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: builds/qtprofiler-cli-qt/install
+        key: ${{ steps.qt-cache.outputs.cache-primary-key }}
+
+    - name: Build qtprofiler-cli
+      shell: bash
+      run: python scripts/build-qtprofiler-cli.py --output cli
+
+    # The Linux executable is to run on any distribution whose glibc is at
+    # least GLIBC_MAX, as src/tools/qtprofiler/npm/README.md says: it may need
+    # no shared library but glibc's, and no newer glibc symbol.
+    - name: Check what qtprofiler-cli needs at run time
+      if: runner.os == 'Linux'
+      env:
+        GLIBC_MAX: "2.39"
+      run: |
+        executable="cli/${{ matrix.platform }}/qtprofiler-cli"
+        needed=$(readelf -d "$executable" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+        glibc=$(objdump -T "$executable" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -u -V | tail -n 1)
+        echo "Shared libraries:" $needed
+        echo "Newest glibc symbol version: $glibc"
+        status=0
+        unexpected=$(echo "$needed" | grep -v -x -E \
+          'libc\.so\.6|libm\.so\.6|libpthread\.so\.0|libdl\.so\.2|librt\.so\.1|ld-linux-(x86-64|aarch64)\.so\.[12]' || true)
+        if [ -n "$unexpected" ]; then
+          echo "::error::qtprofiler-cli needs shared libraries other than glibc's:" $unexpected
+          status=1
+        fi
+        if [ "$(printf '%s\n' "$glibc" "$GLIBC_MAX" | sort -V | tail -n 1)" != "$GLIBC_MAX" ]; then
+          echo "::error::qtprofiler-cli needs glibc $glibc, newer than $GLIBC_MAX"
+          status=1
+        fi
+        exit $status
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: qtprofiler-cli-${{ matrix.platform }}
+        path: cli/${{ matrix.platform }}
+        if-no-files-found: error
+
   build:
     name: Build and pack
+    needs: cli
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -86,10 +189,39 @@ jobs:
       with:
         node-version: "24"
 
-    - name: Pack npm package
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: qtprofiler-cli-*
+        path: cli
+
+    - name: Pack npm packages
       env:
         VERSION: ${{ steps.version.outputs.version }}
       run: |
+        repository="git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+        mkdir "$RUNNER_TEMP/npm"
+
+        # One package per platform, so that npm installs only the one that
+        # matches the user's: its os and cpu fields make it skip the others.
+        # The directories are named as node reports the platform.
+        for platform in linux-x64 linux-arm64 darwin-arm64 darwin-x64 win32-x64 win32-arm64; do
+          os="${platform%-*}"; cpu="${platform#*-}"
+          package="$RUNNER_TEMP/cli-$platform"
+          cp -r src/tools/qtprofiler/npm-cli "$package"
+          cp "$GITHUB_WORKSPACE"/cli/qtprofiler-cli-$platform/* "$package/"
+          # Artifacts come without the executable bit.
+          chmod +x "$package"/qtprofiler-cli*
+          mkdir "$package/LICENSES"
+          cp LICENSES/LICENSE.GPL3-EXCEPT LICENSES/LicenseRef-Qt-Commercial.txt "$package/LICENSES/"
+          (cd "$package" && npm pkg set \
+            name="@qtproject/qtprofiler-cli-$platform" version="$VERSION" \
+            "os[0]=$os" "cpu[0]=$cpu" \
+            description="The qtprofiler-cli headless recorder for $platform" \
+            repository.type=git repository.url="$repository" \
+            repository.directory=src/tools/qtprofiler/npm-cli \
+          && npm pack --pack-destination "$RUNNER_TEMP/npm")
+        done
+
         package="$RUNNER_TEMP/package"
         cp -r src/tools/qtprofiler/npm "$package"
         cp -r builds/wasm-docker/dist "$package/dist"
@@ -98,16 +230,19 @@ jobs:
         cd "$package"
         # npm checks the provenance statement against the repository named here.
         npm pkg set version="$VERSION" \
-          repository.type=git \
-          repository.url="git+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
+          repository.type=git repository.url="$repository" \
           repository.directory=src/tools/qtprofiler/npm
-        node -e "const p = require('.'); for (const f of Object.values(p.files)) require('fs').accessSync(f)"
-        mkdir "$RUNNER_TEMP/npm"
+        for platform in linux-x64 linux-arm64 darwin-arm64 darwin-x64 win32-x64 win32-arm64; do
+          npm pkg set "optionalDependencies.@qtproject/qtprofiler-cli-$platform=$VERSION"
+        done
+        node -e "
+          const p = require('.');
+          for (const f of Object.values(p.files)) require('fs').accessSync(f);"
         npm pack --pack-destination "$RUNNER_TEMP/npm"
 
     - uses: actions/upload-artifact@v4
       with:
-        name: qtprofiler-wasm-npm
+        name: qtprofiler-npm
         path: ${{ runner.temp }}/npm/*.tgz
         if-no-files-found: error
 
@@ -129,7 +264,7 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: qtprofiler-wasm-npm
+        name: qtprofiler-npm
 
     - uses: actions/setup-node@v4
       with:
@@ -142,4 +277,8 @@ jobs:
       run: |
         # Older npm versions have no staged publishing.
         npm install --global npm@latest
-        npm stage publish ./*.tgz --access public --tag "$DIST_TAG" --provenance
+        # The platform packages first, so that the main package's dependencies
+        # exist when it is approved; its file name sorts last.
+        for package in ./*.tgz; do
+          npm stage publish "$package" --access public --tag "$DIST_TAG" --provenance
+        done

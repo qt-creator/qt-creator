@@ -1,13 +1,15 @@
 {
   "name": "@qtproject/qtprofiler-wasm",
   "version": "0.0.0",
-  "description": "The Qt Profiler trace viewer, built for WebAssembly",
+  "description": "The Qt Profiler trace viewer, built for WebAssembly, and the headless recorder qtprofiler-cli",
   "keywords": [
     "qt",
     "profiler",
     "trace",
     "webassembly",
-    "wasm"
+    "wasm",
+    "recorder",
+    "cli"
   ],
   "homepage": "https://www.qt.io/product/development-tools",
   "license": "LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0",
@@ -17,7 +19,11 @@
   "files": [
     "index.js",
     "index.d.ts",
+    "bin/",
     "dist/",
     "LICENSES/"
-  ]
+  ],
+  "bin": {
+    "qtprofiler-cli": "bin/qtprofiler-cli.js"
+  }
 }

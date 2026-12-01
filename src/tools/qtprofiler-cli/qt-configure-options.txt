@@ -8,6 +8,8 @@
 #
 # The options of ../qtprofiler/qt-configure-options.txt apply, except the
 # WebAssembly ones and -no-feature-rubberband, plus the ones further down.
+# scripts/build-qtprofiler-cli.py adds the platform-specific ones: on Linux
+# those that keep the executable from needing shared libraries beyond glibc.
 
 -static
 -release -optimize-size
@@ -35,6 +37,10 @@
 # The macOS style needs the rubberband and mdiarea features; nothing headless
 # draws with it.
 -no-feature-style-mac
+
+# The Windows 11 style, which is built into one plugin with the Vista style,
+# needs graphicsview for its drop shadows. Nothing headless draws with either.
+-no-feature-style-windowsvista -no-feature-style-windows11
 
 # Not used by the code qtprofiler-cli links. imageformat_xpm stays: drag and
 # drop, which Qt Creator's code and the macOS platform plugin need, depends on
