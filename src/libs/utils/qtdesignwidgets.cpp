@@ -1205,9 +1205,8 @@ void QtcIconButton::paintEvent(QPaintEvent *e)
         StyleHelper::drawPanelBgRect(&p, r, c);
     }
 
-    if (!isEnabled())
-        p.setOpacity(disabledIconOpacity);
-    icon().paint(&p, r, Qt::AlignCenter);
+    const QIcon::Mode mode = isEnabled() ? QIcon::Mode::Normal : QIcon::Mode::Disabled;
+    icon().paint(&p, r, Qt::AlignCenter, mode);
 
     drawFocusRect(&p, this);
 }
