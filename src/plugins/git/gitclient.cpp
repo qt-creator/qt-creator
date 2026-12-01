@@ -2316,7 +2316,9 @@ bool GitClient::synchronousReset(const FilePath &workingDirectory,
 bool GitClient::synchronousCommit(const FilePath &workingDirectory, const QString &message)
 {
     const CommandResult result = vcsSynchronousExec(
-        workingDirectory, QStringList{"commit", "-m", message}, RunFlag::ShowSuccessMessage);
+        workingDirectory,
+        QStringList{"commit", "-m", message},
+        RunFlag::ShowSuccessMessage | RunFlag::ExpectRepoChanges);
     if (result.result() == ProcessResult::FinishedWithSuccess)
         return true;
     VcsOutputWindow::appendError(workingDirectory,
