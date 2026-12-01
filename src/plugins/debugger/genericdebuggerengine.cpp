@@ -40,6 +40,7 @@
 
 #include <QGuiApplication>
 #include <QMessageBox>
+#include <QTimer>
 
 #include <optional>
 
@@ -792,6 +793,14 @@ void GenericDebuggerEngine::shutdownEngine()
 {
     debuggerConsole()->setScriptEvaluator(this, ScriptEvaluator());
     m_backend->shutdownEngine();
+    // A stuck debugger never reads the request to quit, and no command of its
+    // own protocol is pending to have the watchdog notice it.
+    QTimer::singleShot(std::chrono::seconds(settings().gdbWatchdogTimeout()), this, [this] {
+        if (state() != EngineShutdownRequested)
+            return;
+        showMessage("DEBUGGER DID NOT QUIT, KILLING IT");
+        m_backend->execute({ExecutionCommand::Abort});
+    });
 }
 
 bool GenericDebuggerEngine::hasCapability(unsigned cap) const

@@ -411,6 +411,7 @@ private slots:
     void testAFailedConnectionAsksWhetherToRetry();
     void testConsoleEntryExpandsThroughTheBackend();
     void testQuitDuringSetupAbortsTheBackend();
+    void testShutdownKillsADebuggerThatDoesNotQuit();
     void testStoppingTheRecordingEndsTheReverseDirection();
     void testReplayTargetOffersTheReverseDirection();
     void testReplayTargetRunsBackwards_data();
@@ -5213,6 +5214,27 @@ void DebuggerUnitTests::testQuitDuringSetupAbortsTheBackend()
 
     emit backend->inferiorEvent(InferiorEvent::EngineSetupFailed);
     QCOMPARE(finished.count(), 1);
+}
+
+// The recording backend ignores the request to quit, as a stuck debugger does.
+void DebuggerUnitTests::testShutdownKillsADebuggerThatDoesNotQuit()
+{
+    IntegerAspect &timeout = settings().gdbWatchdogTimeout;
+    const QScopeGuard restoreTimeout([&timeout, seconds = timeout()] {
+        timeout.setValue(seconds);
+    });
+    timeout.setValue(1);
+
+    auto backend = new RecordingBackend;
+    auto engine = new GenericDebuggerEngine("test", backend);
+    const QScopeGuard deleteEngine([engine] { delete engine; });
+    engine->setRunParameters({});
+    engine->setDevice({});
+    engine->setState(EngineShutdownRequested, true);
+    engine->shutdownEngine();
+    QTRY_VERIFY2(backend->executed.contains(ExecutionCommand::Abort),
+                 "a debugger that ignored the quit was never killed");
+    engine->setState(DebuggerFinished, true);
 }
 
 // The actions behind the tool bar buttons that show them, as the user clicks them.
