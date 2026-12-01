@@ -4,6 +4,7 @@
 #include "symbolsearcher_test.h"
 
 #include "cppindexingsupport.h"
+#include "cppmodelmanager.h"
 #include "cpptoolstestcase.h"
 
 #include <utils/async.h>

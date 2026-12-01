@@ -3,14 +3,13 @@
 
 #pragma once
 
-#include "cppeditor_global.h"
-
-#include "cppmodelmanager.h"
+#include <utils/filesearch.h>
 
 #include <QFuture>
 
 #include <functional>
 
+namespace CPlusPlus { class Snapshot; }
 namespace Utils { class SearchResultItem; }
 
 namespace CppEditor::Internal {
@@ -39,15 +38,16 @@ struct SearchParameters
     SearchScope scope;
 };
 
-CPPEDITOR_EXPORT void searchForSymbols(QPromise<Utils::SearchResultItem> &promise,
-                                       const CPlusPlus::Snapshot &snapshot,
-                                       const SearchParameters &parameters,
-                                       const QSet<Utils::FilePath> &filePaths);
+void searchForSymbols(
+    QPromise<Utils::SearchResultItem> &promise,
+    const CPlusPlus::Snapshot &snapshot,
+    const SearchParameters &parameters,
+    const QSet<Utils::FilePath> &filePaths);
 
-CPPEDITOR_EXPORT bool isFindErrorsIndexingActive();
+bool isFindErrorsIndexingActive();
 
 // The result is the set of files the pass reads, known once it has started.
-CPPEDITOR_EXPORT QFuture<QSet<Utils::FilePath>> refreshSourceFiles(
+QFuture<QSet<Utils::FilePath>> refreshSourceFiles(
     const std::function<QSet<Utils::FilePath>()> &sourceFiles);
 
 } // namespace CppEditor::Internal
