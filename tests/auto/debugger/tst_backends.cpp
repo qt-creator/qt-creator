@@ -1740,6 +1740,7 @@ public:
     void clearAppOutput() { m_appOutput.clear(); }
 
     const QStringList &progressMessages() const { return m_progressMessages; }
+    const QStringList &messages() const { return m_messages; }
 
     // What a failed wait reports, as CI does not enable the engineLog category.
     // Each line starts with the milliseconds since the engine was created.
@@ -19356,10 +19357,17 @@ void tst_backends::attachesToTerminalRunProcess()
 
     bool kickedOff = false;
     connect(engine, &DebuggerEngineInterface::kickoffTerminalProcessRequested, this,
-            [pid, &kickedOff] {
-        kickedOff = true;
-        ::kill(pid, SIGCONT);
+            [&kickedOff] { kickedOff = true; });
+    // A console command's answer reloads the views, which the resume after the
+    // attach has just made stale.
+    int consoleCommandsDone = 0;
+    connect(engine, &DebuggerEngineInterface::inferiorEvent, this,
+            [&consoleCommandsDone](InferiorEvent event) {
+        if (event == InferiorEvent::RunAndInferiorStopOkAndResuming)
+            consoleCommandsDone = 0;
     });
+    connect(engine, &DebuggerEngineInterface::debuggerCommandDone, this,
+            [&consoleCommandsDone] { ++consoleCommandsDone; });
     bool interruptAsked = false;
     connect(engine, &DebuggerEngineInterface::interruptTerminalRequested, this,
             [&target, &interruptAsked] {
@@ -19374,13 +19382,29 @@ void tst_backends::attachesToTerminalRunProcess()
     QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::RunOk)
                              || debuggerBackend->contains(InferiorEvent::RunFailed), s_timeout);
     QVERIFY(debuggerBackend->contains(InferiorEvent::RunOk));
-    // The stub is what holds the inferior: nothing resumes without being told.
-    QVERIFY(kickedOff);
+    QCOMPARE(consoleCommandsDone, 0);
+    // Where the backend does not release the stub's hold itself, nothing
+    // resumes without the stub being told.
+    const bool backendReleasesStub = backend == Backend::Gdb || HostOsInfo::isLinuxHost();
+    QCOMPARE(kickedOff, !backendReleasesStub);
+    // The real stub answers the kickoff over its socket, so its SIGCONT
+    // usually arrives only after the backend resumed the inferior.
+    if (kickedOff)
+        ::kill(pid, SIGCONT);
 
     debuggerBackend->clearEvents();
     interruptAsked = false;
     debuggerBackend->execute({ExecutionCommand::Interrupt});
     QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::StopOk), s_timeout);
+    // A SIGSTOP left over from attaching to the held inferior would be pending
+    // at the resume, so it would have stopped the inferior before the interrupt
+    // could (QTCREATORBUG-26508).
+    if (backend == Backend::Gdb) {
+        const bool strayStop = Utils::anyOf(debuggerBackend->messages(), [](const QString &line) {
+            return line.contains("signal-name=\"SIGSTOP\"");
+        });
+        QVERIFY2(!strayStop, qPrintable(debuggerBackend->lastMessages()));
+    }
     // The inferior is the stub's, so the interrupt has to go through whoever
     // holds it rather than out of the backend itself.
     QVERIFY2(interruptAsked, "the interrupt of a stub-owned inferior never reached the stub");

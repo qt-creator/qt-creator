@@ -387,6 +387,7 @@ private: ////////// General Interface //////////
 
     // Terminal
     void handleStubAttached(const DebuggerResponse &response, qint64 mainThreadId);
+    void resumeFromTerminalStub();
 
     // Core
     void handleTargetCore(const DebuggerResponse &response);

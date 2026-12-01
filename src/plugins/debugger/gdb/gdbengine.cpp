@@ -1368,6 +1368,8 @@ void GdbEngine::updateStateForStop()
         // appears before the ^done is seen for local setups.
         notifyEngineRunAndInferiorStopOk();
         if (usesTerminal()) {
+            if (isTermEngine() && runParameters().toolChainAbi().os() != Abi::WindowsOS)
+                resumeFromTerminalStub();
             continueInferiorInternal();
             return;
         }
@@ -5259,8 +5261,6 @@ void GdbEngine::handleStubAttached(const DebuggerResponse &response, qint64 main
         } else {
             showMessage("INFERIOR ATTACHED");
             QTC_ASSERT(usesTerminal(), return);
-            emit kickoffTerminalProcessRequested();
-            //notifyEngineRunAndInferiorRunOk();
             // Wait for the upcoming *stopped and handle it there.
         }
         break;
@@ -5277,6 +5277,17 @@ void GdbEngine::handleStubAttached(const DebuggerResponse &response, qint64 main
         notifyEngineIll();
         break;
     }
+}
+
+// The stub holds the inferior in a job-control stop. Attaching to that queues
+// a SIGSTOP which gdb does not consume, so the inferior stops again as soon as
+// it runs, and every time gdb passes the signal on. A SIGCONT discards pending
+// stop signals, but only one generated before the resume. The stub's own one
+// would come too late, so gdb sends it while it still holds the inferior.
+void GdbEngine::resumeFromTerminalStub()
+{
+    runCommand({QString("python import os, signal; os.kill(%1, signal.SIGCONT)")
+                    .arg(applicationPid())});
 }
 
 static FilePath findExecutableFromName(const QString &fileNameFromCore, const FilePath &coreFile)

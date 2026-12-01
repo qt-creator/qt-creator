@@ -1565,11 +1565,26 @@ void LldbImpl::handleStateReport(const GdbMi &item)
         }
         emit inferiorEvent(resume ? InferiorEvent::RunAndInferiorStopOkAndResuming
                                   : InferiorEvent::RunAndInferiorStopOk);
+        const auto *termData = std::get_if<AttachToTerminalStubData>(
+            &m_startData.inferiorStartData);
+        // See GdbImpl::continueAfterAttach().
+        const bool releaseStub = termData && HostOsInfo::isLinuxHost();
+        if (releaseStub) {
+            DebuggerCommand cmd("executeDebuggerCommand");
+            cmd.arg("command", QString("script import os, signal; os.kill(%1, signal.SIGCONT)")
+                                   .arg(termData->pid.pid()));
+            cmd.callback = [this](const DebuggerResponse &response) {
+                const QString error = response.data["error"].data();
+                if (!error.isEmpty())
+                    emit message(error, LogError);
+            };
+            runCommand(cmd);
+        }
         if (resume) {
             m_resumeAfterAttachPending = true;
             runCommand({"continueInferior", DebuggerCommand::RunRequest});
         }
-        if (std::holds_alternative<AttachToTerminalStubData>(m_startData.inferiorStartData))
+        if (termData && !releaseStub)
             emit kickoffTerminalProcessRequested();
     }
     else if (state == "enginerunokandinferiorunrunnable")

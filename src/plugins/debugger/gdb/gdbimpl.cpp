@@ -569,7 +569,6 @@ void GdbImpl::handleTerminalStubAttach(const DebuggerResponse &response, qint64 
         emit inferiorEvent(InferiorEvent::RunAndInferiorStopOkAndResuming);
         continueAfterAttach();
     }
-    emit kickoffTerminalProcessRequested();
 }
 
 void GdbImpl::handleShowVersion(const DebuggerResponse &response)
@@ -648,6 +647,17 @@ void GdbImpl::continueAfterAttach()
     if (m_attachPhase == AttachPhase::Continuing)
         return;
     m_attachPhase = AttachPhase::Continuing;
+    // The stub holds the inferior in a job-control stop. Attaching to that
+    // queues a SIGSTOP which gdb does not consume, so the inferior stops again
+    // as soon as it runs, and every time gdb passes the signal on. A SIGCONT
+    // discards pending stop signals, but only one generated before the resume.
+    // The stub's own one would come too late, so gdb sends it while it still
+    // holds the inferior.
+    const auto *termData = std::get_if<AttachToTerminalStubData>(&m_startData.inferiorStartData);
+    if (termData && !HostOsInfo::isWindowsHost()) {
+        runCommand({QString("python import os, signal; os.kill(%1, signal.SIGCONT)")
+                        .arg(termData->pid.pid())});
+    }
     runCommand({"-exec-continue", [this](const DebuggerResponse &response) {
         m_attachPhase = AttachPhase::Idle;
         if (response.resultClass == ResultRunning) {
