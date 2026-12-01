@@ -98,6 +98,17 @@ const char MEMCHECK_RUN_MODE[] = "MemcheckTool.MemcheckRunMode";
 const char MEMCHECK_WITH_GDB_RUN_MODE[] = "MemcheckTool.MemcheckWithGdbRunMode";
 const char HELGRIND_RUN_MODE[] = "MemcheckTool.HelgrindRunMode";
 
+static QString noGdbMessage()
+{
+    return Tr::tr("Valgrind Memory Analyzer with GDB needs a kit that uses GDB as debugger.");
+}
+
+static bool usesGdb(const Kit *kit)
+{
+    const DebuggerItem item = kit ? DebuggerKitAspect::debugger(kit) : DebuggerItem();
+    return item && item.engineType() == GdbEngineType;
+}
+
 static ErrorListModel::RelevantFrameFinder makeFrameFinder(const QStringList &projectFiles)
 {
     return [projectFiles](const Error &error) {
@@ -802,8 +813,10 @@ void MemcheckTool::updateRunActions()
         m_startAction->setToolTip(canRun ? Tr::tr("Start a Valgrind Memcheck analysis.")
                                          : canRun.error());
         m_startAction->setEnabled(canRun.has_value());
-        const auto canRunGdb = ProjectExplorerPlugin::canRunStartupProject(
+        Result<> canRunGdb = ProjectExplorerPlugin::canRunStartupProject(
             MEMCHECK_WITH_GDB_RUN_MODE);
+        if (canRunGdb && !usesGdb(activeKitForActiveProject()))
+            canRunGdb = ResultError(noGdbMessage());
         m_startWithGdbAction->setToolTip(
             canRunGdb ? Tr::tr("Start a Valgrind Memcheck with GDB analysis.") : canRunGdb.error());
         m_startWithGdbAction->setEnabled(canRunGdb.has_value());
@@ -1153,6 +1166,16 @@ static ExecutableItem debuggerRecipe(const Storage<ProcessHandle> pidStorage, Ru
 static Group memcheckRecipe(RunControl *runControl)
 {
     dd->setupRunControl(runControl); // Intentionally here, to enable re-run.
+
+    // Valgrind's gdbserver is reached through GDB's "target remote | vgdb".
+    if (runControl->runMode() == MEMCHECK_WITH_GDB_RUN_MODE && !usesGdb(runControl->kit())) {
+        return Group {
+            QSyncTask([runControl] {
+                runControl->postMessage(noGdbMessage(), ErrorMessageFormat);
+                return false;
+            })
+        };
+    }
 
     const Storage<ValgrindSettings> storage(false);
     const Storage<QHostAddress> hostStorage(QHostAddress::LocalHost);
