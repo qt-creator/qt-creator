@@ -256,38 +256,42 @@ void searchForSymbols(QPromise<SearchResultItem> &promise,
                                                 ? QRegularExpression::NoPatternOption
                                                 : QRegularExpression::CaseInsensitiveOption));
     matcher.optimize();
+
+    const auto search = [&matcher, &promise](const IndexItem::Ptr &entries) {
+        SearchResultItems resultItems;
+        auto filter = [&](const IndexItem::Ptr &info) -> IndexItem::VisitorResult {
+            if (matcher.match(info->symbolName()).hasMatch()) {
+                QString text = info->symbolName();
+                QString scope = info->symbolScope();
+                if (info->type() == IndexItem::Function) {
+                    QString name;
+                    info->unqualifiedNameAndScope(info->symbolName(), &name, &scope);
+                    text = name + info->symbolType();
+                } else if (info->type() == IndexItem::Declaration){
+                    text = info->representDeclaration();
+                }
+
+                SearchResultItem item;
+                item.setPath(scope.split(QLatin1String("::"), Qt::SkipEmptyParts));
+                item.setLineText(text);
+                item.setIcon(info->icon());
+                item.setUserData(QVariant::fromValue(info));
+                resultItems << item;
+            }
+
+            return IndexItem::Recurse;
+        };
+        entries->visitAllChildren(filter);
+        for (const SearchResultItem &item : std::as_const(resultItems))
+            promise.addResult(item);
+    };
+
     while (it != snapshot.end()) {
         promise.suspendIfRequested();
         if (promise.isCanceled())
             break;
-        if (filePaths.isEmpty() || filePaths.contains(it.value()->filePath())) {
-            SearchResultItems resultItems;
-            auto filter = [&](const IndexItem::Ptr &info) -> IndexItem::VisitorResult {
-                if (matcher.match(info->symbolName()).hasMatch()) {
-                    QString text = info->symbolName();
-                    QString scope = info->symbolScope();
-                    if (info->type() == IndexItem::Function) {
-                        QString name;
-                        info->unqualifiedNameAndScope(info->symbolName(), &name, &scope);
-                        text = name + info->symbolType();
-                    } else if (info->type() == IndexItem::Declaration){
-                        text = info->representDeclaration();
-                    }
-
-                    SearchResultItem item;
-                    item.setPath(scope.split(QLatin1String("::"), Qt::SkipEmptyParts));
-                    item.setLineText(text);
-                    item.setIcon(info->icon());
-                    item.setUserData(QVariant::fromValue(info));
-                    resultItems << item;
-                }
-
-                return IndexItem::Recurse;
-            };
-            symbolSearch(it.value())->visitAllChildren(filter);
-            for (const SearchResultItem &item : std::as_const(resultItems))
-                promise.addResult(item);
-        }
+        if (filePaths.isEmpty() || filePaths.contains(it.value()->filePath()))
+            search(symbolSearch(it.value()));
         ++it;
         ++progress;
         promise.setProgressValue(progress);
