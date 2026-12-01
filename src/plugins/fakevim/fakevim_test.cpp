@@ -15666,6 +15666,14 @@ void FakeVimTester::test_vim_script_expr_mapping()
     data.doCommand("let g:x = \"BB\"");
     data.setText("");
     KEYS("iqq<ESC>", "B" X "B");
+
+    // A "\<CR>" in the result breaks the line also where the editor gets the keys.
+    data.doCommand("set passkeys");
+    data.doCommand("inoremap <expr> <CR> \"\\<C-g>u\\<CR>\"");
+    data.setText("");
+    KEYS("ia<CR>b<ESC>", "a" N X "b");
+    data.doCommand("iunmap <CR>");
+    data.doCommand("set nopasskeys");
 }
 
 void FakeVimTester::test_vim_script_execute()
@@ -26305,6 +26313,10 @@ void FakeVimTester::test_vim_literal_insert()
     data.setText("abc");
     KEYS("i<C-v>0X<Esc>", QByteArray("|\0abc", 5));
 
+    // The recorded insertion of a NUL is unescaped for CTRL-A as well.
+    data.setText("abc");
+    KEYS("i<C-v>0<Esc>i<C-a><Esc>", QByteArray("|\0\0abc", 6));
+
     // Anything above 255 is clamped, the unicode forms excepted.
     data.setText("abc");
     KEYS("i<C-v>999Z<Esc>", "\xc3\xbf" "Zabc");
@@ -26323,6 +26335,22 @@ void FakeVimTester::test_vim_literal_insert()
 
     data.setText("abc");
     KEYS("A<C-v>9X<Esc>", "abc" X "\t");
+
+    // A control character in the insertion is replayed as itself, not as the key.
+    data.setText("abc");
+    KEYS("i<C-v><C-w>x<Esc>.", "\x17" "\x17" X "xxabc");
+    data.setText("");
+    KEYS("3i<C-v><C-h><Esc>", "\x08\x08" X "\x08");
+    data.setText("abcd");
+    KEYS("2R<C-v><C-h><Esc>", "\x08" X "\x08" "cd");
+    data.setText("abcd");
+    KEYS("R<C-v><C-w>x<Esc>.", "\x17" "\x17" X "x" "d");
+
+    // Neither an Escape nor an indent key typed after CTRL-V is run on replay.
+    data.setText("abc");
+    KEYS("i<C-v><Esc>X<Esc>.", "\x1b\x1b" X "XXabc");
+    data.setText("abcd");
+    KEYS("2R<C-v><C-d>x<Esc>", "\x04x\x04" X "x");
 }
 
 void FakeVimTester::test_vim_ex_append()
@@ -26988,6 +27016,10 @@ void FakeVimTester::test_vim_repeat_ex_command()
     data.setText("aaa" N "bbb" N "ccc");
     data.doKeys(":1d<CR>");
     KEYS("@:", X "ccc");
+
+    // A control character in the line is not run as a key.
+    data.setText("abc");
+    KEYS(":s/b/<C-q><C-a>/<CR>u@:", X "a\x01" "c");
 }
 
 void FakeVimTester::test_vim_register_black_hole()
