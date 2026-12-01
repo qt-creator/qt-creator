@@ -1,129 +1,13 @@
 {
-    "$schema": "http://json-schema.org/draft-04/schema#",
+    "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "Qt Creator wizard definition",
     "description": "A Qt Creator wizard definition",
     "type": "object",
 
     "definitions": {
-        "keyValueObject": {
-            "type": "object",
-            "properties": {
-                "key": {
-                    "type": "string",
-                    "description": "Variable name"
-                },
-                "value": {
-                    "anyOf": [
-                        { "type": "integer" },
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Expression to be resolved to a value"
-                },
-                "condition": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Expression to evaluate to 'true' or 'false', if false this variable is not set"
-                },
-                "evaluate": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Expression to evaluate to 'true' or 'false', if true the value is macro expanded before it is set"
-                }
-            },
-            "required": [ "key" ]
-        },
-        "keyValueArray": {
-            "type": "array",
-            "items": { "$ref": "#/definitions/keyValueObject" }
-        },
-        "generatorDataObject": {
-            "type": "object",
-            "properties": {
-                "source": {
-                    "type": "string",
-                    "description": "File path to be used as input source for this generator"
-                },
-                "target": {
-                    "type": "string",
-                    "description": "File name to use for the generated file"
-                },
-                "condition": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Expression to evaluate to 'true' or 'false', if true the generator will process source to target"
-                },
-                "openInEditor": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Open this file inside an editor after generator is done"
-                },
-                "openAsProject": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Open this file as a project file after generator is done"
-                },
-                "isBinary": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Copy the source verbatim instead of macro expanding its contents"
-                },
-                "overwrite": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Overwrite an already existing target without asking"
-                },
-                "temporary": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Mark the generated file as temporary, it is not added to the project"
-                },
-                "skipFormat": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Do not run the code formatter over the generated file"
-                },
-                "options": {
-                    "description": "List of key value pairs holding variables to be usable while processing this file",
-                    "anyOf": [
-                        { "$ref": "#/definitions/keyValueObject" },
-                        { "$ref": "#/definitions/keyValueArray" }
-                    ]
-                },
-                "binaryPattern": {
-                    "type": "string",
-                    "description": "Scanner generator only: regular expression, scanned files with a matching name are treated as binary"
-                },
-                "subdirectoryPatterns": {
-                    "type": "array",
-                    "description": "Scanner generator only: list of regular expressions, only subdirectories with a matching name are scanned",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "generatorDataArray": {
-            "type": "array",
-            "items": { "$ref": "#/definitions/generatorDataObject" }
+        "expression": {
+            "type": [ "string", "boolean" ],
+            "description": "Boolean, or a string that is macro expanded and then evaluates to false if it is empty or 'false'"
         },
         "localizedString": {
             "anyOf": [
@@ -135,98 +19,824 @@
                 }
             ]
         },
+        "stringList": {
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "keyValueObject": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Variable name"
+                },
+                "value": {
+                    "type": [ "string", "number", "boolean" ],
+                    "description": "Expression to be resolved to a value"
+                },
+                "condition": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if false this variable is not set"
+                },
+                "evaluate": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if true the value is macro expanded before it is set"
+                }
+            },
+            "required": [ "key" ],
+            "additionalProperties": false
+        },
+        "keyValueList": {
+            "anyOf": [
+                { "$ref": "#/definitions/keyValueObject" },
+                {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/keyValueObject" }
+                }
+            ]
+        },
+
         "pageObject": {
             "type": "object",
             "properties": {
-                "trDisplayName": {
-                    "anyOf": [ { "$ref": "#/definitions/localizedString" } ],
-                    "description": "Display string to use on the page"
-                },
-                "trSubTitle": {
-                    "anyOf": [ { "$ref": "#/definitions/localizedString" } ],
-                    "description": "Display string to use as subtitle for this page"
-                },
-                "trShortTitle": {
-                    "anyOf": [ { "$ref": "#/definitions/localizedString" } ],
-                    "description": "Display string to use as short title for this page"
-                },
                 "typeId": {
-                    "type": "string",
+                    "enum": [
+                        "Fields",
+                        "File",
+                        "Form",
+                        "Kits",
+                        "Project",
+                        "PythonConfiguration",
+                        "QmlProjectFields",
+                        "QtTranslation",
+                        "SquishAUT",
+                        "SquishScriptLanguage",
+                        "SquishToolkits",
+                        "Summary",
+                        "VcsCommand",
+                        "VcsConfiguration"
+                    ],
                     "description": "Type for the wizard page"
                 },
                 "defaultValues": {
                     "type": "string",
                     "description": "Name of a file (without the '.json' suffix) inside the wizard search paths providing default values for this page"
                 },
+                "trDisplayName": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Display string to use on the page"
+                },
+                "trSubTitle": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Display string to use as subtitle for this page"
+                },
+                "trShortTitle": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Display string to use as short title for this page"
+                },
                 "index": {
                     "type": "integer",
                     "description": "Position of this page among the wizard's pages"
                 },
                 "enabled": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Expression to be resolved to string 'true' or 'false', if true this page will be shown"
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if true this page will be shown"
                 },
                 "skipForSubprojects": {
-                    "anyOf": [
-                        { "type": "string" },
-                        { "type": "boolean" }
-                    ],
-                    "description": "Expression to be resolved to string 'true' or 'false', if true this page is skipped for subprojects"
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if true this page is skipped for subprojects"
                 },
                 "data": {
-                    "anyOf": [
-                        { "type": "array"},
-                        { "type": "object"}
-                    ],
-                    "description": "Extra data to be used by the specific wizard page"
+                    "description": "Extra data to be used by the specific wizard page, its shape depends on the page's typeId"
                 }
             },
+            "additionalProperties": false,
             "anyOf": [
                 { "required": [ "typeId" ] },
                 { "required": [ "defaultValues" ] }
+            ],
+            "allOf": [
+                {
+                    "if": { "properties": { "typeId": { "enum": [ "Fields", "QmlProjectFields" ] } }, "required": [ "typeId" ] },
+                    "then": {
+                        "properties": { "data": { "$ref": "#/definitions/fieldList" } },
+                        "if": { "required": [ "defaultValues" ] },
+                        "else": { "required": [ "data" ] }
+                    }
+                },
+                {
+                    "if": { "properties": { "typeId": { "enum": [ "File", "Form" ] } }, "required": [ "typeId" ] },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/emptyPageData" } } }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "Kits" } }, "required": [ "typeId" ] },
+                    "then": {
+                        "properties": { "data": { "$ref": "#/definitions/kitsPageData" } },
+                        "if": { "required": [ "defaultValues" ] },
+                        "else": {
+                            "properties": { "data": { "required": [ "projectFilePath" ] } },
+                            "required": [ "data" ]
+                        }
+                    }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "Project" } }, "required": [ "typeId" ] },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/projectPageData" } } }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "PythonConfiguration" } }, "required": [ "typeId" ] },
+                    "then": {
+                        "properties": { "data": { "$ref": "#/definitions/pythonPageData" } },
+                        "if": { "required": [ "defaultValues" ] },
+                        "else": {
+                            "properties": { "data": { "required": [ "items" ] } },
+                            "required": [ "data" ]
+                        }
+                    }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "QtTranslation" } }, "required": [ "typeId" ] },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/translationPageData" } } }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "Summary" } }, "required": [ "typeId" ] },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/summaryPageData" } } }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "VcsCommand" } }, "required": [ "typeId" ] },
+                    "then": {
+                        "properties": { "data": { "$ref": "#/definitions/vcsCommandPageData" } },
+                        "if": { "required": [ "defaultValues" ] },
+                        "else": {
+                            "properties": { "data": { "required": [ "vcsId", "trRunMessage", "repository", "baseDirectory", "checkoutName" ] } },
+                            "required": [ "data" ]
+                        }
+                    }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "VcsConfiguration" } }, "required": [ "typeId" ] },
+                    "then": {
+                        "properties": { "data": { "$ref": "#/definitions/vcsConfigurationPageData" } },
+                        "if": { "required": [ "defaultValues" ] },
+                        "else": {
+                            "properties": { "data": { "required": [ "vcsId" ] } },
+                            "required": [ "data" ]
+                        }
+                    }
+                }
             ]
         },
-        "pageArray": {
-            "type": "array",
-            "items": { "$ref": "#/definitions/pageObject" }
+        "pageList": {
+            "anyOf": [
+                { "$ref": "#/definitions/pageObject" },
+                {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/pageObject" }
+                }
+            ]
         },
+
+        "emptyPageData": {
+            "type": "object",
+            "maxProperties": 0,
+            "description": "This page takes no data, leave it unset or use an empty object"
+        },
+        "featureList": {
+            "type": "array",
+            "items": {
+                "anyOf": [
+                    { "type": "string" },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "feature": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Feature id"
+                            },
+                            "condition": {
+                                "$ref": "#/definitions/expression",
+                                "description": "Expression to evaluate to 'true' or 'false', if false the feature is ignored"
+                            }
+                        },
+                        "required": [ "feature" ],
+                        "additionalProperties": false
+                    }
+                ]
+            }
+        },
+        "kitsPageData": {
+            "type": "object",
+            "properties": {
+                "projectFilePath": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Path to the project file, used to set up the selected kits"
+                },
+                "requiredFeatures": {
+                    "$ref": "#/definitions/featureList",
+                    "description": "Features a kit must have to be selectable"
+                },
+                "preferredFeatures": {
+                    "$ref": "#/definitions/featureList",
+                    "description": "Features a kit should have to be selected by default"
+                }
+            },
+            "additionalProperties": false
+        },
+        "projectPageData": {
+            "type": "object",
+            "properties": {
+                "trDescription": {
+                    "type": "string",
+                    "description": "Description text shown on the page, macro expanded"
+                },
+                "projectNameValidator": {
+                    "type": "string",
+                    "description": "Regular expression the project name must match"
+                },
+                "trProjectNameValidatorUserMessage": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Message shown when the project name does not match projectNameValidator"
+                }
+            },
+            "additionalProperties": false
+        },
+        "pythonPageData": {
+            "type": "object",
+            "properties": {
+                "index": {
+                    "type": "integer",
+                    "description": "Index of the item selected by default"
+                },
+                "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "trKey": {
+                                "type": "string",
+                                "description": "Display string for this item"
+                            },
+                            "value": {
+                                "type": "object",
+                                "properties": {
+                                    "PySideVersion": {
+                                        "type": "string",
+                                        "description": "PySide module name used for import statements"
+                                    }
+                                },
+                                "required": [ "PySideVersion" ],
+                                "additionalProperties": { "type": "string" },
+                                "description": "Variables to set in the wizard when this item is selected"
+                            }
+                        },
+                        "required": [ "trKey", "value" ],
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "translationPageData": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "string",
+                    "description": "Macro expanded, the page is enabled if this is empty or expands to 'yes'"
+                },
+                "singleFile": {
+                    "type": "boolean",
+                    "description": "If true only offer a single translation file instead of one per language"
+                }
+            },
+            "additionalProperties": false
+        },
+        "summaryPageData": {
+            "type": "object",
+            "properties": {
+                "hideProjectUi": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if true the controls to add the files to a project are hidden"
+                }
+            },
+            "additionalProperties": false
+        },
+        "vcsCommandPageData": {
+            "type": "object",
+            "properties": {
+                "vcsId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Id of the version control system to use"
+                },
+                "trRunMessage": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Message shown while the command runs"
+                },
+                "repository": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Repository to check out"
+                },
+                "baseDirectory": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Directory to check out into"
+                },
+                "checkoutName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Name of the checkout directory inside baseDirectory"
+                },
+                "extraArguments": {
+                    "anyOf": [
+                        { "type": "string" },
+                        { "$ref": "#/definitions/stringList" }
+                    ],
+                    "description": "Additional arguments for the checkout command"
+                }
+            },
+            "additionalProperties": false
+        },
+        "vcsConfigurationPageData": {
+            "type": "object",
+            "properties": {
+                "vcsId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Id of the version control system that needs to be configured"
+                }
+            },
+            "additionalProperties": false
+        },
+
+        "fieldObject": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Name of the field, the wizard variable holding its value"
+                },
+                "type": {
+                    "enum": [ "CheckBox", "ComboBox", "IconList", "Label", "LineEdit", "PathChooser", "Spacer", "TextEdit" ],
+                    "description": "Type of widget to show for this field"
+                },
+                "trDisplayName": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Label shown next to the field"
+                },
+                "trToolTip": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Tool tip for the field"
+                },
+                "visible": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if false the field is hidden"
+                },
+                "enabled": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if false the field is disabled"
+                },
+                "mandatory": {
+                    "type": "boolean",
+                    "description": "If true the page cannot be completed while this field is not valid"
+                },
+                "span": {
+                    "type": "boolean",
+                    "description": "If true the field spans the label column, too"
+                },
+                "isComplete": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if false the field is not valid"
+                },
+                "trIncompleteMessage": {
+                    "type": "string",
+                    "description": "Message shown when isComplete evaluates to false"
+                },
+                "persistenceKey": {
+                    "type": "string",
+                    "description": "Settings key to store the field's value under, macro expanded"
+                },
+                "data": {
+                    "description": "Data for the field, its shape depends on the field's type"
+                }
+            },
+            "required": [ "name", "type" ],
+            "additionalProperties": false,
+            "allOf": [
+                {
+                    "if": { "properties": { "type": { "const": "Label" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/labelData" } }, "required": [ "data" ] }
+                },
+                {
+                    "if": { "properties": { "type": { "const": "Spacer" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/spacerData" } } }
+                },
+                {
+                    "if": { "properties": { "type": { "const": "LineEdit" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/lineEditData" } } }
+                },
+                {
+                    "if": { "properties": { "type": { "const": "TextEdit" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/textEditData" } } }
+                },
+                {
+                    "if": { "properties": { "type": { "const": "PathChooser" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/pathChooserData" } } }
+                },
+                {
+                    "if": { "properties": { "type": { "const": "CheckBox" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/checkBoxData" } } }
+                },
+                {
+                    "if": { "properties": { "type": { "enum": [ "ComboBox", "IconList" ] } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/listData" } }, "required": [ "data" ] }
+                }
+            ]
+        },
+        "fieldList": {
+            "anyOf": [
+                { "$ref": "#/definitions/fieldObject" },
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "$ref": "#/definitions/fieldObject" }
+                }
+            ]
+        },
+
+        "labelData": {
+            "type": "object",
+            "properties": {
+                "trText": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Text of the label"
+                },
+                "wordWrap": {
+                    "type": "boolean",
+                    "description": "If true the text is wrapped"
+                }
+            },
+            "required": [ "trText" ],
+            "additionalProperties": false
+        },
+        "spacerData": {
+            "type": "object",
+            "properties": {
+                "factor": {
+                    "type": "integer",
+                    "description": "Size of the spacer as a multiple of the layout spacing"
+                }
+            },
+            "additionalProperties": false
+        },
+        "lineEditData": {
+            "type": "object",
+            "properties": {
+                "trText": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Default text, translated"
+                },
+                "text": {
+                    "type": "string",
+                    "description": "Default text, used if trText is not set"
+                },
+                "trDisabledText": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Text shown while the field is disabled, translated"
+                },
+                "disabledText": {
+                    "type": "string",
+                    "description": "Text shown while the field is disabled, used if trDisabledText is not set"
+                },
+                "trPlaceholder": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Placeholder text, translated"
+                },
+                "placeholder": {
+                    "type": "string",
+                    "description": "Placeholder text, used if trPlaceholder is not set"
+                },
+                "isPassword": {
+                    "type": "boolean",
+                    "description": "If true the input is masked"
+                },
+                "historyId": {
+                    "type": "string",
+                    "description": "Key to store a history of entered values under"
+                },
+                "restoreLastHistoryItem": {
+                    "type": "boolean",
+                    "description": "If true the last history entry is used as default text"
+                },
+                "validator": {
+                    "type": "string",
+                    "description": "Regular expression the whole input must match"
+                },
+                "fixup": {
+                    "type": "string",
+                    "description": "Expression to fix up invalid input, %{INPUT} holds the input"
+                },
+                "completion": {
+                    "enum": [ "", "classes", "namespaces" ],
+                    "description": "Offer code model based completion of class or namespace names"
+                }
+            },
+            "additionalProperties": false
+        },
+        "textEditData": {
+            "type": "object",
+            "properties": {
+                "trText": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Default text, translated"
+                },
+                "text": {
+                    "type": "string",
+                    "description": "Default text, used if trText is not set"
+                },
+                "trDisabledText": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Text shown while the field is disabled, translated"
+                },
+                "disabledText": {
+                    "type": "string",
+                    "description": "Text shown while the field is disabled, used if trDisabledText is not set"
+                },
+                "richText": {
+                    "type": "boolean",
+                    "description": "If false only plain text is accepted"
+                }
+            },
+            "additionalProperties": false
+        },
+        "pathChooserData": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Default path"
+                },
+                "basePath": {
+                    "type": "string",
+                    "description": "Base directory for relative paths and for browsing"
+                },
+                "historyId": {
+                    "type": "string",
+                    "description": "Key to store a history of entered paths under"
+                },
+                "kind": {
+                    "enum": [ "existingDirectory", "directory", "file", "saveFile", "existingCommand", "command", "any" ],
+                    "description": "Kind of path to accept, default is 'existingDirectory'"
+                }
+            },
+            "additionalProperties": false
+        },
+        "checkBoxData": {
+            "type": "object",
+            "properties": {
+                "checkedValue": {
+                    "type": [ "string", "boolean" ],
+                    "description": "Value of the field when checked, default is 'true'"
+                },
+                "uncheckedValue": {
+                    "type": [ "string", "boolean" ],
+                    "description": "Value of the field when unchecked, default is 'false'"
+                },
+                "checked": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', the initial check state"
+                }
+            },
+            "additionalProperties": false
+        },
+        "listItemObject": {
+            "type": "object",
+            "properties": {
+                "trKey": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Display string for this item"
+                },
+                "value": {
+                    "description": "Value of the field when this item is selected, default is trKey"
+                },
+                "condition": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if false the item is not shown"
+                },
+                "icon": {
+                    "type": "string",
+                    "description": "Path to an icon for this item, relative to the wizard directory"
+                },
+                "trToolTip": {
+                    "$ref": "#/definitions/localizedString",
+                    "description": "Tool tip for this item"
+                }
+            },
+            "required": [ "trKey" ],
+            "additionalProperties": false
+        },
+        "listData": {
+            "type": "object",
+            "properties": {
+                "index": {
+                    "type": "integer",
+                    "description": "Index of the item selected by default"
+                },
+                "disabledIndex": {
+                    "type": "integer",
+                    "description": "Index of the item selected while the field is disabled"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "anyOf": [
+                            {
+                                "type": [ "string", "number", "boolean" ],
+                                "description": "Used as both display string and value"
+                            },
+                            { "$ref": "#/definitions/listItemObject" }
+                        ]
+                    }
+                }
+            },
+            "required": [ "items" ],
+            "additionalProperties": false
+        },
+
         "generatorObject": {
             "type": "object",
             "properties": {
                 "typeId": {
-                    "type": "string",
+                    "enum": [ "File", "QmlProjectFile", "Scanner", "SquishSuiteGenerator" ],
                     "description": "Generator id to be used"
                 },
                 "data": {
-                    "anyOf": [
-                        { "$ref": "#/definitions/generatorDataArray" },
-                        { "$ref": "#/definitions/generatorDataObject" }
-                    ],
                     "description": "Data to be used by the generator, its shape depends on the generator's typeId"
                 }
             },
-            "required": [ "typeId" ]
+            "required": [ "typeId" ],
+            "additionalProperties": false,
+            "allOf": [
+                {
+                    "if": { "properties": { "typeId": { "const": "File" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/fileGeneratorData" } }, "required": [ "data" ] }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "QmlProjectFile" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/qmlProjectFileGeneratorData" } }, "required": [ "data" ] }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "Scanner" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/scannerGeneratorData" } } }
+                },
+                {
+                    "if": { "properties": { "typeId": { "const": "SquishSuiteGenerator" } } },
+                    "then": { "properties": { "data": { "$ref": "#/definitions/squishGeneratorData" } }, "required": [ "data" ] }
+                }
+            ]
         },
-        "generatorArray": {
-            "type": "array",
-            "items": { "$ref": "#/definitions/generatorObject" }
-        }
-    },
-    "properties": {
-        "version": {
-            "type": "number",
-            "description": "Version of this content"
+        "generatorList": {
+            "anyOf": [
+                { "$ref": "#/definitions/generatorObject" },
+                {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/generatorObject" }
+                }
+            ]
         },
 
+        "fileGeneratorObject": {
+            "type": "object",
+            "properties": {
+                "source": {
+                    "type": "string",
+                    "description": "File path to be used as input source for this generator"
+                },
+                "target": {
+                    "type": "string",
+                    "description": "File name to use for the generated file, default is source"
+                },
+                "condition": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Expression to evaluate to 'true' or 'false', if true the generator will process source to target"
+                },
+                "openInEditor": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Open this file inside an editor after generator is done"
+                },
+                "openAsProject": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Open this file as a project file after generator is done"
+                },
+                "isBinary": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Copy the source verbatim instead of macro expanding its contents"
+                },
+                "overwrite": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Overwrite an already existing target without asking"
+                },
+                "temporary": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Mark the generated file as temporary, it is not added to the project"
+                },
+                "skipFormat": {
+                    "$ref": "#/definitions/expression",
+                    "description": "Do not run the code formatter over the generated file"
+                },
+                "options": {
+                    "$ref": "#/definitions/keyValueList",
+                    "description": "List of key value pairs holding variables to be usable while processing this file"
+                }
+            },
+            "anyOf": [
+                { "required": [ "source" ] },
+                { "required": [ "target" ] }
+            ],
+            "additionalProperties": false
+        },
+        "fileGeneratorData": {
+            "anyOf": [
+                { "$ref": "#/definitions/fileGeneratorObject" },
+                {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/fileGeneratorObject" }
+                }
+            ]
+        },
+        "qmlProjectFileGeneratorObject": {
+            "type": "object",
+            "properties": {
+                "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "File path to be used as input source for this generator"
+                },
+                "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "File name to use for the generated file, inside the project directory"
+                }
+            },
+            "required": [ "source", "target" ],
+            "additionalProperties": false
+        },
+        "qmlProjectFileGeneratorData": {
+            "anyOf": [
+                { "$ref": "#/definitions/qmlProjectFileGeneratorObject" },
+                {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": { "$ref": "#/definitions/qmlProjectFileGeneratorObject" }
+                }
+            ]
+        },
+        "scannerGeneratorData": {
+            "type": "object",
+            "properties": {
+                "binaryPattern": {
+                    "type": "string",
+                    "description": "Regular expression, scanned files with a matching name are treated as binary"
+                },
+                "subdirectoryPatterns": {
+                    "$ref": "#/definitions/stringList",
+                    "description": "List of regular expressions, only subdirectories with a matching name are scanned"
+                }
+            },
+            "additionalProperties": false
+        },
+        "squishGeneratorData": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "const": "TestSuite",
+                    "description": "What to generate"
+                }
+            },
+            "required": [ "mode" ],
+            "additionalProperties": false
+        }
+    },
+
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "Location of this JSON schema"
+        },
+        "version": {
+            "const": 1,
+            "description": "Version of this content"
+        },
         "supportedProjectTypes": {
-            "type": "array",
-            "description": "List of supported project types",
-            "items": {
-                "type": "string"
-            }
+            "$ref": "#/definitions/stringList",
+            "description": "List of supported project types"
         },
         "kind": {
             "enum": [ "file", "project", "class" ],
@@ -234,22 +844,24 @@
         },
         "id": {
             "type": "string",
+            "minLength": 1,
             "description": "Unique id for this wizard"
         },
         "category": {
             "type": "string",
+            "minLength": 1,
             "description": "Category id used for this wizard"
         },
         "trDisplayName": {
-            "anyOf": [ { "$ref": "#/definitions/localizedString" } ],
+            "$ref": "#/definitions/localizedString",
             "description": "Display string to use for the wizard"
         },
         "trDescription": {
-            "anyOf": [ { "$ref": "#/definitions/localizedString" } ],
+            "$ref": "#/definitions/localizedString",
             "description": "Description text to be displayed on the wizard"
         },
         "trDisplayCategory": {
-            "anyOf": [ { "$ref": "#/definitions/localizedString" } ],
+            "$ref": "#/definitions/localizedString",
             "description": "Display string for the category"
         },
         "icon": {
@@ -269,60 +881,36 @@
             "description": "Path to an image file to be displayed as description image on the wizard"
         },
         "featuresRequired": {
-            "type": "array",
-            "description": "List of feature ids that must be available for this wizard to be offered",
-            "items": {
-                "type": "string"
-            }
+            "$ref": "#/definitions/stringList",
+            "description": "List of feature ids that must be available for this wizard to be offered"
         },
         "featuresSuggested": {
-            "type": "array",
-            "description": "List of feature ids that are preferred, but not required, for this wizard",
-            "items": {
-                "type": "string"
-            }
+            "$ref": "#/definitions/stringList",
+            "description": "List of feature ids that are preferred, but not required, for this wizard"
         },
         "platformIndependent": {
             "type": "boolean",
             "description": "If true marks the wizard as platform independent"
         },
         "enabled": {
-            "anyOf": [
-                { "type": "string" },
-                { "type": "boolean" }
-            ],
-            "description": "Expression to be resolved to string 'true' or 'false', if true this wizard will be available"
+            "$ref": "#/definitions/expression",
+            "description": "Expression to evaluate to 'true' or 'false', if true this wizard will be available"
         },
-        "skipForSubprojects": {
-            "anyOf": [
-                { "type": "string" },
-                { "type": "boolean" }
-            ],
-            "description": "Expression to be resolved to string 'true' or 'false', if true this wizard is skipped for subprojects"
+        "reloadWizards": {
+            "$ref": "#/definitions/expression",
+            "description": "Expression to evaluate to 'true' or 'false', if true all wizards are reloaded after this wizard is done"
         },
-
         "options": {
-            "description": "List of key value pairs holding variables to be usable within the wizard",
-            "anyOf": [
-                { "$ref": "#/definitions/keyValueObject" },
-                { "$ref": "#/definitions/keyValueArray" }
-            ]
+            "$ref": "#/definitions/keyValueList",
+            "description": "List of key value pairs holding variables to be usable within the wizard"
         },
-
         "pages": {
-            "description": "List of pages used for this wizard",
-            "anyOf": [
-                { "$ref": "#/definitions/pageObject" },
-                { "$ref": "#/definitions/pageArray" }
-            ]
+            "$ref": "#/definitions/pageList",
+            "description": "List of pages used for this wizard"
         },
-
         "generators": {
-            "description": "List of generators used by the wizard",
-            "anyOf": [
-                { "$ref": "#/definitions/generatorObject" },
-                { "$ref": "#/definitions/generatorArray" }
-            ]
+            "$ref": "#/definitions/generatorList",
+            "description": "List of generators used by the wizard"
         }
     },
     "required": [
@@ -334,5 +922,12 @@
         "trDescription",
         "generators",
         "pages"
+    ],
+    "additionalProperties": false,
+    "allOf": [
+        {
+            "if": { "properties": { "kind": { "enum": [ "file", "class" ] } }, "required": [ "kind" ] },
+            "then": { "properties": { "supportedProjectTypes": { "maxItems": 0 } } }
+        }
     ]
 }
