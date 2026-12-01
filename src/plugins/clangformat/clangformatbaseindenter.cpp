@@ -576,7 +576,7 @@ public:
         QDateTime expirationTime;
         void setCache(clang::format::FormatStyle newStyle, milliseconds timeout)
         {
-            style = newStyle;
+            style = std::move(newStyle);
             expirationTime = QDateTime::currentDateTime().addMSecs(timeout.count());
         }
     };
@@ -599,7 +599,7 @@ ClangFormatBaseIndenter::~ClangFormatBaseIndenter()
     delete d;
 }
 
-static void printBuffer(QString str)
+static void printBuffer(const QString &str)
 {
     for (const auto &line : str.split("\n")) {
         qCDebug(clangIndenterLog) << line;
@@ -608,7 +608,7 @@ static void printBuffer(QString str)
 
 static void printDebugInfo(
     const QByteArray &buffer,
-    clang::tooling::Replacements replacements,
+    const clang::tooling::Replacements &replacements,
     const QString &additionalInfo)
 {
     if (!clangIndenterLog().isInfoEnabled())
@@ -995,7 +995,7 @@ const clang::format::FormatStyle &ClangFormatBaseIndenterPrivate::styleForFile()
     if (getCurrentCustomSettings(*m_fileName)) {
         clang::format::FormatStyle style = customSettingsStyle(*m_fileName);
         addQtcStatementMacros(style);
-        m_cachedStyle.setCache(style, cacheTimeout);
+        m_cachedStyle.setCache(std::move(style), cacheTimeout);
         return *m_cachedStyle.style;
     }
 
@@ -1004,7 +1004,7 @@ const clang::format::FormatStyle &ClangFormatBaseIndenterPrivate::styleForFile()
 
     if (styleFromProjectFolder && !styleFromProjectFolder->DisableFormat) {
         addQtcStatementMacros(*styleFromProjectFolder);
-        m_cachedStyle.setCache(*styleFromProjectFolder, cacheTimeout);
+        m_cachedStyle.setCache(std::move(*styleFromProjectFolder), cacheTimeout);
         return *m_cachedStyle.style;
     }
 

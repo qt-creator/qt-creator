@@ -71,7 +71,8 @@ void ClangFormatFile::resetStyleToQtC(const TextEditor::ICodeStylePreferences *p
     saveStyleToFile(m_style, m_filePath);
 }
 
-void ClangFormatFile::saveStyleToFile(clang::format::FormatStyle style, Utils::FilePath filePath)
+void ClangFormatFile::saveStyleToFile(const clang::format::FormatStyle &style,
+                                      const Utils::FilePath &filePath)
 {
     std::string styleStr = clang::format::configurationAsText(style);
 

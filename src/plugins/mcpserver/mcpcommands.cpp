@@ -444,7 +444,7 @@ static FindFlags findFlags(bool regex, bool caseSensitive)
 }
 
 static void findInFiles(
-    FileContainer fileContainer,
+    const FileContainer &fileContainer,
     bool regex,
     bool caseSensitive,
     const QString &pattern,
@@ -502,13 +502,13 @@ void McpCommands::searchInFile(
     if (!encoding.isValid())
         encoding = Core::EditorManager::defaultTextEncoding();
 
-    FileListContainer fileContainer({filePath}, {encoding});
+    const FileListContainer fileContainer({filePath}, {encoding});
 
     findInFiles(fileContainer, regex, caseSensitive, pattern, this, callback);
 }
 
 void McpCommands::searchInDirectory(
-    const QString directory,
+    const QString &directory,
     const QString &pattern,
     bool regex,
     bool caseSensitive,
@@ -521,13 +521,13 @@ void McpCommands::searchInDirectory(
         return;
     }
 
-    SubDirFileContainer fileContainer({dirPath}, {}, {}, {});
+    const SubDirFileContainer fileContainer({dirPath}, {}, {}, {});
 
     findInFiles(fileContainer, regex, caseSensitive, pattern, this, callback);
 }
 
 static void replace(
-    FileContainer fileContainer,
+    const FileContainer &fileContainer,
     bool regex,
     bool caseSensitive,
     const QString &pattern,
@@ -602,13 +602,13 @@ void McpCommands::replaceInFile(
     if (!encoding.isValid())
         encoding = Core::EditorManager::defaultTextEncoding();
 
-    FileListContainer fileContainer({filePath}, {encoding});
+    const FileListContainer fileContainer({filePath}, {encoding});
 
     replace(fileContainer, regex, caseSensitive, pattern, replacement, this, callback);
 }
 
 void McpCommands::replaceInDirectory(
-    const QString directory,
+    const QString &directory,
     const QString &pattern,
     const QString &replacement,
     bool regex,
@@ -622,7 +622,7 @@ void McpCommands::replaceInDirectory(
         return;
     }
 
-    SubDirFileContainer fileContainer({dirPath}, {}, {}, {});
+    const SubDirFileContainer fileContainer({dirPath}, {}, {}, {});
 
     replace(fileContainer, regex, caseSensitive, pattern, replacement, this, callback);
 }

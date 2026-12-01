@@ -39,7 +39,7 @@ public:
         bool caseSensitive,
         const ResponseCallback &callback);
     void searchInDirectory(
-        const QString directory,
+        const QString &directory,
         const QString &pattern,
         bool regex,
         bool caseSensitive,
@@ -55,7 +55,7 @@ public:
         bool caseSensitive,
         const ResponseCallback &callback);
     void replaceInDirectory(
-        const QString directory,
+        const QString &directory,
         const QString &pattern,
         const QString &replacement,
         bool regex,

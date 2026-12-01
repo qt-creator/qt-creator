@@ -1541,7 +1541,7 @@ static FindFlags mcpFindFlags(bool regex, bool caseSensitive)
 using McpResponseCallback = std::function<void(const QJsonObject &)>;
 
 static void mcpFindInFiles(
-    FileContainer fileContainer,
+    const FileContainer &fileContainer,
     bool regex,
     bool caseSensitive,
     const QString &pattern,
@@ -1587,7 +1587,7 @@ static void mcpFindInFiles(
 
 // Replace helper used by fs_replace_in_projects
 static void mcpReplace(
-    FileContainer fileContainer,
+    const FileContainer &fileContainer,
     bool regex,
     bool caseSensitive,
     const QString &pattern,
@@ -1707,7 +1707,7 @@ static void replaceInFiles(
             encodings.insert(fileName, encoding);
         }
     }
-    FileListContainer fileContainer(encodings.keys(), encodings.values());
+    const FileListContainer fileContainer(encodings.keys(), encodings.values());
     mcpReplace(fileContainer, regex, caseSensitive, pattern, replacement, guard, callback);
 }
 

@@ -92,7 +92,7 @@ static QString symbolAtDifferentLocation(
     const CppQuickFixInterface &interface,
     Symbol *symbol,
     const CppRefactoringFilePtr &targetFile,
-    InsertionLocation targetLocation)
+    const InsertionLocation &targetLocation)
 {
     QTC_ASSERT(symbol, return QString());
     Scope *scopeAtInsertPos = targetFile->cppDocument()->scopeAt(targetLocation.line(),
@@ -117,7 +117,7 @@ static FullySpecifiedType typeAtDifferentLocation(
     FullySpecifiedType type,
     Scope *originalScope,
     const CppRefactoringFilePtr &targetFile,
-    InsertionLocation targetLocation,
+    const InsertionLocation &targetLocation,
     const QStringList &newNamespaceNamesAtLoc = {})
 {
     Scope *scopeAtInsertPos = targetFile->cppDocument()->scopeAt(targetLocation.line(),
@@ -275,12 +275,12 @@ protected:
     FullySpecifiedType makeConstRef(FullySpecifiedType type) const;
     FullySpecifiedType addConstToReference(FullySpecifiedType type);
     QString symbolAt(Symbol *symbol, const CppRefactoringFilePtr &targetFile,
-                     InsertionLocation targetLocation);
+                     const InsertionLocation &targetLocation);
     FullySpecifiedType typeAt(
             FullySpecifiedType type,
             Scope *originalScope,
             const CppRefactoringFilePtr &targetFile,
-            InsertionLocation targetLocation,
+            const InsertionLocation &targetLocation,
             const QStringList &newNamespaceNamesAtLoc = {});
 
     /**
@@ -1824,7 +1824,9 @@ CPlusPlus::FullySpecifiedType GetterSetterRefactoringHelper::addConstToReference
 }
 
 QString GetterSetterRefactoringHelper::symbolAt(
-        Symbol *symbol, const CppRefactoringFilePtr &targetFile, InsertionLocation targetLocation)
+        Symbol *symbol,
+        const CppRefactoringFilePtr &targetFile,
+        const InsertionLocation &targetLocation)
 {
     return symbolAtDifferentLocation(*m_operation, symbol, targetFile, targetLocation);
 }
@@ -1833,7 +1835,7 @@ CPlusPlus::FullySpecifiedType GetterSetterRefactoringHelper::typeAt(
         FullySpecifiedType type,
         Scope *originalScope,
         const CppRefactoringFilePtr &targetFile,
-        InsertionLocation targetLocation,
+        const InsertionLocation &targetLocation,
         const QStringList &newNamespaceNamesAtLoc)
 {
     return typeAtDifferentLocation(
@@ -1993,8 +1995,8 @@ void GetterSetterRefactoringHelper::generateGetter()
         getterLocation = CppQuickFixSettings::FunctionLocation::OutsideClass;
 
     if (getterLocation != CppQuickFixSettings::FunctionLocation::InsideClass) {
-        const auto getReturnTypeAt = [&](CppRefactoringFilePtr targetFile,
-                InsertionLocation targetLoc) {
+        const auto getReturnTypeAt = [&](const CppRefactoringFilePtr &targetFile,
+                const InsertionLocation &targetLoc) {
             if (m_data.getSetTemplate().returnTypeTemplate.has_value()) {
                 QString returnType = *m_data.getSetTemplate().returnTypeTemplate;
                 if (m_data.returnTypeTemplateParameter().isValid()) {

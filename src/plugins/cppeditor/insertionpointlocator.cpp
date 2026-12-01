@@ -731,7 +731,7 @@ const QList<InsertionLocation> InsertionPointLocator::methodDefinition(
  */
 static QStringList getListOfMissingNamespacesForLocation(const CppRefactoringFile *file,
                                                   const QStringList &wantedNamespaces,
-                                                  InsertionLocation loc)
+                                                  const InsertionLocation &loc)
 {
     NSCheckerVisitor visitor(file, wantedNamespaces, file->position(loc.line(), loc.column()));
     visitor.accept(file->cppDocument()->translationUnit()->ast());

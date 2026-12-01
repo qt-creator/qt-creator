@@ -36,7 +36,7 @@ public:
         const TextEditor::ICodeStylePreferences *target);
 
 private:
-    void saveStyleToFile(clang::format::FormatStyle style, Utils::FilePath filePath);
+    void saveStyleToFile(const clang::format::FormatStyle &style, const Utils::FilePath &filePath);
 
 private:
     Utils::FilePath m_filePath;
