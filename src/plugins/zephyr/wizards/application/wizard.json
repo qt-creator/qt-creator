@@ -1,4 +1,5 @@
 {
+    "$schema": "../../../../../share/qtcreator/jsonschemas/qtcwizard.json",
     "version": 1,
     "supportedProjectTypes": [ "Zephyr.Project" ],
     "id": "Z.ZephyrApplication",

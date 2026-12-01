@@ -1,4 +1,5 @@
 {
+    "$schema": "../../../../jsonschemas/qtcwizard.json",
     "version": 1,
     "supportedProjectTypes": [ ],
     "id": "Z.Js",

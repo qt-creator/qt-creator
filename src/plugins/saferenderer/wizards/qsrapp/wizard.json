@@ -1,4 +1,5 @@
 {
+    "$schema": "../../../../../share/qtcreator/jsonschemas/qtcwizard.json",
     "version": 1,
     "supportedProjectTypes": [ "Qt4ProjectManager.Qt4Project" ],
     "id": "E.QSRApp",

@@ -1,4 +1,5 @@
 {
+    "$schema": "../../../../jsonschemas/qtcwizard.json",
     "version": 1,
     "supportedProjectTypes": [ "Qt4ProjectManager.Qt4Project", "CMakeProjectManager.CMakeProject" ],
     "id": "M.QtQuick2ExtensionPlugin",
