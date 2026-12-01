@@ -14,6 +14,11 @@
 #include <chrono>
 #include <memory>
 
+namespace Utils {
+class AiRequest;
+class FilePath;
+} // namespace Utils
+
 namespace Profiler::Internal {
 
 class QmlProfilerModelManager;
@@ -85,5 +90,7 @@ FindingRules defaultFindingRules();
 // carries an explicit version.
 QJsonObject findingsToJson(const QList<Finding> &findings, std::chrono::nanoseconds traceStart,
                            std::chrono::nanoseconds traceEnd);
+
+Utils::AiRequest explainFindingRequest(const Finding &finding, const Utils::FilePath &sourceFile);
 
 } // namespace Profiler::Internal

@@ -40,6 +40,7 @@ private slots:
     void testLocationWithoutLine();
     void testSeverityOrdering();
     void testJsonExport();
+    void testExplainRequest();
     void testTargetFrameRateRerates();
     void testRerateMatchesReplay();
     void testClear();

@@ -16,6 +16,8 @@
         \li Write a commit message in the \l {git commit}{Git Commit} view.
         \li Send the output of an \l {Use external tools}{external tool} to
             an AI.
+        \li Explain a finding on the \uicontrol Dashboard of the
+            \l {QML Profiling}{QML Profiler}.
     \endlist
 
     \section1 Select an AI

@@ -11,6 +11,7 @@
 
 #include <tracing/timelineformatdata.h>
 
+#include <utils/aiassistance.h>
 #include <utils/icon.h>
 #include <utils/infolabel.h>
 #include <utils/layoutbuilder.h>
@@ -18,6 +19,7 @@
 #include <utils/qtdesignwidgets.h>
 #include <utils/stylehelper.h>
 #include <utils/theme/theme.h>
+#include <utils/utilsicons.h>
 
 #include <QComboBox>
 #include <QEnterEvent>
@@ -28,6 +30,7 @@
 #include <QLineEdit>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <optional>
@@ -708,6 +711,7 @@ public:
 
 signals:
     void activated(const QModelIndex &index);
+    void explainRequested(const QModelIndex &index);
 
 private:
     QPersistentModelIndex m_index;
@@ -737,6 +741,15 @@ FindingItemWidget::FindingItemWidget(QWidget *parent)
             emit activated(m_index);
     });
 
+    auto explainButton = new QToolButton;
+    explainButton->setAutoRaise(true);
+    explainButton->setIcon(Icons::AI_ASSISTANT.icon());
+    explainButton->setToolTip(Tr::tr("Ask an AI to explain this finding and to suggest a fix."));
+    connect(explainButton, &QToolButton::clicked, this, [this] {
+        if (m_index.isValid())
+            emit explainRequested(m_index);
+    });
+
     using namespace Layouting;
     Row {
         customMargins(0, SpacingTokens::PaddingVS, 0, SpacingTokens::PaddingVS),
@@ -755,7 +768,10 @@ FindingItemWidget::FindingItemWidget(QWidget *parent)
         },
         Column {
             header,
-            m_details,
+            Row {
+                m_details,
+                explainButton,
+            },
         },
     }.attachTo(this);
 
@@ -821,6 +837,7 @@ public:
 
 signals:
     void activated(const QModelIndex &index);
+    void explainRequested(const QModelIndex &index);
 
 private:
     void updateFindings();
@@ -844,6 +861,8 @@ FindingsView::FindingsView(QmlProfilerFindingsModel *model, QWidget *parent)
     for (int i = 0; i < m_maxVisibleFindings; ++i) {
         auto findingsWidget = new FindingItemWidget;
         connect(findingsWidget, &FindingItemWidget::activated, this, &FindingsView::activated);
+        connect(findingsWidget, &FindingItemWidget::explainRequested,
+                this, &FindingsView::explainRequested);
         m_findingsWidgets.append(findingsWidget);
         column.addItem(findingsWidget);
     }
@@ -1152,6 +1171,15 @@ QmlProfilerDashboardView::QmlProfilerDashboardView(QmlProfilerModelManager *mana
         const int typeIndex = index.data(QmlProfilerFindingsModel::TypeIdRole).toInt();
         if (typeIndex != -1)
             emit typeSelected(typeIndex);
+    });
+
+    connect(d->findingsView, &FindingsView::explainRequested,
+            this, [this](const QModelIndex &index) {
+        const QList<Finding> &findings = d->findingsModel->findings();
+        QTC_ASSERT(index.row() < findings.size(), return);
+        const Finding &finding = findings.at(index.row());
+        const FilePath sourceFile = d->manager->findLocalFile(finding.location.filename());
+        AiAssistance::submit(explainFindingRequest(finding, sourceFile));
     });
 
 

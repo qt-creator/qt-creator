@@ -6,6 +6,7 @@
 #include "../profilertr.h"
 #include "../qmlprofilersettings.h"
 
+#include <utils/aiassistance.h>
 #include <utils/qtcassert.h>
 
 #include <QJsonArray>
@@ -852,6 +853,33 @@ void QmlProfilerFindingsModelTest::testJsonExport()
     QVERIFY(sawPositioned);
     QVERIFY(sawUnpositioned);
     QVERIFY(sawDetails);
+}
+
+void QmlProfilerFindingsModelTest::testExplainRequest()
+{
+    using namespace Utils;
+
+    const Finding *finding = findingAt(model.findings(), "repeated-creation", "Block.qml");
+    QVERIFY(finding);
+    QCOMPARE(finding->location.line(), 7);
+
+    const FilePath file = FilePath::fromString("/project/Block.qml");
+    const AiRequest request = explainFindingRequest(*finding, file);
+    QCOMPARE(request.id, Id("Profiler.ExplainQmlFinding"));
+    QCOMPARE(request.context.size(), 2);
+
+    const AiContextItem &text = request.context.at(0);
+    const QJsonObject exported = findingsToJson({*finding}, 0ns, 0ns)
+                                     .value("findings").toArray().first().toObject();
+    QCOMPARE(QJsonDocument::fromJson(text.text.toUtf8()).object(), exported);
+
+    const AiContextItem &source = request.context.at(1);
+    QCOMPARE(source.filePath, file);
+    QVERIFY(source.range);
+    QCOMPARE(source.range->begin.line, 1);
+    QCOMPARE(source.range->end.line, 27);
+
+    QCOMPARE(explainFindingRequest(*finding, {}).context.size(), 1);
 }
 
 // As the dashboard and the options page do it: through apply(), which is what announces it.

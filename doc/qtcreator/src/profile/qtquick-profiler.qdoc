@@ -198,9 +198,12 @@
     The trace editor has the following tabs:
 
     \list
-        \li \uicontrol Dashboard shows a performance rating from 0 to 100 and the
-            factors that it is made of, such as UI responsiveness, frame
-            consistency, stutter prevention, and startup speed.
+        \li \uicontrol Dashboard lists the most important findings and shows a
+            performance rating from 0 to 100 with its factors, such as UI
+            responsiveness, frame consistency, stutter prevention, and startup
+            speed. To have an AI explain a finding and suggest a fix, select
+            \inlineimage {icons/sparklebubble.png} {Explain finding}
+            next to it, and then select the AI.
         \li \uicontrol Timeline shows graphical representations of QML and
             JavaScript execution and a condensed view of all recorded events.
         \li \uicontrol {QML Flame Graph} and \uicontrol Statistics summarize

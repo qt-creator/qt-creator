@@ -3,9 +3,15 @@
 
 #include "qmlprofilerfindings.h"
 
+#include "profilertr.h"
+
+#include <utils/aiassistance.h>
+
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 
+using namespace Utils;
 using namespace std::chrono;
 
 namespace Profiler::Internal {
@@ -75,6 +81,27 @@ QJsonObject findingsToJson(const QList<Finding> &findings, nanoseconds traceStar
         {"traceEndNs", qint64(traceEnd.count())},
         {"findings", array},
     };
+}
+
+/*
+    Returns a request that asks an AI to explain \a finding and to suggest a fix.
+    \a sourceFile is the local file at the location of the finding, or empty if
+    there is none.
+*/
+AiRequest explainFindingRequest(const Finding &finding, const FilePath &sourceFile)
+{
+    AiRequest request;
+    request.id = "Profiler.ExplainQmlFinding";
+    request.title = Tr::tr("Explain Profiler Finding");
+    request.prompt = AiAssistance::explainPrompt("QML Profiler finding in a Qt Quick app");
+    // As the export writes it, without the trace around it.
+    const QJsonObject findingJson
+        = findingsToJson({finding}, {}, {}).value("findings").toArray().first().toObject();
+    request.context.append(AiContextItem::fromText(
+        "Finding", QString::fromUtf8(QJsonDocument(findingJson).toJson(QJsonDocument::Compact))));
+    if (!sourceFile.isEmpty())
+        request.context.append(AiContextItem::fromFileAround(sourceFile, finding.location.line()));
+    return request;
 }
 
 } // namespace Profiler::Internal
