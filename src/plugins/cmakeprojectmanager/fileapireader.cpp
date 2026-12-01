@@ -324,6 +324,7 @@ void FileApiReader::parse(bool forceCMakeRun,
                               << " - forceConfiguration:" << forceInitialConfiguration
                               << " - forceExtraConfiguration:" << forceExtraConfiguration;
     QTC_CHECK(!m_taskTreeRunner.isRunning());
+    m_cmakeExited = false;
     qCDebug(cmakeFileApiMode) << "FileApiReader: CONFIGURATION STARTED SIGNAL";
     emit configurationStarted();
 
@@ -549,6 +550,8 @@ void FileApiReader::parse(bool forceCMakeRun,
             (const Process &process, DoneWith result) {
             outputFormatter->flush();
             m_lastCMakeFailed = result != DoneWith::Success;
+            m_cmakeExited = process.result() == ProcessResult::FinishedWithSuccess
+                            || process.result() == ProcessResult::FinishedWithError;
             if (result != DoneWith::Success) {
                 makeBackupConfiguration(false);
                 if (result != DoneWith::Cancel) {
@@ -592,6 +595,16 @@ void FileApiReader::stopCMakeRun()
 bool FileApiReader::isParsing() const
 {
     return m_taskTreeRunner.isRunning();
+}
+
+/*!
+    Returns whether the last parse ran CMake and CMake exited by itself, which
+    excludes a CMake run that was skipped, failed to start, crashed or was stopped.
+    A CMake run that exited with an error counts.
+*/
+bool FileApiReader::cmakeExitedInLastParse() const
+{
+    return m_cmakeExited;
 }
 
 QList<CMakeBuildTarget> FileApiReader::takeBuildTargets(QString &errorMessage){

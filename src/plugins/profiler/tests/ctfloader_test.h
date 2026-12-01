@@ -29,6 +29,7 @@ private slots:
     void testARestrictionReplacesOneFromAClearedProvider();
     void testTheShownRangeOutlivesAProviderChange();
     void testClearedViewsShowTheNextTraceWhole();
+    void testClearingDuringALoadShowsTheNextTrace();
     void testRestrictionToASilentProviderSaysSo();
 };
 

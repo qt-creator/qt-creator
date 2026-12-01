@@ -266,12 +266,15 @@ FilePath runCMakeWithProfiling(BuildSystem *buildSystem)
     if (!ProjectExplorerPlugin::saveModifiedFiles())
         return {};
 
-    // The run below ends in BuildSystem::updated, by which time CMake has written the trace.
+    // The run below ends in profilingFinished, by which time CMake has written the trace.
     // Connect first in case that is emitted before the run returns. Each run writes a file
     // of its own, which opens in an editor of its own, so earlier runs stay open to compare.
+    // A profiling run that was superseded by another parse never finishes, and leaves
+    // its connection behind.
+    QObject::disconnect(cmakeBuildSystem, &CMakeBuildSystem::profilingFinished, nullptr, nullptr);
     auto trace = std::make_shared<FilePath>();
     const QMetaObject::Connection connection = QObject::connect(
-        cmakeBuildSystem, &BuildSystem::updated, cmakeBuildSystem, [trace] {
+        cmakeBuildSystem, &CMakeBuildSystem::profilingFinished, cmakeBuildSystem, [trace] {
             if (trace->isEmpty() || !trace->exists())
                 return;
             Core::Command *ctfVisualiserLoadTrace = Core::ActionManager::command(

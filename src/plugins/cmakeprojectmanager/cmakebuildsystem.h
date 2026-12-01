@@ -205,6 +205,7 @@ public:
 signals:
     void configurationCleared();
     void configurationChanged(const CMakeConfig &config);
+    void profilingFinished();
 
 private:
     CMakeConfig initialCMakeConfiguration() const;
@@ -290,6 +291,7 @@ private:
 
     bool m_waitingForParse = false;
     bool m_combinedScanAndParseResult = false;
+    bool m_isProfilingRun = false;
 
     bool m_isMultiConfig = false;
 
