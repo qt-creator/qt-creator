@@ -164,13 +164,19 @@
     \section1 Specify paths to mount
 
     Copy your project files into the Docker container or specify
-    paths to them in \uicontrol {Paths to mount}. Shared mounts are restricted
-    to locations in the host system that can end up in the same absolute location
-    in the Docker container. On Windows, network mounts cannot be used as shared
-    mounts.
+    paths to them in \uicontrol {Paths to mount}, one per line. On Windows,
+    network mounts cannot be used as shared mounts.
 
-    The paths in \uicontrol {Paths to mount} are mapped one-to-one to the Docker
-    container. Select \uicontrol Insert to browse directories to add. Select
+    A plain path, such as \c {/home/user/src}, is mounted at the same absolute
+    location in the Docker container. On Windows, the drive letter becomes the
+    first directory, so that \c {C:\src} is mounted at \c {/C/src}.
+
+    To mount a directory elsewhere in the container, append a colon and the
+    absolute path in the container, such as \c {/home/user/src:/work} or
+    \c {C:\src:/work}. \QC translates file paths between the host and the
+    container accordingly.
+
+    Select \uicontrol Insert to browse directories to add. Select
     \uicontrol {Delete Line} to delete the selected path or \uicontrol Clear
     to delete all paths.
 

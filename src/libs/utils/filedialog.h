@@ -31,10 +31,14 @@ public:
     void setViewMode(ViewMode mode);
     void setMode(QFileDialog::FileMode mode);
     void setAcceptMode(QFileDialog::AcceptMode mode);
+    void setOptions(QFileDialog::Options options);
+    QFileDialog::Options options() const;
 
     FilePath selectedFile() const;
     FilePaths selectedFiles() const;
     QString selectedNameFilter() const;
+
+    void accept() override;
 
     static FilePath getOpenFilePath(const QString &caption,
                                     const FilePath &dir = {},

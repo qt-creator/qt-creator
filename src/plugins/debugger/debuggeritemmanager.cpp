@@ -454,8 +454,7 @@ void DebuggerModel::addCdbDebuggers(const QList<std::pair<DebuggerCandidate, Abi
         if (existingRow >= 0) {
             DebuggerItem existingItem = item(existingRow);
             if (candidate.technicalData && candidate.lastModified != existingItem.lastModified()) {
-                const Result<DebuggerItem::TechnicalData> &technicalData
-                    = *candidate.technicalData;
+                const Result<DebuggerItem::TechnicalData> &technicalData = *candidate.technicalData;
                 if (!technicalData) {
                     if (logger)
                         logger.logItem(technicalData.error());

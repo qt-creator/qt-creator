@@ -316,7 +316,10 @@ void CtfPlainViewManager::clear()
     // the cleared views is one that is being opened, whatever it is called, and
     // is shown whole. Keeping the path here would hand a rewritten recording
     // the providers of the one before it -- the providers of a trace that is
-    // gone, one of which can be the only one left to show.
+    // gone, one of which can be the only one left to show. A load still under way
+    // is dropped with it: it would go on filling the cleared views with the trace
+    // before, and keep the next load from starting.
+    d->taskTreeRunner.reset();
     d->ctfPath.clear();
     d->traceProviders.clear();
     d->shownProviders.clear();
