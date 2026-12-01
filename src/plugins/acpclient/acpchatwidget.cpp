@@ -10,6 +10,7 @@
 #include "acptermswidget.h"
 #include "agentoverview.h"
 
+#include <coreplugin/coreicons.h>
 #include <coreplugin/rightpane.h>
 #include <utils/stylehelper.h>
 #include <utils/utilsicons.h>
@@ -58,7 +59,7 @@ AcpChatWidget::AcpChatWidget(QWidget *parent)
     toolBarLayout->addStretch();
 
     m_moveToEditorButton = new QToolButton(toolBar);
-    m_moveToEditorButton->setIcon(Utils::Icons::EXPAND_TOOLBAR.icon());
+    m_moveToEditorButton->setIcon(Core::Icons::MODE_EDIT_FLAT.icon());
     m_moveToEditorButton->setObjectName("moveChatToEditorButton");
     m_moveToEditorButton->setToolTip(Tr::tr("Move Chat to Editor"));
     connect(m_moveToEditorButton, &QToolButton::clicked,
