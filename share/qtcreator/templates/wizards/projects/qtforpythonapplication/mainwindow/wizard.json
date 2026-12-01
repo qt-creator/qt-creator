@@ -22,8 +22,7 @@
         {
             "trDisplayName": "Project Location",
             "trShortTitle": "Location",
-            "typeId": "Project",
-            "name": "ProjectPath"
+            "typeId": "Project"
         },
         {
             "trDisplayName": "Define Class",

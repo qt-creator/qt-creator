@@ -134,7 +134,7 @@
         },
         {
             "trDisplayName": "Project Management",
-            "shortTitle": "Summary",
+            "trShortTitle": "Summary",
             "typeId": "Summary"
         }
     ],

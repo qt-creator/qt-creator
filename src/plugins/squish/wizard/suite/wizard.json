@@ -97,10 +97,7 @@
         {
             "typeId": "SquishSuiteGenerator",
             "data": {
-                "mode": "TestSuite",
-                "aut": "%{AUT}",
-                "language": "%{Language}",
-                "toolkit": "%{Toolkit}"
+                "mode": "TestSuite"
             }
         }
     ]
