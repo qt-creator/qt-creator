@@ -38,6 +38,11 @@ namespace DevContainer {
 
 struct InstancePrivate
 {
+    InstancePrivate(Config config, InstanceConfig instanceConfig)
+        : config(std::move(config))
+        , instanceConfig(std::move(instanceConfig))
+    {}
+
     Config config;
     InstanceConfig instanceConfig;
     QTaskTree taskTree;
@@ -101,29 +106,26 @@ QString InstanceConfig::jsonToString(const QJsonValue &value) const
 }
 
 Instance::Instance(Config config, InstanceConfig instanceConfig)
-    : d(std::make_unique<InstancePrivate>())
-{
-    d->config = std::move(config);
-    d->instanceConfig = std::move(instanceConfig);
-}
+    : d(std::make_unique<InstancePrivate>(std::move(config), std::move(instanceConfig)))
+{}
 
 Result<std::unique_ptr<Instance>> Instance::fromFile(InstanceConfig instanceConfig)
 {
-    const Result<Config> config = configFromFile(instanceConfig);
+    Result<Config> config = configFromFile(instanceConfig);
     if (!config)
         return ResultError(config.error());
 
-    return std::make_unique<Instance>(*config, instanceConfig);
+    return std::make_unique<Instance>(std::move(*config), std::move(instanceConfig));
 }
 
-Result<Config> Instance::configFromFile(InstanceConfig instanceConfig)
+Result<Config> Instance::configFromFile(const InstanceConfig &instanceConfig)
 {
     const Result<QByteArray> contents = instanceConfig.configFilePath.fileContents();
     if (!contents)
         return ResultError(contents.error());
 
     const Result<Config> config
-        = Config::fromJson(*contents, [instanceConfig](const QJsonValue &value) {
+        = Config::fromJson(*contents, [&instanceConfig](const QJsonValue &value) {
               return instanceConfig.jsonToString(value);
           });
 
@@ -132,7 +134,7 @@ Result<Config> Instance::configFromFile(InstanceConfig instanceConfig)
 
 std::unique_ptr<Instance> Instance::fromConfig(const Config &config, InstanceConfig instanceConfig)
 {
-    return std::make_unique<Instance>(config, instanceConfig);
+    return std::make_unique<Instance>(config, std::move(instanceConfig));
 }
 
 Instance::~Instance() {};

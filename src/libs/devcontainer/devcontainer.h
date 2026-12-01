@@ -72,7 +72,7 @@ public:
     static std::unique_ptr<Instance> fromConfig(
         const Config &config, InstanceConfig instanceConfig = {});
 
-    static Utils::Result<Config> configFromFile(InstanceConfig instanceConfig);
+    static Utils::Result<Config> configFromFile(const InstanceConfig &instanceConfig);
 
     ~Instance();
 

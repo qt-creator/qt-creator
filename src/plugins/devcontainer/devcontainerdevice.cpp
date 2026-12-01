@@ -375,7 +375,7 @@ Group Device::upRecipe(InstanceConfig instanceConfig, Storage<ProgressPtr> progr
             }
 
             Result<std::unique_ptr<Instance>> instanceResult
-                = DevContainer::Instance::fromConfig(*config, modifiedConfig);
+                = DevContainer::Instance::fromConfig(*config, std::move(modifiedConfig));
             if (!instanceResult)
                 return ResultError(instanceResult.error());
 
