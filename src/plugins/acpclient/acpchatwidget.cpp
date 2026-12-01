@@ -24,6 +24,25 @@
 
 namespace AcpClient::Internal {
 
+class CurrentPageStack final : public QStackedWidget
+{
+public:
+    explicit CurrentPageStack(QWidget *parent)
+        : QStackedWidget(parent)
+    {
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        connect(this, &QStackedWidget::currentChanged, this, &QWidget::updateGeometry);
+    }
+
+    QSize sizeHint() const final
+    {
+        const QWidget *page = currentWidget();
+        return page ? page->sizeHint() : QSize(0, 0);
+    }
+
+    QSize minimumSizeHint() const final { return sizeHint(); }
+};
+
 AcpChatWidget::AcpChatWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -53,7 +72,7 @@ AcpChatWidget::AcpChatWidget(QWidget *parent)
     connect(m_addButton, &QToolButton::clicked, this, &AcpChatWidget::addNewTabFromUser);
     toolBarLayout->addWidget(m_addButton);
 
-    m_toolBarWidgetStack = new QStackedWidget(toolBar);
+    m_toolBarWidgetStack = new CurrentPageStack(toolBar);
     toolBarLayout->addWidget(m_toolBarWidgetStack);
 
     toolBarLayout->addStretch();
