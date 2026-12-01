@@ -8,6 +8,7 @@
 #include <utils/fancymainwindow.h>
 
 QT_BEGIN_NAMESPACE
+class QDesignerFormEditorInterface;
 class QDesignerFormWindowInterface;
 QT_END_NAMESPACE
 
@@ -32,7 +33,9 @@ class EditorWidget : public Utils::FancyMainWindow
     Q_OBJECT
 
 public:
-    explicit EditorWidget(Core::EditorToolBar *toolBar, QWidget *parent = nullptr);
+    EditorWidget(QDesignerFormEditorInterface *designerCore,
+                 Core::EditorToolBar *toolBar,
+                 QWidget *parent = nullptr);
 
     QDockWidget* const* designerDockWidgets() const;
 

@@ -38,32 +38,27 @@
 
 namespace Designer::Internal {
 
-FormEditorStack::FormEditorStack(QWidget *parent) :
-    QStackedWidget(parent)
+FormEditorStack::FormEditorStack(QDesignerFormEditorInterface *designerCore, QWidget *parent)
+    : QStackedWidget(parent)
+    , m_designerCore(designerCore)
 {
     setObjectName("FormEditorStack");
+    connect(m_designerCore->formWindowManager(), &QDesignerFormWindowManagerInterface::activeFormWindowChanged,
+            this, &FormEditorStack::updateFormWindowSelectionHandles);
+    connect(Core::ModeManager::instance(), &Core::ModeManager::currentModeAboutToChange,
+            this, &FormEditorStack::modeAboutToChange);
 }
 
 FormEditorStack::~FormEditorStack()
 {
-    if (m_designerCore) {
-        if (auto fwm = m_designerCore->formWindowManager()) {
-            disconnect(fwm, &QDesignerFormWindowManagerInterface::activeFormWindowChanged,
-                       this, &FormEditorStack::updateFormWindowSelectionHandles);
-        }
+    if (auto fwm = m_designerCore->formWindowManager()) {
+        disconnect(fwm, &QDesignerFormWindowManagerInterface::activeFormWindowChanged,
+                   this, &FormEditorStack::updateFormWindowSelectionHandles);
     }
 }
 
 void FormEditorStack::add(const EditorData &data)
 {
-    if (m_designerCore == nullptr) { // Initialize first time here
-        m_designerCore = data.widgetHost->formWindow()->core();
-        connect(m_designerCore->formWindowManager(), &QDesignerFormWindowManagerInterface::activeFormWindowChanged,
-                this, &FormEditorStack::updateFormWindowSelectionHandles);
-        connect(Core::ModeManager::instance(), &Core::ModeManager::currentModeAboutToChange,
-                this, &FormEditorStack::modeAboutToChange);
-    }
-
     if (Designer::Constants::Internal::debug)
         qDebug() << "FormEditorStack::add"  << data.formWindowEditor << data.widgetHost;
 
