@@ -57,6 +57,8 @@ public:
 
 TEXTEDITOR_EXPORT bool isInlayHintFormat(const QTextLayout::FormatRange &range);
 
+TEXTEDITOR_EXPORT QString inlayHintDisplayLabel(const InlayHint &hint);
+
 // The hints of a block keyed by the column they are shown at. Hints that cannot
 // be shown - at column 0 or right after a tab - are left out.
 TEXTEDITOR_EXPORT QMap<int, InlayHints> inlayHintsByColumn(

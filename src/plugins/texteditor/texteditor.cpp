@@ -6439,6 +6439,15 @@ bool TextEditorWidget::viewportEvent(QEvent *event)
                               chip->rect.toAlignedRect());
                 return true;
             }
+            if (inlayHintDisplayLabel(chip->hint) != chip->hint.label) {
+                ToolTip::show(he->globalPos(),
+                              chip->hint.label,
+                              Qt::PlainText,
+                              viewport(),
+                              {},
+                              chip->rect.toAlignedRect());
+                return true;
+            }
         }
 
         QTextCursor tc = cursorForPosition(pos);
@@ -7951,7 +7960,7 @@ void TextEditorWidgetPrivate::paintInlayHints(const PaintEventData &data,
         painter.drawRoundedRect(
             rect, StyleHelper::SpacingTokens::RadiusS, StyleHelper::SpacingTokens::RadiusS);
         painter.setPen(foreground);
-        painter.drawText(rect, Qt::AlignCenter, chip.hint.label);
+        painter.drawText(rect, Qt::AlignCenter, inlayHintDisplayLabel(chip.hint));
     }
     painter.restore();
 }

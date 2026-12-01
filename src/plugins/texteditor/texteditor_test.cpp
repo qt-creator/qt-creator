@@ -5330,6 +5330,32 @@ private slots:
                      - inlayHintWidth({parameterHint}, fontMetrics));
     }
 
+    void testElidesLongLabels()
+    {
+        InlayHint shortHint;
+        shortHint.label = "x:";
+        QCOMPARE(inlayHintDisplayLabel(shortHint), shortHint.label);
+
+        InlayHint longHint;
+        longHint.label = QString(200, 'x') + ':';
+        const QString displayed = inlayHintDisplayLabel(longHint);
+        QVERIFY2(displayed.size() < 50, qPrintable(displayed));
+        QVERIFY(longHint.label.startsWith(displayed.chopped(1)));
+        QCOMPARE(displayed.back(), QChar(0x2026));
+
+        InlayHint surrogateAtCut;
+        surrogateAtCut.label = QString(38, 'x') + QString::fromUcs4(U"\U0001F600")
+                               + QString(10, 'y');
+        const QString displayedSurrogate = inlayHintDisplayLabel(surrogateAtCut);
+        QCOMPARE(displayedSurrogate, QString(38, 'x') + QChar(0x2026));
+
+        const QFontMetricsF fontMetrics{QFont()};
+        InlayHint displayedHint;
+        displayedHint.label = displayed;
+        QCOMPARE(inlayHintWidth({longHint}, fontMetrics),
+                 inlayHintWidth({displayedHint}, fontMetrics));
+    }
+
     void testHintsMoveWithEdits()
     {
         QVERIFY(openEditor());

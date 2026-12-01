@@ -20,6 +20,22 @@ bool isInlayHintFormat(const QTextLayout::FormatRange &range)
     return range.format.boolProperty(Utils::INLAY_HINT_FORMAT_PROPERTY_ID);
 }
 
+enum { MaxInlayHintLabelLength = 40 };
+
+/*!
+    The label of \a hint as it is shown in the editor: elided at the end when it
+    is longer than MaxInlayHintLabelLength characters.
+*/
+QString inlayHintDisplayLabel(const InlayHint &hint)
+{
+    if (hint.label.size() <= MaxInlayHintLabelLength)
+        return hint.label;
+    qsizetype length = MaxInlayHintLabelLength - 1;
+    if (hint.label.at(length - 1).isHighSurrogate())
+        --length;
+    return hint.label.left(length) + QChar(0x2026);
+}
+
 QMap<int, InlayHints> inlayHintsByColumn(const InlayHints &hints, const QString &blockText)
 {
     QMap<int, InlayHints> result;
@@ -43,7 +59,7 @@ QList<InlayHintChip> inlayHintChips(
             x += padding;
         InlayHintChip chip;
         chip.left = x;
-        chip.width = fontMetrics.horizontalAdvance(hint.label)
+        chip.width = fontMetrics.horizontalAdvance(inlayHintDisplayLabel(hint))
                      + 2 * Utils::StyleHelper::SpacingTokens::PaddingHXxs;
         chip.hint = hint;
         chips.append(chip);
