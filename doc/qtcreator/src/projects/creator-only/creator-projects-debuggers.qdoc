@@ -57,8 +57,11 @@
 
             \QC attempts to identify the type and version of the debugger and
             shows them in the \uicontrol Type and \uicontrol Version fields.
-            In addition, \QC shows the ABI version that will be used on embedded
-            devices in the \uicontrol ABIs field.
+            The \uicontrol ABIs field shows the ABI that \QC detected for the
+            debugger. For GDB, this is the default target that GDB was
+            configured for. For LLDB and CDB, it is the ABI of the debugger
+            executable itself. Most debuggers can handle more targets than
+            the one shown there.
 
         \li In the \uicontrol {Working directory} field, specify the working
             directory of the application process. If the application runs
