@@ -201,7 +201,7 @@ MercurialPluginPrivate::MercurialPluginPrivate()
         return repository.pathAppended(".hg/branch");
     });
     setTopicRefresher([](const FilePath &repository) {
-        return mercurialClient().branchQuerySync(repository.toUrlishString());
+        return mercurialClient().branchQuerySync(repository);
     });
 
     Core::Context context(Constants::MERCURIAL_CONTEXT);

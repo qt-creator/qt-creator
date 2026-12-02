@@ -18,7 +18,7 @@ class MercurialClient : public VcsBase::VcsBaseClient
 public:
     MercurialClient();
 
-    QString branchQuerySync(const QString &repositoryRoot);
+    QString branchQuerySync(const Utils::FilePath &repositoryRoot);
     QStringList parentRevisionsSync(const Utils::FilePath &workingDirectory,
                              const QString &file /* = QString() */,
                              const QString &revision);

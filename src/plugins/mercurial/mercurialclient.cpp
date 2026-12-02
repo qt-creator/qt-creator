@@ -79,11 +79,11 @@ QStringList MercurialDiffEditorController::addConfigurationArguments(const QStri
 
 MercurialClient::MercurialClient() : VcsBaseClient(&Internal::settings()) {}
 
-QString MercurialClient::branchQuerySync(const QString &repositoryRoot)
+QString MercurialClient::branchQuerySync(const FilePath &repositoryRoot)
 {
-    QFile branchFile(repositoryRoot + QLatin1String("/.hg/branch"));
-    if (branchFile.open(QFile::ReadOnly)) {
-        const QByteArray branch = branchFile.readAll().trimmed();
+    const Result<QByteArray> content = repositoryRoot.pathAppended(".hg/branch").fileContents();
+    if (content) {
+        const QByteArray branch = content->trimmed();
         if (!branch.isEmpty())
             return QString::fromLocal8Bit(branch);
     }

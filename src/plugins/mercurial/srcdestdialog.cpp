@@ -98,26 +98,26 @@ QString SrcDestDialog::getRepositoryString() const
         return repoUrl.toString();
     }
     if (m_localButton->isChecked())
-        return m_localPathChooser->filePath().toUrlishString();
+        return m_localPathChooser->filePath().path();
     return m_urlLineEdit->text();
 }
 
 FilePath SrcDestDialog::workingDir() const
 {
-    return FilePath::fromString(m_workingdir);
+    return m_workingdir;
 }
 
 QUrl SrcDestDialog::getRepoUrl() const
 {
     // Repo to use: Default to the project repo, but use the current
-    const QString projectLoc = m_state.currentProjectPath().toUrlishString();
-    const QString fileLoc = m_state.currentFileTopLevel().toUrlishString();
+    const FilePath projectLoc = m_state.currentProjectPath();
+    const FilePath fileLoc = m_state.currentFileTopLevel();
     m_workingdir = projectLoc;
     if (!fileLoc.isEmpty())
         m_workingdir = fileLoc;
-    if (!projectLoc.isEmpty() && fileLoc.startsWith(projectLoc + QLatin1Char('/')))
+    if (!projectLoc.isEmpty() && fileLoc.isChildOf(projectLoc))
         m_workingdir = projectLoc;
-    QSettings settings(QString::fromLatin1("%1/.hg/hgrc").arg(m_workingdir), QSettings::IniFormat);
+    QSettings settings(m_workingdir.pathAppended(".hg/hgrc").toFSPathString(), QSettings::IniFormat);
     QUrl url;
     if (m_direction == outgoing)
         url = settings.value(QLatin1String("paths/default-push")).toUrl();

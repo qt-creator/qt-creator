@@ -32,7 +32,7 @@ private:
     QUrl getRepoUrl() const;
 
     Direction m_direction;
-    mutable QString m_workingdir;
+    mutable Utils::FilePath m_workingdir;
     VcsBase::VcsBasePluginState m_state;
 
     QRadioButton *m_defaultButton;
