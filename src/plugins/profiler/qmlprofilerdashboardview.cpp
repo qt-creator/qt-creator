@@ -1175,6 +1175,114 @@ QmlProfilerDashboardView::QmlProfilerDashboardView(QmlProfilerModelManager *mana
     }.emerge();
     framesGrid->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Maximum);
 
+    Widget noDataSection {
+        bindTo(&d->noDataAvailableSection),
+        Column {
+            noMargin,
+            noDataText,
+        },
+    };
+
+    Widget targetFrameRateSection {
+        bindTo(&d->targetFrameRateSection),
+        Row {
+            noMargin,
+            spacing(SpacingTokens::GapHXs),
+            targetFrameRateLabel,
+            d->targetFrameRate,
+            targetFrameRateUnit,
+            st,
+        },
+    };
+
+    QtDesignWidgets::Rectangle ratingCard {
+        fillBrush(rectFillBrush),
+        strokePen(rectStrokePen),
+        Column {
+            d->overallRating,
+            Row { st, d->breakdownButton, st },
+            st,
+        },
+    };
+
+    QtDesignWidgets::Rectangle gaugeCard {
+        fillBrush(rectFillBrush),
+        strokePen(rectStrokePen),
+        Column {
+            spacing(0),
+            d->gaugeTitle,
+            Space(SpacingTokens::GapVL),
+            Row { st, d->gauge, st },
+            d->gaugeText,
+        },
+    };
+
+    QtDesignWidgets::Rectangle framesCard {
+        fillBrush(rectFillBrush),
+        strokePen(rectStrokePen),
+        Column {
+            spacing(SpacingTokens::GapVL),
+            d->framesTitle,
+            Row { st, framesGrid, st },
+            d->framesText,
+            st,
+        },
+    };
+
+    QtDesignWidgets::Rectangle breakdownCard {
+        bindTo(&d->breakdownSection),
+        fillBrush(rectFillBrush),
+        strokePen(rectStrokePen),
+        Column {
+            spacing(SpacingTokens::GapVL),
+            d->breakdownTitle,
+            breakdownHelp,
+            d->breakdown,
+            Row {
+                noMargin,
+                spacing(SpacingTokens::GapHM),
+                d->slowestFrameLabel,
+                d->slowestFrameButton,
+                st,
+            },
+        },
+    };
+
+    QtDesignWidgets::Rectangle categoriesCard {
+        fillBrush(rectFillBrush),
+        strokePen(rectStrokePen),
+        Column {
+            spacing(SpacingTokens::GapVXl),
+            d->categoriesTitle,
+            QtDesignWidgets::SeparatedItems {
+                separatorInset(0),
+                factorsRow,
+            },
+        }
+    };
+
+    Widget statsSection {
+        bindTo(&d->statsSection),
+        Column {
+            noMargin,
+            spacing(SpacingTokens::GapVXxl),
+            Row { ratingCard, gaugeCard, framesCard },
+            breakdownCard,
+            categoriesCard,
+        },
+    };
+
+    QtDesignWidgets::Rectangle findingsCard {
+        bindTo(&d->findingsSection),
+        fillBrush(rectFillBrush),
+        strokePen(rectStrokePen),
+        Column {
+            spacing(0),
+            d->findingsTitle,
+            d->findingsView,
+        },
+    };
+
     Column {
         noMargin,
         ScrollArea {
@@ -1185,107 +1293,11 @@ QmlProfilerDashboardView::QmlProfilerDashboardView(QmlProfilerModelManager *mana
                 customMargins(SpacingTokens::GapVXxl, SpacingTokens::GapVXxl,
                               SpacingTokens::GapVXxl, SpacingTokens::GapVXxl),
                 spacing(SpacingTokens::GapVXxl),
-                Widget {
-                    bindTo(&d->noDataAvailableSection),
-                    Column {
-                        noMargin,
-                        noDataText,
-                    },
-                },
-                Widget {
-                    bindTo(&d->targetFrameRateSection),
-                    Row {
-                        noMargin,
-                        spacing(SpacingTokens::GapHXs),
-                        targetFrameRateLabel,
-                        d->targetFrameRate,
-                        targetFrameRateUnit,
-                        st,
-                    },
-                },
-                Widget {
-                    bindTo(&d->statsSection),
-                    Column {
-                        noMargin,
-                        spacing(SpacingTokens::GapVXxl),
-                        Row {
-                            QtDesignWidgets::Rectangle {
-                                fillBrush(rectFillBrush),
-                                strokePen(rectStrokePen),
-                                Column {
-                                    d->overallRating,
-                                    Row { st, d->breakdownButton, st },
-                                    st,
-                                },
-                            },
-                            QtDesignWidgets::Rectangle {
-                                fillBrush(rectFillBrush),
-                                strokePen(rectStrokePen),
-                                Column {
-                                    spacing(0),
-                                    d->gaugeTitle,
-                                    Space(SpacingTokens::GapVL),
-                                    Row { st, d->gauge, st },
-                                    d->gaugeText,
-                                },
-                            },
-                            QtDesignWidgets::Rectangle {
-                                fillBrush(rectFillBrush),
-                                strokePen(rectStrokePen),
-                                Column {
-                                    spacing(SpacingTokens::GapVL),
-                                    d->framesTitle,
-                                    Row { st, framesGrid, st },
-                                    d->framesText,
-                                    st,
-                                },
-                            },
-                        },
-                        QtDesignWidgets::Rectangle {
-                            bindTo(&d->breakdownSection),
-                            fillBrush(rectFillBrush),
-                            strokePen(rectStrokePen),
-                            Column {
-                                spacing(SpacingTokens::GapVL),
-                                d->breakdownTitle,
-                                breakdownHelp,
-                                d->breakdown,
-                                Row {
-                                    noMargin,
-                                    spacing(SpacingTokens::GapHM),
-                                    d->slowestFrameLabel,
-                                    d->slowestFrameButton,
-                                    st,
-                                },
-                            },
-                        },
-                        QtDesignWidgets::Rectangle {
-                            fillBrush(rectFillBrush),
-                            strokePen(rectStrokePen),
-                            Column {
-                                spacing(SpacingTokens::GapVXl),
-                                d->categoriesTitle,
-                                QtDesignWidgets::SeparatedItems {
-                                    separatorInset(0),
-                                    factorsRow,
-                                },
-                            }
-                        },
-                    },
-                },
+                noDataSection,
+                targetFrameRateSection,
+                statsSection,
                 st,
-                Row {
-                    QtDesignWidgets::Rectangle {
-                        bindTo(&d->findingsSection),
-                        fillBrush(rectFillBrush),
-                        strokePen(rectStrokePen),
-                        Column {
-                            spacing(0),
-                            d->findingsTitle,
-                            d->findingsView,
-                        },
-                    },
-                },
+                Row { findingsCard },
                 st,
             },
         },
