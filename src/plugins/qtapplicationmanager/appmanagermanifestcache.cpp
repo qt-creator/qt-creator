@@ -5,6 +5,7 @@
 
 #include "appmanagerconstants.h"
 #include "appmanagermanifest.h"
+#include "appmanagertr.h"
 
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
@@ -17,6 +18,9 @@
 #include <QHash>
 #include <QSet>
 #include <QVariantList>
+
+#include <algorithm>
+#include <tuple>
 
 using namespace ProjectExplorer;
 using namespace Utils;
@@ -71,6 +75,7 @@ static void update(CacheEntry *entry, QHash<FilePath, ParsedManifest> *cache,
 {
     QHash<FilePath, ParsedManifest> parsed;
     QHash<FilePath, QList<ManifestIssue>> issues;
+    QHash<QString, FilePath> knownIds;
     QList<TargetInformation> targets;
     for (const QVariant &packageTarget : packageTargets) {
         const QVariantMap packageTargetMap = packageTarget.toMap();
@@ -81,7 +86,8 @@ static void update(CacheEntry *entry, QHash<FilePath, ParsedManifest> *cache,
             = packageTargetMap.value("packageFilePath").value<FilePath>();
         const bool isBuiltinPackage = packageTargetMap.value("isBuiltinPackage").toBool();
 
-        if (!parsed.contains(manifestFilePath)) {
+        const bool firstUse = !parsed.contains(manifestFilePath);
+        if (firstUse) {
             auto known = cache->find(manifestFilePath);
             if (known == cache->end())
                 known = cache->insert(manifestFilePath, parseFile(manifestFilePath));
@@ -91,6 +97,19 @@ static void update(CacheEntry *entry, QHash<FilePath, ParsedManifest> *cache,
 
         for (const ManifestApplication &application :
              std::as_const(parsed[manifestFilePath].applications)) {
+            const FilePath declaredIn = knownIds.value(application.id);
+            if (!declaredIn.isEmpty() && declaredIn != manifestFilePath) {
+                if (firstUse) {
+                    issues[manifestFilePath].append(
+                        {Task::Warning,
+                         Tr::tr("Application ID \"%1\" is already declared in %2.")
+                             .arg(application.id, declaredIn.toUserOutput()),
+                         -1});
+                }
+                continue;
+            }
+            knownIds.insert(application.id, manifestFilePath);
+
             TargetInformation ati;
             ati.displayNameUniquifier = application.id + " [App]";
             ati.displayName = application.id + " [App]";
@@ -116,12 +135,15 @@ static void syncIssues(ManifestCachePrivate *d, const QSet<FilePath> &files)
     for (const FilePath &file : files) {
         QList<ManifestIssue> issues;
         for (const CacheEntry &entry : std::as_const(d->entries)) {
-            const auto it = entry.issues.constFind(file);
-            if (it != entry.issues.constEnd()) {
-                issues = *it;
-                break;
+            for (const ManifestIssue &issue : entry.issues.value(file)) {
+                if (!issues.contains(issue))
+                    issues.append(issue);
             }
         }
+        std::sort(issues.begin(), issues.end(),
+                  [](const ManifestIssue &a, const ManifestIssue &b) {
+            return std::tie(a.line, a.message) < std::tie(b.line, b.message);
+        });
 
         const auto reported = d->reported.find(file);
         if (reported != d->reported.end()) {

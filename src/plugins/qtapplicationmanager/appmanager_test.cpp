@@ -144,6 +144,7 @@ private slots:
     void testInvalidate();
     void testInvalidateOfSeveralKeys();
     void testClearedTasks();
+    void testIssuesOfSeveralConfigurations();
 
 private:
     bool m_blockWhileInactive = true;
@@ -313,6 +314,41 @@ void ManifestCacheTest::testClearedTasks()
     QCOMPARE(added, 2);
 
     disconnect(connection);
+}
+
+void ManifestCacheTest::testIssuesOfSeveralConfigurations()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath first = Utils::FilePath::fromString(dir.filePath("first.yaml"));
+    const Utils::FilePath second = Utils::FilePath::fromString(dir.filePath("second.yaml"));
+    const QByteArray manifest = package("applications:\n" + validApp1);
+    QVERIFY(first.writeFileContents(manifest));
+    QVERIFY(second.writeFileContents(manifest));
+
+    const QVariantList both{packageTarget(first), packageTarget(second)};
+    const QVariantList onlySecond{packageTarget(second)};
+
+    // The order of the entries in the cache must not decide what is reported.
+    QObject withDuplicate;
+    std::vector<std::unique_ptr<QObject>> withoutDuplicate;
+    ManifestCache *cache = ManifestCache::instance();
+    cache->targetsFor(&withDuplicate, both);
+    for (int i = 0; i < 30; ++i) {
+        withoutDuplicate.push_back(std::make_unique<QObject>());
+        cache->targetsFor(withoutDuplicate.back().get(), onlySecond);
+    }
+    QCOMPARE(cache->reportedIssues(second).size(), 1);
+    QVERIFY(cache->reportedIssues(first).isEmpty());
+
+    cache->targetsFor(&withDuplicate, onlySecond);
+    QVERIFY(cache->reportedIssues(second).isEmpty());
+
+    cache->targetsFor(&withDuplicate, both);
+    QCOMPARE(cache->reportedIssues(second).size(), 1);
+
+    withoutDuplicate.clear();
+    QCOMPARE(cache->reportedIssues(second).size(), 1);
 }
 
 QObject *createAppManagerManifestTest()
