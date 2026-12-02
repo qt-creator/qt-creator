@@ -81,7 +81,6 @@ extend_qtc_library(QmlPuppetCommunication
     endpuppetcommand.cpp endpuppetcommand.h
     informationchangedcommand.cpp informationchangedcommand.h
     inputeventcommand.cpp inputeventcommand.h
-    nanotracecommand.cpp nanotracecommand.h
     pixmapchangedcommand.cpp pixmapchangedcommand.h
     puppetalivecommand.cpp puppetalivecommand.h
     puppettocreatorcommand.cpp puppettocreatorcommand.h

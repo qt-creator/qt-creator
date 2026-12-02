@@ -54,17 +54,6 @@
 #include "valueschangedcommand.h"
 #include "view3dactioncommand.h"
 #include "requestmodelnodepreviewimagecommand.h"
-#include "nanotracecommand.h"
-
-// Nanotrace headers are not exported to build dir at all if the feature is disabled, so
-// runtime QML Puppet build can't find them.
-#if NANOTRACE_DESIGNSTUDIO_ENABLED
-#include "nanotrace/nanotrace.h"
-#else
-#define NANOTRACE_INIT(process, thread, filepath)
-#define NANOTRACE_SHUTDOWN()
-#define NANOTRACE_SCOPE_ARGS(cat, name, ...)
-#endif
 
 namespace QmlDesigner {
 
@@ -185,21 +174,6 @@ void NodeInstanceClientProxy::writeCommand(const QVariant &command)
             exit(-1);
         }
     } else if (m_outputIoDevice) {
-#ifdef NANOTRACE_DESIGNSTUDIO_ENABLED
-        if (command.typeId() != QMetaType::fromName("PuppetAliveCommand").id()) {
-            if (command.typeId() == QMetaType::fromName("SyncNanotraceCommand").id()) {
-                SyncNanotraceCommand cmd = command.value<SyncNanotraceCommand>();
-                NANOTRACE_INSTANT_ARGS("Sync", "writeCommand",
-                    {"name", cmd.name().toStdString()},
-                    {"counter", int64_t(m_writeCommandCounter)});
-
-            } else {
-                NANOTRACE_INSTANT_ARGS("Update", "writeCommand",
-                    {"name", command.typeName()},
-                    {"counter", int64_t(m_writeCommandCounter)});
-            }
-        }
-#endif
         QByteArray block;
         QDataStream out(&block, QIODevice::WriteOnly);
         out.setVersion(QDataStream::Qt_4_8);
@@ -359,25 +333,6 @@ void NodeInstanceClientProxy::changePreviewImageSize(const ChangePreviewImageSiz
     nodeInstanceServer()->changePreviewImageSize(command);
 }
 
-void NodeInstanceClientProxy::startNanotrace(const StartNanotraceCommand &command)
-{
-    QString name = qApp->arguments().at(2);
-    std::string directory = command.path().toStdString();
-    std::string processName = name.toStdString();
-    std::string fullFilePath =
-        directory + std::string("/nanotrace_qmlpuppet_") + processName + std::string(".json");
-
-    for (int i=0; i<name.size(); ++i) {
-        if (i==0 || name[i]=='m')
-            name[i] = name.at(i).toUpper();
-    }
-    processName = name.toStdString() + std::string("Puppet");
-
-    NANOTRACE_INIT(processName.c_str(), "MainThread", fullFilePath);
-
-    writeCommand(QVariant::fromValue(SyncNanotraceCommand(name)));
-}
-
 void NodeInstanceClientProxy::readDataStream()
 {
     QList<QVariant> commandList;
@@ -390,23 +345,6 @@ void NodeInstanceClientProxy::readDataStream()
         static quint32 blockSize = 0;
 
         QVariant command = readCommandFromIOStream(m_inputIoDevice, &readCommandCounter, &blockSize);
-#ifdef NANOTRACE_DESIGNSTUDIO_ENABLED
-        if (command.typeId() != QMetaType::fromName("EndNanotraceCommand").id()) {
-            if (command.typeId() == QMetaType::fromName("SyncNanotraceCommand").id()) {
-                SyncNanotraceCommand cmd = command.value<SyncNanotraceCommand>();
-                NANOTRACE_INSTANT_ARGS("Sync", "readCommand",
-                    {"name", cmd.name().toStdString()},
-                    {"counter", int64_t(readCommandCounter)});
-                // Do not dispatch this command.
-                continue;
-
-            } else {
-                NANOTRACE_INSTANT_ARGS("Update", "readCommand",
-                    {"name", command.typeName()},
-                    {"counter", int64_t(readCommandCounter)});
-            }
-        }
-#endif
         if (command.isValid())
             commandList.append(command);
         else
@@ -539,8 +477,6 @@ void NodeInstanceClientProxy::changeSelection(const ChangeSelectionCommand &comm
 
 void NodeInstanceClientProxy::dispatchCommand(const QVariant &command)
 {
-    NANOTRACE_SCOPE_ARGS("Update", "dispatchCommand", {"name", command.typeName()});
-
     static const int createInstancesCommandType = QMetaType::fromName("CreateInstancesCommand").id();
     static const int update3dViewStateCommand = QMetaType::fromName("Update3dViewStateCommand").id();
     static const int changeFileUrlCommandType = QMetaType::fromName("ChangeFileUrlCommand").id();
@@ -567,8 +503,6 @@ void NodeInstanceClientProxy::dispatchCommand(const QVariant &command)
     static const int changeLanguageCommand = QMetaType::fromName("ChangeLanguageCommand").id();
     static const int changePreviewImageSizeCommand = QMetaType::fromName(
         "ChangePreviewImageSizeCommand").id();
-    static const int startNanotraceCommandType = QMetaType::fromName("StartNanotraceCommand").id();
-    static const int endNanotraceCommandType = QMetaType::fromName("EndNanotraceCommand").id();
 
     const int commandType = command.typeId();
 
@@ -624,10 +558,6 @@ void NodeInstanceClientProxy::dispatchCommand(const QVariant &command)
         changeLanguage(command.value<ChangeLanguageCommand>());
     } else if (command.typeId() == changePreviewImageSizeCommand) {
         changePreviewImageSize(command.value<ChangePreviewImageSizeCommand>());
-    } else if (command.typeId() == startNanotraceCommandType) {
-        startNanotrace(command.value<StartNanotraceCommand>());
-    } else if (command.typeId() == endNanotraceCommandType) {
-        NANOTRACE_SHUTDOWN();
     } else {
         Q_ASSERT(false);
     }

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "viewmanager.h"
-#include "modelnodecontextmenu_helper.h"
 
 #include <abstractview.h>
 #include <assetslibraryview.h>
@@ -117,8 +116,6 @@ ViewManager::ViewManager(AsynchronousImageCache &imageCache,
     });
 
     registerViewActions();
-
-    registerNanotraceActions();
 }
 
 ViewManager::~ViewManager()
@@ -262,45 +259,6 @@ QList<AbstractView *> ViewManager::standardViews() const
         list.append(&d->debugView);
 
     return list;
-}
-
-void ViewManager::registerNanotraceActions()
-{
-    NanotraceHR::Tracer tracer{"view manager register nanotrace actions", category()};
-
-    if constexpr (isNanotraceEnabled()) {
-        auto handleShutdownNanotraceAction = [](const SelectionContext &) {};
-        auto shutdownNanotraceIcon = []() { return QIcon(); };
-        auto startNanotraceAction = new ModelNodeAction("Start Nanotrace",
-                                                        Tr::tr("Start Nanotrace"),
-                                                        shutdownNanotraceIcon(),
-                                                        Tr::tr("Start Nanotrace"),
-                                                        ComponentCoreConstants::eventListCategory,
-                                                        QKeySequence(),
-                                                        22,
-                                                        handleShutdownNanotraceAction);
-
-        QObject::connect(startNanotraceAction->action(), &QAction::triggered, [&]() {
-            d->nodeInstanceView.startNanotrace();
-        });
-
-        d->designerActionManagerView.designerActionManager().addDesignerAction(startNanotraceAction);
-
-        auto shutDownNanotraceAction = new ModelNodeAction("ShutDown Nanotrace",
-                                                           Tr::tr("Shut Down Nanotrace"),
-                                                           shutdownNanotraceIcon(),
-                                                           Tr::tr("Shut Down Nanotrace"),
-                                                           ComponentCoreConstants::eventListCategory,
-                                                           QKeySequence(),
-                                                           23,
-                                                           handleShutdownNanotraceAction);
-
-        QObject::connect(shutDownNanotraceAction->action(), &QAction::triggered, [&]() {
-            d->nodeInstanceView.endNanotrace();
-        });
-
-        d->designerActionManagerView.designerActionManager().addDesignerAction(shutDownNanotraceAction);
-    }
 }
 
 void ViewManager::registerViewActions()

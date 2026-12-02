@@ -18,14 +18,6 @@
 #include <reparentinstancescommand.h>
 #include <clearscenecommand.h>
 
-// Nanotrace headers are not exported to build dir at all if the feature is disabled, so
-// runtime QML Puppet build can't find them.
-#if NANOTRACE_DESIGNSTUDIO_ENABLED
-#include "nanotrace/nanotrace.h"
-#else
-#define NANOTRACE_SCOPE(cat, name)
-#endif
-
 #include <QDebug>
 #include <QOpenGLContext>
 
@@ -378,8 +370,6 @@ bool Qt5NodeInstanceServer::initRhi([[maybe_unused]] RenderViewData &viewData)
 
 QImage Qt5NodeInstanceServer::grabRenderControl([[maybe_unused]] RenderViewData &viewData)
 {
-    NANOTRACE_SCOPE("Update", "GrabRenderControl");
-
     QImage renderImage;
     if (viewData.bufferDirty && !initRhi(viewData))
         return renderImage;

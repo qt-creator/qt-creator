@@ -68,13 +68,4 @@ enum class View3DActionType {
     Import3dAddPreviewModel,
     Import3dSetCurrentPreviewModel
 };
-
-constexpr bool isNanotraceEnabled()
-{
-#ifdef NANOTRACE_DESIGNSTUDIO_ENABLED
-    return true;
-#else
-    return false;
-#endif
-}
 }

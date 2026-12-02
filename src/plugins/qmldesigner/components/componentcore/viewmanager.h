@@ -125,8 +125,6 @@ private: // functions
     void switchStateEditorViewToSavedState();
     QList<AbstractView *> standardViews() const;
 
-    void registerNanotraceActions();
-
     void registerViewActions();
     void registerViewAction(AbstractView &view);
     void enableView(AbstractView &view);

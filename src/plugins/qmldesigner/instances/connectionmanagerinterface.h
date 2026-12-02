@@ -59,8 +59,6 @@ public:
 
     virtual void writeCommand(const QVariant &command) = 0;
 
-    virtual quint32 writeCounter() const { return 0; }
-
 protected:
     virtual void dispatchCommand(const QVariant &command, Connection &connection) = 0;
     virtual void processFinished(int exitCode, QProcess::ExitStatus exitStatus, const QString &connectionName) = 0;

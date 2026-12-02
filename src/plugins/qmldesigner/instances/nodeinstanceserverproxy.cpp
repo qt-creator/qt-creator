@@ -93,7 +93,6 @@ void NodeInstanceServerProxy::dispatchCommand(const QVariant &command)
     static const int debugOutputCommandType = QMetaType::fromName("DebugOutputCommand").id();
     static const int changeSelectionCommandType = QMetaType::fromName("ChangeSelectionCommand").id();
     static const int puppetToCreatorCommandType = QMetaType::fromName("PuppetToCreatorCommand").id();
-    static const int SyncNanotraceCommandType = QMetaType::fromName("SyncNanotraceCommand").id();
 
     qCInfo(instanceViewBenchmark) << "dispatching command" << command.typeId() << command.typeName();
     if (command.typeId() == informationChangedCommandType) {
@@ -118,8 +117,6 @@ void NodeInstanceServerProxy::dispatchCommand(const QVariant &command)
         nodeInstanceClient()->selectionChanged(command.value<ChangeSelectionCommand>());
     } else if (command.typeId() == puppetToCreatorCommandType) {
         nodeInstanceClient()->handlePuppetToCreatorCommand(command.value<PuppetToCreatorCommand>());
-    } else if (command.typeId() == SyncNanotraceCommandType) {
-        // ignore.
     } else {
         QTC_ASSERT(false, );
         Q_ASSERT(false);
@@ -161,20 +158,6 @@ QString NodeInstanceServerProxy::qrcMappingString() const
 
 void NodeInstanceServerProxy::writeCommand(const QVariant &command)
 {
-#ifdef NANOTRACE_DESIGNSTUDIO_ENABLED
-    if (command.typeId() == QMetaType::fromName("SyncNanotraceCommand").id()) {
-        SyncNanotraceCommand cmd = command.value<SyncNanotraceCommand>();
-        NANOTRACE_INSTANT_ARGS("Sync", "writeCommand",
-            {"name", cmd.name().toStdString()},
-            {"counter", int64_t(m_connectionManager.writeCounter())});
-
-    } else {
-        NANOTRACE_INSTANT_ARGS("Update", "writeCommand",
-            {"name", command.typeName()},
-            {"counter", int64_t(m_connectionManager.writeCounter())});
-    }
-#endif
-
     m_connectionManager.writeCommand(command);
 }
 

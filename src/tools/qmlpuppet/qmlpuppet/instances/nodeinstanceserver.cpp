@@ -49,14 +49,6 @@
 #include <requestmodelnodepreviewimagecommand.h>
 #include <changelanguagecommand.h>
 
-// Nanotrace headers are not exported to build dir at all if the feature is disabled, so
-// runtime QML Puppet build can't find them.
-#if NANOTRACE_DESIGNSTUDIO_ENABLED
-#include "nanotrace/nanotrace.h"
-#else
-#define NANOTRACE_SCOPE(cat, name)
-#endif
-
 #include <QAbstractAnimation>
 #include <QDebug>
 #include <QDir>
@@ -1321,8 +1313,6 @@ void NodeInstanceServer::removeInstanceRelationsip(qint32 instanceId)
 
 PixmapChangedCommand NodeInstanceServer::createPixmapChangedCommand(const QList<ServerNodeInstance> &instanceList) const
 {
-    NANOTRACE_SCOPE("Update", "createPixmapChangedCommand");
-
     QList<ImageContainer> imageVector;
 
     for (const ServerNodeInstance &instance : instanceList) {

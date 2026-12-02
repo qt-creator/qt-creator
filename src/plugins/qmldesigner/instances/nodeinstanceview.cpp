@@ -27,8 +27,6 @@
 #include <imageutils.h>
 #include <informationchangedcommand.h>
 #include <inputeventcommand.h>
-#include <nanotrace/nanotrace.h>
-#include <nanotracecommand.h>
 #include <nodeabstractproperty.h>
 #include <nodeinstanceserverproxy.h>
 #include <nodelistproperty.h>
@@ -2101,18 +2099,6 @@ QVariant NodeInstanceView::previewImageDataForImageNode(const ModelNode &modelNo
     }
 
     return modelNodePreviewImageDataToVariant(imageData);
-}
-
-void NodeInstanceView::startNanotrace()
-{
-    NANOTRACE_INIT("QmlDesigner", "MainThread", "nanotrace_qmldesigner.json");
-    m_connectionManager.writeCommand(QVariant::fromValue(StartNanotraceCommand(QDir::currentPath())));
-}
-
-void NodeInstanceView::endNanotrace()
-{
-    NANOTRACE_SHUTDOWN();
-    m_connectionManager.writeCommand(QVariant::fromValue(EndNanotraceCommand()) );
 }
 
 QVariant NodeInstanceView::previewImageDataForGenericNode(const ModelNode &modelNode,

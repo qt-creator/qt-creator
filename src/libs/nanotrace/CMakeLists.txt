@@ -13,13 +13,6 @@ add_qtc_library(Nanotrace
     VISIBILITY_INLINES_HIDDEN OFF
 )
 
-option(DESIGNSTUDIO_USE_NANOTRACE
-       "Enables collecting performance data with nanotrace for Design Studio" OFF)
-extend_qtc_library(Nanotrace
-  CONDITION DESIGN_STUDIO_USE_NANOTRACE
-  PUBLIC_DEFINES NANOTRACE_DESIGNSTUDIO_ENABLED
-)
-
 env_with_default("QTC_ENABLE_SQLITE_TRACING" ENV_QTC_ENABLE_SQLITE_TRACING OFF)
 option(ENABLE_SQLITE_TRACING "Enable sqlite tarcing" ${ENV_QTC_ENABLE_SQLITE_TRACING})
 add_feature_info("Sqlite tracing" ${ENABLE_SQLITE_TRACING} "")
