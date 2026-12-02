@@ -852,9 +852,18 @@ static QJsonObject buildIssuesReply(const QJsonObject &args)
     return reply;
 }
 
-static QJsonObject compileOutputReply(const QJsonObject &args)
+// How much output a reply's max_chars asks for, within what can be returned.
+static Utils::Result<int> requestedOutputSize(const QJsonObject &args)
 {
     const Utils::Result<int> requested = readCount(args, "max_chars", maxReplyOutputSize);
+    if (!requested)
+        return requested;
+    return qBound(minReplyOutputSize, *requested, maxRequestableOutputSize);
+}
+
+static QJsonObject compileOutputReply(const QJsonObject &args)
+{
+    const Utils::Result<int> requested = requestedOutputSize(args);
     if (!requested) {
         return {{"output", QString()},
                 {"truncated", false},
@@ -862,7 +871,7 @@ static QJsonObject compileOutputReply(const QJsonObject &args)
                 {"reason", "invalid_arguments"},
                 {"message", requested.error()}};
     }
-    const int maxChars = qBound(minReplyOutputSize, *requested, maxRequestableOutputSize);
+    const int maxChars = *requested;
 
     if (args.value("scope").toString("build") == "session") {
         const BoundedOutput &captured = compileOutput();
@@ -2407,9 +2416,23 @@ void registerMcpTools()
                 QJsonObject{
                     {"type", "string"},
                     {"description",
-                     "Tail of the output the run produced (present on success), truncated "
-                     "to keep the reply small. The Application Output pane keeps the rest. "
-                     "read_pane returns it."}})
+                     "The end of the output the run produced (present on success), as much "
+                     "as max_chars asks for. A marker naming the dropped character count "
+                     "stands in for what was left out."}})
+            .addProperty(
+                "truncated",
+                QJsonObject{
+                    {"type", "boolean"},
+                    {"description",
+                     "Whether output left out any of the kept text. Raising max_chars "
+                     "returns the rest."}})
+            .addProperty(
+                "total_chars",
+                QJsonObject{
+                    {"type", "integer"},
+                    {"description",
+                     "Characters captured. Only the last 204800 are kept, so a larger "
+                     "number here means the rest is gone for good."}})
             .addProperty(
                 "exitCode",
                 QJsonObject{
@@ -2437,6 +2460,14 @@ void registerMcpTools()
             const QString runModeArg = params.argumentsAsObject().value("run_mode").toString();
             const Utils::Id runMode = runModeArg.isEmpty() ? defaultRunMode
                                                            : Utils::Id::fromString(runModeArg);
+
+            const Utils::Result<int> outputSize = requestedOutputSize(params.argumentsAsObject());
+            if (!outputSize) {
+                toolInterface.finish(
+                    CallToolResult{}.isError(true).addContent(
+                        Schema::TextContent{}.text(outputSize.error())));
+                return ResultOk;
+            }
 
             // A debug session ends when someone steps through it, so waiting for
             // it to finish would hang. Name the tool that manages it, if any.
@@ -2523,11 +2554,13 @@ void registerMcpTools()
                             state->lastLine.isEmpty() ? std::nullopt
                                                       : std::optional{state->lastLine});
                 },
-                [state]() -> Utils::Result<CallToolResult> {
+                [state, maxChars = *outputSize]() -> Utils::Result<CallToolResult> {
                     if (!state->failureIssues.isEmpty())
                         return CallToolResult{}.isError(true).structuredContent(
                             QJsonObject{{"issues", state->failureIssues}});
-                    QJsonObject out{{"output", state->output.tail(maxReplyOutputSize)}};
+                    QJsonObject out{{"output", state->output.tail(maxChars)},
+                                    {"truncated", state->output.truncatedAt(maxChars)},
+                                    {"total_chars", state->output.total()}};
                     if (state->exitCode)
                         out["exitCode"] = *state->exitCode;
                     out["succeeded"] = state->exitCode.has_value() && *state->exitCode == 0;
@@ -2636,9 +2669,9 @@ void registerMcpTools()
                 "Runs the startup project's active run configuration, or the one run_config "
                 "names, and waits for it to finish. "
                 "Progress messages from the application are streamed during execution. "
-                "On success, returns the full output plus the run outcome: exitCode (absent "
-                "if the process crashed or the terminal launch failed) and succeeded (exit "
-                "code 0). "
+                "On success, returns the end of the output, as much as max_chars asks for, "
+                "plus the run outcome: exitCode (absent if the process crashed or the "
+                "terminal launch failed) and succeeded (exit code 0). "
                 "On build failure, returns isError=true with structured content in the same "
                 "shape as the Issues pane's tasks (issues array + summary). "
                 "By default this is a normal run. Pass run_mode to run under a different run "
@@ -2671,7 +2704,15 @@ void registerMcpTools()
                             {"description",
                              "Run configuration to run instead of the active one, by display "
                              "name, or by type ID when it is unique (see run_list_configs). It "
-                             "does not become the active one."}}))
+                             "does not become the active one."}})
+                    .addProperty(
+                        "max_chars",
+                        QJsonObject{
+                            {"type", "integer"},
+                            {"description",
+                             "How much of the end of the output to return (default 16384, "
+                             "clamped to 1000-204928). A marker naming the dropped character "
+                             "count stands in for what was left out."}}))
             .execution(ToolExecution().taskSupport(ToolExecution::TaskSupport::optional))
             .outputSchema(runToolOutputSchema),
         makeRunCallback(Utils::Id(Constants::NORMAL_RUN_MODE), "Run finished"));
