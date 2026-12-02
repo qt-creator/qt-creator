@@ -2780,6 +2780,44 @@ class Dumper(DumperBase):
             "settings show target.source-map", res)
         return "->" in (res.GetOutput() or "")
 
+    # On a case-insensitive file system the debug information can spell a
+    # directory differently than the disk does, and lldb compares full paths
+    # case-sensitively. Matching by file name finds the location. Use the
+    # path the debug information spells, but only if it is the requested file.
+    # This does not help for modules loaded later: such a breakpoint stays
+    # pending.
+    def breakpointIgnoringCase(self, bp, path, line):
+        def normalized(p):
+            return p.replace('\\', '/').casefold()
+
+        def isRequestedFile(f):
+            if not f or normalized(f) != wanted:
+                return False
+            try:
+                return os.path.samefile(f, path)
+            except OSError:
+                return False
+
+        wanted = normalized(path)
+        name = lldb.SBFileSpec(path).GetFilename()
+        byName = self.target.BreakpointCreateByLocation(name, line)
+        locations = [byName.GetLocationAtIndex(i) for i in range(byName.GetNumLocations())]
+        found = set(l.GetAddress().GetLineEntry().GetFileSpec().fullpath for l in locations)
+        if found and all(isRequestedFile(f) for f in found):
+            self.target.BreakpointDelete(bp.GetID())
+            self.target.BreakpointDelete(byName.GetID())
+            if len(found) > 1:
+                # Stay within the modules that matched, a module loaded later
+                # could have an unrelated file of the same name.
+                modules = lldb.SBFileSpecList()
+                for l in locations:
+                    modules.Append(l.GetAddress().GetModule().GetFileSpec())
+                return self.target.BreakpointCreateByLocation(
+                    lldb.SBFileSpec(name, False), line, 0, 0, modules)
+            return self.target.BreakpointCreateByLocation(lldb.SBFileSpec(found.pop()), line)
+        self.target.BreakpointDelete(byName.GetID())
+        return bp
+
     def insertBreakpoint(self, args):
         bpType = args['type']
         catchKind = None
@@ -2809,6 +2847,8 @@ class Dumper(DumperBase):
                 self.target.BreakpointDelete(bp.GetID())
                 fileName = lldb.SBFileSpec(str(args['file'])).GetFilename()
                 bp = self.target.BreakpointCreateByLocation(fileName, int(args['line']))
+            elif bp.GetNumLocations() == 0 and sys.platform in ('darwin', 'win32'):
+                bp = self.breakpointIgnoringCase(bp, str(args['file']), int(args['line']))
         elif bpType == BreakpointType.BreakpointByFunction:
             module = args.get('module', '')
             if module:
