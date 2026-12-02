@@ -203,7 +203,7 @@ private:
             TextBlockUserData::setFoldingStartIncluded(b, false);
             TextBlockUserData::setFoldingEndIncluded(b, false);
         }
-        for (const FoldingRange &range : *ranges) {
+        for (const FoldingRange &range : std::as_const(newRanges)) {
             const QTextBlock start = docdoc->findBlockByNumber(range.startLine() + 1);
             const QTextBlock end = docdoc->findBlockByNumber(range.endLine() + 1);
             for (QTextBlock b = start; b != end; b = b.next())
