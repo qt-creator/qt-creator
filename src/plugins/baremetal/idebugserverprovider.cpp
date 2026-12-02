@@ -420,7 +420,8 @@ class DebugServerReadyTest final : public QObject
 private slots:
     void testReadyBarrier_data();
     void testReadyBarrier();
-    void testOpenOcdReadyMessage();
+    void testServerReadyMessage_data();
+    void testServerReadyMessage();
 };
 
 void DebugServerReadyTest::testReadyBarrier_data()
@@ -471,10 +472,14 @@ void DebugServerReadyTest::testReadyBarrier()
     QCOMPARE(!barrier.isRunning(), readyOnOutput);
 }
 
-void DebugServerReadyTest::testOpenOcdReadyMessage()
+void DebugServerReadyTest::testServerReadyMessage_data()
 {
+    QTest::addColumn<QString>("providerId");
+    QTest::addColumn<QStringList>("lines");
+
     // Recorded from OpenOCD 0.12.0, which writes this to its standard error.
-    const QStringList lines = {
+    QTest::newRow("OpenOCD") << QString(Constants::GDBSERVER_OPENOCD_PROVIDER_ID)
+                             << QStringList{
         "Open On-Chip Debugger 0.12.0",
         "Info : Listening on port 6666 for tcl connections",
         "Info : Listening on port 4444 for telnet connections",
@@ -484,10 +489,25 @@ void DebugServerReadyTest::testOpenOcdReadyMessage()
         "Info : Listening on port 3333 for gdb connections"
     };
 
+    // From the SEGGER J-Link manual (UM08001), not recorded. The port is open
+    // before the target is connected, so only the last line means ready.
+    QTest::newRow("J-Link") << QString(Constants::GDBSERVER_JLINK_PROVIDER_ID)
+                            << QStringList{
+        "Listening on TCP/IP port 2331",
+        "Connecting to target...Connected to target",
+        "Waiting for GDB connection..."
+    };
+}
+
+void DebugServerReadyTest::testServerReadyMessage()
+{
+    QFETCH(QString, providerId);
+    QFETCH(QStringList, lines);
+
     IDebugServerProviderFactory *factory
         = Utils::findOrDefault(IDebugServerProviderFactory::factories(),
-                               [](IDebugServerProviderFactory *factory) {
-        return factory->id() == Constants::GDBSERVER_OPENOCD_PROVIDER_ID;
+                               [providerId](IDebugServerProviderFactory *factory) {
+        return factory->id() == providerId;
     });
     QVERIFY(factory);
     const std::unique_ptr<IDebugServerProvider> provider(factory->create());

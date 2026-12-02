@@ -96,6 +96,8 @@ private:
     // it in target-async mode; otherwise the running target cannot be stopped.
     bool useTargetAsync() const final { return true; }
 
+    QString readyMessage() const final { return {"Waiting for GDB connection"}; }
+
     static QString defaultInitCommands();
     static QString defaultResetCommands();
 
