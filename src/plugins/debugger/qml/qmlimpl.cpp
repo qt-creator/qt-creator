@@ -1802,17 +1802,28 @@ void QmlImpl::refreshInspectorTree(const RefreshRequest &request)
             runInspectorLeg(m_engineClient->queryRootContexts(engine), pending, finishLeg,
                             [this, pending, finishLeg, iname, engineId]
                             (const QVariant &contextValue, const QByteArray &) {
-                QList<QmlDebug::ContextReference> contexts{
-                    qvariant_cast<QmlDebug::ContextReference>(contextValue)};
+                // Since Qt 6.12 the contexts below a scene list the objects its
+                // components created, too. Parentless ones there are delegates,
+                // the others show up below their parent.
+                QList<std::pair<QmlDebug::ContextReference, bool>> contexts{
+                    {qvariant_cast<QmlDebug::ContextReference>(contextValue), false}};
                 int visited = 0;
                 while (!contexts.isEmpty()) {
-                    const QmlDebug::ContextReference context = contexts.takeLast();
+                    const auto [context, inScene] = contexts.takeLast();
                     const QList<QmlDebug::ObjectReference> objects = context.objects();
-                    for (const QmlDebug::ObjectReference &object : objects)
-                        appendObjectItems(object, iname, engineId, pending, finishLeg);
+                    for (const QmlDebug::ObjectReference &object : objects) {
+                        if (!inScene) {
+                            m_knownDelegateIds.remove(object.debugId());
+                            appendObjectItems(object, iname, engineId, pending, finishLeg);
+                        } else if (object.parentId() == -1) {
+                            m_knownDelegateIds.insert(object.debugId(), engineId);
+                        }
+                    }
                     if (++visited > MaxInspectorTreeNodes)
                         break;
-                    contexts.append(context.contexts());
+                    const bool isRoot = visited == 1;
+                    for (const QmlDebug::ContextReference &child : context.contexts())
+                        contexts.append({child, inScene || (!isRoot && !objects.isEmpty())});
                 }
                 appendParentlessObjects(iname, engineId, pending, finishLeg);
                 finishLeg();
