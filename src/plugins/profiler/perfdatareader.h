@@ -88,7 +88,9 @@ public:
     // owning the manager goes away while the run is still feeding it.
     void detachTraceManager();
 
+#ifndef QTPROFILER_STANDALONE
     PerfConversionOptions targetOptions(const ProjectExplorer::RunControl *runControl) const;
+#endif
     void clear();
 
     bool feedParser(const QByteArray &input);

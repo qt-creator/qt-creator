@@ -7,6 +7,7 @@
 #include <coreplugin/icore.h>
 #include <coreplugin/messagemanager.h>
 
+#ifndef QTPROFILER_STANDALONE // The standalone tools have no kits
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/project.h>
 #include <projectexplorer/projectmanager.h>
@@ -15,12 +16,11 @@
 #include <projectexplorer/target.h>
 #include <projectexplorer/toolchain.h>
 #include <projectexplorer/toolchainkitaspect.h>
+#include <qtsupport/qtkitaspect.h>
+#endif
 
 #include <utils/environment.h>
 #include <utils/qtcassert.h>
-#ifndef QTPROFILER_STANDALONE // QtSupport is excluded from the standalone viewer
-#include <qtsupport/qtkitaspect.h>
-#endif
 
 #include <QDateTime>
 #include <QDebug>
@@ -234,12 +234,13 @@ PerfConversionOptions PerfDataReader::collectOptions(const QString &exe, const K
     if (!exe.isEmpty())
         options.searchPaths.append(FilePath::fromUserInput(exe));
 
-#ifndef QTPROFILER_STANDALONE
+#ifdef QTPROFILER_STANDALONE
+    Q_UNUSED(kit)
+#else
     if (QtSupport::QtVersion *qt = QtSupport::QtKitAspect::qtVersion(kit)) {
         options.searchPaths << qt->libraryPath() << qt->pluginPath() << qt->hostBinPath()
                             << qt->qmlPath();
     }
-#endif
 
     if (auto toolChain = ToolchainKitAspect::cxxToolchain(kit)) {
         // By the names perfArchitectureFromName() knows.
@@ -254,6 +255,7 @@ PerfConversionOptions PerfDataReader::collectOptions(const QString &exe, const K
     }
 
     options.sysroot = SysRootKitAspect::sysRoot(kit);
+#endif
     return options;
 }
 
@@ -383,6 +385,7 @@ bool PerfDataReader::feedParser(const QByteArray &input)
     return true;
 }
 
+#ifndef QTPROFILER_STANDALONE
 PerfConversionOptions PerfDataReader::targetOptions(const RunControl *runControl) const
 {
     ProjectExplorer::Kit *kit = runControl->kit();
@@ -391,5 +394,6 @@ PerfConversionOptions PerfDataReader::targetOptions(const RunControl *runControl
     QString buildDir = buildConfig ? buildConfig->buildDirectory().toUrlishString() : QString();
     return collectOptions(buildDir, kit);
 }
+#endif
 
 } // namespace Profiler::Internal
