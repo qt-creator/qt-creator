@@ -14,6 +14,8 @@
 
 #include <QRegularExpression>
 
+#include <optional>
+
 using namespace ProjectExplorer;
 using namespace Utils;
 using namespace std::chrono_literals;
@@ -25,6 +27,7 @@ static QStringList possibleQMakeCommands(OsType osType)
 {
     // On Windows it is always "qmake.exe"
     // On Unix some distributions renamed qmake with a postfix to avoid clashes
+    // Debian cross packages add a prefix, the target triplet (arm-linux-gnueabihf-qmake)
     // On OS X, Qt 4 binary packages also has renamed qmake. There are also symbolic links that are
     // named "qmake", but the file dialog always checks against resolved links (native Cocoa issue)
     // Qt 6 CMake built targets, such as Android, are dependent on the host installation
@@ -32,7 +35,7 @@ static QStringList possibleQMakeCommands(OsType osType)
     // Remote build configurations (e.g. Windows host + Linux target) must be taken into account too
     if (osType == OsTypeWindows)
         return QStringList{"qmake.exe", "qtpaths.exe", "qmake.bat", "qtpaths.bat"};
-    return {"qmake*", "qtpaths*"};
+    return {"qmake*", "*-qmake*", "qtpaths*"};
 }
 
 static QString qtVersionForQMake(const FilePath &qmakePath)
@@ -88,13 +91,13 @@ static FilePaths findQmakesInDir(const FilePath &dir)
         {possibleQMakeCommands(dir.osType()), DirFilterFlag::Files},
         DirSortFlag::Name | DirSortFlag::Reversed);
 
-    const auto probablyMatchesExistingQmake = [&](const FilePath &qmake) {
+    const auto probablyMatchesExistingQmake = [&](const FilePath &qmake, bool checkSize = true) {
         // This deals with symlinks.
         if (!canonicalQmakes.insert(qmake).second)
             return true;
 
         // Symlinks have high potential for false positives in file size check, so skip that one.
-        if (qmake.isSymLink())
+        if (qmake.isSymLink() || !checkSize)
             return false;
 
         // This deals with the case where copies are shipped instead of symlinks
@@ -104,6 +107,24 @@ static FilePaths findQmakesInDir(const FilePath &dir)
         });
     };
 
+    // Debian also ships a triplet wrapper for the native Qt, next to the qtchooser qmake.
+    // Only the full query output tells it apart from a wrapper for a cross Qt.
+    // Wrappers are small scripts, so equal sizes say nothing about them.
+    const auto queryOutput = [](FilePath qmake) {
+        if (isQtChooser(qmake))
+            qmake = qtChooserToQmakePath(qmake.symLinkTarget());
+        Process process;
+        process.setEnvironment(qmake.deviceEnvironment());
+        process.setCommand({qmake, {"-query"}});
+        process.runBlocking(5s);
+        return process.cleanedStdOut();
+    };
+    const auto isPrefixed = [](const FilePath &candidate) {
+        const QString name = candidate.fileName();
+        return !name.startsWith("qmake") && !name.startsWith("qtpaths");
+    };
+
+    FilePaths prefixed;
     for (const FilePath &candidate : candidates) {
         // The glob also matches the wrappers an installation ships for other
         // hosts: qmake.bat and qtpaths.bat for Windows, qtpaths.js for the Qt 5
@@ -112,8 +133,26 @@ static FilePaths findQmakesInDir(const FilePath &dir)
         const QString suffix = candidate.suffix();
         if (dir.osType() != OsTypeWindows && (suffix == "bat" || suffix == "js"))
             continue;
-        if (isQmake(candidate) && !probablyMatchesExistingQmake(candidate))
+        if (isPrefixed(candidate))
+            prefixed << candidate;
+        else if (isQmake(candidate) && !probablyMatchesExistingQmake(candidate))
             qmakes << candidate;
+    }
+
+    std::optional<QStringList> known;
+    for (const FilePath &candidate : std::as_const(prefixed)) {
+        if (!isQmake(candidate) || probablyMatchesExistingQmake(candidate, false))
+            continue;
+        if (!known) {
+            known.emplace();
+            for (const FilePath &qmake : std::as_const(qmakes))
+                *known << queryOutput(qmake);
+        }
+        const QString query = queryOutput(candidate);
+        if (query.isEmpty() || known->contains(query))
+            continue;
+        *known << query;
+        qmakes << candidate;
     }
     return qmakes;
 }

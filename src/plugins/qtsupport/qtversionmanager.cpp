@@ -42,6 +42,7 @@
 
 #ifdef WITH_TESTS
 #include <QScopeGuard>
+#include <QTemporaryDir>
 #include <QTest>
 #endif
 
@@ -1046,6 +1047,7 @@ class QtVersionManagerTest final : public QObject
 
 private slots:
     void testSystemQtRedetection();
+    void testPrefixedQmakeDetection();
 };
 
 void QtVersionManagerTest::testSystemQtRedetection()
@@ -1100,6 +1102,61 @@ void QtVersionManagerTest::testSystemQtRedetection()
     const FilePath elsewhere = FilePath::fromString(QDir::tempPath());
     if (!path.contains(elsewhere))
         QCOMPARE(qtDetectionSource(desktop, elsewhere.pathAppended("qmake")), wasInPath);
+}
+
+void QtVersionManagerTest::testPrefixedQmakeDetection()
+{
+    if (!HostOsInfo::isAnyUnixHost())
+        QSKIP("The fake qmake is a shell script");
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const FilePath dirPath = FilePath::fromString(dir.path());
+
+    const auto writeQmake = [&dirPath](const QString &name, const QString &prefix,
+                                       const QString &comment = {}) {
+        const FilePath qmake = dirPath.pathAppended(name);
+        const QString script = "#!/bin/sh\n" + comment +
+                               "if [ \"$1\" = -query ]; then echo QT_INSTALL_PREFIX:" + prefix
+                               + "; exit; fi\n"
+                                 "echo 'QMake version 3.1'\n"
+                                 "echo 'Using Qt version 5.15.8 in " + prefix + "'\n";
+        qmake.writeFileContents(script.toUtf8());
+        qmake.setPermissions(qmake.permissions() | QFileDevice::ExeOwner);
+        return qmake;
+    };
+
+    // Debian cross packages install a wrapper named after the target triplet.
+    const FilePath cross = writeQmake("arm-linux-gnueabihf-qmake", "/usr/lib/arm-linux-gnueabihf");
+    QVERIFY(cross.isExecutableFile());
+    QCOMPARE(findQtsInPaths({dirPath}), FilePaths{cross});
+
+    // Scripts of the same size must not hide the second cross Qt.
+    const FilePath aarch64 = writeQmake("aarch64-linux-gnu-qmake", "/usr/lib/aarch64-linux-gnu");
+    const FilePath riscv = writeQmake("riscv64-linux-gnu-qmake", "/usr/lib/riscv64-linux-gnu");
+    QCOMPARE(aarch64.fileSize(), riscv.fileSize());
+    QCOMPARE(findQtsInPaths({dirPath}), (FilePaths{riscv, cross, aarch64}));
+
+    // The native Qt also gets a triplet wrapper next to its qmake. It must be found once.
+    const FilePath native = writeQmake("qmake", "/usr/lib/x86_64-linux-gnu");
+    const FilePath nativeWrapper = writeQmake("x86_64-linux-gnu-qmake", "/usr/lib/x86_64-linux-gnu",
+                                              "# wrapper\n");
+    QVERIFY(native.isExecutableFile() && nativeWrapper.isExecutableFile());
+    QVERIFY(native.fileSize() != nativeWrapper.fileSize());
+    QCOMPARE(findQtsInPaths({dirPath}), (FilePaths{native, riscv, cross, aarch64}));
+
+    // Qt 6 wrappers carry a version suffix.
+    const FilePath qt6 = writeQmake("s390x-linux-gnu-qmake6", "/usr/lib/s390x-linux-gnu");
+    QVERIFY(findQtsInPaths({dirPath}).contains(qt6));
+
+    // A wrapper that answers --version but not -query is no usable Qt.
+    const FilePath broken = dirPath.pathAppended("mips-linux-gnu-qmake");
+    broken.writeFileContents("#!/bin/sh\n"
+                             "if [ \"$1\" = -query ]; then exit; fi\n"
+                             "echo 'QMake version 3.1'\n"
+                             "echo 'Using Qt version 5.15.8 in /usr/lib/mips-linux-gnu'\n");
+    broken.setPermissions(broken.permissions() | QFileDevice::ExeOwner);
+    QVERIFY(broken.isExecutableFile());
+    QVERIFY(!findQtsInPaths({dirPath}).contains(broken));
 }
 
 QObject *createQtVersionManagerTest()
