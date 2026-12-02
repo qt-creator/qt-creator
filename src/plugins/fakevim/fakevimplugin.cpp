@@ -1319,6 +1319,14 @@ void FakeVimPlugin::initialize()
         updateEditorCommandLinePlacement();
         if (!settings().useFakeVim())
             return;
+        // Opening an editor at a link moves its cursor right after making it
+        // current. That move is no jump.
+        QTimer::singleShot(0, this, [this, guard = QPointer<IEditor>(editor)] {
+            if (!guard)
+                return;
+            if (FakeVimHandler *handler = m_editorToHandler.value(guard, {}).handler)
+                handler->acceptExternalCursor();
+        });
         if (!enterBufferOnce(editor)) {
             // Already entered once before: enterBuffer() fired WinEnter/BufEnter
             // for the first visit, but every later visit needs them again.

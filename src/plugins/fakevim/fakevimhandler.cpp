@@ -4291,6 +4291,7 @@ public:
     int m_wantedFirstVisibleColumn = -1;
     QTextCursor m_cursor;
     bool m_cursorNeedsUpdate;
+    bool m_pullWithoutJump = false;
 
     // Where the cursor stood before the "gw" reflow, which puts it back there.
     int m_reflowSavedPosition = 0;
@@ -7316,7 +7317,7 @@ void FakeVimHandler::Private::pullCursor()
         moveLeft();
 
     // Record external jump to different line.
-    if (lineForPosition(position()) != lineForPosition(oldCursor.position()))
+    if (!m_pullWithoutJump && lineForPosition(position()) != lineForPosition(oldCursor.position()))
         recordJump(oldCursor.position());
 
     setTargetColumn();
@@ -42466,6 +42467,16 @@ void FakeVimHandler::setupWidget()
 void FakeVimHandler::restoreWidget(int tabSize)
 {
     d->restoreWidget(tabSize);
+}
+
+void FakeVimHandler::acceptExternalCursor()
+{
+    if (d->m_inFakeVim)
+        return;
+    d->m_pullWithoutJump = true;
+    d->enterFakeVim();
+    d->leaveFakeVim(false);
+    d->m_pullWithoutJump = false;
 }
 
 void FakeVimHandler::handleCommand(const QString &cmd)
