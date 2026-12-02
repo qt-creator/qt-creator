@@ -17,6 +17,7 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QScrollBar>
 #include <QStyleOptionFrame>
 #include <QStylePainter>
 #include <QTextCursor>
@@ -167,6 +168,9 @@ void FancyTextEditPrivate::updateLayout()
     m_edit->setGeometry(frame + leftMargin, editTop,
                         qMax(0, width - 2 * frame - leftMargin - rightMargin),
                         qMin(editHeight, height - editTop));
+    // The edit scrolled to the cursor while it was still too small for the new line.
+    if (m_edit->blockCount() <= m_maximumVisibleLines)
+        m_edit->verticalScrollBar()->setValue(0);
 
     const int buttonHeight = singleLineHeight();
     m_buttons[FancyTextEdit::Left]->setGeometry(0, 0, leftMargin + 4, buttonHeight);
