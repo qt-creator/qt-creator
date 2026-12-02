@@ -260,7 +260,7 @@ void DevContainerPlugin::onProjectAdded(Project *project)
                 };
             }
             const QString relativeDisplayPath
-                = config.configFilePath.relativeChildPath(config.workspaceFolder).toUrlishString();
+                = config.configFilePath.relativeChildPath(config.workspaceFolder).toUserOutput();
             QString displayName = relativeDisplayPath;
             if ((*instance)->config().common.name) {
                 displayName = (*(*instance)->config().common.name) + "(" + relativeDisplayPath
