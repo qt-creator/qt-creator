@@ -16900,6 +16900,8 @@ bool FakeVimHandler::Private::handleExBangCommand(const ExCommand &cmd) // :!
 
     bool replaceText = cmd.range.isValid();
     const QString command = QString(cmd.cmd.mid(1) + ' ' + cmd.args).trimmed();
+    if (replaceText && command.isEmpty())
+        return true; // No filter command, nothing happens.
     const QString input = replaceText ? selectText(cmd.range) : QString();
 
     // A range is a filter (measured), which real Vim runs by writing the
@@ -21282,7 +21284,7 @@ bool FakeVimHandler::Private::handleExGotoByteCommand(const ExCommand &cmd)
 bool FakeVimHandler::Private::handleExGotoCommand(const ExCommand &cmd)
 {
     // :{address}
-    if (!cmd.cmd.isEmpty() || !cmd.args.isEmpty())
+    if (!cmd.cmd.isEmpty() || !cmd.args.isEmpty() || cmd.hasBang)
         return false;
 
     const int beginLine = lineForPosition(cmd.range.endPos);

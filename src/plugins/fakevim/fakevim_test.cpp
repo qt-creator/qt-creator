@@ -586,6 +586,7 @@ private slots:
     void test_vim_autocmd_cmdlineleavepre();
     void test_vim_autocmd_insertleavepre();
     void test_vim_autocmd_shell();
+    void test_vim_bang_without_command();
     void test_vim_autocmd_filter();
     void test_vim_autocmd_modechanged();
     void test_vim_autocmd_modechanged_order();
@@ -24398,6 +24399,17 @@ void FakeVimTester::test_vim_autocmd_modechanged_order()
 
     data.doCommand("autocmd! FvMo");
     data.doCommand("unlet! g:d");
+}
+
+void FakeVimTester::test_vim_bang_without_command()
+{
+    TestData data;
+    setup(&data);
+    data.setText("abc" N "d" X "ef" N "ghi");
+    COMMAND("!", "abc" N "d" X "ef" N "ghi");
+    COMMAND("silent! !", "abc" N "d" X "ef" N "ghi");
+    COMMAND("2!", "abc" N "d" X "ef" N "ghi");
+    COMMAND("1,3!", "abc" N "d" X "ef" N "ghi");
 }
 
 void FakeVimTester::test_vim_autocmd_shell()
