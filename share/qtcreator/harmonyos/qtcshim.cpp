@@ -25,6 +25,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <hicollie/hicollie.h>
 #include <inputmethod/inputmethod_text_editor_proxy_capi.h>
 #include <napi/native_api.h>
 #include <window_manager/oh_window_event_filter.h>
@@ -164,6 +165,26 @@ struct SetterForward<Kind, Error (*)(Owner, Result (*)(Args...))>
     }
 };
 
+// The same for setters that take the function first, like HiCollie's stuck detection, which
+// calls its task every few seconds from a thread of its own.
+template<int Kind, typename Error, typename Result, typename... Args, typename... Rest>
+struct SetterForward<Kind, Error (*)(Result (*)(Args...), Rest...)>
+{
+    using Func = Result (*)(Args...);
+    using Setter = Error (*)(Func, Rest...);
+
+    static inline Setter real = nullptr;
+    static inline std::atomic<Func> target = nullptr;
+
+    static Result call(Args... args) { return target.load()(args...); }
+
+    static Error set(Func func, Rest... rest)
+    {
+        target = func;
+        return real(func ? &call : nullptr, rest...);
+    }
+};
+
 template<int Kind, typename Setter>
 static void forwardSetter(void *library, const char *name)
 {
@@ -204,6 +225,12 @@ static void forwardSetters()
         FORWARD(OH_NativeWindowManager_RegisterTouchEventFilter);
     } else {
         note("cannot open the window manager: %s", ::dlerror());
+    }
+    if (void *library = ::dlopen("libohhicollie.so", RTLD_NOW | RTLD_LOCAL)) {
+        FORWARD(OH_HiCollie_Init_StuckDetection);
+        FORWARD(OH_HiCollie_Init_StuckDetectionWithTimeout);
+    } else {
+        note("cannot open HiCollie: %s", ::dlerror());
     }
 }
 
