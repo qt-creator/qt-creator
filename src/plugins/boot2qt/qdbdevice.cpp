@@ -14,7 +14,7 @@
 #include <projectexplorer/projectexplorerconstants.h>
 
 #include <remote/linuxprocessinterface.h>
-#include <remote/remotelinux_constants.h>
+#include <remote/remote_constants.h>
 
 #include <utils/globaltasktree.h>
 #include <utils/portlist.h>

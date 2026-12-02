@@ -3,7 +3,7 @@
 
 #include "windowsdevicetester.h"
 
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 #include "windowsdevice.h"
 
 #include <utils/qtcassert.h>

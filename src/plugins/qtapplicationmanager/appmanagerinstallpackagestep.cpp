@@ -11,7 +11,7 @@
 #include "appmanagertr.h"
 #include "appmanagerutilities.h"
 
-#include <remote/abstractremotelinuxdeploystep.h>
+#include <remote/abstractremotedeploystep.h>
 
 #include <projectexplorer/buildstep.h>
 #include <projectexplorer/buildsystem.h>

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <utils/wizard.h>
 
@@ -11,7 +11,7 @@ namespace ProjectExplorer { class DeviceRef; }
 
 namespace Remote {
 
-class REMOTELINUX_EXPORT SshDeviceWizard : public Utils::Wizard
+class REMOTE_EXPORT SshDeviceWizard : public Utils::Wizard
 {
 public:
     SshDeviceWizard(const QString &title, const ProjectExplorer::DeviceRef &device);

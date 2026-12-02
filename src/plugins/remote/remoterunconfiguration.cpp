@@ -1,11 +1,11 @@
 // Copyright (C) 2016 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
-#include "remotelinuxrunconfiguration.h"
+#include "remoterunconfiguration.h"
 
-#include "remotelinux_constants.h"
-#include "remotelinuxenvironmentaspect.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remoteenvironmentaspect.h"
+#include "remotetr.h"
 
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/buildtargetinfo.h>

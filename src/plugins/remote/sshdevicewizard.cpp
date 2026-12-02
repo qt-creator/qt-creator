@@ -4,7 +4,7 @@
 #include "sshdevicewizard.h"
 
 #include "publickeydeploymentdialog.h"
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 #include "sshkeycreationdialog.h"
 
 #include <projectexplorer/devicesupport/idevice.h>

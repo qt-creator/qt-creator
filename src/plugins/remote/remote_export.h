@@ -6,9 +6,9 @@
 #include <qglobal.h>
 
 #if defined(REMOTE_LIBRARY)
-#  define REMOTELINUX_EXPORT Q_DECL_EXPORT
+#  define REMOTE_EXPORT Q_DECL_EXPORT
 #elif defined(REMOTE_STATIC_LIBRARY)
-#  define REMOTELINUX_EXPORT
+#  define REMOTE_EXPORT
 #else
-#  define REMOTELINUX_EXPORT Q_DECL_IMPORT
+#  define REMOTE_EXPORT Q_DECL_IMPORT
 #endif

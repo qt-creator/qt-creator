@@ -4,8 +4,8 @@
 #include "windowsdevice.h"
 
 #include "powershellutils.h"
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 #include "sshconnectionsharing.h"
 #include "sshdevicewizard.h"
 #include "sshkeycreationdialog.h"

@@ -30,7 +30,7 @@
 #include <projectexplorer/target.h>
 #include <projectexplorer/toolchainkitaspect.h>
 
-#include <remote/remotelinux_constants.h>
+#include <remote/remote_constants.h>
 
 #include <QAction>
 

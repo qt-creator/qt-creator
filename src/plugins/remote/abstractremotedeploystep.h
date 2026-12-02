@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/buildstep.h>
 #include <projectexplorer/devicesupport/idevicefwd.h>
@@ -14,7 +14,7 @@ namespace Remote {
 
 namespace Internal { class AbstractRemoteDeployStepPrivate; }
 
-class REMOTELINUX_EXPORT AbstractRemoteDeployStep : public ProjectExplorer::BuildStep
+class REMOTE_EXPORT AbstractRemoteDeployStep : public ProjectExplorer::BuildStep
 {
 public:
     explicit AbstractRemoteDeployStep(ProjectExplorer::BuildStepList *bsl, Utils::Id id);

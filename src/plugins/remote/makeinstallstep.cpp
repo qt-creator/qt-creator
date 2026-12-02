@@ -3,8 +3,8 @@
 
 #include "makeinstallstep.h"
 
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildstep.h>

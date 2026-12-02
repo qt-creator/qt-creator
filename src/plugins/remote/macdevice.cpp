@@ -3,8 +3,8 @@
 
 #include "macdevice.h"
 
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 #include "sshdevicewizard.h"
 
 #include <projectexplorer/projectexplorersettings.h>

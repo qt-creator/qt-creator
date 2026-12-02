@@ -3,7 +3,7 @@
 
 #include "bridgeddeviceaccess.h"
 
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 
 #include <coreplugin/icore.h>
 

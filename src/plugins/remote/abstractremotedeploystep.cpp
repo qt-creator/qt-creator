@@ -1,10 +1,10 @@
 // Copyright (C) 2016 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
-#include "abstractremotelinuxdeploystep.h"
+#include "abstractremotedeploystep.h"
 
 #include "deploymenttimeinfo.h"
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 
 #include <projectexplorer/deployablefile.h>
 #include <projectexplorer/devicesupport/devicekitaspects.h>

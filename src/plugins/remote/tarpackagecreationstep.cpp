@@ -4,8 +4,8 @@
 #include "tarpackagecreationstep.h"
 
 #include "deploymenttimeinfo.h"
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 
 #include <projectexplorer/buildmanager.h>
 #include <projectexplorer/buildsystem.h>

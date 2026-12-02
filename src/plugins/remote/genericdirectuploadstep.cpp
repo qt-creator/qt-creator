@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "genericdirectuploadstep.h"
-#include "abstractremotelinuxdeploystep.h"
+#include "abstractremotedeploystep.h"
 
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 
 #include <projectexplorer/buildstep.h>
 #include <projectexplorer/buildsystem.h>

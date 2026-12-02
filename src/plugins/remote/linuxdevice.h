@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/devicesupport/idevicefactory.h>
@@ -20,7 +20,7 @@ QString proxyJumpSpec(const ProjectExplorer::IDevice *device);
 
 using KillCommandForPathFunction = std::function<QString(const Utils::FilePath &)>;
 
-class REMOTELINUX_EXPORT LinuxDevice : public ProjectExplorer::IDevice
+class REMOTE_EXPORT LinuxDevice : public ProjectExplorer::IDevice
 {
 public:
     using Ptr = std::shared_ptr<LinuxDevice>;

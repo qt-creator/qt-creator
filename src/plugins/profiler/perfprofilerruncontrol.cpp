@@ -19,7 +19,7 @@
 #include <projectexplorer/runcontrol.h>
 #include <projectexplorer/target.h>
 
-#include <remote/remotelinux_constants.h>
+#include <remote/remote_constants.h>
 
 #include <QtTaskTree/QBarrier>
 

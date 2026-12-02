@@ -3,7 +3,7 @@
 
 #include "flatpakapi.h"
 
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 #include "shellcommand.h"
 
 #include <utils/qtcprocess.h>

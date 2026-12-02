@@ -4,7 +4,7 @@
 #include "remoterun_test.h"
 
 #include "linuxdevice.h"
-#include "remotelinux_constants.h"
+#include "remote_constants.h"
 
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/sshparameters.h>

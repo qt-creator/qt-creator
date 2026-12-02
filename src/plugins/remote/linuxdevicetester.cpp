@@ -4,7 +4,7 @@
 #include "linuxdevicetester.h"
 
 #include "linuxdevice.h"
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 
 #include <projectexplorer/devicesupport/filetransfer.h>
 #include <projectexplorer/projectexplorerconstants.h>

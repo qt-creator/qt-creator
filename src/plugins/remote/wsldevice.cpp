@@ -4,7 +4,7 @@
 #include "wsldevice.h"
 
 #include "bridgeddeviceaccess.h"
-#include "remotelinux_constants.h"
+#include "remote_constants.h"
 #include "wslapi.h"
 #include "wslconstants.h"
 #include "wsldevicewidget.h"

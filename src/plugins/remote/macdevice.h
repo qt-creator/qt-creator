@@ -14,7 +14,7 @@ namespace Remote {
 // cmdbridge / UnixDeviceFileAccess, process interface and device tester). Only the
 // device type, OS type, the user-visible strings and the process-kill command (macOS
 // has no /proc) differ from LinuxDevice.
-class REMOTELINUX_EXPORT MacDevice : public LinuxDevice
+class REMOTE_EXPORT MacDevice : public LinuxDevice
 {
 public:
     using Ptr = std::shared_ptr<MacDevice>;

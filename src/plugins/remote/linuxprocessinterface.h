@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
 
@@ -13,7 +13,7 @@ namespace Remote {
 
 class SshProcessInterfacePrivate;
 
-class REMOTELINUX_EXPORT SshProcessInterface : public Utils::ProcessInterface
+class REMOTE_EXPORT SshProcessInterface : public Utils::ProcessInterface
 {
 public:
     explicit SshProcessInterface(const ProjectExplorer::IDevice::ConstPtr &device);

@@ -2,7 +2,7 @@ add_qtc_plugin(Remote
   DEPENDS CmdBridgeClient
   PLUGIN_DEPENDS Core Debugger ProjectExplorer
   SOURCES
-    abstractremotelinuxdeploystep.cpp abstractremotelinuxdeploystep.h
+    abstractremotedeploystep.cpp abstractremotedeploystep.h
     bridgeddeviceaccess.cpp bridgeddeviceaccess.h
     connectdevicestep.cpp connectdevicestep.h
     customcommanddeploystep.cpp customcommanddeploystep.h
@@ -19,16 +19,16 @@ add_qtc_plugin(Remote
     makeinstallstep.cpp makeinstallstep.h
     powershellutils.h
     publickeydeploymentdialog.cpp publickeydeploymentdialog.h
-    remotelinux_constants.h
-    remotelinux_export.h
-    remotelinuxcustomrunconfiguration.cpp remotelinuxcustomrunconfiguration.h
-    remotelinuxdebugsupport.cpp remotelinuxdebugsupport.h
-    remotelinuxdeploysupport.cpp remotelinuxdeploysupport.h
-    remotelinuxenvironmentaspect.cpp remotelinuxenvironmentaspect.h
-    remotelinuxfiletransfer.cpp remotelinuxfiletransfer.h
-    remotelinuxplugin.cpp
-    remotelinuxrunconfiguration.cpp remotelinuxrunconfiguration.h
-    remotelinuxtr.h
+    remote_constants.h
+    remote_export.h
+    remotecustomrunconfiguration.cpp remotecustomrunconfiguration.h
+    remotedebugsupport.cpp remotedebugsupport.h
+    remotedeploysupport.cpp remotedeploysupport.h
+    remoteenvironmentaspect.cpp remoteenvironmentaspect.h
+    remotefiletransfer.cpp remotefiletransfer.h
+    remoteplugin.cpp
+    remoterunconfiguration.cpp remoterunconfiguration.h
+    remotetr.h
     shellcommand.cpp shellcommand.h
     sshconnectionsharing.cpp sshconnectionsharing.h
     sshdevicewizard.cpp sshdevicewizard.h

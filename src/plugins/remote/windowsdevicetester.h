@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
 
 namespace Remote {
 
-class REMOTELINUX_EXPORT WindowsDeviceTester : public ProjectExplorer::DeviceTester
+class REMOTE_EXPORT WindowsDeviceTester : public ProjectExplorer::DeviceTester
 {
     Q_OBJECT
 

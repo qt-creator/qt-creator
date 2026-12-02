@@ -5,8 +5,8 @@
 
 #include "bridgeddeviceaccess.h"
 #include "flatpakapi.h"
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 
 #include <coreplugin/icore.h>
 

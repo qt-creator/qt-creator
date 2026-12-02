@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
 
@@ -15,7 +15,7 @@ namespace Remote {
 
 namespace Internal { class GenericLinuxDeviceTesterPrivate; }
 
-class REMOTELINUX_EXPORT GenericLinuxDeviceTester : public ProjectExplorer::DeviceTester
+class REMOTE_EXPORT GenericLinuxDeviceTester : public ProjectExplorer::DeviceTester
 {
     Q_OBJECT
 

@@ -3,7 +3,7 @@
 
 #include "sshkeycreationdialog.h"
 
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 
 #include <projectexplorer/devicesupport/sshsettings.h>
 

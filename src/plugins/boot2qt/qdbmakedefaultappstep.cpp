@@ -11,7 +11,7 @@
 #include <projectexplorer/runconfigurationaspects.h>
 #include <projectexplorer/target.h>
 
-#include <remote/abstractremotelinuxdeploystep.h>
+#include <remote/abstractremotedeploystep.h>
 
 #include <utils/commandline.h>
 #include <utils/qtcprocess.h>

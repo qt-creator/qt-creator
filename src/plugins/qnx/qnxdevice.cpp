@@ -12,7 +12,7 @@
 #include <projectexplorer/devicesupport/sshparameters.h>
 
 #include <remote/linuxdevice.h>
-#include <remote/remotelinux_constants.h>
+#include <remote/remote_constants.h>
 #include <remote/sshdevicewizard.h>
 
 using namespace ProjectExplorer;

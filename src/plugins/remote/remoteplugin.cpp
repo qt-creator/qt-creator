@@ -6,12 +6,12 @@
 #include "killappstep.h"
 #include "linuxdevice.h"
 #include "macdevice.h"
-#include "remotelinux_constants.h"
-#include "remotelinuxcustomrunconfiguration.h"
-#include "remotelinuxdebugsupport.h"
-#include "remotelinuxdeploysupport.h"
-#include "remotelinuxrunconfiguration.h"
-#include "remotelinuxtr.h"
+#include "remote_constants.h"
+#include "remotecustomrunconfiguration.h"
+#include "remotedebugsupport.h"
+#include "remotedeploysupport.h"
+#include "remoterunconfiguration.h"
+#include "remotetr.h"
 #include "sshconnectionsharing.h"
 #include "tarpackagecreationstep.h"
 #include "tarpackagedeploystep.h"
@@ -126,4 +126,4 @@ private:
 
 } // Remote::Internal
 
-#include "remotelinuxplugin.moc"
+#include "remoteplugin.moc"

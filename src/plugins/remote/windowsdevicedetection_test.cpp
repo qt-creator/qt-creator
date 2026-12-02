@@ -8,9 +8,9 @@
 #include "windowsdevice.h"
 #include "wslapi.h"
 #include "wsldevice.h"
-#include "remotelinux_constants.h"
+#include "remote_constants.h"
 
-#include "remotelinux_constants.h"
+#include "remote_constants.h"
 
 #include <debugger/debuggerconstants.h>
 #include <debugger/debuggeritem.h>

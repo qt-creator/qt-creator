@@ -11,7 +11,7 @@
 #include <projectexplorer/abi.h>
 #include <projectexplorer/projectexplorerconstants.h>
 
-#include <remote/remotelinux_constants.h>
+#include <remote/remote_constants.h>
 
 
 #include <utils/algorithm.h>

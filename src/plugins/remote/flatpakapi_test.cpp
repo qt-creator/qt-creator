@@ -5,7 +5,7 @@
 
 #include "flatpakapi.h"
 #include "flatpakdevice.h"
-#include "remotelinux_constants.h"
+#include "remote_constants.h"
 
 #include <projectexplorer/devicesupport/devicemanager.h>
 

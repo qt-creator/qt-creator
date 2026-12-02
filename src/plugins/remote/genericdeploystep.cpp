@@ -3,9 +3,9 @@
 
 #include "genericdeploystep.h"
 
-#include "abstractremotelinuxdeploystep.h"
-#include "remotelinux_constants.h"
-#include "remotelinuxtr.h"
+#include "abstractremotedeploystep.h"
+#include "remote_constants.h"
+#include "remotetr.h"
 
 #include <projectexplorer/buildstep.h>
 #include <projectexplorer/buildsystem.h>

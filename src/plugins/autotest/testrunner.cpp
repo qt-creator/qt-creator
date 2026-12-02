@@ -36,7 +36,7 @@
 #include <projectexplorer/runcontrol.h>
 #include <projectexplorer/target.h>
 
-#include <remote/remotelinux_constants.h> // soft dependency
+#include <remote/remote_constants.h> // soft dependency
 
 #include <utils/algorithm.h>
 #include <utils/hostosinfo.h>

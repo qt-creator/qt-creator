@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/devicesupport/idevicefactory.h>
@@ -16,7 +16,7 @@ namespace Remote {
 // process operations are expressed in native Windows terms (PowerShell, backslash
 // paths) instead of a POSIX shell. The SSH transport itself is shared with
 // LinuxDevice via the project-wide SshParameters / sshSettings() machinery.
-class REMOTELINUX_EXPORT WindowsDevice : public ProjectExplorer::IDevice
+class REMOTE_EXPORT WindowsDevice : public ProjectExplorer::IDevice
 {
 public:
     using Ptr = std::shared_ptr<WindowsDevice>;

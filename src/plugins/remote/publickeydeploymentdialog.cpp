@@ -4,7 +4,7 @@
 #include "publickeydeploymentdialog.h"
 
 #include "powershellutils.h"
-#include "remotelinuxtr.h"
+#include "remotetr.h"
 
 #include <coreplugin/documentmanager.h>
 #include <coreplugin/icore.h>

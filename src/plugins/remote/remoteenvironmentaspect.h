@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "remotelinux_export.h"
+#include "remote_export.h"
 
 #include <projectexplorer/environmentaspect.h>
 
 namespace Remote {
 
-class REMOTELINUX_EXPORT RemoteEnvironmentAspect : public ProjectExplorer::EnvironmentAspect
+class REMOTE_EXPORT RemoteEnvironmentAspect : public ProjectExplorer::EnvironmentAspect
 {
     Q_OBJECT
 

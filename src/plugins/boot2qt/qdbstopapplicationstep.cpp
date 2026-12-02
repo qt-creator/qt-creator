@@ -13,7 +13,7 @@
 #include <projectexplorer/runconfiguration.h>
 #include <projectexplorer/target.h>
 
-#include <remote/abstractremotelinuxdeploystep.h>
+#include <remote/abstractremotedeploystep.h>
 
 #include <utils/qtcprocess.h>
 
