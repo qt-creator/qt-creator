@@ -1120,20 +1120,20 @@ FilePaths GitClient::unmanagedFiles(const FilePaths &filePaths) const
     }
     FilePaths res;
     for (auto it = filesForDir.begin(), end = filesForDir.end(); it != end; ++it) {
+        const FilePath &dir = it.key();
         QStringList args({"ls-files", "-z"});
-        const QDir wd(it.key().toUrlishString());
-        args << transform(it.value(), [&wd](const QString &fp) { return wd.relativeFilePath(fp); });
-        const CommandResult result = vcsSynchronousExec(it.key(), args, RunFlag::NoOutput);
+        args << it.value();
+        const CommandResult result = vcsSynchronousExec(dir, args, RunFlag::NoOutput);
         if (result.result() != ProcessResult::FinishedWithSuccess)
             return filePaths;
-        const auto toAbs = [&wd](const QString &fp) { return wd.absoluteFilePath(fp); };
-        const QStringList managedFilePaths =
-                Utils::transform(result.cleanedStdOut().split(QChar('\0'), Qt::SkipEmptyParts), toAbs);
-        const QStringList absPaths = Utils::transform(it.value(), toAbs);
-        const QStringList filtered = Utils::filtered(absPaths, [&managedFilePaths](const QString &fp) {
+        const auto toFullPath = [&dir](const QString &fileName) { return dir.pathAppended(fileName); };
+        const QSet<FilePath> managedFilePaths = Utils::toSet(
+            Utils::transform(result.cleanedStdOut().split(QChar('\0'), Qt::SkipEmptyParts), toFullPath));
+        const FilePaths fullPaths = Utils::transform(it.value(), toFullPath);
+        const FilePaths filtered = Utils::filtered(fullPaths, [&managedFilePaths](const FilePath &fp) {
             return !managedFilePaths.contains(fp);
         });
-        res += FilePaths::fromStrings(filtered);
+        res += filtered;
     }
     return res;
 }

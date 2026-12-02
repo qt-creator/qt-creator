@@ -2111,10 +2111,10 @@ bool GitPluginPrivate::isVcsFileOrDirectory(const FilePath &filePath) const
         return false;
     if (filePath.isDir())
         return true;
-    QFile file(filePath.toUrlishString());
-    if (!file.open(QFile::ReadOnly))
+    const Result<QByteArray> contents = filePath.fileContents(8);
+    if (!contents)
         return false;
-    return file.read(8) == "gitdir: ";
+    return *contents == "gitdir: ";
 }
 
 bool GitPluginPrivate::isConfigured() const
