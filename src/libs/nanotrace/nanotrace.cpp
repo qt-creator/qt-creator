@@ -5,6 +5,7 @@
 #include "nanotrace.h"
 
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <thread>
 #include <fstream>
@@ -30,11 +31,33 @@ std::string Arg::name() const
     return m_name;
 }
 
+// Names and values are written into JSON strings, and may contain quotes,
+// backslashes (Windows paths) and control characters.
+static std::string escaped(const std::string &text)
+{
+    std::string result;
+    result.reserve(text.size());
+    for (const char c : text) {
+        if (c == '"' || c == '\\') {
+            result += '\\';
+            result += c;
+        } else if (static_cast<unsigned char>(c) < ' ') {
+            // JSON forbids raw control characters in strings, so write their character code.
+            char escape[sizeof "\\u0000"];
+            std::snprintf(escape, sizeof escape, "\\u%04x", c);
+            result += escape;
+        } else {
+            result += c;
+        }
+    }
+    return result;
+}
+
 struct ConvertArgValueToString {
     std::string operator()(const int &v)         { return std::to_string(v); }
     std::string operator()(const int64_t &v)     { return std::to_string(v); }
     std::string operator()(const double &v)      { return std::to_string(v); }
-    std::string operator()(const std::string &v) { return "\"" + v + "\""; }
+    std::string operator()(const std::string &v) { return "\"" + escaped(v) + "\""; }
 };
 
 std::string Arg::value() const
@@ -107,7 +130,7 @@ return static_cast< int32_t >(getpid());
 std::ostream& operator<<(std::ostream &stream, const TraceEvent &event)
 {
     stream
-        << "{ \"cat\":\"" << event.cat
+        << "{ \"cat\":\"" << escaped(event.cat)
         << "\", \"pid\":" << event.pid
         << ", \"tid\":\"" << event.tid << "\""
         << ", \"ts\":" << event.ts;
@@ -115,11 +138,11 @@ std::ostream& operator<<(std::ostream &stream, const TraceEvent &event)
         stream << ", \"dur\":" << event.dur;
     stream
         << ", \"ph\":\"" << event.ph
-        << "\", \"name\":\"" << event.name
+        << "\", \"name\":\"" << escaped(event.name)
         << "\", \"args\": { \"overhead\": " << event.oh;
 
     for (auto&& arg : event.args)
-        stream << ", \"" << arg.name() <<"\": " << arg.value();
+        stream << ", \"" << escaped(arg.name()) <<"\": " << arg.value();
 
     stream << " } }";
     return stream;
