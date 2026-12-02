@@ -1592,9 +1592,16 @@ static Utils::Result<> sendMouseEventTo(
             runNoticingBlock([&] { QApplication::sendEvent(w, ev); }, onBlocked);
         }
         return ResultOk;
+    } else if (action == "tooltip") {
+        // The window makes the tool tip event out of a pointer resting on the platform
+        // window, which a synthetic move never does.
+        QHelpEvent help(QEvent::ToolTip, local.toPoint(), global.toPoint());
+        runNoticingBlock([&] { QApplication::sendEvent(w, &help); }, onBlocked);
+        return ResultOk;
     } else if (action != "move") {
         return ResultError(
-            QString("Unknown mouse action \"%1\" (use press, move, release or dblclick).")
+            QString("Unknown mouse action \"%1\" (use press, move, release, dblclick or "
+                    "tooltip).")
                 .arg(action));
     }
     if (type == QEvent::MouseButtonPress)
@@ -3505,7 +3512,7 @@ void McpCommands::registerCommands()
     ToolRegistry::registerTool(
         Tool{}
             .name("ui_mouse_event")
-            .title("Send a single mouse press/move/release/dblclick")
+            .title("Send a single mouse press/move/release/dblclick/tooltip")
             .description(
                 "Delivers one mouse press, move, release or double click to the widget matching "
                 "the query at widget-local coordinates (x, y). Because press, move and release "
@@ -3514,7 +3521,9 @@ void McpCommands::registerCommands()
                 "right button also brings up the context menu, on the press or the release as "
                 "the platform does. A double click is sent as the whole press, release, double "
                 "click, release sequence: Qt derives it from the timing of two platform clicks, "
-                "which synthetic events never produce. describeWidget in the result gives the "
+                "which synthetic events never produce. A tooltip asks the widget for its tool "
+                "tip at the point, as a pointer resting there would. describeWidget in the "
+                "result gives the "
                 "widget's screen geometry to compute coordinates from. For a scroll area the "
                 "event goes to the viewport, header or scroll bar under the point, as a real "
                 "one would. An event whose handler runs the event loop of a popup menu or modal "
@@ -3527,7 +3536,8 @@ void McpCommands::registerCommands()
                         "action",
                         QJsonObject{
                             {"type", "string"},
-                            {"enum", QJsonArray{"press", "move", "release", "dblclick"}},
+                            {"enum",
+                             QJsonArray{"press", "move", "release", "dblclick", "tooltip"}},
                             {"description", "Which mouse action to send."}})
                     .addProperty("x", QJsonObject{{"type", "integer"},
                                                   {"description", "Widget-local x."}})

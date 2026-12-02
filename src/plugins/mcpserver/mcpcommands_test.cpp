@@ -43,6 +43,7 @@
 #include <QTest>
 #include <QTextCursor>
 #include <QTimer>
+#include <QToolTip>
 #include <QTreeView>
 
 #include <algorithm>
@@ -100,6 +101,7 @@ private slots:
     void testMouseEventOnAScrollAreaHitsTheGivenPoint();
     void testMouseEventOnAHeaderHitsTheHeader();
     void testMouseEventDoubleClickActivatesARow();
+    void testMouseEventToolTipShowsTheItemToolTip();
     void testMouseEventDoubleClickAnswersWhileItRunsALoop();
     void testShowCaption();
     void testClickGivesClickFocus();
@@ -633,6 +635,39 @@ void McpCommandsTest::testMouseEventOnAHeaderHitsTheHeader()
 
     QCOMPARE(clicked, 1);
     QCOMPARE(view.currentIndex().row(), 1);
+}
+
+void McpCommandsTest::testMouseEventToolTipShowsTheItemToolTip()
+{
+    QStandardItemModel model;
+    for (const char *label : {"alpha", "beta"}) {
+        auto item = new QStandardItem(QLatin1String(label));
+        item->setToolTip(QLatin1String(label) + QLatin1String(" tip"));
+        model.appendRow(item);
+    }
+
+    QTreeView view;
+    view.setObjectName("mcpCommandsTestToolTipTree");
+    view.setModel(&model);
+    view.resize(300, 200);
+    view.show();
+    const QScopeGuard hideView([&view] {
+        QToolTip::hideText();
+        view.hide();
+    });
+
+    const QRect rect = view.visualRect(model.index(1, 0));
+    const QPoint point = view.viewport()->mapTo(&view, rect.center());
+    QString error;
+    callTool("ui_mouse_event",
+             {{"object_name", "mcpCommandsTestToolTipTree"},
+              {"action", "tooltip"},
+              {"x", point.x()},
+              {"y", point.y()}},
+             &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+
+    QTRY_COMPARE(QToolTip::text(), QString("beta tip"));
 }
 
 void McpCommandsTest::testMouseEventDoubleClickActivatesARow()
