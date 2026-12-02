@@ -198,6 +198,27 @@ void SymbolSearcherTest::test_data()
                           _("<anonymous namespace>::MyClass"))
         );
 
+    // Check Type Aliases
+    searchParameters = SearchParameters();
+    searchParameters.text = _("my_");
+    searchParameters.flags = {};
+    searchParameters.types = SymbolType::TypeAliases;
+    searchParameters.scope = SearchGlobal;
+    QTest::newRow("BuiltinSymbolSearcher::TypeAliases")
+        << testFile
+        << searchParameters
+        << (ResultDataList()
+            << ResultData(_("MyNamespace::MyClass MY_CLASS"), _(""))
+            << ResultData(_("MyClass MY_OTHER_CLASS"), _(""))
+        );
+
+    // Type aliases are no functions.
+    searchParameters.types = SymbolType::Functions;
+    QTest::newRow("BuiltinSymbolSearcher::FunctionsAreNoTypeAliases")
+        << testFile
+        << searchParameters
+        << ResultDataList();
+
     // Check Enums
     searchParameters = SearchParameters();
     searchParameters.text = _("enum");

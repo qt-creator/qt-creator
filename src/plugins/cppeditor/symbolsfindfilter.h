@@ -83,6 +83,7 @@ private:
     QCheckBox *m_typeMethods;
     QCheckBox *m_typeEnums;
     QCheckBox *m_typeDeclarations;
+    QCheckBox *m_typeAliases;
 
     QRadioButton *m_searchGlobal;
     QRadioButton *m_searchProjectsOnly;

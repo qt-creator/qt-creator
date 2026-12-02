@@ -19,8 +19,8 @@ enum class SymbolType {
     Functions    = 0x2,
     Enums        = 0x4,
     Declarations = 0x8,
-    TypeAliases  = 0x16,
-    AllTypes     = Classes | Functions | Enums | Declarations
+    TypeAliases  = 0x10,
+    AllTypes     = Classes | Functions | Enums | Declarations | TypeAliases
 };
 Q_DECLARE_FLAGS(SymbolTypes, SymbolType)
 Q_DECLARE_OPERATORS_FOR_FLAGS(SymbolTypes)

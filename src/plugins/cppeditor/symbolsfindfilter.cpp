@@ -197,6 +197,8 @@ QString SymbolsFindFilter::toolTip(FindFlags findFlags) const
         types.append(Tr::tr("Enums"));
     if (m_symbolsToSearch & SymbolType::Declarations)
         types.append(Tr::tr("Declarations"));
+    if (m_symbolsToSearch & SymbolType::TypeAliases)
+        types.append(Tr::tr("Type Aliases"));
     return Tr::tr("Scope: %1\nTypes: %2\nFlags: %3")
         .arg(
             searchScope() == SearchGlobal ? Tr::tr("All", "Symbol search scope")
@@ -232,6 +234,9 @@ SymbolsFindFilterConfigWidget::SymbolsFindFilterConfigWidget(SymbolsFindFilter *
     m_typeDeclarations = new QCheckBox(Tr::tr("Declarations"));
     layout->addWidget(m_typeDeclarations, 1, 2);
 
+    m_typeAliases = new QCheckBox(Tr::tr("Type Aliases"));
+    layout->addWidget(m_typeAliases, 2, 1);
+
     // hacks to fix layouting:
     typeLabel->setMinimumWidth(80);
     typeLabel->setAlignment(Qt::AlignRight);
@@ -246,12 +251,14 @@ SymbolsFindFilterConfigWidget::SymbolsFindFilterConfigWidget(SymbolsFindFilter *
             this, &SymbolsFindFilterConfigWidget::setState);
     connect(m_typeDeclarations, &QAbstractButton::clicked,
             this, &SymbolsFindFilterConfigWidget::setState);
+    connect(m_typeAliases, &QAbstractButton::clicked,
+            this, &SymbolsFindFilterConfigWidget::setState);
 
     m_searchProjectsOnly = new QRadioButton(Tr::tr("Projects only"));
-    layout->addWidget(m_searchProjectsOnly, 2, 1);
+    layout->addWidget(m_searchProjectsOnly, 3, 1);
 
     m_searchGlobal = new QRadioButton(Tr::tr("All files"));
-    layout->addWidget(m_searchGlobal, 2, 2);
+    layout->addWidget(m_searchGlobal, 3, 2);
 
     m_searchGroup = new QButtonGroup(this);
     m_searchGroup->addButton(m_searchProjectsOnly);
@@ -270,6 +277,7 @@ void SymbolsFindFilterConfigWidget::getState()
     m_typeMethods->setChecked(symbols & SymbolType::Functions);
     m_typeEnums->setChecked(symbols & SymbolType::Enums);
     m_typeDeclarations->setChecked(symbols & SymbolType::Declarations);
+    m_typeAliases->setChecked(symbols & SymbolType::TypeAliases);
 
     const SearchScope scope = m_filter->searchScope();
     m_searchProjectsOnly->setChecked(scope == SearchProjectsOnly);
@@ -287,6 +295,8 @@ void SymbolsFindFilterConfigWidget::setState() const
         symbols |= SymbolType::Enums;
     if (m_typeDeclarations->isChecked())
         symbols |= SymbolType::Declarations;
+    if (m_typeAliases->isChecked())
+        symbols |= SymbolType::TypeAliases;
     m_filter->setSymbolsToSearch(symbols);
 
     if (m_searchProjectsOnly->isChecked())
