@@ -1242,8 +1242,10 @@ public:
         m_hideButton->setObjectName("HideButton");
         m_hideButton->setThemedPixmap(tintedIcon(":/utils/images/prev.png"));
         m_hideButton->setToolTip(Tr::tr("Hide from Toolbar"));
+#if QT_CONFIG(accessibility)
         for (QtcButton *button : {m_addButton, m_hideButton})
             button->setAccessibleName(button->toolTip());
+#endif
 
         auto restoreButton = new QtcButton(Tr::tr("Restore Defaults"), QtcButton::SmallGhost);
         restoreButton->setObjectName("RestoreDefaultsButton");
