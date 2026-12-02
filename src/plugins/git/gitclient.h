@@ -271,7 +271,7 @@ public:
     bool synchronousCommit(const Utils::FilePath &workingDirectory, const QString &message);
     bool synchronousCleanList(const Utils::FilePath &workingDirectory, const QString &modulePath,
                               QStringList *files, QStringList *ignoredFiles, QString *errorMessage);
-    bool synchronousApplyPatch(const Utils::FilePath &workingDirectory, const QString &file,
+    bool synchronousApplyPatch(const Utils::FilePath &workingDirectory, const Utils::FilePath &file,
                                QString *errorMessage, const QStringList &extraArguments = {}) const;
     bool synchronousInit(const Utils::FilePath &workingDirectory);
     Utils::FilePath findGitignoreFor(const Utils::FilePath &workingDirectory) const;

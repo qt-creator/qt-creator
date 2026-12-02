@@ -171,8 +171,7 @@ static void stage(DiffEditorController *diffController, const QString &patch, bo
     if (revert)
         args << "--reverse";
     QString errorMessage;
-    if (gitClient().synchronousApplyPatch(baseDir, patchFile.filePath().toUrlishString(),
-                                                     &errorMessage, args)) {
+    if (gitClient().synchronousApplyPatch(baseDir, patchFile.filePath(), &errorMessage, args)) {
         if (errorMessage.isEmpty()) {
             if (revert)
                 VcsOutputWindow::appendSilently(baseDir, Tr::tr("Chunk successfully unstaged"));
@@ -1933,7 +1932,7 @@ void GitClient::stageHunk(const FilePath &workingDirectory, const QString &relat
              const CommandResult applyResult = vcsSynchronousExec(
                  workingDirectory,
                  {"apply", "--cached", "--unidiff-zero", "--whitespace=nowarn",
-                  patchFile.filePath().toUrlishString()});
+                  patchFile.filePath().path()});
              if (applyResult.result() == ProcessResult::FinishedWithSuccess) {
                  VcsOutputWindow::appendMessage(
                      workingDirectory,
@@ -2444,7 +2443,7 @@ void GitClient::archive(const FilePath &workingDirectory, QString commit)
         }
     }
 
-    enqueueCommand({workingDirectory, {"archive", commit, "-o", archive.nativePath()},
+    enqueueCommand({workingDirectory, {"archive", commit, "-o", archive.path()},
                     RunFlag::ShowStdOut});
 }
 
@@ -3599,23 +3598,23 @@ bool GitClient::synchronousCleanList(const FilePath &workingDirectory, const QSt
 }
 
 bool GitClient::synchronousApplyPatch(const FilePath &workingDirectory,
-                                      const QString &file, QString *errorMessage,
+                                      const FilePath &file, QString *errorMessage,
                                       const QStringList &extraArguments) const
 {
     QStringList arguments = {"apply", "--whitespace=fix"};
-    arguments << extraArguments << file;
+    arguments << extraArguments << file.path();
 
     const CommandResult result = vcsSynchronousExec(workingDirectory, arguments);
     const QString stdErr = result.cleanedStdErr();
     if (result.result() == ProcessResult::FinishedWithSuccess) {
         if (!stdErr.isEmpty())
             *errorMessage = Tr::tr("There were warnings while applying \"%1\" to \"%2\":\n%3")
-                .arg(file, workingDirectory.toUserOutput(), stdErr);
+                .arg(file.toUserOutput(), workingDirectory.toUserOutput(), stdErr);
         return true;
     }
 
     *errorMessage = Tr::tr("Cannot apply patch \"%1\" to \"%2\": %3")
-            .arg(QDir::toNativeSeparators(file), workingDirectory.toUserOutput(), stdErr);
+            .arg(file.toUserOutput(), workingDirectory.toUserOutput(), stdErr);
     return false;
 }
 
@@ -4421,7 +4420,7 @@ bool GitClient::addAndCommit(const FilePath &repositoryDirectory,
             arguments << "--fixup";
         arguments << amendHash << "-m" << "" << "--no-verify";
     } else {
-        arguments << "-F" << messageFile.nativePath();
+        arguments << "-F" << messageFile.path();
         if (commitType == AmendCommit)
             arguments << "--amend";
         const QString &authorString =  data.authorString();

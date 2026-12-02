@@ -61,7 +61,7 @@ public:
 
     // If the current file looks like a patch and there is a top level,
     // it will end up here (for version control systems that offer patch functionality).
-    QString currentPatchFile() const;
+    Utils::FilePath currentPatchFile() const;
     QString currentPatchFileDisplayName() const;
 
     // Current project.

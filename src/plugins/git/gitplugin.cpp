@@ -432,7 +432,7 @@ public:
     IEditor *openSubmitEditor(const FilePath &fileName, const CommitData &cd);
     void cleanCommitMessageFile();
     void cleanRepository(const FilePath &directory);
-    void applyPatch(const FilePath &workingDirectory, QString file = {});
+    void applyPatch(const FilePath &workingDirectory, FilePath file = {});
 
     void instantBlameOnce();
 
@@ -1850,17 +1850,17 @@ void GitPluginPrivate::cherryPickCommits(const QString &branch)
 }
 
 // If the file is modified in an editor, make sure it is saved.
-static bool ensureFileSaved(const QString &fileName)
+static bool ensureFileSaved(const FilePath &fileName)
 {
     return DocumentManager::saveModifiedDocument(
-        DocumentModel::documentForFilePath(FilePath::fromString(fileName)));
+        DocumentModel::documentForFilePath(fileName));
 }
 
 void GitPluginPrivate::applyCurrentFilePatch()
 {
     const VcsBasePluginState state = currentState();
     QTC_ASSERT(state.hasPatchFile() && state.hasTopLevel(), return);
-    const QString patchFile = state.currentPatchFile();
+    const FilePath patchFile = state.currentPatchFile();
     if (!ensureFileSaved(patchFile))
         return;
     applyPatch(state.topLevel(), patchFile);
@@ -1877,7 +1877,7 @@ void GitPluginPrivate::applyClipboardPatch()
         return;
 
     const TemporaryPatchFile patchFile(patch);
-    applyPatch(state.topLevel(), patchFile.filePath().toUrlishString());
+    applyPatch(state.topLevel(), patchFile.filePath());
 }
 
 void GitPluginPrivate::promptApplyPatch()
@@ -1887,7 +1887,7 @@ void GitPluginPrivate::promptApplyPatch()
     applyPatch(state.topLevel(), {});
 }
 
-void GitPluginPrivate::applyPatch(const FilePath &workingDirectory, QString file)
+void GitPluginPrivate::applyPatch(const FilePath &workingDirectory, FilePath file)
 {
     // Ensure user has been notified about pending changes
     if (!gitClient().beginStashScope(workingDirectory, "Apply-Patch", AllowUnstashed))
@@ -1895,7 +1895,7 @@ void GitPluginPrivate::applyPatch(const FilePath &workingDirectory, QString file
     // Prompt for file
     if (file.isEmpty()) {
         const QString filter = Tr::tr("Patches (*.patch *.diff)");
-        file = QFileDialog::getOpenFileName(ICore::dialogParent(), Tr::tr("Choose Patch"), {}, filter);
+        file = FilePath::fromUserInput(QFileDialog::getOpenFileName(ICore::dialogParent(), Tr::tr("Choose Patch"), {}, filter));
         if (file.isEmpty()) {
             gitClient().endStashScope(workingDirectory);
             return;
@@ -1907,7 +1907,7 @@ void GitPluginPrivate::applyPatch(const FilePath &workingDirectory, QString file
         if (errorMessage.isEmpty())
             VcsOutputWindow::appendMessage(workingDirectory,
                                            Tr::tr("Patch %1 successfully applied to %2")
-                                               .arg(file, workingDirectory.toUserOutput()));
+                                               .arg(file.toUserOutput(), workingDirectory.toUserOutput()));
         else
             VcsOutputWindow::appendError(workingDirectory, errorMessage);
     } else {

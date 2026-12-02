@@ -385,9 +385,9 @@ QString VcsBasePluginState::relativeCurrentFile() const
     return data->m_state.currentFile.relativeChildPath(data->m_state.currentFileTopLevel).path();
 }
 
-QString VcsBasePluginState::currentPatchFile() const
+FilePath VcsBasePluginState::currentPatchFile() const
 {
-    return data->m_state.currentPatchFile.toUrlishString();
+    return data->m_state.currentPatchFile;
 }
 
 QString VcsBasePluginState::currentPatchFileDisplayName() const
