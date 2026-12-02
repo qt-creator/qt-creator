@@ -1012,19 +1012,19 @@ void VcsBaseEditorWidget::slotPopulateDiffBrowser()
     // and populate combo with filenames.
     const QTextBlock cend = document()->end();
     int lineNumber = 0;
-    QString lastFileName;
+    FilePath lastFileName;
     for (QTextBlock it = document()->begin(); it != cend; it = it.next(), lineNumber++) {
         const QString text = it.text();
         // Check for a new diff section (not repeating the last filename)
         if (d->m_diffFilePattern.match(text).capturedStart() != 0)
             continue;
-        const QString file = fileNameFromDiffSpecification(it);
+        const FilePath file = fileNameFromDiffSpecification(it);
         if (file.isEmpty() || lastFileName == file)
             continue;
         lastFileName = file;
         // ignore any headers
         d->m_entrySections.push_back(d->m_entrySections.empty() ? 0 : lineNumber);
-        entriesComboBox->addItem(FilePath::fromString(file).fileName());
+        entriesComboBox->addItem(file.fileName());
     }
 }
 
@@ -1343,8 +1343,7 @@ void VcsBaseEditorWidget::jumpToChangeFromDiff(QTextCursor cursor)
     block = block.previous();
     if (!block.isValid())
         return;
-    const FilePath filePath = FilePath::fromUserInput(
-        findDiffFile(fileNameFromDiffSpecification(block)));
+    const FilePath filePath = findDiffFile(fileNameFromDiffSpecification(block).path());
 
     if (!filePath.exists())
         return;
@@ -1383,7 +1382,7 @@ DiffChunk VcsBaseEditorWidget::diffChunk(QTextCursor cursor) const
     if (!chunkStart || !block.isValid())
         return rc;
     QString header;
-    rc.fileName = FilePath::fromUserInput(findDiffFile(fileNameFromDiffSpecification(block, &header)));
+    rc.fileName = findDiffFile(fileNameFromDiffSpecification(block, &header).path());
     if (rc.fileName.isEmpty())
         return rc;
     // Concatenate chunk and convert
@@ -1615,18 +1614,18 @@ void VcsBaseEditorWidget::setPlainText(const QString &text)
 }
 
 // Find the complete file from a diff relative specification.
-QString VcsBaseEditorWidget::findDiffFile(const QString &f) const
+FilePath VcsBaseEditorWidget::findDiffFile(const QString &f) const
 {
     // Check if file is absolute
-    const QFileInfo in(f);
-    if (in.isAbsolute())
-        return in.isFile() ? f : QString();
+    const FilePath in = FilePath::fromUserInput(f);
+    if (in.isAbsolutePath())
+        return in.isFile() ? in : FilePath();
 
     // 1) Try base dir
     if (!d->m_workingDirectory.isEmpty()) {
         const FilePath baseFileInfo = d->m_workingDirectory.pathAppended(f);
         if (baseFileInfo.isFile())
-            return baseFileInfo.absoluteFilePath().toUrlishString();
+            return baseFileInfo.absoluteFilePath();
     }
     // 2) Try in source (which can be file or directory)
     const FilePath sourcePath = source();
@@ -1635,7 +1634,7 @@ QString VcsBaseEditorWidget::findDiffFile(const QString &f) const
                                                       : sourcePath.absolutePath();
         const FilePath sourceFileInfo = sourceDir.pathAppended(f);
         if (sourceFileInfo.isFile())
-            return sourceFileInfo.absoluteFilePath().toUrlishString();
+            return sourceFileInfo.absoluteFilePath();
 
         const FilePath topLevel =
             VcsManager::findTopLevelForDirectory(sourceDir);
@@ -1644,7 +1643,7 @@ QString VcsBaseEditorWidget::findDiffFile(const QString &f) const
 
         const FilePath topLevelFile = topLevel.pathAppended(f);
         if (topLevelFile.isFile())
-            return topLevelFile.absoluteFilePath().toUrlishString();
+            return topLevelFile.absoluteFilePath();
     }
 
     // 3) Try working directory
@@ -1707,7 +1706,7 @@ bool VcsBaseEditorWidget::applyDiffChunk(const DiffChunk &dc, PatchAction patchA
                                      d->m_workingDirectory, 0, patchAction);
 }
 
-QString VcsBaseEditorWidget::fileNameFromDiffSpecification(const QTextBlock &inBlock, QString *header) const
+FilePath VcsBaseEditorWidget::fileNameFromDiffSpecification(const QTextBlock &inBlock, QString *header) const
 {
     // Go back chunks
     QString fileName;
@@ -1726,7 +1725,7 @@ QString VcsBaseEditorWidget::fileNameFromDiffSpecification(const QTextBlock &inB
             header->clear();
         }
     }
-    return fileName.isEmpty() ? QString() : findDiffFile(fileName);
+    return fileName.isEmpty() ? FilePath() : findDiffFile(fileName);
 }
 
 void VcsBaseEditorWidget::addChangeActions(QMenu *, const QString &, int line)

@@ -19,7 +19,7 @@ public:
 private:
     QString changeUnderCursor(const QTextCursor &) const override;
     VcsBase::BaseAnnotationHighlighterCreator annotationHighlighterCreator() const override;
-    QString findDiffFile(const QString &f) const override;
+    Utils::FilePath findDiffFile(const QString &f) const override;
     QStringList annotationPreviousVersions(const QString &v) const override;
 
     const QRegularExpression m_changeNumberPattern;

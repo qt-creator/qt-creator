@@ -229,7 +229,7 @@ protected:
     /* A helper that can be used to locate a file in a diff in case it
      * is relative. Tries to derive the directory from base directory,
      * source and version control. */
-    virtual QString findDiffFile(const QString &f) const;
+    virtual Utils::FilePath findDiffFile(const QString &f) const;
 
     virtual void addDiffActions(QMenu *menu, const DiffChunk &chunk);
 
@@ -246,7 +246,7 @@ protected:
     virtual BaseAnnotationHighlighterCreator annotationHighlighterCreator() const = 0;
     // Returns a local file name from the diff file specification
     // (text cursor at position above change hunk)
-    QString fileNameFromDiffSpecification(const QTextBlock &inBlock, QString *header = nullptr) const;
+    Utils::FilePath fileNameFromDiffSpecification(const QTextBlock &inBlock, QString *header = nullptr) const;
 
     // Implement to return decorated annotation change for "Annotate version"
     virtual QString decorateVersion(const QString &revision) const;

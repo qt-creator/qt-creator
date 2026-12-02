@@ -56,9 +56,9 @@ VcsBase::BaseAnnotationHighlighterCreator PerforceEditorWidget::annotationHighli
     return VcsBase::getAnnotationHighlighterCreator<PerforceAnnotationHighlighter>();
 }
 
-QString PerforceEditorWidget::findDiffFile(const QString &f) const
+Utils::FilePath PerforceEditorWidget::findDiffFile(const QString &f) const
 {
-    return fileNameFromPerforceName(f.trimmed(), false);
+    return Utils::FilePath::fromUserInput(fileNameFromPerforceName(f.trimmed(), false));
 }
 
 QStringList PerforceEditorWidget::annotationPreviousVersions(const QString &v) const
