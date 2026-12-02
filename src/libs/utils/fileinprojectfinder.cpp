@@ -317,10 +317,10 @@ bool FileInProjectFinder::checkProjectDirectory(const FilePath &originalPath,
 
     // Repeatedly strip directories from the front
     while (prefixToIgnore != -1) {
-        QString candidateString = origFsPath;
-        candidateString.remove(0, prefixToIgnore);
-        candidateString.prepend(m_projectDir.toUrlishString());
-        const FilePath candidate = FilePath::fromString(candidateString);
+        QString candidateString = origFsPath.mid(prefixToIgnore);
+        while (candidateString.startsWith(separator))
+            candidateString.remove(0, 1);
+        const FilePath candidate = m_projectDir.pathAppended(candidateString);
         const int matchLength = origLength - prefixToIgnore;
         // FIXME: This might be a worse match than what we find later.
         if (checkPath(candidate, matchLength, fileHandler, directoryHandler)) {

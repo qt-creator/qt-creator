@@ -144,6 +144,22 @@ private slots:
         QCOMPARE(result, FilePaths{relativeFilePath});
     }
 
+    void find_relative_path_not_just_file_name_in_project_directory()
+    {
+        const FilePath topFile = makeFile(tempPath.pathAppended("CMakeLists.txt"));
+        QVERIFY(!topFile.isEmpty());
+        const FilePath subFile = makeFile(tempPath.pathAppended("core/cont/CMakeLists.txt"));
+        QVERIFY(!subFile.isEmpty());
+        finder.setProjectDirectory(tempPath);
+        finder.setProjectFiles({topFile, subFile});
+        bool success = false;
+
+        const FilePaths result = finder.findFile(FilePath("core/cont/CMakeLists.txt"), &success);
+
+        QVERIFY(success);
+        QCOMPARE(result, FilePaths{subFile});
+    }
+
     void prioritize_project_files_over_sysroot()
     {
         FilePath projectFile = makeFile(tempPath.pathAppended("project/testfile.txt"));
