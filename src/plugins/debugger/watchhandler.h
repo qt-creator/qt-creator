@@ -95,6 +95,7 @@ public:
 
     void removeItemByIName(const QString &iname);
     void removeAllData(bool includeInspectData = false);
+    void removeLocals();
     void resetValueCache();
     void resetWatchers();
 

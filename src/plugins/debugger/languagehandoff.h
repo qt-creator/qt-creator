@@ -5,6 +5,7 @@
 
 #include "breakhandler.h"
 #include "debuggerengineinterface.h"
+#include "stackframe.h"
 
 #include <QObject>
 #include <QPointer>
@@ -48,6 +49,7 @@ private:
     QString currentNativeThread() const;
     bool standsInTheArrivalThread() const;
     bool standsInTheSteppingThread() const;
+    void showMachineFrames(bool show);
 
     QPointer<DebuggerEngine> m_machine;
     QPointer<DebuggerEngine> m_native;
@@ -59,6 +61,9 @@ private:
     QString m_entrySymbol;
     // The thread of the virtual machine that made the call.
     QString m_steppingThreadName;
+    // The frames the virtual machine had behind the call, which is what the
+    // native stack is shown above once the handover came about.
+    StackFrames m_machineFrames;
     // What waits for the breakpoint to be in, which has to go again as soon
     // as it is: another handover would hear about the one before it.
     QMetaObject::Connection m_onBreakpointChanged;
@@ -72,6 +77,8 @@ private:
     bool m_arrivedThreadKnown = false;
     bool m_threadsReportedInThisStop = false;
     bool m_stackLeftUndecided = false;
+    bool m_machineFramesShown = false;
+    bool m_rebuildingStack = false;
 };
 
 } // namespace Debugger::Internal

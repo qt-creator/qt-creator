@@ -1368,9 +1368,18 @@ void GenericDebuggerEngine::activateFrame(int index)
 
     QTC_ASSERT(index >= 0 && index < handler->stackSize(), return);
     handler->setCurrentIndex(index);
-    gotoCurrentLocation();
 
     const StackFrame &frame = handler->frameAt(index);
+    if (frame.ofCompanion) {
+        // It belongs to the debugger of the other language, which is the one
+        // that can stand in it. Showing its source is all this one can do,
+        // and without one there is nothing to disassemble either.
+        if (frame.isUsable())
+            gotoCurrentLocation();
+        watchHandler()->removeLocals();
+        return;
+    }
+    gotoCurrentLocation();
     if (frame.language != QmlLanguage) {
         bool ok = false;
         const int level = frame.level.toInt(&ok);

@@ -3446,9 +3446,18 @@ void GdbEngine::activateFrame(int frameIndex)
 
     QTC_ASSERT(frameIndex < handler->stackSize(), return);
     handler->setCurrentIndex(frameIndex);
-    gotoCurrentLocation();
 
     const StackFrame &frame = handler->frameAt(frameIndex);
+    if (frame.ofCompanion) {
+        // It belongs to the debugger of the other language, which is the one
+        // that can stand in it. Showing its source is all this one can do,
+        // and without one there is nothing to disassemble either.
+        if (frame.isUsable())
+            gotoCurrentLocation();
+        watchHandler()->removeLocals();
+        return;
+    }
+    gotoCurrentLocation();
     if (frame.language != QmlLanguage) {
         // With native mixed stacks the row index does not correspond to
         // the debugger's frame level: QML frames are spliced in, and

@@ -85,11 +85,14 @@ StackFrame StackFrame::parseFrame(const GdbMi &frameMi, const DebuggerRunParamet
     frame.line = frameMi["line"].toInt();
     frame.address = frameMi["address"].toAddress();
     frame.context = frameMi["context"].data();
+    const QString language = frameMi["language"].data();
     // Compiled QML runs as native code, only the #line directives point to the
     // .qml files.
     const bool interpretedFile = !rp.isQmlCompiledToNative()
             && (frame.file.endsWith(".js") || frame.file.endsWith(".qml"));
-    if (frameMi["language"].data() == "js" || interpretedFile) {
+    if (language == "java") {
+        frame.language = JavaLanguage;
+    } else if (language == "js" || interpretedFile) {
         frame.language = QmlLanguage;
         frame.fixQrcFrame(rp);
     }
@@ -116,10 +119,12 @@ QString StackFrame::toToolTip() const
     if (address)
         str << "<tr><td>" << Tr::tr("Address:") << "</td><td>"
             << formatToolTipAddress(address) << "</td></tr>";
-    if (!function.isEmpty())
-        str << "<tr><td>"
-            << (language == CppLanguage ? Tr::tr("Function:") : Tr::tr("JS-Function:"))
-            << "</td><td>" << function << "</td></tr>";
+    if (!function.isEmpty()) {
+        const QString what = language == QmlLanguage ? Tr::tr("JS-Function:")
+                           : language == JavaLanguage ? Tr::tr("Java Method:")
+                                                      : Tr::tr("Function:");
+        str << "<tr><td>" << what << "</td><td>" << function << "</td></tr>";
+    }
     if (!file.isEmpty())
         str << "<tr><td>" << Tr::tr("File:") << "</td><td>" << filePath << "</td></tr>";
     if (line != -1)

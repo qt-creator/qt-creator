@@ -704,7 +704,7 @@ Location::Location(const StackFrame &frame, bool marker)
     m_hasDebugInfo = frame.isUsable();
     m_address = frame.address;
     m_from = frame.module;
-    m_isMachineCode = frame.language != QmlLanguage;
+    m_isMachineCode = frame.language == CppLanguage;
 }
 
 LocationMark::LocationMark(DebuggerEngine *engine, const FilePath &file, int line)
@@ -3193,6 +3193,11 @@ void DebuggerEngine::openMemoryEditor()
 
 void DebuggerEngine::updateLocalsView(const GdbMi &all)
 {
+    // A frame of the companion engine has no locals here, and a reply still out
+    // for the frame selected before it must not fill them in.
+    if (stackHandler()->currentFrame().ofCompanion)
+        return;
+
     WatchHandler *handler = watchHandler();
 
     const GdbMi typeInfo = all["typeinfo"];

@@ -15,24 +15,6 @@
 
 namespace Debugger::Internal {
 
-// "Java_com_example_Main_greet" out of whatever the native debugger shows for
-// the function, which can be decorated with a signature or a library.
-static QString jniSymbolOf(const QString &function)
-{
-    static const QString prefix = "Java_";
-    const auto isNamePart = [](QChar c) { return c.isLetterOrNumber() || c == '_'; };
-    for (qsizetype at = function.indexOf(prefix); at >= 0;
-         at = function.indexOf(prefix, at + 1)) {
-        if (at > 0 && isNamePart(function.at(at - 1)))
-            continue;
-        qsizetype end = at + prefix.size();
-        while (end < function.size() && isNamePart(function.at(end)))
-            ++end;
-        return function.mid(at, end - at);
-    }
-    return {};
-}
-
 LanguageHandoff::LanguageHandoff(const QList<QPointer<DebuggerEngine>> &engines)
 {
     for (const QPointer<DebuggerEngine> &engine : engines) {
@@ -85,6 +67,17 @@ void LanguageHandoff::handleNativeMethodEntered(const NativeMethodEntry &entry)
         return;
     }
 
+    m_machineFrames = StackFrame::parseFrames(entry.frames, m_machine->runParameters());
+    // The first frame is the native method itself, which the native stack shows already.
+    if (!m_machineFrames.isEmpty()
+            && m_machineFrames.first().function == entry.className + '.' + entry.methodName)
+        m_machineFrames.removeFirst();
+    for (StackFrame &frame : m_machineFrames) {
+        frame.language = JavaLanguage;
+        frame.ofCompanion = true;
+        // The levels of the machine would clash with those of the native stack.
+        frame.level.clear();
+    }
     m_entrySymbol = symbol;
     m_steppingThreadName = entry.threadName;
 
@@ -165,6 +158,10 @@ void LanguageHandoff::forget()
     m_arrivedThreadKnown = false;
     m_entrySymbol.clear();
     m_steppingThreadName.clear();
+    m_machineFrames.clear();
+    if (m_native && !m_rebuildingStack)
+        showMachineFrames(false);
+    m_machineFramesShown = false;
     if (m_entryBreakpoint)
         m_entryBreakpoint->deleteBreakpoint();
     m_entryBreakpoint.clear();
@@ -177,7 +174,7 @@ bool LanguageHandoff::standsAtTheEntryPoint() const
         return false;
     StackHandler *handler = m_native->stackHandler();
     for (int i = 0, n = handler->stackSize(); i != n; ++i) {
-        if (jniSymbolOf(handler->frameAt(i).function) == m_entrySymbol)
+        if (StackHandler::jniSymbolOf(handler->frameAt(i).function) == m_entrySymbol)
             return true;
     }
     return false;
@@ -229,6 +226,17 @@ bool LanguageHandoff::standsInTheSteppingThread() const
     return !otherCarriesTheName;
 }
 
+void LanguageHandoff::showMachineFrames(bool show)
+{
+    if (m_machineFramesShown == show)
+        return;
+    m_machineFramesShown = show;
+    m_rebuildingStack = true;
+    m_native->stackHandler()->setCompanionFrames(show ? m_machineFrames : StackFrames(),
+                                                     m_entrySymbol);
+    m_rebuildingStack = false;
+}
+
 void LanguageHandoff::handleNativeThreadsReported()
 {
     const bool decideNow = m_stackLeftUndecided;
@@ -245,10 +253,33 @@ void LanguageHandoff::handleNativeThreadsReported()
 
 void LanguageHandoff::handleNativeStackChanged()
 {
-    if (m_entrySymbol.isEmpty() || m_arrived)
+    if (m_rebuildingStack || m_entrySymbol.isEmpty())
         return;
-    if (!standsAtTheEntryPoint())
+    // Until the threads are reported, the current thread is still the one of
+    // the previous stop, which says nothing about this stack.
+    if (m_arrived && m_arrivedThreadKnown && !m_threadsReportedInThisStop) {
+        m_stackLeftUndecided = true;
         return;
+    }
+    if (m_arrived && !standsInTheArrivalThread()) {
+        // The frames the virtual machine had behind the call are the ones of
+        // the thread that made it, and no other thread has them below its own.
+        showMachineFrames(false);
+        return;
+    }
+    if (!standsAtTheEntryPoint()) {
+        // Either the stop is somewhere else entirely, or the native method has
+        // been left behind. Either way the frames of the virtual machine are
+        // no longer the ones below these. A stack cut short above the entry
+        // point says nothing about that.
+        if (m_arrived && !m_native->stackHandler()->isStackTruncated())
+            forget();
+        return;
+    }
+    if (m_arrived) {
+        showMachineFrames(true);
+        return;
+    }
 
     // Another thread that calls the same native method did not step into it,
     // and the breakpoint stays for the one that did.
@@ -259,8 +290,9 @@ void LanguageHandoff::handleNativeStackChanged()
     if (!standsInTheSteppingThread())
         return;
 
-    // The program reached the native code, so the handover came about, and
-    // the breakpoint that led here has done its work.
+    // The program reached the native code, so the handover came about: the
+    // breakpoint that led here has done its work, and the frames the virtual
+    // machine had behind the call belong under the native ones.
     m_arrived = true;
     m_arrivedThread = currentNativeThread();
     m_arrivedThreadKnown = m_threadsReportedInThisStop;
@@ -268,6 +300,7 @@ void LanguageHandoff::handleNativeStackChanged()
         m_entryBreakpoint->deleteBreakpoint();
     m_entryBreakpoint.clear();
     m_entryClaim.clear();
+    showMachineFrames(true);
 }
 
 void LanguageHandoff::handleEngineStateChanged(DebuggerEngine *engine)
@@ -311,8 +344,15 @@ bool LanguageHandoff::handleNativeStepOut()
 {
     if (!m_native || !m_machine || m_native->state() != InferiorStopOk)
         return false;
-    const StackFrame frame = m_native->stackHandler()->currentFrame();
-    const QString symbol = jniSymbolOf(frame.function);
+    StackFrame frame = m_native->stackHandler()->currentFrame();
+    if (frame.ofCompanion) {
+        // The Java callers stand below the entry point: leaving any of them
+        // means leaving the native method first.
+        if (!m_arrived || !standsInTheArrivalThread())
+            return false;
+        frame.function = m_entrySymbol;
+    }
+    const QString symbol = StackHandler::jniSymbolOf(frame.function);
     if (symbol.isEmpty())
         return false;
 

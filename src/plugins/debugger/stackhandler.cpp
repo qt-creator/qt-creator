@@ -220,6 +220,9 @@ void StackHandler::removeAll()
     QTC_ASSERT(threadItem, return);
     threadItem->removeChildren();
 
+    m_fullFrames.clear();
+    m_companionFrames.clear();
+    m_stackTruncated = false;
     m_currentIndex = -1;
 }
 
@@ -230,7 +233,11 @@ bool StackHandler::operatesByInstruction() const
 
 void StackHandler::setFrames(const StackFrames &frames, bool canExpand)
 {
-    replaceFrames(frames, canExpand);
+    m_fullFrames = frames;
+    m_stackTruncated = canExpand;
+    bool canExpandRow = false;
+    const StackFrames shown = withCompanionFrames(frames, &canExpandRow);
+    replaceFrames(shown, canExpandRow);
     emit framesReported();
 }
 
@@ -320,23 +327,30 @@ void StackHandler::setFramesAndCurrentIndex(const GdbMi &frames, bool isFull)
     if (settings().collapseMachineryFrames())
         stackFrames = collapseMachinery(stackFrames, m_expandedMachineryRuns);
 
-    // Initialize top frame to the first valid frame.
-    int targetFrame = -1;
-    for (int i = 0; i != stackFrames.size(); ++i) {
-        const StackFrame &frame = stackFrames.at(i);
-        if (frame.isUsable() && !frame.function.isEmpty()) {
-            targetFrame = i;
-            break;
-        }
-    }
+    m_stackTruncated = !isFull && n >= settings().maximalStackDepth();
+    bool canExpand = false;
+    stackFrames = withCompanionFrames(stackFrames, &canExpand);
 
-    bool canExpand = !isFull && n >= settings().maximalStackDepth();
     settings().expandStack.setEnabled(canExpand);
-    setFrames(stackFrames, canExpand);
+    replaceFrames(stackFrames, canExpand);
+    emit framesReported();
 
     // We can't jump to any file if we don't have any frames.
     if (stackFrames.isEmpty())
         return;
+
+    // Initialize top frame to the first valid frame. The frames of a companion
+    // engine are none to land on: the program stands in this engine's. The
+    // rows are the ones to look at, as a listener of the report may have
+    // spliced companion frames in meanwhile.
+    int targetFrame = -1;
+    for (int i = 0, n = stackSize(); i != n; ++i) {
+        const StackFrame frame = frameAt(i);
+        if (!frame.ofCompanion && frame.isUsable() && !frame.function.isEmpty()) {
+            targetFrame = i;
+            break;
+        }
+    }
 
     // targetFrame contains the top most frame for which we have source
     // information. That's typically the frame we'd like to jump to, with
@@ -348,7 +362,8 @@ void StackHandler::setFramesAndCurrentIndex(const GdbMi &frames, bool isFull)
 
     // If there is no frame with source, jump to frame #0. A frame with source
     // may still be further down than the stack that was fetched.
-    const bool sourceMayBeFurtherDown = targetFrame == -1 && canExpand;
+    // Asked again, as a listener of the report may have added frames meanwhile.
+    const bool sourceMayBeFurtherDown = targetFrame == -1 && m_canExpand;
     if (targetFrame == -1)
         targetFrame = 0;
 
@@ -378,6 +393,67 @@ void StackHandler::prependFrames(const StackFrames &frames)
     if (m_currentIndex >= 0)
         setCurrentIndex(m_currentIndex + count);
     emit stackChanged();
+}
+
+void StackHandler::setCompanionFrames(const StackFrames &frames, const QString &entrySymbol)
+{
+    if (m_companionFrames.isEmpty() && frames.isEmpty())
+        return;
+    m_companionFrames = frames;
+    m_companionEntrySymbol = entrySymbol;
+    // Stale rows are rebuilt by the next stack report. Rebuilding them now
+    // would present them as the current stack.
+    if (m_contentsValid)
+        rebuildStackFrames();
+}
+
+QString StackHandler::jniSymbolOf(const QString &function)
+{
+    static const QString prefix = "Java_";
+    const auto isNamePart = [](QChar c) { return c.isLetterOrNumber() || c == '_'; };
+    for (qsizetype at = function.indexOf(prefix); at >= 0;
+         at = function.indexOf(prefix, at + 1)) {
+        if (at > 0 && isNamePart(function.at(at - 1)))
+            continue;
+        qsizetype end = at + prefix.size();
+        while (end < function.size() && isNamePart(function.at(end)))
+            ++end;
+        return function.mid(at, end - at);
+    }
+    return {};
+}
+
+// The companion frames go right below the frame of the entry point, and the
+// row that stands for the rest of the stack stays at the end of the engine's
+// own frames. Without that frame in the list (a stack cut short above it, or
+// one that left the entry point) they have no place to stand and go last, and
+// the row has nothing sensible to stand at the end of.
+StackFrames StackHandler::withCompanionFrames(const StackFrames &frames, bool *canExpand) const
+{
+    *canExpand = m_stackTruncated;
+    if (m_companionFrames.isEmpty())
+        return frames;
+    qsizetype entry = -1;
+    if (!m_companionEntrySymbol.isEmpty()) {
+        for (qsizetype i = 0; i != frames.size(); ++i) {
+            const StackFrame &frame = frames.at(i);
+            if (!frame.ofCompanion && jniSymbolOf(frame.function) == m_companionEntrySymbol) {
+                entry = i;
+                break;
+            }
+        }
+    }
+    StackFrames result = frames;
+    if (entry < 0) {
+        // Placed once the expanded stack reaches the entry point.
+        if (m_stackTruncated)
+            return result;
+        *canExpand = false;
+        return result + m_companionFrames;
+    }
+    for (qsizetype i = 0; i != m_companionFrames.size(); ++i)
+        result.insert(entry + 1 + i, m_companionFrames.at(i));
+    return result;
 }
 
 bool StackHandler::isSpecialFrame(int index) const
@@ -411,8 +487,10 @@ void StackHandler::rebuildStackFrames()
     StackFrames frames = m_fullFrames;
     if (settings().collapseMachineryFrames())
         frames = collapseMachinery(frames, m_expandedMachineryRuns);
-
-    replaceFrames(frames, m_canExpand);
+    bool canExpand = false;
+    frames = withCompanionFrames(frames, &canExpand);
+    settings().expandStack.setEnabled(canExpand);
+    replaceFrames(frames, canExpand);
 
     if (currentAddress) {
         for (int i = 0, n = stackSize(); i != n; ++i) {
@@ -429,7 +507,7 @@ int StackHandler::firstUsableIndex() const
 {
     if (!m_engine->operatesByInstruction()) {
         for (int i = 0, n = stackRowCount(); i != n; ++i)
-            if (frameAt(i).isUsable())
+            if (!frameAt(i).ofCompanion && frameAt(i).isUsable())
                 return i;
     }
     return 0;

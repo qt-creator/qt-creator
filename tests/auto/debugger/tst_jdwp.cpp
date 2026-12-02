@@ -3362,6 +3362,17 @@ void tst_jdwp::handsAStepIntoANativeMethodOver()
     QCOMPARE(jniEntryPoint(entry.className, entry.methodName, entry.signature, entry.overloaded),
              QString("Java_org_qtproject_jdwptest_NativeCall_doubled"));
 
+    // The frames behind the call came along, which is what the native stack is
+    // shown above once the handover has come about. The first is the native
+    // method itself, which has no line of its own.
+    QVERIFY(entry.frames.childCount() >= 2);
+    QCOMPARE(entry.frames.childAt(0)["function"].data(),
+             QString("org.qtproject.jdwptest.NativeCall.doubled"));
+    QCOMPARE(entry.frames.childAt(1)["function"].data(),
+             QString("org.qtproject.jdwptest.NativeCall.work"));
+    QCOMPARE(entry.frames.childAt(1)["line"].toInt(), callLine);
+    QCOMPARE(entry.frames.childAt(1)["language"].data(), QString("java"));
+
     if (m_jdkVersion < 25)
         QSKIP(s_stepOutOfNativeTooFar);
 

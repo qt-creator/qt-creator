@@ -2497,6 +2497,11 @@ void WatchHandler::removeAllData(bool includeInspectData)
     m_model->reinitialize(includeInspectData);
 }
 
+void WatchHandler::removeLocals()
+{
+    m_model->m_localsRoot->removeChildren();
+}
+
 /*!
   If a displayed item differs from the cached entry it is considered
   "new", and correspondingly marked in red. Calling \c resetValueCache()

@@ -168,11 +168,11 @@ public:
     bool isCppException = false;
 };
 
-// The native method a step in a managed language is about to enter. The
-// virtual machine cannot stop inside a method it did not compile, so a
-// combined session hands the step over to the debugger of the native code
-// there. The backend holds the program at the entry until it is told whether
-// the handover came about.
+// The native method a step in a managed language is about to enter, and the
+// frames that stand behind it. The virtual machine cannot stop inside a method
+// it did not compile, so a combined session hands the step over to the
+// debugger of the native code there. The backend holds the program at the
+// entry until it is told whether the handover came about.
 class DEBUGGER_EXPORT NativeMethodEntry
 {
 public:
@@ -186,6 +186,8 @@ public:
     // The name of the thread that made the call. The native debugger knows
     // the thread by it as well, if cut short.
     QString threadName;
+    // The frames behind the call, nearest first, as a stack refresh has them.
+    GdbMi frames;
 };
 
 enum class MemoryOp { Fetch, Change };

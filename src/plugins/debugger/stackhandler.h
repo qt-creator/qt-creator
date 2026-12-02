@@ -80,6 +80,16 @@ public:
     void setFramesAndCurrentIndex(const GdbMi &frames, bool isFull);
     int updateTargetFrame(bool isFull);
     void prependFrames(const StackFrames &frames);
+    // The frames of a companion engine that called into this one, shown below
+    // the frame of the JNI entry point \a entrySymbol and kept across every
+    // reload until the engine runs on. The entry point is a function of this
+    // engine's own, the frames below it are what the companion's call went
+    // through to get there.
+    void setCompanionFrames(const StackFrames &frames, const QString &entrySymbol = {});
+    // The entry point of native code a frame stands in, as far as the name the
+    // debugger shows says: that name carries the arguments the function takes and
+    // often the namespace around it, so the symbol has to be picked out of it.
+    static QString jniSymbolOf(const QString &function);
     bool isSpecialFrame(int index) const;
     void setCurrentIndex(int index);
     int currentIndex() const { return m_currentIndex; }
@@ -88,6 +98,7 @@ public:
     StackFrame frameAt(int index) const;
     int stackSize() const;
     bool canExpand() const { return m_canExpand; }
+    bool isStackTruncated() const { return m_stackTruncated; }
     quint64 topAddress() const;
 
     // Called from StackHandler after a new stack list has been received
@@ -112,6 +123,8 @@ private:
     int stackRowCount() const; // Including the <more...> "frame"
     void replaceFrames(const StackFrames &frames, bool canExpand);
 
+    StackFrames withCompanionFrames(const StackFrames &frames, bool *canExpand) const;
+
     // Native mixed: collapsed runs of debugger machinery frames can be
     // expanded in place for users who want to see them.
     bool isMachineryPlaceholder(int index) const;
@@ -128,6 +141,11 @@ private:
     DebuggerEngine *m_engine;
     int m_currentIndex = -1;
     bool m_canExpand = false;
+    // Whether the engine had more frames than it was asked for, which is what
+    // the row that stands for the rest of the stack is there for. Whether that
+    // row is shown is worked out from this and from the frames of a companion
+    // engine, which it could not sensibly stand at the end of.
+    bool m_stackTruncated = false;
     bool m_contentsValid = false;
     // Set while a reset is pending, so that a run that fails can undo it.
     std::optional<bool> m_contentsValidBeforeReset;
@@ -135,6 +153,8 @@ private:
     // The full, uncollapsed frame list and the set of machinery runs the
     // user expanded (keyed by the address of each run's first frame).
     StackFrames m_fullFrames;
+    StackFrames m_companionFrames;
+    QString m_companionEntrySymbol;
     QSet<quint64> m_expandedMachineryRuns;
 };
 

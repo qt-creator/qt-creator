@@ -1008,6 +1008,8 @@ static QJsonArray callStackFrames(const StackHandler *handler, int maxFrames = -
         QJsonObject obj;
         obj["level"] = i;
         obj["current"] = (i == currentIndex);
+        if (frame.ofCompanion)
+            obj["companion"] = true;
         if (!frame.function.isEmpty())
             obj["function"] = frame.function;
         if (!frame.file.isEmpty())
@@ -1060,6 +1062,10 @@ static Result<QString> selectFrame(int level)
 
     if (level < 0 || level >= handler->stackSize())
         return ResultError("Invalid frame level: " + QString::number(level));
+
+    if (handler->frameAt(level).ofCompanion)
+        return ResultError("Frame " + QString::number(level)
+                           + " belongs to another language and has no variables to select");
 
     engine->activateFrame(level);
     return QString("Frame %1 selection requested").arg(level);
@@ -1693,6 +1699,10 @@ void registerMcpTools()
                     {"line",     QJsonObject{{"type", "integer"}, {"description", "Line number in the source file."}}},
                     {"address",  QJsonObject{{"type", "string"},  {"description", "Instruction address, such as \"0x1234abcd\"."}}},
                     {"module",   QJsonObject{{"type", "string"},  {"description", "Module or shared library name."}}},
+                    {"companion", QJsonObject{{"type", "boolean"},
+                        {"description", "True for a frame of the companion engine of another "
+                                        "language (the Java callers below a native method). It "
+                                        "cannot be selected and has no variables."}}},
                 };
                 const QJsonObject frameItem{
                     {"type", "object"},
@@ -1729,7 +1739,7 @@ void registerMcpTools()
                         "level",
                         QJsonObject{
                             {"type", "integer"},
-                            {"description", "Frame level to select (as returned by debugger_get_call_stack, 0 = innermost)."}})
+                            {"description", "Frame level to select (as returned by debugger_get_call_stack, 0 = innermost). Frames marked companion are rejected."}})
                     .addRequired("level"))
             .outputSchema(operationOutputs().addProperty("success", QJsonObject{{"type", "boolean"}})),
         [](const QJsonObject &args, const McpReply &reply) {

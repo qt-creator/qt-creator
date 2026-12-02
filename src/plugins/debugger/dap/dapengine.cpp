@@ -276,7 +276,17 @@ void DapEngine::activateFrame(int frameIndex)
     StackHandler *handler = stackHandler();
     QTC_ASSERT(frameIndex < handler->stackSize(), return);
     handler->setCurrentIndex(frameIndex);
-    gotoLocation(handler->currentFrame());
+    const StackFrame frame = handler->currentFrame();
+    if (frame.ofCompanion) {
+        // It belongs to the debugger of the other language, which is the one
+        // that can stand in it. Showing its source is all this one can do,
+        // and without one there is nothing to disassemble either.
+        if (frame.isUsable())
+            gotoLocation(frame);
+        watchHandler()->removeLocals();
+        return;
+    }
+    gotoLocation(frame);
 
     m_currentStackFrameId = handler->currentFrame().debuggerId;
     m_dapClient->scopes(m_currentStackFrameId);

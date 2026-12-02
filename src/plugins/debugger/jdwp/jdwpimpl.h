@@ -486,6 +486,9 @@ private:
 
     // The stack of the current thread while it is stopped.
     void withFrames(int count, const Done &done);
+    // The frames of the current thread as the views read them, which is what
+    // a stack refresh answers and what a handover carries along.
+    void withStackData(int depthLimit, const std::function<void(const GdbMi &)> &done);
     void reportStack(quint64 requestId, int depthLimit);
     void reportThreads(quint64 requestId);
     // What the machine was started with, which is what it has in place of the
@@ -696,6 +699,9 @@ private:
     // whether the program stands at such a method and waits to be let go.
     QList<qint32> m_methodEntryRequests;
     bool m_awaitingHandoff = false;
+    // How many frames the views last asked a stack refresh for, which is what
+    // a handover reads off the held program as well.
+    int m_stackDepthLimit = 20;
 
     quint64 m_currentThread = 0;
     int m_currentFrame = 0;

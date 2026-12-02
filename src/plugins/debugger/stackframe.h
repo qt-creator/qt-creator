@@ -38,6 +38,10 @@ public:
     qint32 line = -1;
     quint64 address = 0;
     bool usable = false;
+    // Stands in a companion engine of another language rather than in the one
+    // whose stack it is shown in, which is what a combined session splices in
+    // at the boundary between the two.
+    bool ofCompanion = false;
     bool machinery = false; // Executes debugger machinery rather than user code.
     bool machineryPlaceholder = false; // Stands in for a collapsed run of machinery frames.
     quint64 machineryRunId = 0; // Identifies the collapsed run (address of its first frame).

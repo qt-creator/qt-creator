@@ -520,8 +520,8 @@ public:
     bool needsMarker() const { return m_needsMarker; }
     bool hasDebugInfo() const { return m_hasDebugInfo; }
     // Only machine code can be, and only where there is some: a frame of the
-    // QML interpreter runs none of its own, and a location carrying neither
-    // an address nor a function names none.
+    // QML interpreter or a Java method runs none of its own, and a location
+    // carrying neither an address nor a function names none.
     bool canBeDisassembled() const
         { return m_isMachineCode && (m_address != 0 || !m_functionName.isEmpty()); }
     quint64 address() const { return m_address; }

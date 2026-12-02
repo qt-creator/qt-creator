@@ -834,19 +834,29 @@ void JdwpImpl::handleMethodEntry(const JdwpEvent &event)
         m_currentThread = event.thread;
         m_frames.clear();
         m_framesComplete = false;
-        // Held from here on, and not from where the name comes back: what is
+        // Held from here on, and not from where the frames come back: what is
         // read below can be left behind by a stop of another thread, and the
         // suspension has to be given back either way.
         m_awaitingHandoff = true;
+        // The program is held while these are read, and the views would not
+        // show more than they ask a stack refresh for anyway.
         send(Jdwp::ThreadReferenceSet, Jdwp::ThreadName,
              writer().writeObjectId(event.thread).data(),
              [this, entry, generation](const JdwpReply &reply) mutable {
-            // The stop that was left behind has given the suspension back.
+            // The stop that was left behind has given the suspension back, and
+            // the thread it would name the frames of is another one's now.
             if (generation != m_stopGeneration)
                 return;
             if (reply.ok())
                 entry.threadName = reader(reply.data).readString();
-            emit nativeMethodEntered(entry);
+            withStackData(m_stackDepthLimit, [this, entry](const GdbMi &frames) mutable {
+                // The handles of the frames stop being anything the machine knows
+                // as soon as it runs on, so what is kept is what was read off them.
+                m_frames.clear();
+                m_framesComplete = false;
+                entry.frames = frames;
+                emit nativeMethodEntered(entry);
+            });
         });
     });
 }
@@ -2938,9 +2948,51 @@ void JdwpImpl::withFrames(int count, const Done &done)
     });
 }
 
-void JdwpImpl::reportStack(quint64 requestId, int depthLimit)
+void JdwpImpl::withStackData(int depthLimit, const std::function<void(const GdbMi &)> &done)
 {
     const int generation = m_stopGeneration;
+    withFrames(depthLimit, [this, generation, depthLimit, done] {
+        if (generation != m_stopGeneration)
+            return;
+        QList<Frame> frames = m_frames;
+        if (depthLimit > 0 && frames.size() > depthLimit)
+            frames = frames.mid(0, depthLimit);
+        auto resolved = std::make_shared<QList<ResolvedLocation>>(frames.size());
+        const auto join = std::make_shared<Join>([this, generation, resolved, done] {
+            if (generation != m_stopGeneration)
+                return;
+            GdbMi frameList;
+            frameList.m_type = GdbMi::List;
+            frameList.m_name = "frames";
+            for (qsizetype level = 0; level < resolved->size(); ++level) {
+                const ResolvedLocation &location = resolved->at(level);
+                GdbMi frame;
+                frame.m_type = GdbMi::Tuple;
+                frame.addConst("level", QString::number(level));
+                frame.addConst("function", location.function);
+                frame.addConst("file", location.file.path());
+                frame.addConst("fullname", location.file.path());
+                frame.addConst("line", QString::number(location.line));
+                frame.addConst("language", "java");
+                frameList.addChild(frame);
+            }
+            done(frameList);
+        });
+        join->add();
+        for (qsizetype i = 0; i < frames.size(); ++i) {
+            join->add();
+            resolveLocation(frames.at(i).location,
+                            [resolved, i, join](const ResolvedLocation &location) {
+                (*resolved)[i] = location;
+                join->release();
+            });
+        }
+        join->release();
+    });
+}
+
+void JdwpImpl::reportStack(quint64 requestId, int depthLimit)
+{
     const auto emitStack = [this, requestId](const GdbMi &frames) {
         GdbMi stack;
         stack.m_type = GdbMi::Tuple;
@@ -2959,43 +3011,7 @@ void JdwpImpl::reportStack(quint64 requestId, int depthLimit)
         return;
     }
 
-    withFrames(depthLimit, [this, generation, depthLimit, emitStack] {
-        if (generation != m_stopGeneration)
-            return;
-        QList<Frame> frames = m_frames;
-        if (depthLimit > 0 && frames.size() > depthLimit)
-            frames = frames.mid(0, depthLimit);
-        auto resolved = std::make_shared<QList<ResolvedLocation>>(frames.size());
-        const auto join = std::make_shared<Join>([this, generation, resolved, emitStack] {
-            if (generation != m_stopGeneration)
-                return;
-            GdbMi frameList;
-            frameList.m_type = GdbMi::List;
-            frameList.m_name = "frames";
-            for (qsizetype level = 0; level < resolved->size(); ++level) {
-                const ResolvedLocation &location = resolved->at(level);
-                GdbMi frame;
-                frame.m_type = GdbMi::Tuple;
-                frame.addConst("level", QString::number(level));
-                frame.addConst("function", location.function);
-                frame.addConst("file", location.file.path());
-                frame.addConst("fullname", location.file.path());
-                frame.addConst("line", QString::number(location.line));
-                frameList.addChild(frame);
-            }
-            emitStack(frameList);
-        });
-        join->add();
-        for (qsizetype i = 0; i < frames.size(); ++i) {
-            join->add();
-            resolveLocation(frames.at(i).location,
-                            [resolved, i, join](const ResolvedLocation &location) {
-                (*resolved)[i] = location;
-                join->release();
-            });
-        }
-        join->release();
-    });
+    withStackData(depthLimit, emitStack);
 }
 
 // A virtual machine is made of no libraries: what it was started with is the
@@ -3143,6 +3159,7 @@ void JdwpImpl::refresh(const RefreshRequest &request)
         fetchLocals(request);
         return;
     case RefreshKind::FullStack:
+        m_stackDepthLimit = request.stackDepthLimit;
         reportStack(request.requestId, request.stackDepthLimit);
         return;
     case RefreshKind::Threads:

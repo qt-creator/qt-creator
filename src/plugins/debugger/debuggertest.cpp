@@ -367,14 +367,17 @@ private slots:
     void testMissingSourceMessage();
     void testASkippedTopFrameNamesItsMissingSource();
     void testAStackWithoutSourcesIsFetchedInFull();
+    void testCompanionFramesSurviveAStackReport();
     void testHandoffNeedsARunningNativeEngine();
     void testHandoffHoldsTheMachineUntilTheBreakpointIsIn();
+    void testHandoffLandsBelowAnEntryPointWithoutSource();
     void testHandoffGivesUpWithoutAResolvedBreakpoint();
     void testHandoffStepOutLetsTheNativeCodeRunOut();
     void testHandoffBelongsToTheThreadThatArrived();
     void testHandoffWaitsForTheThreadThatStepped();
     void testHandoffDoesNotTakeAShortNameForACutOne();
     void testHandoffAcceptsAThreadKnownByAnotherName();
+    void testHandoffSurvivesAStackCutAboveTheEntryPoint();
     void testHandoffLetsGoOfAHeldMachineWhenItEnds();
     void testHandoffWaitsThroughTheStopsOfTheInsertion();
     void testSkippedMachineryFramesStaySilent();
@@ -9452,6 +9455,14 @@ void DebuggerUnitTests::testOnlyMachineCodeIsOfferedADisassembly()
     interpreted.line = 26;
     QVERIFY2(!Location(interpreted).canBeDisassembled(),
              "a QML frame offered a disassembly of code it does not have");
+
+    StackFrame java;
+    java.language = JavaLanguage;
+    java.function = "org.qtproject.jdwptest.NativeCall.main";
+    java.file = FilePath::fromUserInput("NativeCall.java");
+    java.line = 12;
+    QVERIFY2(!Location(java).canBeDisassembled(),
+             "a Java frame offered a disassembly of code it does not have");
 }
 
 // gdb selects only native frames, so a frame of QML compiled to C++ must not
@@ -10009,6 +10020,65 @@ void DebuggerUnitTests::testAStackWithoutSourcesIsFetchedInFull()
     QVERIFY(backend->lastStackRequest.stackDepthLimit > settings().maximalStackDepth());
 }
 
+void DebuggerUnitTests::testCompanionFramesSurviveAStackReport()
+{
+    auto backend = new RecordingBackend;
+    auto engine = new GenericDebuggerEngine("test", backend);
+    const QScopeGuard cleanup([engine] { delete engine; });
+    engine->setRunParameters({});
+
+    const auto makeFrame = [](const QString &function, bool ofCompanion) {
+        StackFrame frame;
+        frame.function = function;
+        frame.usable = true;
+        frame.ofCompanion = ofCompanion;
+        return frame;
+    };
+    StackHandler *stack = engine->stackHandler();
+    stack->setFrames({makeFrame("Java_native", false)});
+    stack->setCompanionFrames({makeFrame("callerA", true), makeFrame("callerB", true)},
+                              "Java_native");
+    QCOMPARE(stack->stackSize(), 3);
+    QCOMPARE(stack->frameAt(0).function, QString("Java_native"));
+
+    // The row to show is a native one, even when only the callers are usable.
+    StackFrame unreadable = makeFrame("Java_native", false);
+    unreadable.usable = false;
+    stack->setFrames({unreadable});
+    QCOMPARE(stack->stackSize(), 3);
+    QVERIFY(stack->frameAt(1).isUsable());
+    QCOMPARE(stack->firstUsableIndex(), 0);
+
+    // The callers stand right below the entry point, not below the runtime
+    // that called it, and the row for the rest of the stack stays last.
+    stack->setFrames({makeFrame("Java_native", false), makeFrame("main", false),
+                      makeFrame("start_thread", false)}, true);
+    QCOMPARE(stack->stackSize(), 5);
+    QCOMPARE(stack->frameAt(1).function, QString("callerA"));
+    QCOMPARE(stack->frameAt(2).function, QString("callerB"));
+    QCOMPARE(stack->frameAt(3).function, QString("main"));
+    QCOMPARE(stack->frameAt(4).function, QString("start_thread"));
+    QVERIFY(stack->isSpecialFrame(stack->stackSize()));
+
+    // A stack cut short above the entry point keeps its row, so that the
+    // frames in between can be loaded. The callers wait for them.
+    stack->setFrames({makeFrame("elsewhere", false), makeFrame("main", false)}, true);
+    QCOMPARE(stack->stackSize(), 2);
+    QVERIFY(stack->isSpecialFrame(stack->stackSize()));
+
+    // A complete stack without the entry point has no place for them but the
+    // end, and nothing for the row to stand at the end of.
+    stack->setFrames({makeFrame("elsewhere", false), makeFrame("main", false)}, false);
+    QCOMPARE(stack->stackSize(), 4);
+    QVERIFY(stack->frameAt(3).ofCompanion);
+    QVERIFY(!stack->isSpecialFrame(stack->stackSize()));
+
+    // Frames that are no longer current stay that way when the companion goes.
+    stack->scheduleResetLocation();
+    stack->setCompanionFrames({});
+    QVERIFY(!stack->isContentsValid());
+}
+
 // The two engines of a session that debugs Java and C++, and the handoff
 // between them, with nothing behind either but a recording backend.
 class HandoffRig
@@ -10033,6 +10103,9 @@ public:
         result.className = "com.example.Main";
         result.methodName = "greet";
         result.signature = "(I)V";
+        result.frames = stackReply({R"({level="0",function="com.example.Main.greet"})",
+                                    R"({level="1",function="Main.run",usable="1"})",
+                                    R"({level="2",function="Main.main",usable="1"})"});
         return result;
     }
 
@@ -10085,6 +10158,7 @@ void DebuggerUnitTests::testHandoffNeedsARunningNativeEngine()
     emit rig.machine->nativeMethodEntered(HandoffRig::entry());
     QCOMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::NotArmed}));
     QVERIFY(rig.nativeBackend->requests.isEmpty());
+    QCOMPARE(rig.native->stackHandler()->stackSize(), 0);
 }
 
 void DebuggerUnitTests::testHandoffHoldsTheMachineUntilTheBreakpointIsIn()
@@ -10101,22 +10175,68 @@ void DebuggerUnitTests::testHandoffHoldsTheMachineUntilTheBreakpointIsIn()
     QVERIFY(rig.reportInserted(0x1000));
     QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
 
-    // The program reaches the native code, and a step out goes back to the
-    // machine.
+    // The program reaches the native code: the frames of the machine go below.
     StackHandler *stack = rig.native->stackHandler();
     rig.native->setState(InferiorStopOk, true);
     stack->setFrames({HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)"),
                       HandoffRig::nativeFrame("main")});
-    stack->setCurrentIndex(0);
-    rig.native->handleExecStepOut();
-    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+    QCOMPARE(stack->stackSize(), 4);
+    QVERIFY(stack->frameAt(1).ofCompanion);
+    QCOMPARE(stack->frameAt(1).language, JavaLanguage);
+    QCOMPARE(stack->frameAt(1).function, QString("Main.run"));
+    QVERIFY(stack->frameAt(1).level.isEmpty());
+    QVERIFY(stack->frameAt(2).ofCompanion);
+    QVERIFY(!stack->frameAt(3).ofCompanion);
+    QCOMPARE(stack->frameAt(3).function, QString("main"));
+
+    // The locals shown are those of the native frame. A frame of the machine has none
+    // that this engine could show.
+    WatchHandler *watches = rig.native->watchHandler();
+    auto item = new WatchItem;
+    item->iname = "local.x";
+    item->name = "x";
+    watches->appendNewItem(item);
+    QVERIFY(watches->findItem("local.x"));
+    rig.native->activateFrame(1);
+    QCOMPARE(stack->currentIndex(), 1);
+    QVERIFY(!watches->findItem("local.x"));
+
+    // The reply for the native frame can still be on its way.
+    GdbMi locals;
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    locals.fromString(R"({data=[{iname="local.x",name="x",type="int",value="1"}]})", decoder);
+    emit rig.nativeBackend->refreshDataReceived(0, RefreshKind::Locals, locals);
+    QVERIFY(!watches->findItem("local.x"));
 
     // The machine stands again, which ends the step that was handed over.
     rig.machine->setState(InferiorStopOk, true);
+    QCOMPARE(stack->stackSize(), 2);
+}
+
+// The frames of the machine go in on the report of the stack that arrives at the
+// native code. A frame further down that has source is still the one to land on.
+void DebuggerUnitTests::testHandoffLandsBelowAnEntryPointWithoutSource()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    StackHandler *stack = rig.native->stackHandler();
     rig.native->setState(InferiorStopOk, true);
-    rig.nativeBackend->lastExecuted = {};
-    rig.native->handleExecStepOut();
-    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+    stack->setFramesAndCurrentIndex(
+        stackReply({R"x({level="0",function="Java_com_example_Main_greet(JNIEnv*, jobject)",)x"
+                    R"(usable="0"})",
+                    R"({level="1",function="main",file="/src/main.cpp",usable="1"})"}),
+        true);
+    QCOMPARE(stack->stackSize(), 4);
+    QVERIFY(stack->frameAt(1).ofCompanion);
+    QCOMPARE(stack->frameAt(3).function, QString("main"));
+    QCOMPARE(stack->currentIndex(), 3);
 }
 
 // A breakpoint in, but at no place the debugger knows, stops nothing.
@@ -10149,6 +10269,15 @@ void DebuggerUnitTests::testHandoffStepOutLetsTheNativeCodeRunOut()
     // The machine has its step out armed, so the native code only has to run.
     rig.native->handleExecStepOut();
     QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+
+    // Looking at a caller of the machine does not change where the step out ends.
+    rig.nativeBackend->lastExecuted = {};
+    rig.native->stackHandler()->setFrames(
+        {HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)")});
+    QVERIFY(rig.native->stackHandler()->frameAt(1).ofCompanion);
+    rig.native->stackHandler()->setCurrentIndex(1);
+    rig.native->handleExecStepOut();
+    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
 }
 
 // The engine reports the threads of a stop after its stack, so the thread that
@@ -10178,9 +10307,18 @@ void DebuggerUnitTests::testHandoffBelongsToTheThreadThatArrived()
     StackHandler *stack = rig.native->stackHandler();
     rig.native->setState(InferiorStopOk, true);
     stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    QCOMPARE(stack->stackSize(), 3);
     reportThreads("1");
 
-    // The step out of the thread that arrived is the armed one.
+    // Another thread has no Java callers below its frames.
+    reportThreads("2");
+    stack->setFrames({HandoffRig::nativeFrame("main")});
+    QCOMPARE(stack->stackSize(), 1);
+
+    // The one that arrived gets them back, and its step out is the armed one.
+    reportThreads("1");
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    QCOMPARE(stack->stackSize(), 3);
     stack->setCurrentIndex(0);
     rig.native->handleExecStepOut();
     QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
@@ -10191,8 +10329,10 @@ void DebuggerUnitTests::testHandoffBelongsToTheThreadThatArrived()
     rig.native->setState(InferiorStopOk, true);
     stack->setFrames({HandoffRig::nativeFrame("main")});
     reportThreads("2");
+    QCOMPARE(stack->stackSize(), 1);
     reportThreads("1");
     stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    QCOMPARE(stack->stackSize(), 3);
     stack->setCurrentIndex(0);
     rig.nativeBackend->lastExecuted = {};
     rig.native->handleExecStepOut();
@@ -10204,10 +10344,12 @@ void DebuggerUnitTests::testHandoffBelongsToTheThreadThatArrived()
     rig.native->setState(InferiorStopOk, true);
     reportThreads("2");
     stack->setFrames({HandoffRig::nativeFrame("main")});
+    QCOMPARE(stack->stackSize(), 1);
     rig.native->setState(InferiorRunOk, true);
     rig.native->setState(InferiorStopOk, true);
     reportThreads("1");
     stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    QCOMPARE(stack->stackSize(), 3);
     stack->setCurrentIndex(0);
     rig.nativeBackend->lastExecuted = {};
     rig.native->handleExecStepOut();
@@ -10217,6 +10359,7 @@ void DebuggerUnitTests::testHandoffBelongsToTheThreadThatArrived()
     rig.nativeBackend->lastExecuted = {};
     reportThreads("2");
     stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    QCOMPARE(stack->stackSize(), 1);
     stack->setCurrentIndex(0);
     rig.native->handleExecStepOut();
     QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
@@ -10251,19 +10394,14 @@ void DebuggerUnitTests::testHandoffWaitsForTheThreadThatStepped()
     rig.native->setState(InferiorStopOk, true);
     reportThreads("2");
     stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
-    stack->setCurrentIndex(0);
-    rig.native->handleExecStepOut();
-    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+    QCOMPARE(stack->stackSize(), 1);
 
     // The thread that stepped gets there later, and the names are cut short.
     rig.native->setState(InferiorRunOk, true);
     rig.native->setState(InferiorStopOk, true);
     reportThreads("1");
     stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
-    stack->setCurrentIndex(0);
-    rig.nativeBackend->lastExecuted = {};
-    rig.native->handleExecStepOut();
-    QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+    QCOMPARE(stack->stackSize(), 3);
 }
 
 // Only a name of 15 characters can have been cut short.
@@ -10289,9 +10427,7 @@ void DebuggerUnitTests::testHandoffDoesNotTakeAShortNameForACutOne()
     rig.native->threadsHandler()->setThreads(data);
     StackHandler *stack = rig.native->stackHandler();
     stack->setFrames({HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)")});
-    stack->setCurrentIndex(0);
-    rig.native->handleExecStepOut();
-    QVERIFY(rig.nativeBackend->lastExecuted.command != ExecutionCommand::Continue);
+    QCOMPARE(stack->stackSize(), 1);
 }
 
 // The main thread is "main" in the virtual machine and the name of the
@@ -10318,9 +10454,39 @@ void DebuggerUnitTests::testHandoffAcceptsAThreadKnownByAnotherName()
     rig.native->threadsHandler()->setThreads(data);
     StackHandler *stack = rig.native->stackHandler();
     stack->setFrames({HandoffRig::nativeFrame("Java_com_example_Main_greet(JNIEnv*, jobject)")});
+    QCOMPARE(stack->stackSize(), 3);
+}
+
+// A stop deeper than the fetched part of the stack does not show whether the
+// native method was left, so the frames of the machine stay.
+void DebuggerUnitTests::testHandoffSurvivesAStackCutAboveTheEntryPoint()
+{
+    HandoffRig rig;
+    rig.start();
+    rig.native->setState(InferiorRunOk, true);
+    rig.machine->setState(InferiorRunOk, true);
+    emit rig.machine->nativeMethodEntered(HandoffRig::entry());
+    QVERIFY(rig.reportInserted(0x1000));
+    QTRY_COMPARE(rig.machineBackend->handoffAnswers, HandoffAnswers({HandoffOutcome::Armed}));
+
+    const QString jniFunction = "Java_com_example_Main_greet(JNIEnv*, jobject)";
+    StackHandler *stack = rig.native->stackHandler();
+    rig.native->setState(InferiorStopOk, true);
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
+    QCOMPARE(stack->stackSize(), 3);
+
+    StackFrames deep;
+    for (int i = 0; i != 20; ++i)
+        deep.append(HandoffRig::nativeFrame(QString("deep%1").arg(i)));
+    stack->setFrames(deep, true);
+    QVERIFY(stack->canExpand());
+    QCOMPARE(stack->stackSize(), 20);
+
+    stack->setFrames({HandoffRig::nativeFrame(jniFunction)});
     stack->setCurrentIndex(0);
     rig.native->handleExecStepOut();
     QCOMPARE(rig.nativeBackend->lastExecuted.command, ExecutionCommand::Continue);
+    QCOMPARE(stack->stackSize(), 3);
 }
 
 void DebuggerUnitTests::testHandoffLetsGoOfAHeldMachineWhenItEnds()
