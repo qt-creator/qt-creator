@@ -32,6 +32,7 @@
 #include <QMutex>
 #include <QMenu>
 #include <QMutexLocker>
+#include <QPointer>
 #include <QPushButton>
 #include <QVariantList>
 
@@ -48,6 +49,7 @@
 #endif
 
 using namespace Core;
+using namespace QtTaskTree;
 using namespace Utils;
 
 namespace ProjectExplorer {
@@ -56,6 +58,14 @@ namespace Internal {
 const char DeviceManagerKey[] = "DeviceManager";
 const char DeviceListKey[] = "DeviceList";
 const char DefaultDevicesKey[] = "DefaultDevices";
+
+class ToolDetectorEntry
+{
+public:
+    QPointer<QObject> guard;
+    QString searchMessage;
+    ToolDetector detector;
+};
 
 class DeviceManagerPrivate
 {
@@ -96,6 +106,7 @@ public:
     QHash<Id, Id> defaultDevices;
     SynchronizedValue<QMap<Id, IDevice::DeviceState>> deviceStates;
     PersistentSettingsWriter *writer = nullptr;
+    QList<ToolDetectorEntry> toolDetectors;
 };
 
 } // namespace Internal
@@ -773,20 +784,40 @@ IDevice::Ptr DeviceManager::defaultDevice(Id deviceType)
 void DeviceManager::addToolDetector(
     QObject *guard, const QString &searchMessage, const ToolDetector &detector)
 {
-    connect(instance(), &DeviceManager::toolDetectionRequested, guard,
-            [searchMessage, detector](Id devId, const FilePaths &searchPaths, quint64 token,
-                                      const ToolDetectionLogger &logger) {
-        const IDevicePtr device = find(devId);
-        QTC_ASSERT(device, return);
-        device->registerToolDetectionTask(token);
-        if (logger && !searchMessage.isEmpty())
-            logger.logTopLevel(searchMessage);
-        const auto done = [weakDevice = std::weak_ptr<IDevice>(device), token] {
-            if (const IDevicePtr device = weakDevice.lock())
-                device->deregisterToolDetectionTask(token);
-        };
-        detector({device, token, searchPaths, DetectionSource::forDevice(device), logger}, done);
+    QTC_ASSERT(guard && detector, return);
+    d->toolDetectors.append({guard, searchMessage, detector});
+    connect(guard, &QObject::destroyed, instance(), [guard] {
+        d->toolDetectors.removeIf([guard](const ToolDetectorEntry &entry) {
+            return !entry.guard || entry.guard == guard;
+        });
     });
+}
+
+/*!
+    Returns a recipe that runs all tool detectors registered with addToolDetector()
+    in parallel on \a device, searching \a searchPaths and reporting to \a logger.
+*/
+Group DeviceManager::toolDetectionRecipe(const IDevicePtr &device,
+                                         const FilePaths &searchPaths,
+                                         const ToolDetectionLogger &logger,
+                                         quint64 token)
+{
+    QTC_ASSERT(device, return {});
+    const ToolDetectionRequest request{
+        device, token, searchPaths, DetectionSource::forDevice(device), logger};
+    GroupItems detectors{parallel, continueOnError};
+    for (const ToolDetectorEntry &entry : std::as_const(d->toolDetectors)) {
+        if (!entry.guard)
+            continue;
+        if (!logger || entry.searchMessage.isEmpty()) {
+            detectors << entry.detector(request);
+            continue;
+        }
+        const QString message = entry.searchMessage;
+        detectors << Group{QSyncTask([logger, message] { logger.logTopLevel(message); }),
+                           entry.detector(request)};
+    }
+    return Group(detectors);
 }
 
 #ifdef WITH_TESTS
@@ -1310,10 +1341,8 @@ private slots:
         const auto cleanup = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
         QObject guard;
         DetectionSource source;
-        DeviceManager::addToolDetector(&guard, {}, [&source](const ToolDetectionRequest &request,
-                                                             const std::function<void()> &done) {
-            source = request.source;
-            done();
+        DeviceManager::addToolDetector(&guard, {}, [&source](const ToolDetectionRequest &request) {
+            return QSyncTask([&source, request] { source = request.source; });
         });
         const auto done = std::make_shared<bool>(false);
         device->runAutoDetect({}, [done] { *done = true; });

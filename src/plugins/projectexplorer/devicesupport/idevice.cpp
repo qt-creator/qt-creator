@@ -542,12 +542,20 @@ quint64 IDevice::startToolDetection(const FilePaths &searchPaths, const ToolDete
     if (d->toolDetectionDone)
         std::exchange(d->toolDetectionDone, {})();
     const quint64 token = ++d->toolDetectionToken;
-    d->toolDetectionTaskCount = 0;
     d->toolDetectionLogger = logger;
-    // The request itself is a task, so that a handler finishing before the next
-    // one is asked does not already end the detection. The caller closes it.
-    registerToolDetectionTask(token);
-    emit DeviceManager::instance()->toolDetectionRequested(id(), searchPaths, token, logger);
+    // Two tasks are open from the start. The request itself is one, so that a
+    // handler finishing before the next one is asked does not already end the
+    // detection, and the caller closes it. The detector recipe is the other,
+    // closed by onDetectorsDone.
+    d->toolDetectionTaskCount = 2;
+    const auto onDetectorsDone = [weakSelf = weak_from_this(), token] {
+        if (const IDevice::Ptr self = weakSelf.lock())
+            self->deregisterToolDetectionTask(token);
+    };
+    GlobalTaskTree::start(
+        DeviceManager::toolDetectionRecipe(shared_from_this(), searchPaths, logger, token),
+        {},
+        onDetectorsDone);
     return token;
 }
 

@@ -461,28 +461,28 @@ static void registerQnxDebuggers(const QnxDebuggerScan &scan, const ToolDetectio
 
 void setupQnxDebuggerDetection(QObject *guard)
 {
-    DeviceManager::addToolDetector(guard, {}, [guard](const ToolDetectionRequest &request,
-                                                      const std::function<void()> &done) {
+    DeviceManager::addToolDetector(guard, {}, [](const ToolDetectionRequest &request) {
         const FilePaths known = Utils::transform(Debugger::DebuggerItemManager::debuggers(),
                                                  &Debugger::DebuggerItem::command);
         const FilePath fromAspect = request.device->deviceToolPath(
             Constants::QNX_SDPENVFILE_TOOL_ID);
-        const QFuture<QnxDebuggerScan> future = Utils::asyncRun(
-            [fromAspect, root = request.device->rootPath(), source = request.source,
-             known](QPromise<QnxDebuggerScan> &promise) {
-                const QnxDebuggerScan scan = scanQnxDebuggers(
-                    findSdpEnvFile(fromAspect, root), source, known,
-                    [&promise] { return promise.isCanceled(); });
-                if (!promise.isCanceled())
-                    promise.addResult(scan);
-            });
-        Utils::futureSynchronizer()->addFuture(future);
-        Utils::onFinished(future, guard, [deviceId = request.device->id(), logger = request.logger,
-                                          done](const QFuture<QnxDebuggerScan> &f) {
-            if (f.resultCount() > 0 && DeviceManager::find(deviceId))
-                registerQnxDebuggers(f.result(), logger);
-            done();
-        });
+        const auto onSetup = [fromAspect, root = request.device->rootPath(),
+                              source = request.source, known](Async<QnxDebuggerScan> &task) {
+            task.setConcurrentCallData(
+                [fromAspect, root, source, known](QPromise<QnxDebuggerScan> &promise) {
+                    const QnxDebuggerScan scan = scanQnxDebuggers(
+                        findSdpEnvFile(fromAspect, root), source, known,
+                        [&promise] { return promise.isCanceled(); });
+                    if (!promise.isCanceled())
+                        promise.addResult(scan);
+                });
+        };
+        const auto onDone = [deviceId = request.device->id(),
+                             logger = request.logger](const Async<QnxDebuggerScan> &task) {
+            if (task.isResultAvailable() && DeviceManager::find(deviceId))
+                registerQnxDebuggers(task.result(), logger);
+        };
+        return AsyncTask<QnxDebuggerScan>(onSetup, onDone, QtTaskTree::CallDoneFlag::OnSuccess);
     });
 }
 

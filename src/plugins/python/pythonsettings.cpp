@@ -945,21 +945,23 @@ PythonSettings::PythonSettings()
     writeToSettings(Core::ICore::settings());
 
     DeviceManager::addToolDetector(this, Tr::tr("Searching for Python interpreters..."),
-                                   [](const ToolDetectionRequest &request,
-                                      const std::function<void()> &done) {
+                                   [](const ToolDetectionRequest &request) {
         const ToolDetectionLogger logger = request.logger;
         const LogCallback logCallback = [logger](const QString &message) {
             if (logger)
                 logger.logItem(message);
         };
-        const QList<Interpreter> known = PythonSettings::interpreters();
-        const ExecutableItem detector = PythonSettings::autoDetect(
-            nullptr, request.searchPaths, request.source, logCallback);
-        GlobalTaskTree::start(Group{detector}, {}, [known, logger, done] {
-            if (logger && PythonSettings::interpreters() == known)
+        const auto known = std::make_shared<QList<Interpreter>>();
+        const auto rememberKnown = [known] { *known = PythonSettings::interpreters(); };
+        const auto reportNothingNew = [known, logger] {
+            if (logger && PythonSettings::interpreters() == *known)
                 logger.logItem(Tr::tr("No new Python interpreters found."));
-            done();
-        });
+        };
+        return Group{
+            QSyncTask(rememberKnown),
+            PythonSettings::autoDetect(nullptr, request.searchPaths, request.source, logCallback),
+            onGroupDone(reportNothingNew, CallDoneFlag::OnSuccess | CallDoneFlag::OnError)
+        };
     });
 
     connect(KitManager::instance(), &KitManager::kitAdded, this, &setDevicePython);

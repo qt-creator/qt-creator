@@ -43,6 +43,11 @@ static FilePath writeStubInterpreter(const QTemporaryDir &dir, const QString &na
     return python;
 }
 
+static IDevicePtr desktopDevice()
+{
+    return DeviceManager::find(ProjectExplorer::Constants::DESKTOP_DEVICE_ID);
+}
+
 void InterpreterDetectionTest::testReportsAnEmptySearch()
 {
     QTemporaryDir tmp;
@@ -53,16 +58,11 @@ void InterpreterDetectionTest::testReportsAnEmptySearch()
     const auto lines = std::make_shared<QStringList>();
     const ToolDetectionLogger logger([lines](const QString &message) { *lines << message; });
 
-    // The signal reaches every tool detection handler, not just this plugin's, so the
-    // temporary directory is what keeps the others from doing anything: it is empty, and
-    // nothing outside it is searched.
-    // A token of 0 leaves the device's task bookkeeping alone, see
-    // IDevice::registerToolDetectionTask().
-    emit DeviceManager::instance()->toolDetectionRequested(
-        ProjectExplorer::Constants::DESKTOP_DEVICE_ID,
-        {FilePath::fromUserInput(tmp.path())},
-        0,
-        logger);
+    // The recipe runs every tool detector, not just this plugin's, so the temporary
+    // directory is what keeps the others from doing anything: it is empty, and nothing
+    // outside it is searched.
+    GlobalTaskTree::start(DeviceManager::toolDetectionRecipe(
+        desktopDevice(), {FilePath::fromUserInput(tmp.path())}, logger));
 
     const auto reported = [lines](const QString &message) {
         return Utils::contains(*lines, [&message](const QString &line) {
@@ -89,8 +89,8 @@ void InterpreterDetectionTest::testRegistersDetectedInterpreters()
     const QScopeGuard restoreInterpreters(
         [before, defaultId] { PythonSettings::setInterpreter(before, defaultId); });
 
-    emit DeviceManager::instance()->toolDetectionRequested(
-        ProjectExplorer::Constants::DESKTOP_DEVICE_ID, {python.parentDir()}, 0, {});
+    GlobalTaskTree::start(
+        DeviceManager::toolDetectionRecipe(desktopDevice(), {python.parentDir()}, {}));
 
     QTRY_COMPARE(PythonSettings::interpreters().size(), before.size() + 1);
     QCOMPARE(PythonSettings::interpreters().last().command, python);
@@ -110,8 +110,8 @@ void InterpreterDetectionTest::testAssignsAKnownInterpreterToAKit()
 
     // Register it the way a tool detection on the device does, so that the kit detection
     // below searches the same paths and finds nothing new.
-    emit DeviceManager::instance()->toolDetectionRequested(
-        ProjectExplorer::Constants::DESKTOP_DEVICE_ID, {python.parentDir()}, 0, {});
+    GlobalTaskTree::start(
+        DeviceManager::toolDetectionRecipe(desktopDevice(), {python.parentDir()}, {}));
     QTRY_COMPARE(PythonSettings::interpreters().size(), before.size() + 1);
 
     Kit *kit = KitManager::registerKit({});

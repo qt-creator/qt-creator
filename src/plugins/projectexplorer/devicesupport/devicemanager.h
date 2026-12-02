@@ -24,8 +24,7 @@ public:
     ToolDetectionLogger logger;
 };
 
-using ToolDetector = std::function<void(const ToolDetectionRequest &request,
-                                        const std::function<void()> &done)>;
+using ToolDetector = std::function<QtTaskTree::ExecutableItem(const ToolDetectionRequest &request)>;
 
 namespace Internal {
 class DeviceManagerPrivate;
@@ -70,6 +69,10 @@ public:
 
     static void addToolDetector(QObject *guard, const QString &searchMessage,
                                 const ToolDetector &detector);
+    static QtTaskTree::Group toolDetectionRecipe(const IDevicePtr &device,
+                                                 const Utils::FilePaths &searchPaths,
+                                                 const ToolDetectionLogger &logger,
+                                                 quint64 token = 0);
 
 signals:
     void deviceAdded(Utils::Id id);
@@ -77,9 +80,6 @@ signals:
     void deviceRemoved(Utils::Id id);
     void deviceUpdated(Utils::Id id);
     void updated(); // Emitted for all of the above.
-
-    void toolDetectionRequested(Utils::Id id, const Utils::FilePaths &searchPaths, quint64 token,
-                                 const ToolDetectionLogger &logger);
 
     void devicesLoaded(); // Emitted once load() is done
 

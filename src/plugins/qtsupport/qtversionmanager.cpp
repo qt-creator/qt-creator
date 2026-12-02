@@ -138,8 +138,7 @@ public:
     };
     SystemQtUpdate updateSystemQts(const FilePaths &systemQMakes, bool emitSignal = true);
     void addQtVersionsFromFilePaths(const FilePaths &filePaths, const DetectionSource &source);
-    void handleDeviceToolDetectionRequest(
-        const ToolDetectionRequest &request, const std::function<void()> &done);
+    QtTaskTree::ExecutableItem deviceToolDetectionRecipe(const ToolDetectionRequest &request);
     void handleDeviceUpdated(Id deviceId);
     void saveQtVersions();
 
@@ -240,9 +239,8 @@ void QtVersionManagerImpl::triggerQtVersionRestore()
     });
 
     DeviceManager::addToolDetector(this, Tr::tr("Searching for Qt versions..."),
-                                   [this](const ToolDetectionRequest &request,
-                                          const std::function<void()> &done) {
-        handleDeviceToolDetectionRequest(request, done);
+                                   [this](const ToolDetectionRequest &request) {
+        return deviceToolDetectionRecipe(request);
     });
     connect(DeviceManager::instance(), &DeviceManager::deviceUpdated,
             this, &QtVersionManagerImpl::handleDeviceUpdated);
@@ -666,17 +664,19 @@ void QtVersionManagerImpl::addQtVersionsFromFilePaths(
     }
 }
 
-void QtVersionManagerImpl::handleDeviceToolDetectionRequest(
-    const ToolDetectionRequest &request, const std::function<void()> &done)
+QtTaskTree::ExecutableItem QtVersionManagerImpl::deviceToolDetectionRecipe(
+    const ToolDetectionRequest &request)
 {
-    const QFuture<FilePaths> future = Utils::asyncRun(findQtsInPaths, request.searchPaths);
-    const auto cont = [this, deviceId = request.device->id(), logger = request.logger,
-                       done](const QFuture<FilePaths> &f) {
+    const auto onSetup = [searchPaths = request.searchPaths](Async<FilePaths> &task) {
+        task.setConcurrentCallData(findQtsInPaths, searchPaths);
+    };
+    const auto onDone = [this, deviceId = request.device->id(),
+                         logger = request.logger](const Async<FilePaths> &task) {
         const IDeviceConstPtr device = DeviceManager::find(deviceId);
-        if (!device)
+        if (!device || !task.isResultAvailable())
             return;
         const VersionMap qtVersions = m_versions;
-        for (const FilePath &qmake : f.result())
+        for (const FilePath &qmake : task.result())
             addQtVersionsFromFilePaths({qmake}, qtDetectionSource(device, qmake));
         if (qtVersions != m_versions) {
             if (logger) {
@@ -690,9 +690,8 @@ void QtVersionManagerImpl::handleDeviceToolDetectionRequest(
         } else if (logger) {
             logger.logItem(Tr::tr("No new Qt versions found."));
         }
-        done();
     };
-    Utils::onFinished(future, this, cont);
+    return AsyncTask<FilePaths>(onSetup, onDone, QtTaskTree::CallDoneFlag::OnSuccess);
 }
 
 void QtVersionManagerImpl::handleDeviceUpdated(Id deviceId)

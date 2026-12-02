@@ -120,8 +120,7 @@ ToolchainManager *ToolchainManager::instance()
     return m_instance;
 }
 
-static void detectDeviceToolchains(
-    const ToolDetectionRequest &request, const std::function<void()> &done)
+static void detectDeviceToolchains(const ToolDetectionRequest &request)
 {
     const ToolDetectionLogger &logger = request.logger;
     ToolchainDetector detector(ToolchainManager::toolchains(), request.device, request.searchPaths);
@@ -149,8 +148,6 @@ static void detectDeviceToolchains(
     // These keep the detection open, so that the kits wait for them.
     for (Toolchain * const tc : std::as_const(toRegister))
         tc->holdToolDetection(request.device, request.token);
-
-    done();
 }
 
 void ToolchainManager::restoreToolchains()
@@ -165,7 +162,9 @@ void ToolchainManager::restoreToolchains()
     emit m_instance->toolchainsLoaded();
 
     DeviceManager::addToolDetector(m_instance, Tr::tr("Searching for toolchains..."),
-                                   &detectDeviceToolchains);
+                                   [](const ToolDetectionRequest &request) {
+        return QtTaskTree::QSyncTask([request] { detectDeviceToolchains(request); });
+    });
 
     connect(DeviceManager::instance(), &DeviceManager::deviceUpdated, m_instance, [](Id deviceId) {
         // A device changed, e.g. reconnected. Retry toolchains on it that were invalid, so
@@ -663,13 +662,11 @@ private slots:
         QVERIFY(!tc->isValid());
 
         const ValidityTestFactory factory;
-        bool done = false;
         const ToolDetectionRequest request{
             std::const_pointer_cast<IDevice>(desktop), 0, {compiler.parentDir()},
             DetectionSource::forDevice(desktop), {}};
-        detectDeviceToolchains(request, [&done] { done = true; });
+        detectDeviceToolchains(request);
 
-        QVERIFY(done);
         QVERIFY(tc->isValid());
         QCOMPARE(updates, 1);
         QCOMPARE(ToolchainManager::toolchains(Utils::equal(&Toolchain::typeId,

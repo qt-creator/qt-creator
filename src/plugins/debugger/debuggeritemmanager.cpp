@@ -141,9 +141,9 @@ public:
 
     void detectDebuggers(const IDeviceConstPtr &device, const FilePaths &searchPaths,
                          const ToolDetectionLogger &logger = {});
-    void detectDebuggersAsync(const IDeviceConstPtr &device, const FilePaths &searchPaths,
-                              const ToolDetectionLogger &logger,
-                              const std::function<void()> &done);
+    ExecutableItem detectDebuggersRecipe(const IDeviceConstPtr &device,
+                                         const FilePaths &searchPaths,
+                                         const ToolDetectionLogger &logger);
     void restoreDebuggers();
     void saveDebuggers();
 
@@ -203,9 +203,8 @@ DebuggerModel::DebuggerModel()
 
     connect(ICore::instance(), &ICore::saveSettingsRequested,
             this, &DebuggerModel::saveDebuggers);
-    DeviceManager::addToolDetector(this, {}, [this](const ToolDetectionRequest &request,
-                                                    const std::function<void()> &done) {
-        detectDebuggersAsync(request.device, request.searchPaths, request.logger, done);
+    DeviceManager::addToolDetector(this, {}, [this](const ToolDetectionRequest &request) {
+        return detectDebuggersRecipe(request.device, request.searchPaths, request.logger);
     });
 }
 
@@ -792,26 +791,26 @@ void DebuggerModel::detectDebuggers(
     addDetectedDebuggers(search, scanForDebuggers(search, [] { return false; }), logger);
 }
 
-void DebuggerModel::detectDebuggersAsync(
+ExecutableItem DebuggerModel::detectDebuggersRecipe(
     const IDeviceConstPtr &device, const FilePaths &searchPaths,
-    const ToolDetectionLogger &logger, const std::function<void()> &done)
+    const ToolDetectionLogger &logger)
 {
-    QTC_ASSERT(device, done(); return);
+    QTC_ASSERT(device, return QSyncTask([] {}));
     const DebuggerSearch search = prepareSearch(device, searchPaths);
-    const QFuture<DebuggerScan> future = Utils::asyncRun(
-        [search](QPromise<DebuggerScan> &promise) {
+    const auto onSetup = [search](Async<DebuggerScan> &task) {
+        task.setConcurrentCallData([search](QPromise<DebuggerScan> &promise) {
             const DebuggerScan scan
                 = scanForDebuggers(search, [&promise] { return promise.isCanceled(); });
             if (!promise.isCanceled())
                 promise.addResult(scan);
         });
-    Utils::futureSynchronizer()->addFuture(future);
-    Utils::onFinished(future, this, [this, deviceId = device->id(), search, logger,
-                                     done](const QFuture<DebuggerScan> &f) {
-        if (f.resultCount() > 0 && DeviceManager::find(deviceId))
-            addDetectedDebuggers(search, f.result(), logger);
-        done();
-    });
+    };
+    const auto onDone = [this, deviceId = device->id(), search,
+                         logger](const Async<DebuggerScan> &task) {
+        if (task.isResultAvailable() && DeviceManager::find(deviceId))
+            addDetectedDebuggers(search, task.result(), logger);
+    };
+    return AsyncTask<DebuggerScan>(onSetup, onDone, CallDoneFlag::OnSuccess);
 }
 
 void DebuggerModel::saveDebuggers()
