@@ -1,6 +1,6 @@
 {
     "Id" : "remote",
-    "DisplayName" : "Remote Linux",
+    "DisplayName" : "Remote Devices",
     "Name" : "Remote",
     "Version" : "${IDE_VERSION}",
     "CompatVersion" : "${IDE_VERSION_COMPAT}",
@@ -16,11 +16,10 @@
                   "Alternatively, this plugin may be used under the terms of the GNU General Public License version 3 as published by the Free Software Foundation with exceptions as appearing in the file LICENSE.GPL3-EXCEPT included in the packaging of this plugin. Please review the following information to ensure the GNU General Public License requirements will be met: https://www.gnu.org/licenses/gpl-3.0.html."
     ],
     "Category" : "Device Support",
-    "Description" : "Develop applications for embedded Linux devices.",
+    "Description" : "Use remote Linux, macOS and Windows machines, WSL distributions and the Flatpak host as devices.",
     "LongDescription" : [
-        "Connect devices with USB or over a network to run, debug, and analyze applications built for them.",
-        "You also need:",
-            "- A toolchain for embedded development"
+        "Run, debug, and analyze applications on these devices. Machines are reached over SSH.",
+        "For embedded development you also need a toolchain."
     ],
     "Url" : "https://www.qt.io",
     "DocumentationUrl" : "https://doc.qt.io/qtcreator/creator-developing-generic-linux.html",
