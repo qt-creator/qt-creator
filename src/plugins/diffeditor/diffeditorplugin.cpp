@@ -389,6 +389,7 @@ private slots:
     void testInlineDiffGoToSource();
     void testInlineDiffGhostSelection();
     void testInlineDiffChunkActions();
+    void testInlineDiffShrinkingBaseline();
 #endif // WITH_TESTS
 };
 
@@ -3963,6 +3964,81 @@ void DiffEditor::Internal::DiffEditorPlugin::testInlineDiffChunkActions()
     QCOMPARE(enabledAt(baselineWidget, 9, revert), 0);
     triggerAt(baselineWidget, 12, revert);
     QTRY_COMPARE(sourceDocument->plainText(), baselineText);
+
+    const QPointer<QWidget> diffWidgetGuard = diffWidget;
+    QVERIFY(EditorManager::closeDocuments({sourceDocument.data()}, false));
+    QTRY_VERIFY(diffWidgetGuard.isNull());
+}
+
+// Reloading a baseline replaces the text of the baseline view, which frees the
+// blocks of the old text and shrinks the document's block map. The change
+// highlights of the old blocks must not be touched afterwards.
+void DiffEditor::Internal::DiffEditorPlugin::testInlineDiffShrinkingBaseline()
+{
+    using namespace TextEditor;
+
+    const InlineDiffViewGuard inlineDiffViewGuard(/*hideUnchangedLines=*/false);
+
+    // a change far down, so its block lies far beyond the block map of a
+    // short text
+    const int lineCount = 50000;
+    QStringList editorLines;
+    for (int i = 1; i <= lineCount; ++i)
+        editorLines << QString("line %1").arg(i);
+    QStringList largeBaselineLines = editorLines;
+    largeBaselineLines.last() += " old";
+    const QString editorText = editorLines.join('\n') + '\n';
+    const QString largeBaselineText = largeBaselineLines.join('\n') + '\n';
+    const QString smallBaselineText = "line 1 old\n";
+
+    QTemporaryDir temporaryDir;
+    QVERIFY(temporaryDir.isValid());
+    const FilePath sourceFile
+        = FilePath::fromString(temporaryDir.path()) / "testInlineDiffShrinkingBaseline.txt";
+    QVERIFY(sourceFile.writeFileContents(editorText.toUtf8()));
+    IEditor *sourceEditor = EditorManager::openEditor(sourceFile);
+    QVERIFY(sourceEditor);
+    auto sourceTextEditor = qobject_cast<BaseTextEditor *>(sourceEditor);
+    QVERIFY(sourceTextEditor);
+    TextEditorWidget *sourceWidget = sourceTextEditor->editorWidget();
+    QVERIFY(sourceWidget);
+    const TextDocumentPtr sourceDocument = sourceWidget->textDocumentPtr();
+    QVERIFY(sourceDocument);
+
+    auto baselineText = std::make_shared<QString>(largeBaselineText);
+    InlineDiffBaseline baseline;
+    baseline.id = "test";
+    baseline.displayName = "Test";
+    baseline.fetchText = [baselineText](const InlineDiffBaseline::TextCallback &callback) {
+        callback(*baselineText);
+    };
+
+    IEditor *diffEditor = openInlineDiffEditor(sourceDocument, baseline,
+                                               "testInlineDiffShrinkingBaseline.txt");
+    QVERIFY(diffEditor);
+    TextEditorWidget *diffWidget
+        = Utils::findOrDefault(diffEditor->widget()->findChildren<TextEditorWidget *>(),
+                               [&sourceDocument](TextEditorWidget *widget) {
+        return widget->document() == sourceDocument->document();
+    });
+    QVERIFY(diffWidget);
+
+    setInlineDiffViewMode(diffEditor, InlineDiffViewMode::SideBySide);
+    const QList<TextEditorWidget *> sideWidgets
+        = diffEditor->widget()->findChildren<TextEditorWidget *>();
+    QCOMPARE(sideWidgets.size(), 2);
+    TextEditorWidget *baselineWidget = sideWidgets.first() == diffWidget ? sideWidgets.last()
+                                                                         : sideWidgets.first();
+    QTRY_COMPARE(baselineWidget->document()->toPlainText(), largeBaselineText);
+    QTRY_COMPARE(inlineDiffChangedCharTexts(baselineWidget), QStringList({" old"}));
+
+    QAction *reloadAction = diffEditor->toolBar()->findChild<QAction *>("InlineDiffReloadAction");
+    QVERIFY(reloadAction);
+    *baselineText = smallBaselineText;
+    reloadAction->trigger();
+    QTRY_COMPARE(baselineWidget->document()->toPlainText(), smallBaselineText);
+    QTRY_COMPARE(inlineDiffChangedCharTexts(baselineWidget), QStringList({" old"}));
+    QCOMPARE(baselineWidget->document()->blockCount(), 2);
 
     const QPointer<QWidget> diffWidgetGuard = diffWidget;
     QVERIFY(EditorManager::closeDocuments({sourceDocument.data()}, false));
