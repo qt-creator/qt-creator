@@ -29,10 +29,6 @@ if(USE_QML_IMPORT_OVERRIDE)
           PATTERN ".gitattributes" EXCLUDE)
 endif()
 
-if(QDS_DESIGNVIEWER_USE_STAGING)
-  add_definitions(-DQDS_DESIGNVIEWER_USE_STAGING)
-endif()
-
 add_subdirectory(libs)
 
 add_qtc_library(QmlDesignerSettings STATIC
@@ -82,7 +78,6 @@ add_qtc_plugin(QmlDesigner
     ${CMAKE_CURRENT_LIST_DIR}/components/propertyeditor
     ${CMAKE_CURRENT_LIST_DIR}/components/stateseditor
     ${CMAKE_CURRENT_LIST_DIR}/components/texteditor
-    ${CMAKE_CURRENT_LIST_DIR}/components/designsystem
   PUBLIC_INCLUDES
     ${CMAKE_CURRENT_LIST_DIR}
     ${CMAKE_CURRENT_LIST_DIR}/components
@@ -120,10 +115,6 @@ extend_qtc_plugin(QmlDesigner
 )
 
 if (QTC_STATIC_BUILD AND TARGET QmlDesigner)
-  get_target_property(_designerType Qt::Designer TYPE)
-  if (${_designerType} STREQUAL "STATIC_LIBRARY")
-    extend_qtc_target(QmlDesigner PUBLIC_DEFINES QT_DESIGNER_STATIC)
-  endif()
   extend_qtc_target(QmlDesigner PUBLIC_DEPENDS TextEditor)
 endif()
 
@@ -709,8 +700,6 @@ add_qtc_plugin(componentsplugin
   CONDITION TARGET QmlDesigner
   PLUGIN_DEPENDS Core QmlDesigner
   DEPENDS Utils Qt::Qml
-  DEFINES COMPONENTS_LIBRARY
-
   PLUGIN_PATH ${QmlDesignerPluginInstallPrefix}
 )
 
@@ -752,7 +741,6 @@ add_qtc_plugin(qtquickplugin
   CONDITION TARGET QmlDesigner
   PLUGIN_DEPENDS Core QmlDesigner
   DEPENDS Utils Qt::Qml
-  DEFINES QTQUICK_LIBRARY
   PLUGIN_PATH ${QmlDesignerPluginInstallPrefix}
 )
 
@@ -785,20 +773,6 @@ extend_qtc_plugin(QmlDesigner
     studioquickwidget.cpp studioquickwidget.h
     studiovalidator.cpp studiovalidator.h
 )
-
-## from cmake 3.24 $<LINK_LIBRARY:WHOLE_ARCHIVE,QmlDesignerSettings> is supported which can be added to DEPENDS
-#if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.24.0")
-#  target_link_libraries(QmlDesignerBase PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,QmlDesignerSettings>)
-#else ()
-#  if (MSVC)
-#    qtc_output_binary_dir(_output_binary_dir)
-#    set_target_properties(QmlDesignerBase PROPERTIES LINK_FLAGS "/WHOLEARCHIVE:${_output_binary_dir}/${IDE_BIN_PATH}/QmlDesignerSettings.lib")
-#  elseif (APPLE)
-#    target_link_libraries(QmlDesignerBase PRIVATE -Wl,-force_load $<TARGET_LINKER_FILE:QmlDesignerSettings>)
-#  else ()
-#    target_link_libraries(QmlDesignerBase PRIVATE -Wl,--whole-archive $<TARGET_LINKER_FILE:QmlDesignerSettings> -Wl,--no-whole-archive)
-#  endif ()
-#endif ()
 
 if (BUILD_DESIGNSTUDIO)
     configure_file(
