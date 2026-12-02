@@ -98,6 +98,9 @@ const char USER_ENVIRONMENT_CHANGES_KEY[] = "CMake.Configure.UserEnvironmentChan
 const char BASE_ENVIRONMENT_KEY[] = "CMake.Configure.BaseEnvironment";
 
 const char CMAKE_TOOLCHAIN_FILE[] = "CMAKE_TOOLCHAIN_FILE";
+// Exported by the environment setup script of Yocto/OpenEmbedded SDKs up to 4.2 (Mickledore),
+// see the comment where it is used.
+const char OE_CMAKE_TOOLCHAIN_FILE[] = "OE_CMAKE_TOOLCHAIN_FILE";
 const char CMAKE_C_FLAGS_INIT[] = "CMAKE_C_FLAGS_INIT";
 const char CMAKE_CXX_FLAGS_INIT[] = "CMAKE_CXX_FLAGS_INIT";
 const char CMAKE_CXX_FLAGS[] = "CMAKE_CXX_FLAGS";
@@ -1692,6 +1695,8 @@ CMakeBuildConfiguration::CMakeBuildConfiguration(Target *target, Id id)
             = CMakeConfigurationKitAspect::configuration(k).contains(CMAKE_TOOLCHAIN_FILE);
         const bool environmentDefinesToolchainFile
             = !configureEnvironment().value(QLatin1String(CMAKE_TOOLCHAIN_FILE)).isEmpty();
+        const QString oeToolchainFile
+            = configureEnvironment().value(QLatin1String(OE_CMAKE_TOOLCHAIN_FILE));
         // Android magic:
         if (RunDeviceTypeKitAspect::deviceTypeId(k) == Android::Constants::ANDROID_DEVICE_TYPE) {
             auto addUniqueKeyToCmd = [&cmd] (const QString &prefix, const QString &value) -> bool {
@@ -1748,7 +1753,18 @@ CMakeBuildConfiguration::CMakeBuildConfiguration(Target *target, Id id)
             // Desktop should get more testing/exposure before enabling the toolchain file
             // Boot2Qt and MCU may define the toolchain file in the kit configuration already
             // An SDK environment setup script may export CMAKE_TOOLCHAIN_FILE, which CMake reads
-            if (qt && qt->qtVersion().majorVersion() >= 6) {
+            // from the environment itself (CMake >= 3.21).
+            if (!oeToolchainFile.isEmpty()) {
+                // Yocto/OpenEmbedded SDKs from 2.6 (Thud) to 4.2 (Mickledore), e.g. the 4.0
+                // (Kirkstone) based Boot2Qt SDKs, export OE_CMAKE_TOOLCHAIN_FILE instead. It
+                // predates CMake reading CMAKE_TOOLCHAIN_FILE from the environment, and only the
+                // SDK's own, patched CMake reads it (oe-core commit da60be3768). Pass it on
+                // explicitly, so that any CMake gets the SDK's toolchain file instead of the Qt
+                // one (QTCREATORBUG-35012).
+                // Since 4.3 (Nanbield) the SDK exports CMAKE_TOOLCHAIN_FILE (oe-core commit
+                // b061149ad0), and environmentDefinesToolchainFile covers it.
+                cmd.addArg("-DCMAKE_TOOLCHAIN_FILE:FILEPATH=" + oeToolchainFile);
+            } else if (qt && qt->qtVersion().majorVersion() >= 6) {
                 cmd.addArg(CMAKE_QT6_TOOLCHAIN_FILE_ARG);
             } else {
                 // A toolchain may supply its own CMake toolchain file for
