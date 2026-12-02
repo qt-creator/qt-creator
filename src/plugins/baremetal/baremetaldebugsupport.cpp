@@ -80,7 +80,14 @@ public:
             const auto dev = std::static_pointer_cast<const BareMetalDevice>(runControl->device());
             if (!dev)
                 return runControl->errorTask(Tr::tr("Cannot debug: Kit has no device."));
-            return debugServerRecipe(runControl, dev->debugServerProviderId());
+            const QString providerId = dev->debugServerProviderId();
+            if (providerId.isEmpty()) {
+                return runControl->errorTask(
+                    Tr::tr("Cannot debug: No debug server provider is selected for the device "
+                           "\"%1\". Select one in Preferences > Devices > Devices.")
+                        .arg(dev->displayName()));
+            }
+            return debugServerRecipe(runControl, providerId);
         });
         addSupportedRunMode(ProjectExplorer::Constants::NORMAL_RUN_MODE);
         addSupportedRunMode(ProjectExplorer::Constants::DEBUG_RUN_MODE);
