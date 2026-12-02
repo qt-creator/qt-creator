@@ -142,11 +142,15 @@ bool HelpViewer::launchWithExternalApp(const QUrl &url)
 
         const QString& path = resolvedUrl.path();
         if (!canOpenPage(path)) {
+            // A link to a file the documentation does not contain is left to the viewer.
+            const QByteArray data = helpEngine.fileData(resolvedUrl);
+            if (data.isEmpty())
+                return false;
             TempFileSaver saver(TemporaryDirectory::masterDirectoryPath()
                 + "/qtchelp_XXXXXX." + QFileInfo(path).completeSuffix());
             saver.setAutoRemove(false);
             if (!saver.hasError())
-                saver.write(helpEngine.fileData(resolvedUrl));
+                saver.write(data);
             if (const Result<> res = saver.finalize())
                 QDesktopServices::openUrl(saver.filePath().toUrl());
             else

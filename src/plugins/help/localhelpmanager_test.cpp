@@ -5,10 +5,21 @@
 
 #include "localhelpmanager_test.h"
 
+#include "helpviewer.h"
 #include "localhelpmanager.h"
 
+#include <utils/filepath.h>
+#include <utils/qtcprocess.h>
+#include <utils/temporarydirectory.h>
+
+#include <QDesktopServices>
 #include <QFile>
+#include <QHelpEngine>
+#include <QLibraryInfo>
+#include <QScopeGuard>
 #include <QTest>
+
+using namespace Utils;
 
 namespace Help::Internal {
 
@@ -19,9 +30,16 @@ class LocalHelpManagerTest final : public QObject
 {
     Q_OBJECT
 
+public slots:
+    void openUrl(const QUrl &url) { m_openedUrls.append(url); }
+
 private slots:
     void testDarkDocumentationCss();
     void testDarkThemeSvg();
+    void testExternalAppForMissingFile();
+
+private:
+    QList<QUrl> m_openedUrls;
 };
 
 void LocalHelpManagerTest::testDarkDocumentationCss()
@@ -97,6 +115,58 @@ void LocalHelpManagerTest::testDarkThemeSvg()
                                         QByteArray()}) {
         QCOMPARE(darkThemeSvg(untouched), untouched);
     }
+}
+
+void LocalHelpManagerTest::testExternalAppForMissingFile()
+{
+    const FilePath generator = FilePath::fromString(
+        QLibraryInfo::path(QLibraryInfo::LibraryExecutablesPath)).pathAppended("qhelpgenerator")
+        .withExecutableSuffix();
+    if (!generator.isExecutableFile())
+        QSKIP("qhelpgenerator is not available.");
+
+    TemporaryDirectory dir("helptest");
+    const FilePath qhp = dir.filePath("test.qhp");
+    const FilePath qch = dir.filePath("test.qch");
+    QVERIFY(dir.filePath("index.html").writeFileContents("<html><body>Index</body></html>"));
+    QVERIFY(dir.filePath("data.zip").writeFileContents("Data"));
+    QVERIFY(qhp.writeFileContents(R"(<?xml version="1.0" encoding="UTF-8"?>
+<QtHelpProject version="1.0">
+  <namespace>org.qt-project.qtcreator.externaltest</namespace>
+  <virtualFolder>doc</virtualFolder>
+  <filterSection>
+    <toc><section title="Index" ref="index.html"/></toc>
+    <files><file>index.html</file><file>data.zip</file></files>
+  </filterSection>
+</QtHelpProject>
+)"));
+    Process process;
+    process.setCommand({generator, {qhp.path(), "-o", qch.path()}});
+    process.runBlocking();
+    QCOMPARE(process.exitCode(), 0);
+
+    LocalHelpManager::setupGuiHelpEngine();
+    QHelpEngineCore &engine = LocalHelpManager::helpEngine();
+    QVERIFY(engine.registerDocumentation(qch.path()));
+    const auto unregister = qScopeGuard([&engine] {
+        engine.unregisterDocumentation("org.qt-project.qtcreator.externaltest");
+    });
+
+    m_openedUrls.clear();
+    QDesktopServices::setUrlHandler("file", this, "openUrl");
+    const auto unsetHandler = qScopeGuard([] { QDesktopServices::unsetUrlHandler("file"); });
+
+    // A file that is not a page is handed to the system.
+    const QString base = "qthelp://org.qt-project.qtcreator.externaltest/doc/";
+    QVERIFY(HelpViewer::launchWithExternalApp(QUrl(base + "data.zip")));
+    QCOMPARE(m_openedUrls.size(), 1);
+    QCOMPARE(FilePath::fromUrl(m_openedUrls.first()).fileContents().value_or(QByteArray()),
+             QByteArray("Data"));
+
+    // A file the documentation lacks is not, the viewer reports it instead.
+    m_openedUrls.clear();
+    QVERIFY(!HelpViewer::launchWithExternalApp(QUrl(base + "namespaces")));
+    QVERIFY(m_openedUrls.isEmpty());
 }
 
 QObject *createLocalHelpManagerTest()
