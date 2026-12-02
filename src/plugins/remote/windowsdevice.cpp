@@ -846,7 +846,8 @@ Result<> WindowsDeviceAccess::removeRecursively(const FilePath &filePath) const
     QTC_ASSERT(filePath.pathComponents().size() >= 4, return ResultError(ResultAssert));
 
     const QString script = QString(
-        "try { Remove-Item -LiteralPath %1 -Recurse -Force -ErrorAction Stop } "
+        "try { if (Get-Item -LiteralPath %1 -Force -ErrorAction SilentlyContinue) "
+        "{ Remove-Item -LiteralPath %1 -Recurse -Force -ErrorAction Stop } } "
         "catch { [Console]::Error.Write($_.Exception.Message); exit 1 }").arg(psPath(filePath));
     const Result<RunResult> res = run(script);
     if (!res)

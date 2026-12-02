@@ -3046,7 +3046,12 @@ Result<> FilePath::removeFile() const
 }
 
 /*!
-    Removes the directory this filePath refers too and its subdirectories recursively.
+    Removes the file or directory at this path. A directory is removed
+    with all its contents.
+
+    Returns a successful \c Result<> if the path does not exist.
+
+    \sa removeFile()
 */
 Result<> FilePath::removeRecursively() const
 {
