@@ -23,7 +23,7 @@ public:
     void setParams(const KeywordList &keywordList);
 
 signals:
-    void itemsFetched(const QString &fileName, const QList<TodoItem> &items);
+    void itemsFetched(const Utils::FilePath &filePath, const QList<TodoItem> &items);
 
 protected:
     KeywordList m_keywordList;
@@ -31,7 +31,7 @@ protected:
     // Descendants can override and make a request for full rescan here if needed
     virtual void scannerParamsChanged() = 0;
 
-    void processCommentLine(const QString &fileName, const QString &comment,
+    void processCommentLine(const Utils::FilePath &filePath, const QString &comment,
                             unsigned lineNumber, QList<TodoItem> &outItemList);
 };
 

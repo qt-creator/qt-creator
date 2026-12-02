@@ -51,7 +51,7 @@ private:
     void setItemsListWithinStartupProject();
     void setItemsListWithinSubproject();
 
-    void itemsFetched(const QString &fileName, const QList<TodoItem> &items);
+    void itemsFetched(const Utils::FilePath &filePath, const QList<TodoItem> &items);
     void startupProjectChanged(ProjectExplorer::Project *project);
     void projectsFilesChanged();
     void currentEditorChanged();

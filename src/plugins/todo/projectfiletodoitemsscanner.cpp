@@ -83,10 +83,10 @@ void ProjectFileTodoItemsScanner::processFile(const FilePath &filePath)
         if (hashIndex == -1)
             continue;
         const QString comment = lines.at(i).mid(hashIndex + 1);
-        processCommentLine(filePath.toUrlishString(), comment, i + 1, itemList);
+        processCommentLine(filePath, comment, i + 1, itemList);
     }
 
-    emit itemsFetched(filePath.toUrlishString(), itemList);
+    emit itemsFetched(filePath, itemList);
 }
 
 bool ProjectFileTodoItemsScanner::isProjectFile(const FilePath &filePath)

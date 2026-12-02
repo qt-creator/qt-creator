@@ -154,10 +154,10 @@ void TodoItemsProvider::setItemsListWithinSubproject()
     }
 }
 
-void TodoItemsProvider::itemsFetched(const QString &fileName, const QList<TodoItem> &items)
+void TodoItemsProvider::itemsFetched(const FilePath &filePath, const QList<TodoItem> &items)
 {
     // Replace old items with new ones
-    m_itemsHash.insert(FilePath::fromString(fileName), items);
+    m_itemsHash.insert(filePath, items);
 
     m_shouldUpdateList = true;
 }

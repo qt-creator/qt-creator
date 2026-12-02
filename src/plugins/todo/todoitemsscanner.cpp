@@ -21,7 +21,7 @@ void TodoItemsScanner::setParams(const KeywordList &keywordList)
 
 
 // Descendants can use this to process comment lines
-void TodoItemsScanner::processCommentLine(const QString &fileName, const QString &comment,
+void TodoItemsScanner::processCommentLine(const Utils::FilePath &filePath, const QString &comment,
                                           unsigned lineNumber, QList<TodoItem> &outItemList)
 {
     LineParser parser(m_keywordList);
@@ -29,7 +29,7 @@ void TodoItemsScanner::processCommentLine(const QString &fileName, const QString
 
     for (int i = 0; i < newItemList.count(); ++i) {
         newItemList[i].line = lineNumber;
-        newItemList[i].file = Utils::FilePath::fromString(fileName);
+        newItemList[i].file = filePath;
     }
 
     outItemList << newItemList;
