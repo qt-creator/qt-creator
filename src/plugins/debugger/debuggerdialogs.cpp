@@ -20,6 +20,7 @@
 #include <utils/layoutbuilder.h>
 #include <utils/pathchooser.h>
 #include <utils/qtcassert.h>
+#include <utils/variablechooser.h>
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -156,7 +157,7 @@ public:
 private:
     void historyIndexChanged(int);
     void updateState();
-    StartApplicationParameters parameters() const;
+    StartApplicationParameters parameters(bool expand) const;
     void setParameters(const StartApplicationParameters &p);
     void setHistory(const QList<StartApplicationParameters> &l);
     void onChannelOverrideChanged(const QString &channel);
@@ -296,6 +297,12 @@ StartApplicationDialog::StartApplicationDialog()
     verticalLayout->addWidget(Layouting::createHr());
     verticalLayout->addWidget(buttonBox);
 
+    auto variableChooser = new VariableChooser(this);
+    for (PathChooser *chooser :
+         {localExecutablePathChooser, workingDirectory, sysRootPathChooser, debuginfoPathChooser}) {
+        variableChooser->addSupportedWidget(chooser->lineEdit());
+    }
+
     connect(localExecutablePathChooser, &PathChooser::validChanged,
             this, &StartApplicationDialog::updateState);
 
@@ -382,9 +389,9 @@ void StartApplicationDialog::run(bool attachRemote)
 
     Kit *k = dialog.kitChooser->currentKit();
 
-    const StartApplicationParameters newParameters = dialog.parameters();
-    if (newParameters != history.back()) {
-        history.append(newParameters);
+    const StartApplicationParameters enteredParameters = dialog.parameters(false);
+    if (enteredParameters != history.back()) {
+        history.append(enteredParameters);
         while (history.size() > 10)
             history.takeFirst();
         settings->beginGroup(settingsGroup);
@@ -396,6 +403,8 @@ void StartApplicationDialog::run(bool attachRemote)
         settings->endArray();
         settings->endGroup();
     }
+
+    const StartApplicationParameters newParameters = dialog.parameters(true);
 
     IDevice::ConstPtr dev = RunDeviceKitAspect::device(k);
     if (!dev) {
@@ -458,19 +467,23 @@ void runStartAndDebugApplicationDialog()
     StartApplicationDialog::run(false);
 }
 
-StartApplicationParameters StartApplicationDialog::parameters() const
+StartApplicationParameters StartApplicationDialog::parameters(bool expand) const
 {
+    const auto path = [expand](const PathChooser *chooser) {
+        return expand ? chooser->filePath() : chooser->unexpandedFilePath();
+    };
+
     StartApplicationParameters result;
     result.serverPort = serverPortSpinBox->value();
     result.serverAddress = channelOverrideEdit->text();
-    result.runnable.command.setExecutable(localExecutablePathChooser->filePath());
-    result.sysRoot = sysRootPathChooser->filePath();
+    result.runnable.command.setExecutable(path(localExecutablePathChooser));
+    result.sysRoot = path(sysRootPathChooser);
     result.serverInitCommands = serverInitCommandsTextEdit->toPlainText();
     result.serverResetCommands = serverResetCommandsTextEdit->toPlainText();
     result.kitId = kitChooser->currentKitId();
-    result.debugInfoLocation = debuginfoPathChooser->filePath();
+    result.debugInfoLocation = path(debuginfoPathChooser);
     result.runnable.command.setArguments(arguments->text());
-    result.runnable.workingDirectory = workingDirectory->filePath();
+    result.runnable.workingDirectory = path(workingDirectory);
     result.breakAtMain = breakAtMainCheckBox->isChecked();
     result.runInTerminal = runInTerminalCheckBox->isChecked();
     result.useTargetExtendedRemote = useTargetExtendedRemoteCheckBox->isChecked();
