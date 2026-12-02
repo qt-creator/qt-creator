@@ -219,7 +219,13 @@ ProjectPrivate::~ProjectPrivate()
         TaskHub::removeTask(t);
 
     // Make sure our root node is null when deleting the actual node
+    m_sortedNodeList.clear();
     std::unique_ptr<ProjectNode> oldNode = std::move(m_rootProjectNode);
+    oldNode.reset();
+
+    // Destroying the build systems can emit signals, so do it while all other members are alive
+    m_activeTarget = nullptr;
+    m_targets.clear();
 }
 
 Project::Project(const QString &mimeType, const FilePath &fileName)
