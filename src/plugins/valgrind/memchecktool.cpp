@@ -294,6 +294,7 @@ public:
 
     void engineFinished();
     void loadingExternalXmlLogFileFinished();
+    void setValgrindStarted() { m_valgrindStarted = true; }
 
     void parserError(const Valgrind::XmlProtocol::Error &error);
     void internalParserError(const QString &errorString);
@@ -332,6 +333,7 @@ private:
     QAction *m_goNext;
     bool m_toolBusy = false;
     bool m_runningHelgrind = false;
+    bool m_valgrindStarted = false;
 
     std::unique_ptr<Parser> m_logParser;
     QString m_exitMsg;
@@ -914,6 +916,7 @@ void MemcheckTool::setupRunControl(RunControl *runControl)
     connect(runControl, &RunControl::aboutToStart, this, [this, helgrind] {
         m_toolBusy = true;
         m_runningHelgrind = helgrind;
+        m_valgrindStarted = false;
         updateRunActions();
         setBusyCursor(true);
         clearErrorView();
@@ -1081,6 +1084,13 @@ void MemcheckTool::engineFinished()
     updateRunActions();
 
     const int issuesFound = updateUiAfterFinishedHelper();
+    if (!m_valgrindStarted) {
+        PerspectivesView::instance()->showPermanentStatusMessage(
+            m_runningHelgrind
+                ? Tr::tr("Thread Analyzer Tool could not be started. See Application Output.")
+                : Tr::tr("Memory Analyzer Tool could not be started. See Application Output."));
+        return;
+    }
     QString msg = m_runningHelgrind
         ? Tr::tr("Thread Analyzer Tool finished. %n issue(s) found.", nullptr, issuesFound)
         : Tr::tr("Memory Analyzer Tool finished. %n issue(s) found.", nullptr, issuesFound);
@@ -1210,6 +1220,7 @@ static Group memcheckRecipe(RunControl *runControl)
         QObject::connect(&process, &ValgrindProcess::valgrindStarted, &process,
                          [processHandle = pidStorage.activeStorage()](qint64 pid) {
             *processHandle = ProcessHandle(pid);
+            dd->setValgrindStarted();
         });
 
         if (runControl->runMode() == MEMCHECK_WITH_GDB_RUN_MODE) {
