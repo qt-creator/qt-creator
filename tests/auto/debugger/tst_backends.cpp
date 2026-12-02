@@ -20929,7 +20929,8 @@ void tst_backends::runsRemoteExecutableViaExtendedRemote()
                                   qPrintable("the inferior never reported \"" + expected
                                              + "\" in:\n" + inferiorOutput.left(600)),
                                   s_timeout);
-        for (const QString &argument : {"first-remote-argument", "second-remote-argument"}) {
+        using namespace Qt::StringLiterals;
+        for (const QString &argument : {u"first-remote-argument"_s, u"second-remote-argument"_s}) {
             QTRY_VERIFY2_WITH_TIMEOUT(inferiorOutput.contains("arg=" + argument),
                                       qPrintable("the inferior never got " + argument),
                                       s_timeout);
