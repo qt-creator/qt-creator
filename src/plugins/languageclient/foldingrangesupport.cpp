@@ -51,12 +51,13 @@ public:
     void foldOrUnfoldCommentBlocks(TextEditorWidget *widget, bool fold)
     {
         QTC_ASSERT(widget, return);
-        if (m_client->documentVersion(widget->textDocument()->filePath()) != m_savedRanges.first)
+        const QList<FoldingRange> *const ranges = currentRanges(widget->textDocument());
+        if (!ranges)
             return;
 
         QTextDocument *const doc = widget->textDocument()->document();
 
-        for (const FoldingRange &r : std::as_const(m_savedRanges.second)) {
+        for (const FoldingRange &r : *ranges) {
             if (r.kind() != "comment")
                 continue;
 
@@ -74,12 +75,13 @@ public:
     void foldOrUnfoldInactiveRegions(TextEditorWidget *widget, bool fold)
     {
         QTC_ASSERT(widget, return);
-        if (m_client->documentVersion(widget->textDocument()->filePath()) != m_savedRanges.first)
+        const QList<FoldingRange> *const ranges = currentRanges(widget->textDocument());
+        if (!ranges)
             return;
 
         QTextDocument *const doc = widget->textDocument()->document();
 
-        for (const FoldingRange &r : std::as_const(m_savedRanges.second)) {
+        for (const FoldingRange &r : *ranges) {
             if (r.kind() != "region")
                 continue;
 
@@ -126,7 +128,21 @@ public:
         }
     }
 
+    void deactivate(TextDocument *doc)
+    {
+        doc->setFoldingIndentExternallyProvided(false);
+        m_savedRanges.remove(doc);
+    }
+
 private:
+    const QList<FoldingRange> *currentRanges(TextDocument *doc) const
+    {
+        const auto it = m_savedRanges.constFind(doc);
+        if (it == m_savedRanges.cend() || m_client->documentVersion(doc->filePath()) != it->first)
+            return nullptr;
+        return &it->second;
+    }
+
     void doRequestRanges(TextDocument *doc)
     {
         QTC_ASSERT(m_client->reachable(), return);
@@ -192,10 +208,11 @@ private:
 
         const auto ranges = std::get_if<QList<FoldingRange>>(&result);
         const auto newRanges = ranges ? *ranges : QList<FoldingRange>();
-        m_savedRanges.first = documentVersion;
-        if (newRanges == m_savedRanges.second)
+        auto &savedRanges = m_savedRanges[doc];
+        savedRanges.first = documentVersion;
+        if (newRanges == savedRanges.second)
             return;
-        m_savedRanges.second = newRanges;
+        savedRanges.second = newRanges;
 
         QTextDocument * const docdoc = doc->document();
         for (QTextBlock b = docdoc->begin(); b != docdoc->end(); b = b.next()) {
@@ -214,7 +231,7 @@ private:
     Client * const m_client;
     QSet<TextDocument *> m_queued;
     QHash<Utils::FilePath, LanguageServerProtocol::MessageId> m_runningRequests;
-    std::pair<int, QList<FoldingRange>> m_savedRanges;
+    QHash<TextDocument *, std::pair<int, QList<FoldingRange>>> m_savedRanges;
 };
 
 FoldingRangeSupport::FoldingRangeSupport(Client *client) : d(new FoldingRangeSupportImpl(client))
@@ -244,7 +261,7 @@ void FoldingRangeSupport::foldOrUnfoldInactiveRegions(TextEditorWidget *widget, 
 
 void FoldingRangeSupport::deactivate(TextEditor::TextDocument *doc)
 {
-    doc->setFoldingIndentExternallyProvided(false);
+    d->deactivate(doc);
 }
 
 void FoldingRangeSupport::refresh()
