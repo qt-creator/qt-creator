@@ -2687,7 +2687,7 @@ void GitTest::testAsyncTopic()
         }
         if (mode == "worktree") {
             const FilePath linked = repository / "linked";
-            QVERIFY(runGit({"worktree", "add", "-b", "linked", linked.toUrlishString()}));
+            QVERIFY(runGit({"worktree", "add", "-b", "linked", linked.path()}));
             repository = linked;
         }
     }
@@ -5419,7 +5419,7 @@ void GitTest::testBranchRefreshError()
                               "    exit 23\n"
                               "  fi\n"
                               "done\n"
-                              "exec '" + gitExecutable.toUrlishString().toUtf8() + "' \"$@\"\n";
+                              "exec '" + gitExecutable.path().toUtf8() + "' \"$@\"\n";
     QVERIFY(bool(wrapper.writeFileContents(script)));
     QVERIFY(QFile::setPermissions(wrapper.toFSPathString(),
                                   QFileDevice::ReadOwner | QFileDevice::WriteOwner
@@ -5524,7 +5524,7 @@ void GitTest::testBranchViewRefreshErrorOnRepositoryChange()
                               "    exit 23\n"
                               "  fi\n"
                               "done\n"
-                              "exec '" + gitExecutable.toUrlishString().toUtf8() + "' \"$@\"\n";
+                              "exec '" + gitExecutable.path().toUtf8() + "' \"$@\"\n";
     QVERIFY(bool(wrapper.writeFileContents(script)));
     QVERIFY(QFile::setPermissions(wrapper.toFSPathString(),
                                   QFileDevice::ReadOwner | QFileDevice::WriteOwner

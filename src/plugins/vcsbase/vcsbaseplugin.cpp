@@ -413,7 +413,7 @@ FilePath VcsBasePluginState::currentProjectTopLevel() const
 QString VcsBasePluginState::relativeCurrentProject() const
 {
     QTC_ASSERT(hasProject(), return QString());
-    return data->m_state.currentProjectPath.relativeChildPath(data->m_state.currentProjectTopLevel).toUrlishString();
+    return data->m_state.currentProjectPath.relativeChildPath(data->m_state.currentProjectTopLevel).path();
 }
 
 bool VcsBasePluginState::hasTopLevel() const

@@ -2507,7 +2507,7 @@ QStringList GitClient::setupCheckoutArguments(const FilePath &workingDirectory,
 {
     QStringList arguments = {"checkout", ref};
 
-    QStringList localBranches = synchronousRepositoryBranches(workingDirectory.toUrlishString());
+    QStringList localBranches = synchronousRepositoryBranches(workingDirectory.path());
     if (localBranches.contains(ref))
         return arguments;
 
@@ -3942,7 +3942,7 @@ void GitClient::launchRepositoryBrowser(const FilePath &workingDirectory)
 {
     const FilePath repBrowserBinary = settings().repositoryBrowserCmd();
     if (!repBrowserBinary.isEmpty())
-        Process::startDetached({repBrowserBinary, {workingDirectory.toUrlishString()}}, workingDirectory);
+        Process::startDetached({repBrowserBinary, {workingDirectory.path()}}, workingDirectory);
 }
 
 static FilePath gitBinDir(const GitClient::GitKLaunchTrial trial, const FilePath &parentDir)
@@ -3975,7 +3975,7 @@ void GitClient::tryLaunchingGitK(const Environment &env,
         // If git/bin is in path, use 'wish' shell to run. Otherwise (git/cmd), directly run gitk
         const FilePath wish = gitBinDirectory.pathAppended("wish").withExecutableSuffix();
         if (wish.withExecutableSuffix().exists()) {
-            arguments << binary.toUrlishString();
+            arguments << binary.path();
             binary = wish;
         }
     }
