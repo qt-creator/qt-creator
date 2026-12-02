@@ -10611,6 +10611,10 @@ void DebuggerUnitTests::testMoreFetchesTheStackAStepAtATime()
     emit backend->refreshDataReceived(backend->lastStackRequest.requestId,
                                       RefreshKind::FullStack, stackRefreshData(2));
     QVERIFY2(stack->canExpand(), "a stack cut at the limit offers no <More>");
+    const QModelIndex more = stack->index(stack->stackSize(), StackFunctionNameColumn,
+                                          stack->index(0, 0));
+    QCOMPARE(more.data().toString(), QString("<More>"));
+    QVERIFY2(more.flags().testFlag(Qt::ItemIsEnabled), "<More> cannot be clicked");
 
     engine->activateFrame(stack->stackSize());
     QCOMPARE(backend->lastStackRequest.stackDepthLimit, 2 * 10 + 3);
