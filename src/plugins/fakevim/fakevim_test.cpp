@@ -255,6 +255,7 @@ private slots:
     void test_vim_plugin_close_split_in_visual_mode();
     void test_vim_plugin_switch_split_in_visual_mode();
     void test_vim_plugin_move_to_split_ignores_other_modes();
+    void test_vim_plugin_autocmd_on_entering_split_keeps_cursor();
     void test_vim_plugin_exit_events();
     void test_vim_visual_selection_focus_out();
     void test_vim_tagstack();
@@ -14034,6 +14035,33 @@ void FakeVimTester::test_vim_plugin_switch_split_in_visual_mode()
     trigger(Core::Constants::GOTO_NEXT_SPLIT);
     QCOMPARE(Core::EditorManager::currentEditor()->widget(), split);
     trigger(Core::Constants::REMOVE_CURRENT_SPLIT);
+}
+
+void FakeVimTester::test_vim_plugin_autocmd_on_entering_split_keeps_cursor()
+{
+    FvBoolAspect &useFakeVim = FakeVim::Internal::settings().useFakeVim;
+    const bool savedUseFakeVim = useFakeVim.value();
+    useFakeVim.setValue(true);
+
+    TestData data;
+    setup(&data);
+    const QScopeGuard restore([&] {
+        data.doCommand("au!");
+        if (Core::Command *cmd = Core::ActionManager::command(Core::Constants::REMOVE_ALL_SPLITS))
+            cmd->action()->trigger();
+        useFakeVim.setValue(savedUseFakeVim);
+    });
+    data.setText("1" N "2" N "3" N "4" N "5" N "6");
+    data.doCommand("au BufEnter * echo");
+    data.doKeys("3j");
+
+    Core::EditorManager::splitSideBySide();
+    auto split = TextEditor::TextEditorWidget::fromEditor(Core::EditorManager::currentEditor());
+    QVERIFY(split);
+    QVERIFY(split != data.edit);
+    QCOMPARE(split->textCursor().blockNumber(), 3);
+    QTest::keyClick(split, Qt::Key_J);
+    QCOMPARE(split->textCursor().blockNumber(), 4);
 }
 
 class ModeWithEditorArea final : public Core::IMode

@@ -34184,6 +34184,11 @@ int FakeVimHandler::Private::triggerAutocmd(const QString &event,
     // the command line; other events match the file name.
     const QString target = !context.target.isEmpty() ? context.target
                            : fired == "filetype" ? m_fileType : m_currentFileName;
+    // An event the plugin fires from outside a key or a command finds the
+    // cursor still in the editor.
+    const bool entered = !m_inFakeVim;
+    if (entered)
+        enterFakeVim();
     // Copy: a fired command might register or clear autocommands.
     const QList<AutoCommand> commands = g.autoCommands;
     const EventContext outerEvent = g.event;
@@ -34217,6 +34222,8 @@ int FakeVimHandler::Private::triggerAutocmd(const QString &event,
     if (after)
         *after = g.event; // read what was written before it is put back
     g.event = outerEvent;
+    if (entered)
+        leaveFakeVim();
     return ran;
 }
 
