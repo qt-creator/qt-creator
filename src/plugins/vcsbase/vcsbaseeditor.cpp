@@ -113,7 +113,7 @@ QByteArray DiffChunk::asPatch(const FilePath &workingDirectory) const
 {
     const FilePath relativeFile = workingDirectory.isEmpty() ?
                 fileName : fileName.relativeChildPath(workingDirectory);
-    const QByteArray fileNameBA = QFile::encodeName(relativeFile.toUrlishString());
+    const QByteArray fileNameBA = QFile::encodeName(relativeFile.path());
     QByteArray rc = "--- ";
     rc += fileNameBA;
     rc += "\n+++ ";
@@ -1675,7 +1675,7 @@ void VcsBaseEditorWidget::slotAnnotateRevision(const QString &change)
     const FilePath relativePath = fileName.isRelativePath()
             ? fileName
             : fileName.relativeChildPath(workingDirectory);
-    emit annotateRevisionRequested(workingDirectory, relativePath.toUrlishString(), change, currentLine);
+    emit annotateRevisionRequested(workingDirectory, relativePath.path(), change, currentLine);
 }
 
 QStringList VcsBaseEditorWidget::annotationPreviousVersions(const QString &) const
@@ -1809,7 +1809,7 @@ QString VcsBaseEditor::editorTag(EditorContentType t, const FilePath &workingDir
         rc += revision;
         rc += colon;
     }
-    rc += workingDirectory.toUrlishString();
+    rc += workingDirectory.path();
     if (!files.isEmpty()) {
         rc += colon;
         rc += files.join(colon);
