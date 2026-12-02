@@ -97,7 +97,9 @@ bool isLeavableFunction(const QStringView funcName, const QStringView fileName)
         if (fileName.endsWith(u"/qmetaobject.cpp")
                 && funcName.endsWith(u"QMetaObject::methodOffset"))
             return true;
-        if (fileName.endsWith(u"/qobject.cpp"))
+        if (fileName.endsWith(u"/qobject.cpp")
+                && (!funcName.contains(u"activate", Qt::CaseInsensitive)
+                    || funcName.contains(u"queued_activate")))
             return true;
         if (fileName.endsWith(u"/qmutex.cpp"))
             return true;
@@ -124,6 +126,11 @@ bool isLeavableFunction(const QStringView funcName, const QStringView fileName)
         if (fileName.endsWith(u"/qstring.h"))
             return true;
         if (fileName.endsWith(u"/qglobal.h"))
+            return true;
+        if (fileName.endsWith(u"/qfunctionaltools_impl.h"))
+            return true;
+        if (fileName.contains(u"/c++/") && fileName.endsWith(u"/bits/unique_ptr.h")
+                && funcName.contains(u"QtPrivate::QSlotObjectBase"))
             return true;
 
     } else {

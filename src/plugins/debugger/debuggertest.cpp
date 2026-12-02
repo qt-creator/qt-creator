@@ -51,6 +51,7 @@
 #include "stackhandler.h"
 #include "threadshandler.h"
 #include "watchhandler.h"
+#include "watchutils.h"
 #include "watchwindow.h"
 
 #include <coreplugin/actionmanager/actionmanager.h>
@@ -174,6 +175,8 @@ private slots:
     void testDeviceDetectionDapForLinkedGdb();
     void testFunctionCallTargets_data();
     void testFunctionCallTargets();
+    void testSkipKnownFrames_data();
+    void testSkipKnownFrames();
 
     void testBenchmark();
     void testStateMachine();
@@ -1036,6 +1039,54 @@ void DebuggerUnitTests::testFunctionCallTargets_data()
     QTest::newRow("anonymous namespace") << QByteArray("local();") << QStringList{"local?"};
     QTest::newRow("explicitly qualified") << QByteArray("derived->Base::draw();")
                                           << QStringList{"Base::draw"};
+}
+
+void DebuggerUnitTests::testSkipKnownFrames_data()
+{
+    QTest::addColumn<QString>("function");
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("action");
+
+    const QString qt = "/qt/qtbase/src/corelib/";
+    const QString bits = "/usr/include/c++/15/bits/";
+
+    // The frames a step into "emit sender.fired(21)" passes on its way to the slot.
+    QTest::newRow("signal") << "Sender::fired" << "/src/main.moc" << "in";
+    QTest::newRow("activate") << "QMetaObject::activate" << qt + "kernel/qobject.cpp" << "in";
+    QTest::newRow("slot object guard")
+        << "std::unique_ptr<QtPrivate::QSlotObjectBase>::unique_ptr" << bits + "unique_ptr.h"
+        << "out";
+    QTest::newRow("doActivate") << "doActivate<false>" << qt + "kernel/qobject.cpp" << "in";
+    QTest::newRow("queued_activate") << "queued_activate" << qt + "kernel/qobject.cpp" << "out";
+    QTest::newRow("set parent") << "QObject::setParent" << qt + "kernel/qobject.cpp" << "out";
+    QTest::newRow("make_unique") << "std::make_unique<Foo, int>" << bits + "unique_ptr.h" << "stop";
+    QTest::newRow("unique_ptr destructor")
+        << "std::unique_ptr<Foo, std::default_delete<Foo>>::~unique_ptr" << bits + "unique_ptr.h"
+        << "stop";
+    QTest::newRow("slot object storage")
+        << "QtPrivate::detail::StorageByValue<void (Receiver::*)(int), void>::object"
+        << qt + "tools/qfunctionaltools_impl.h" << "out";
+    QTest::newRow("functor call") << "QtPrivate::FunctorCall<>::call"
+                                  << qt + "kernel/qobjectdefs_impl.h" << "in";
+    QTest::newRow("invoke") << "std::__invoke" << bits + "invoke.h" << "in";
+    QTest::newRow("algorithm") << "std::for_each" << bits + "stl_algo.h" << "stop";
+    QTest::newRow("algorithm callback")
+        << "__gnu_cxx::__ops::_Iter_comp_iter<>::operator()" << bits + "predefined_ops.h"
+        << "stop";
+    QTest::newRow("slot") << "Receiver::onFired" << "/src/main.cpp" << "stop";
+}
+
+void DebuggerUnitTests::testSkipKnownFrames()
+{
+    QFETCH(QString, function);
+    QFETCH(QString, file);
+    QFETCH(QString, action);
+
+    // Same order as the engines: leaving wins over stepping further in.
+    const QString actual = isLeavableFunction(function, file)    ? QString("out")
+                           : isSkippableFunction(function, file) ? QString("in")
+                                                                 : QString("stop");
+    QCOMPARE(actual, action);
 }
 
 void DebuggerUnitTests::testFunctionCallTargets()
