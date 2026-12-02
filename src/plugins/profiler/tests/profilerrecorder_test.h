@@ -4,8 +4,13 @@
 #pragma once
 
 #include <QObject>
+#include <QScopeGuard>
+
+#include <functional>
 
 namespace Profiler::Internal {
+
+QScopeGuard<std::function<void()>> restoreLaunchTarget();
 
 class ProfilerRecorderTest : public QObject
 {

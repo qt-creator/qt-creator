@@ -18,7 +18,7 @@ namespace Profiler::Internal {
 
 // The launch target is shared by the whole process, Qt Creator's own profiler
 // mode included, so a test that changes it puts it back.
-static QScopeGuard<std::function<void()>> restoreLaunchTarget()
+QScopeGuard<std::function<void()>> restoreLaunchTarget()
 {
     LaunchTargetSettings &target = LaunchTargetSettings::instance();
     return qScopeGuard(std::function<void()>(

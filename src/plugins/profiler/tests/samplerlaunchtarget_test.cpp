@@ -3,6 +3,8 @@
 
 #include "samplerlaunchtarget_test.h"
 
+#include "profilerrecorder_test.h"
+
 #include <profiler/callstacksampler.h>
 #include <profiler/perfsampler.h>
 #include <profiler/profilerrecorder.h>
@@ -18,6 +20,7 @@
 #include <QTest>
 
 #include <memory>
+#include <optional>
 
 using namespace Utils;
 
@@ -65,9 +68,9 @@ static void setUserTarget(Id id, SamplerSettings *settings)
     settings->executable.setValue(userExecutable);
     settings->arguments.setValue(userArguments);
     settings->workingDirectory.setValue(userWorkingDirectory);
-    settings->seededExecutable.setValue(FilePath());
-    settings->seededArguments.setValue({});
-    settings->seededWorkingDirectory.setValue(FilePath());
+    LaunchTargetSettings::instance().seededExecutable.setValue(FilePath());
+    LaunchTargetSettings::instance().seededArguments.setValue({});
+    LaunchTargetSettings::instance().seededWorkingDirectory.setValue(FilePath());
     if (BoolAspect *mode = startModeAspect(id, settings))
         mode->setValue(true);
 }
@@ -77,13 +80,15 @@ class SamplerLaunchTargetTest final : public QObject
     Q_OBJECT
 
 private slots:
-    // The tests write the backends' settings; put back what was there.
+    // The tests write the backends' settings and the shared launch target; put
+    // back what was there.
     void init()
     {
         m_savedSettings.clear();
         QtcSettings &settings = Utils::userSettings();
         for (const QString &key : settings.allKeys())
             m_savedSettings.insert(key, settings.value(keyFromString(key)));
+        m_restoreLaunchTarget.emplace(restoreLaunchTarget());
     }
 
     void cleanup()
@@ -97,6 +102,9 @@ private slots:
             if (settings.value(keyFromString(it.key())) != it.value())
                 settings.setValue(keyFromString(it.key()), it.value());
         }
+        // Reading drops what the tests set for this run only.
+        LaunchTargetSettings::instance().readSettings();
+        m_restoreLaunchTarget.reset();
     }
 
     void testSetLaunchTarget_data() { addBackendRows(); }
@@ -126,25 +134,32 @@ private slots:
     {
         QFETCH(QByteArray, backend);
         const Id id = Id::fromName(backend);
+        LaunchTargetSettings &target = LaunchTargetSettings::instance();
         const std::unique_ptr<SamplerSettings> settings = createSettings(id);
         setUserTarget(id, settings.get());
         settings->setLaunchTarget(commandLineTarget());
+        target.writeSettings();
         settings->writeSettings();
 
         const std::unique_ptr<SamplerSettings> restarted = createSettings(id);
+        target.readSettings();
         restarted->readSettings();
         QCOMPARE(restarted->executable(), userExecutable);
         QCOMPARE(restarted->arguments(), userArguments);
         QCOMPARE(restarted->workingDirectory(), userWorkingDirectory);
-        QVERIFY(restarted->seededExecutable().isEmpty());
-        QVERIFY(restarted->seededArguments().isEmpty());
+        QVERIFY(target.seededExecutable().isEmpty());
+        QVERIFY(target.seededArguments().isEmpty());
         QVERIFY(startModeAspect(id, restarted.get())->value());
 
         // A field changed after the override holds the user's choice again.
+        setUserTarget(id, settings.get());
+        settings->setLaunchTarget(commandLineTarget());
         const FilePath typed = FilePath::fromString("/typed/app");
         settings->executable.setValue(typed);
+        target.writeSettings();
         settings->writeSettings();
         const std::unique_ptr<SamplerSettings> typedOver = createSettings(id);
+        target.readSettings();
         typedOver->readSettings();
         QCOMPARE(typedOver->executable(), typed);
         QCOMPARE(typedOver->arguments(), userArguments);
@@ -228,6 +243,7 @@ private:
     }
 
     QHash<QString, QVariant> m_savedSettings;
+    std::optional<QScopeGuard<std::function<void()>>> m_restoreLaunchTarget;
 };
 
 QObject *createSamplerLaunchTargetTest()

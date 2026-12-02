@@ -406,12 +406,50 @@ PROFILER_EXPORT QString stoppedBeforeResumeMessage();
 // Why one whose target went away before its first resume has none.
 PROFILER_EXPORT QString exitedBeforeResumeMessage();
 
+// Settings some of which can be set for this run only (see
+// SamplerSettings::setLaunchTarget()).
+class PROFILER_EXPORT RunOverridableSettings : public Utils::AspectContainer
+{
+public:
+    void readSettings() override;
+    void writeSettings() const override;
+
+protected:
+    // Sets `aspect` to `value` for this run only (see
+    // SamplerSettings::setLaunchTarget()).
+    template<typename Aspect, typename Value>
+    void setForThisRun(Aspect &aspect, const Value &value)
+    {
+        const QVariant persisted = valueBeforeThisRun(aspect);
+        aspect.setValue(value);
+        rememberThisRun(aspect, persisted);
+    }
+
+private:
+    QVariant valueBeforeThisRun(const Utils::BaseAspect &aspect) const;
+    void rememberThisRun(Utils::BaseAspect &aspect, const QVariant &persisted);
+
+    // An aspect set for this run only: what it held before, which is what gets
+    // written, and what it was set to, which tells whether it was changed since.
+    struct RunValue
+    {
+        Utils::BaseAspect *aspect = nullptr;
+        QVariant persisted;
+        QVariant set;
+    };
+    std::vector<RunValue> m_runValues;
+};
+
 // The target every backend launches. One set for all of them, so that
 // switching backend keeps the executable, arguments and working directory.
-class PROFILER_EXPORT LaunchTargetSettings : public Utils::AspectContainer
+class PROFILER_EXPORT LaunchTargetSettings : public RunOverridableSettings
 {
 public:
     static LaunchTargetSettings &instance();
+
+    // Sets the executable and arguments for this run only (see
+    // SamplerSettings::setLaunchTarget()).
+    void setLaunchTarget(const Utils::CommandLine &command);
 
     Utils::FilePathAspect executable{this};
     Utils::StringAspect arguments{this};
@@ -434,7 +472,7 @@ private:
 // command lives here; backend-specific alternatives (attach to a pid, connect to a
 // debug server) are added by subclasses, which decide in createSession() which
 // mode the current settings select.
-class PROFILER_EXPORT SamplerSettings : public Utils::AspectContainer
+class PROFILER_EXPORT SamplerSettings : public RunOverridableSettings
 {
     Q_OBJECT
 
@@ -462,8 +500,6 @@ public:
     // replaced, so the target and start mode the user set up are still there
     // next time. A field changed after the override is theirs again.
     virtual void setLaunchTarget(const Utils::CommandLine &command);
-
-    void writeSettings() const override;
 
     // Builds a RecordingSession for a target something else launches -- Qt
     // Creator's run machinery, say (see profilersamplerruncontrol.cpp). It
@@ -514,29 +550,7 @@ protected:
     // has none.
     virtual void updateOptionsEnabled();
 
-    // Sets `aspect` to `value` for this run only (see setLaunchTarget()).
-    template<typename Aspect, typename Value>
-    void setForThisRun(Aspect &aspect, const Value &value)
-    {
-        const QVariant persisted = valueBeforeThisRun(aspect);
-        aspect.setValue(value);
-        rememberThisRun(aspect, persisted);
-    }
-
 private:
-    QVariant valueBeforeThisRun(const Utils::BaseAspect &aspect) const;
-    void rememberThisRun(Utils::BaseAspect &aspect, const QVariant &persisted);
-
-    // An aspect set for this run only: what it held before, which is what gets
-    // written, and what it was set to, which tells whether it was changed since.
-    struct RunValue
-    {
-        Utils::BaseAspect *aspect = nullptr;
-        QVariant persisted;
-        QVariant set;
-    };
-    std::vector<RunValue> m_runValues;
-
     bool m_targetChosenElsewhere = false;
     bool m_optionsChosenElsewhere = false;
 };

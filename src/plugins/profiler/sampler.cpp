@@ -101,6 +101,11 @@ std::shared_ptr<RecordingSession> SamplerSettings::createRunControlSession() con
 
 void SamplerSettings::setLaunchTarget(const CommandLine &command)
 {
+    LaunchTargetSettings::instance().setLaunchTarget(command);
+}
+
+void LaunchTargetSettings::setLaunchTarget(const CommandLine &command)
+{
     setForThisRun(executable, command.executable());
     setForThisRun(arguments, command.arguments());
     // The working directory is deliberately left as it is: a command line names
@@ -114,7 +119,7 @@ void SamplerSettings::setLaunchTarget(const CommandLine &command)
 }
 
 // Set twice, an aspect still goes back to what it held before the first time.
-QVariant SamplerSettings::valueBeforeThisRun(const BaseAspect &aspect) const
+QVariant RunOverridableSettings::valueBeforeThisRun(const BaseAspect &aspect) const
 {
     for (const RunValue &run : m_runValues) {
         if (run.aspect == &aspect)
@@ -123,7 +128,7 @@ QVariant SamplerSettings::valueBeforeThisRun(const BaseAspect &aspect) const
     return aspect.variantValue();
 }
 
-void SamplerSettings::rememberThisRun(BaseAspect &aspect, const QVariant &persisted)
+void RunOverridableSettings::rememberThisRun(BaseAspect &aspect, const QVariant &persisted)
 {
     for (RunValue &run : m_runValues) {
         if (run.aspect == &aspect) {
@@ -134,7 +139,14 @@ void SamplerSettings::rememberThisRun(BaseAspect &aspect, const QVariant &persis
     m_runValues.push_back({&aspect, persisted, aspect.variantValue()});
 }
 
-void SamplerSettings::writeSettings() const
+// What is read replaces whatever was set for this run.
+void RunOverridableSettings::readSettings()
+{
+    AspectContainer::readSettings();
+    m_runValues.clear();
+}
+
+void RunOverridableSettings::writeSettings() const
 {
     AspectContainer::writeSettings();
     if (m_runValues.empty())
