@@ -11,6 +11,9 @@
 #include <QSet>
 #include <QTimer>
 
+#include <map>
+#include <memory>
+
 namespace ProjectExplorer {
 
 class Node;
@@ -108,6 +111,7 @@ private:
 
     QTimer m_timer;
     QSet<ExpandData> m_toExpand;
+    std::map<const Project *, std::unique_ptr<FileNode>> m_projectFileNodes;
 };
 
 QObject *createProjectModelTest();
