@@ -102,6 +102,17 @@ public:
         return GccToolchain::isValid()
                && QVersionNumber::fromString(version()) >= minimumSupportedEmSdkVersion();
     }
+
+    QString detectVersion() const final
+    {
+        // emcc and em++ need about 110 ms to print their version. WebAssemblyEmSdk caches it.
+        const FilePath emSdk = settings().emSdk();
+        if (compilerCommand().isChildOf(emSdk)) {
+            if (const Result<QVersionNumber> version = WebAssemblyEmSdk::version(emSdk))
+                return version->toString();
+        }
+        return GccToolchain::detectVersion();
+    }
 };
 
 static Toolchains doAutoDetect(const ToolchainDetector &detector)
