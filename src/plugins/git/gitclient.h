@@ -378,7 +378,7 @@ public:
     void subversionDeltaCommit(const Utils::FilePath &workingDirectory);
 
     void stashPop(const Utils::FilePath &workingDirectory, const QString &stash = {});
-    void revertFiles(const QStringList &files, bool revertStaging);
+    void revertFiles(const Utils::FilePaths &files, bool revertStaging);
     QList<Stash> synchronousStashList(const Utils::FilePath &workingDirectory) const;
 
     QString readGitVar(const Utils::FilePath &workingDirectory, const QString &configVar) const;
@@ -487,7 +487,7 @@ private:
     QString readOneLine(const Utils::FilePath &workingDirectory, const QStringList &arguments) const;
 
     enum RevertResult { RevertOk, RevertUnchanged, RevertCanceled, RevertFailed };
-    RevertResult revertI(QStringList files,
+    RevertResult revertI(const Utils::FilePaths &files,
                          bool *isDirectory,
                          QString *errorMessage,
                          bool revertStaging,

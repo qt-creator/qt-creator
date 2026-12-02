@@ -4465,7 +4465,7 @@ void GitClient::formatPatch(const Utils::FilePath &workingDirectory, const QStri
  * 'revert single' in its version control menus, but the code is prepared to deal with
  * reverting a directory pending a sophisticated selection dialog in the
  * VcsBase plugin. */
-GitClient::RevertResult GitClient::revertI(QStringList files,
+GitClient::RevertResult GitClient::revertI(const FilePaths &files,
                                            bool *ptrToIsDirectory,
                                            QString *errorMessage,
                                            bool revertStaging,
@@ -4475,12 +4475,11 @@ GitClient::RevertResult GitClient::revertI(QStringList files,
         return RevertCanceled;
 
     // Figure out the working directory
-    const QFileInfo firstFile(files.front());
+    const FilePath firstFile = files.front();
     const bool isDirectory = firstFile.isDir();
     if (ptrToIsDirectory)
         *ptrToIsDirectory = isDirectory;
-    const FilePath workingDirectory =
-        FilePath::fromString(isDirectory ? firstFile.absoluteFilePath() : firstFile.absolutePath());
+    const FilePath workingDirectory = isDirectory ? firstFile : firstFile.parentDir();
 
     const FilePath repoDirectory = VcsManager::findTopLevelForDirectory(workingDirectory);
     *repository = repoDirectory;
@@ -4507,11 +4506,11 @@ GitClient::RevertResult GitClient::revertI(QStringList files,
 
     // If we are looking at files, make them relative to the repository
     // directory to match them in the status output list.
+    QStringList fileNames;
     if (!isDirectory) {
-        const QDir repoDir(repoDirectory.toUrlishString());
-        const QStringList::iterator cend = files.end();
-        for (QStringList::iterator it = files.begin(); it != cend; ++it)
-            *it = repoDir.relativeFilePath(*it);
+        fileNames = Utils::transform(files, [&repoDirectory](const FilePath &file) {
+            return file.relativePathFromDir(repoDirectory);
+        });
     }
 
     // From the status output, determine all modified [un]staged files.
@@ -4522,7 +4521,7 @@ GitClient::RevertResult GitClient::revertI(QStringList files,
     QStringList stagedFiles = allStagedFiles;
     QStringList unstagedFiles = allUnstagedFiles;
     if (!isDirectory) {
-        const QSet<QString> filesSet = Utils::toSet(files);
+        const QSet<QString> filesSet = Utils::toSet(fileNames);
         stagedFiles = Utils::toList(Utils::toSet(allStagedFiles).intersect(filesSet));
         unstagedFiles = Utils::toList(Utils::toSet(allUnstagedFiles).intersect(filesSet));
     }
@@ -4551,14 +4550,14 @@ GitClient::RevertResult GitClient::revertI(QStringList files,
     return RevertOk;
 }
 
-void GitClient::revertFiles(const QStringList &files, bool revertStaging)
+void GitClient::revertFiles(const FilePaths &files, bool revertStaging)
 {
     bool isDirectory;
     QString errorMessage;
     FilePath repository;
     switch (revertI(files, &isDirectory, &errorMessage, revertStaging, &repository)) {
     case RevertOk:
-        emitFilesChanged(FilePaths::fromStrings(files));
+        emitFilesChanged(files);
         break;
     case RevertCanceled:
         break;

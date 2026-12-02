@@ -1390,7 +1390,7 @@ void GitPluginPrivate::undoFileChanges(bool revertStaging)
     const VcsBasePluginState state = currentState();
     QTC_ASSERT(state.hasFile(), return);
     FileChangeBlocker fcb(state.currentFile());
-    gitClient().revertFiles({state.currentFile().toUrlishString()}, revertStaging);
+    gitClient().revertFiles({state.currentFile()}, revertStaging);
 }
 
 class ResetItemDelegate : public LogItemDelegate
