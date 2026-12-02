@@ -247,7 +247,7 @@ void MercurialClient::showDiffEditor(const FilePath &workingDir, const QStringLi
                 + ".DiffFile." + sourceFile.toUrlishString();
         requestReload(documentId, sourceFile, title, workingDir, {"diff", fileName});
     } else {
-        const QString title = Tr::tr("Mercurial Diff \"%1\"").arg(workingDir.toUrlishString());
+        const QString title = Tr::tr("Mercurial Diff \"%1\"").arg(workingDir.toUserOutput());
         const FilePath sourceFile = VcsBaseEditor::getSource(workingDir, QString());
         const QString documentId = QString(Constants::MERCURIAL_PLUGIN)
                 + ".DiffFile." + workingDir.toUrlishString();
