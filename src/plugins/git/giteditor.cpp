@@ -613,7 +613,7 @@ void GitEditorWidget::jumpToDiffTarget(const FilePath &filePath,
     }
 
     gitClient().resolveLine(topLevel,
-                            relativePath.toUrlishString(),
+                            relativePath.path(),
                             lineNumber,
                             revision,
                             [this, topLevel, lineNumber, contextBlock]

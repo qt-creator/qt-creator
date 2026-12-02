@@ -232,15 +232,15 @@ public:
 
     void vcsAnnotate(const FilePath &filePath, int line) final;
     void vcsLog(const Utils::FilePath &topLevel, const Utils::FilePath &relativePath) final {
-        gitClient().log(topLevel, relativePath.toUrlishString(), true);
+        gitClient().log(topLevel, relativePath.path(), true);
     }
     void vcsDiff(const Utils::FilePath &topLevel, const Utils::FilePath &relativePath) final {
         // single files show their working tree changes inline, directories
         // keep the classic multi file diff view
         if (topLevel.resolvePath(relativePath).isFile())
-            gitClient().inlineDiffFile(topLevel, relativePath.toUrlishString());
+            gitClient().inlineDiffFile(topLevel, relativePath.path());
         else
-            gitClient().diffPath(topLevel, relativePath.toUrlishString());
+            gitClient().diffPath(topLevel, relativePath.path());
     }
     void vcsFillFileActionMenu(QMenu *menu,
                                const Utils::FilePath &topLevel,
@@ -2322,7 +2322,7 @@ bool GitPluginPrivate::vcsFileAction(const FilePath &topLevel, const FilePath &f
             return false;
 
         // Otherwise mark as resolved
-        gitClient().addFile(topLevel, filePath.toUrlishString());
+        gitClient().addFile(topLevel, filePath.path());
         return true;
     };
 
@@ -2330,7 +2330,7 @@ bool GitPluginPrivate::vcsFileAction(const FilePath &topLevel, const FilePath &f
     case FileRevertAll:
     case FileRevertUnstaged:
     case FileRevertDeletion: {
-        const QStringList files = {filePath.toUrlishString()};
+        const QStringList files = {filePath.path()};
         const bool revertStaging = action != FileRevertUnstaged;
         const bool success = gitClient().synchronousCheckoutFiles(topLevel, files,
                                                                   {}, nullptr, revertStaging);
@@ -2345,7 +2345,7 @@ bool GitPluginPrivate::vcsFileAction(const FilePath &topLevel, const FilePath &f
     }
 
     case FileRevertRenaming: {
-        const QStringList files = gitClient().splitRenamedFilePattern(filePath.toUrlishString());
+        const QStringList files = gitClient().splitRenamedFilePattern(filePath.path());
         QTC_ASSERT(files.size() == 2, return false);
         const Utils::FilePath from = topLevel.pathAppended(files.at(1));
         const Utils::FilePath to   = topLevel.pathAppended(files.at(0));
@@ -2393,47 +2393,47 @@ bool GitPluginPrivate::vcsFileAction(const FilePath &topLevel, const FilePath &f
         break;
 
     case FileAdd:
-        gitClient().synchronousAdd(topLevel, {filePath.toUrlishString()}, {"--intent-to-add"});
+        gitClient().synchronousAdd(topLevel, {filePath.path()}, {"--intent-to-add"});
         return true;
 
     case FileStage:
-        gitClient().addFile(topLevel, filePath.toUrlishString());
+        gitClient().addFile(topLevel, filePath.path());
         return true;
 
     case FileUnstage:
-        gitClient().reset(topLevel, {filePath.toUrlishString()});
+        gitClient().reset(topLevel, {filePath.path()});
         return true;
 
     case FileUnstageAdded:
-        gitClient().synchronousReset(topLevel, {filePath.toUrlishString()});
-        gitClient().synchronousAdd(topLevel, {filePath.toUrlishString()}, {"--intent-to-add"});
+        gitClient().synchronousReset(topLevel, {filePath.path()});
+        gitClient().synchronousAdd(topLevel, {filePath.path()}, {"--intent-to-add"});
         return true;
 
     case FileMergeTool:
-        gitClient().merge(topLevel, {filePath.toUrlishString()});
+        gitClient().merge(topLevel, {filePath.path()});
         return false;
 
     case FileMergeDiffIncoming:
-       gitClient().diffIncoming(topLevel, filePath.toUrlishString());
+       gitClient().diffIncoming(topLevel, filePath.path());
        break;
 
     case FileMergeResolved:
         return markAsResolved(filePath);
 
     case FileMergeOurs:
-        gitClient().synchronousCheckoutFiles(topLevel, {filePath.toUrlishString()}, "--ours");
+        gitClient().synchronousCheckoutFiles(topLevel, {filePath.path()}, "--ours");
         return markAsResolved(filePath);
 
     case FileMergeTheirs:
-        gitClient().synchronousCheckoutFiles(topLevel, {filePath.toUrlishString()}, "--theirs");
+        gitClient().synchronousCheckoutFiles(topLevel, {filePath.path()}, "--theirs");
         return markAsResolved(filePath);
 
     case FileMergeRecover:
-        gitClient().addFile(topLevel, filePath.toUrlishString());
+        gitClient().addFile(topLevel, filePath.path());
         return true;
 
     case FileMergeRemove:
-        gitClient().synchronousDelete(topLevel, false, {filePath.toUrlishString()});
+        gitClient().synchronousDelete(topLevel, false, {filePath.path()});
         return true;
     }
 
