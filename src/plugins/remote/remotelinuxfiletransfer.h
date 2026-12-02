@@ -8,7 +8,7 @@
 namespace Remote::Internal {
 
 ProjectExplorer::FileTransferInterface *
-    createRemoteLinuxFileTransferInterface(
+    createRemoteFileTransferInterface(
         const LinuxDevice &device,
         const ProjectExplorer::FileTransferSetupData &setup);
 

@@ -22,10 +22,10 @@ using namespace Utils;
 
 namespace Remote::Internal {
 
-class KillAppStep : public AbstractRemoteLinuxDeployStep
+class KillAppStep : public AbstractRemoteDeployStep
 {
 public:
-    KillAppStep(BuildStepList *bsl, Id id) : AbstractRemoteLinuxDeployStep(bsl, id)
+    KillAppStep(BuildStepList *bsl, Id id) : AbstractRemoteDeployStep(bsl, id)
     {
         setWidgetExpandedByDefault(false);
 

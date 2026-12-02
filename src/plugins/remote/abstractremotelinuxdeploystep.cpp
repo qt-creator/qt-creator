@@ -23,7 +23,7 @@ using namespace Utils;
 namespace Remote {
 namespace Internal {
 
-class AbstractRemoteLinuxDeployStepPrivate
+class AbstractRemoteDeployStepPrivate
 {
 public:
     std::function<Result<>()> internalInit;
@@ -35,53 +35,53 @@ public:
 
 using namespace Internal;
 
-AbstractRemoteLinuxDeployStep::AbstractRemoteLinuxDeployStep(BuildStepList *bsl, Id id)
-    : BuildStep(bsl, id), d(new AbstractRemoteLinuxDeployStepPrivate)
+AbstractRemoteDeployStep::AbstractRemoteDeployStep(BuildStepList *bsl, Id id)
+    : BuildStep(bsl, id), d(new AbstractRemoteDeployStepPrivate)
 {
 }
 
-AbstractRemoteLinuxDeployStep::~AbstractRemoteLinuxDeployStep()
+AbstractRemoteDeployStep::~AbstractRemoteDeployStep()
 {
     delete d;
 }
 
-IDevice::ConstPtr AbstractRemoteLinuxDeployStep::deviceConfiguration() const
+IDevice::ConstPtr AbstractRemoteDeployStep::deviceConfiguration() const
 {
     return RunDeviceKitAspect::device(kit());
 }
 
-void AbstractRemoteLinuxDeployStep::saveDeploymentTimeStamp(const DeployableFile &deployableFile,
-                                                            const QDateTime &remoteTimestamp)
+void AbstractRemoteDeployStep::saveDeploymentTimeStamp(const DeployableFile &deployableFile,
+                                                       const QDateTime &remoteTimestamp)
 {
     d->deployTimes.saveDeploymentTimeStamp(deployableFile, kit(), remoteTimestamp);
 }
 
-bool AbstractRemoteLinuxDeployStep::hasLocalFileChanged(
+bool AbstractRemoteDeployStep::hasLocalFileChanged(
         const DeployableFile &deployableFile) const
 {
     return d->deployTimes.hasLocalFileChanged(deployableFile, kit());
 }
 
-bool AbstractRemoteLinuxDeployStep::hasRemoteFileChanged(
+bool AbstractRemoteDeployStep::hasRemoteFileChanged(
         const DeployableFile &deployableFile, const QDateTime &remoteTimestamp) const
 {
     return d->deployTimes.hasRemoteFileChanged(deployableFile, kit(), remoteTimestamp);
 }
 
-Result<> AbstractRemoteLinuxDeployStep::isDeploymentPossible() const
+Result<> AbstractRemoteDeployStep::isDeploymentPossible() const
 {
     if (!deviceConfiguration())
         return make_unexpected(Tr::tr("No device configuration set."));
     return {};
 }
 
-void AbstractRemoteLinuxDeployStep::setInternalInitializer(
+void AbstractRemoteDeployStep::setInternalInitializer(
     const std::function<Result<>()> &init)
 {
     d->internalInit = init;
 }
 
-void AbstractRemoteLinuxDeployStep::fromMap(const Store &map)
+void AbstractRemoteDeployStep::fromMap(const Store &map)
 {
     BuildStep::fromMap(map);
     if (hasError())
@@ -89,13 +89,13 @@ void AbstractRemoteLinuxDeployStep::fromMap(const Store &map)
     d->deployTimes.importDeployTimes(map);
 }
 
-void AbstractRemoteLinuxDeployStep::toMap(Store &map) const
+void AbstractRemoteDeployStep::toMap(Store &map) const
 {
     BuildStep::toMap(map);
     map.insert(d->deployTimes.exportDeployTimes());
 }
 
-bool AbstractRemoteLinuxDeployStep::init()
+bool AbstractRemoteDeployStep::init()
 {
     QTC_ASSERT(d->internalInit, return false);
     const auto canDeploy = d->internalInit();
@@ -106,39 +106,39 @@ bool AbstractRemoteLinuxDeployStep::init()
     return bool(canDeploy);
 }
 
-void AbstractRemoteLinuxDeployStep::addProgressMessage(const QString &message)
+void AbstractRemoteDeployStep::addProgressMessage(const QString &message)
 {
     emit addOutput(message, OutputFormat::NormalMessage);
 }
 
-void AbstractRemoteLinuxDeployStep::addErrorMessage(const QString &message)
+void AbstractRemoteDeployStep::addErrorMessage(const QString &message)
 {
     emit addOutput(message, OutputFormat::ErrorMessage);
     emit addTask(DeploymentTask(Task::Error, message), 1); // TODO correct?
 }
 
-void AbstractRemoteLinuxDeployStep::addWarningMessage(const QString &message)
+void AbstractRemoteDeployStep::addWarningMessage(const QString &message)
 {
     emit addOutput(message, OutputFormat::ErrorMessage);
     emit addTask(DeploymentTask(Task::Warning, message), 1); // TODO correct?
 }
 
-void AbstractRemoteLinuxDeployStep::handleStdOutData(const QString &data)
+void AbstractRemoteDeployStep::handleStdOutData(const QString &data)
 {
     emit addOutput(data, OutputFormat::Stdout, DontAppendNewline);
 }
 
-void AbstractRemoteLinuxDeployStep::handleStdErrData(const QString &data)
+void AbstractRemoteDeployStep::handleStdErrData(const QString &data)
 {
     emit addOutput(data, OutputFormat::Stderr, DontAppendNewline);
 }
 
-void AbstractRemoteLinuxDeployStep::addSkipDeploymentMessage()
+void AbstractRemoteDeployStep::addSkipDeploymentMessage()
 {
     addProgressMessage(Tr::tr("No deployment action necessary. Skipping."));
 }
 
-GroupItem AbstractRemoteLinuxDeployStep::runRecipe()
+GroupItem AbstractRemoteDeployStep::runRecipe()
 {
     const auto onSetup = [this] {
         const auto canDeploy = isDeploymentPossible();

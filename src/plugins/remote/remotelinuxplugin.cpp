@@ -54,20 +54,20 @@ public:
     }
 };
 
-class RemoteLinuxPlugin final : public ExtensionSystem::IPlugin
+class RemotePlugin final : public ExtensionSystem::IPlugin
 {
     Q_OBJECT
     Q_PLUGIN_METADATA(IID "org.qt-project.Qt.QtCreatorPlugin" FILE "Remote.json")
 
 public:
-    RemoteLinuxPlugin()
+    RemotePlugin()
     {
         FSEngine::registerDeviceScheme(u"ssh");
         FSEngine::registerDeviceScheme(Constants::FlatpakDeviceScheme);
         FSEngine::registerDeviceScheme(Wsl::Constants::WSL_DEVICE_SCHEME);
     }
 
-    ~RemoteLinuxPlugin() final
+    ~RemotePlugin() final
     {
         FSEngine::unregisterDeviceScheme(Constants::FlatpakDeviceScheme);
         FSEngine::unregisterDeviceScheme(u"ssh");
@@ -83,10 +83,10 @@ public:
         m_macDeviceFactory = std::make_unique<MacDeviceFactory>();
         setupFlatpakDevice();
         Wsl::Internal::setupWslDevice();
-        setupRemoteLinuxRunConfiguration();
-        setupRemoteLinuxCustomRunConfiguration();
-        setupRemoteLinuxRunAndDebugSupport();
-        setupRemoteLinuxDeploySupport();
+        setupRemoteRunConfiguration();
+        setupRemoteCustomRunConfiguration();
+        setupRemoteRunAndDebugSupport();
+        setupRemoteDeploySupport();
         setupTarPackageCreationStep();
         setupTarPackageDeployStep();
         setupCustomCommandDeployStep();

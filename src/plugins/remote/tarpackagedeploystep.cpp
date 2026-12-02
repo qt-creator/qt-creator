@@ -23,11 +23,11 @@ namespace Remote::Internal {
 
 // TarPackageDeployStep
 
-class TarPackageDeployStep : public AbstractRemoteLinuxDeployStep
+class TarPackageDeployStep : public AbstractRemoteDeployStep
 {
 public:
     TarPackageDeployStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         setWidgetExpandedByDefault(false);
 

@@ -333,7 +333,7 @@ private:
     FilePath m_rsync;
 };
 
-FileTransferInterface *createRemoteLinuxFileTransferInterface
+FileTransferInterface *createRemoteFileTransferInterface
     (const LinuxDevice &device, const FileTransferSetupData &setup)
 {
     const bool isLocal = Utils::allOf(setup.m_files, [](const FileToTransfer &f) {

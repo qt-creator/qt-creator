@@ -12,13 +12,13 @@ namespace ProjectExplorer { class DeployableFile; }
 
 namespace Remote {
 
-namespace Internal { class AbstractRemoteLinuxDeployStepPrivate; }
+namespace Internal { class AbstractRemoteDeployStepPrivate; }
 
-class REMOTELINUX_EXPORT AbstractRemoteLinuxDeployStep : public ProjectExplorer::BuildStep
+class REMOTELINUX_EXPORT AbstractRemoteDeployStep : public ProjectExplorer::BuildStep
 {
 public:
-    explicit AbstractRemoteLinuxDeployStep(ProjectExplorer::BuildStepList *bsl, Utils::Id id);
-    ~AbstractRemoteLinuxDeployStep() override;
+    explicit AbstractRemoteDeployStep(ProjectExplorer::BuildStepList *bsl, Utils::Id id);
+    ~AbstractRemoteDeployStep() override;
 
 protected:
     ProjectExplorer::IDeviceConstPtr deviceConfiguration() const;
@@ -49,7 +49,7 @@ private:
     virtual QtTaskTree::GroupItem deployRecipe() = 0;
     QtTaskTree::GroupItem runRecipe() final;
 
-    Internal::AbstractRemoteLinuxDeployStepPrivate *d;
+    Internal::AbstractRemoteDeployStepPrivate *d;
 };
 
 } // RemoteLinux

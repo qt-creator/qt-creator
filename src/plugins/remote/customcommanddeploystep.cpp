@@ -18,11 +18,11 @@ using namespace Utils;
 
 namespace Remote::Internal {
 
-class CustomCommandDeployStep : public AbstractRemoteLinuxDeployStep
+class CustomCommandDeployStep : public AbstractRemoteDeployStep
 {
 public:
     CustomCommandDeployStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         commandLine.setSettingsKey("RemoteLinuxCustomCommandDeploymentStep.CommandLine");
         commandLine.setLabelText(Tr::tr("Command line:"));
@@ -45,7 +45,7 @@ Result<> CustomCommandDeployStep::isDeploymentPossible() const
     if (commandLine().isEmpty())
         return make_unexpected(Tr::tr("No command line given."));
 
-    return AbstractRemoteLinuxDeployStep::isDeploymentPossible();
+    return AbstractRemoteDeployStep::isDeploymentPossible();
 }
 
 GroupItem CustomCommandDeployStep::deployRecipe()

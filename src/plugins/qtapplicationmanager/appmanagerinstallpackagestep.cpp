@@ -34,7 +34,7 @@ namespace AppManager::Internal {
 
 const char ArgumentsDefault[] = "install-package --acknowledge";
 
-class AppManagerInstallPackageStep final : public Remote::AbstractRemoteLinuxDeployStep
+class AppManagerInstallPackageStep final : public Remote::AbstractRemoteDeployStep
 {
 public:
     AppManagerInstallPackageStep(BuildStepList *bsl, Id id);
@@ -50,7 +50,7 @@ private:
 };
 
 AppManagerInstallPackageStep::AppManagerInstallPackageStep(BuildStepList *bsl, Id id)
-    : AbstractRemoteLinuxDeployStep(bsl, id)
+    : AbstractRemoteDeployStep(bsl, id)
 {
     setDisplayName(Tr::tr("Install Application Manager package"));
 

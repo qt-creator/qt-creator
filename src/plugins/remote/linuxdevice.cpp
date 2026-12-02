@@ -1269,7 +1269,7 @@ bool LinuxDevicePrivate::checkDisconnectedWithWarning()
 FileTransferInterface *LinuxDevice::createFileTransferInterface(
         const FileTransferSetupData &setup) const
 {
-    return Internal::createRemoteLinuxFileTransferInterface(*this, setup);
+    return Internal::createRemoteFileTransferInterface(*this, setup);
 }
 
 void LinuxDevice::checkOsType()

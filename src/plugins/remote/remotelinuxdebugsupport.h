@@ -5,6 +5,6 @@
 
 namespace Remote::Internal {
 
-void setupRemoteLinuxRunAndDebugSupport();
+void setupRemoteRunAndDebugSupport();
 
 } // Remote::Internal

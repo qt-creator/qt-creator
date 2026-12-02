@@ -22,11 +22,11 @@ using namespace Utils;
 
 namespace Qdb::Internal {
 
-class QdbMakeDefaultAppStep final : public Remote::AbstractRemoteLinuxDeployStep
+class QdbMakeDefaultAppStep final : public Remote::AbstractRemoteDeployStep
 {
 public:
     QdbMakeDefaultAppStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         selection.setSettingsKey("QdbMakeDefaultDeployStep.MakeDefault");
         selection.addOption(Tr::tr("Set This Application to Start by Default"));

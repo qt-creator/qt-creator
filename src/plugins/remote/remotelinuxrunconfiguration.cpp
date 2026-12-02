@@ -23,12 +23,12 @@ using namespace Utils;
 
 namespace Remote::Internal {
 
-class RemoteLinuxRunConfiguration final : public RunConfiguration
+class RemoteRunConfiguration final : public RunConfiguration
 {
 public:
-    RemoteLinuxRunConfiguration(BuildConfiguration *bc, Id id);
+    RemoteRunConfiguration(BuildConfiguration *bc, Id id);
 
-    RemoteLinuxEnvironmentAspect environment{this};
+    RemoteEnvironmentAspect environment{this};
     ExecutableAspect executable{this};
     SymbolFileAspect symbolFile{this};
     ArgumentsAspect arguments{this};
@@ -41,7 +41,7 @@ public:
     UseLibraryPathsAspect useLibraryPath{this};
 };
 
-RemoteLinuxRunConfiguration::RemoteLinuxRunConfiguration(BuildConfiguration *bc, Id id)
+RemoteRunConfiguration::RemoteRunConfiguration(BuildConfiguration *bc, Id id)
     : RunConfiguration(bc, id)
 {
     environment.setDeviceSelector(kit(), EnvironmentAspect::RunDevice);
@@ -99,14 +99,14 @@ RemoteLinuxRunConfiguration::RemoteLinuxRunConfiguration(BuildConfiguration *bc,
     });
 }
 
-// RemoteLinuxRunConfigurationFactory
+// RemoteRunConfigurationFactory
 
-class RemoteLinuxRunConfigurationFactory final : public ProjectExplorer::RunConfigurationFactory
+class RemoteRunConfigurationFactory final : public ProjectExplorer::RunConfigurationFactory
 {
 public:
-    RemoteLinuxRunConfigurationFactory()
+    RemoteRunConfigurationFactory()
     {
-        registerRunConfiguration<RemoteLinuxRunConfiguration>(Constants::RunConfigId);
+        registerRunConfiguration<RemoteRunConfiguration>(Constants::RunConfigId);
         setDecorateDisplayNames(true);
         addSupportedTargetDeviceType(Constants::GenericLinuxOsType);
         addSupportedTargetDeviceType(Constants::GenericMacOsType);
@@ -114,9 +114,9 @@ public:
     }
 };
 
-void setupRemoteLinuxRunConfiguration()
+void setupRemoteRunConfiguration()
 {
-    static RemoteLinuxRunConfigurationFactory theRemoteLinuxRunConfigurationFactory;
+    static RemoteRunConfigurationFactory theRemoteRunConfigurationFactory;
 }
 
 } // Remote::Internal

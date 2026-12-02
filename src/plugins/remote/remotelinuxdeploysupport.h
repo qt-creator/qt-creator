@@ -5,6 +5,6 @@
 
 namespace Remote::Internal {
 
-void setupRemoteLinuxDeploySupport();
+void setupRemoteDeploySupport();
 
 } //Remote::Internal

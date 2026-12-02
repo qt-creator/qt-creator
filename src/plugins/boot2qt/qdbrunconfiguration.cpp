@@ -100,7 +100,7 @@ private:
 
     ExecutableAspect executable{this};
     SymbolFileAspect symbolFile{this};
-    Remote::RemoteLinuxEnvironmentAspect environment{this};
+    Remote::RemoteEnvironmentAspect environment{this};
     ArgumentsAspect arguments{this};
     WorkingDirectoryAspect workingDir{this};
     BoolAspect launchWithoutStopping{this};

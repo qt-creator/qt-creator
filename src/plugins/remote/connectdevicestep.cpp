@@ -17,11 +17,11 @@ using namespace Utils;
 
 namespace Remote::Internal {
 
-class ConnectDeviceStep final : public AbstractRemoteLinuxDeployStep
+class ConnectDeviceStep final : public AbstractRemoteDeployStep
 {
 public:
     ConnectDeviceStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         setWidgetExpandedByDefault(false);
 

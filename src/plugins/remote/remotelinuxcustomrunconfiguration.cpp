@@ -18,17 +18,17 @@ using namespace Utils;
 
 namespace Remote::Internal {
 
-class RemoteLinuxCustomRunConfiguration : public RunConfiguration
+class RemoteCustomRunConfiguration : public RunConfiguration
 {
 public:
-    RemoteLinuxCustomRunConfiguration(BuildConfiguration *bc, Id id);
+    RemoteCustomRunConfiguration(BuildConfiguration *bc, Id id);
 
     QString runConfigDefaultDisplayName();
 
 private:
     Tasks checkForIssues() const override;
 
-    RemoteLinuxEnvironmentAspect environment{this};
+    RemoteEnvironmentAspect environment{this};
     ExecutableAspect executable{this};
     SymbolFileAspect symbolFile{this};
     ArgumentsAspect arguments{this};
@@ -38,7 +38,7 @@ private:
     UseVncDisplayAspect useVncDisplay{this};
 };
 
-RemoteLinuxCustomRunConfiguration::RemoteLinuxCustomRunConfiguration(BuildConfiguration *bc, Id id)
+RemoteCustomRunConfiguration::RemoteCustomRunConfiguration(BuildConfiguration *bc, Id id)
     : RunConfiguration(bc, id)
 {
     environment.setDeviceSelector(kit(), EnvironmentAspect::RunDevice);
@@ -68,7 +68,7 @@ RemoteLinuxCustomRunConfiguration::RemoteLinuxCustomRunConfiguration(BuildConfig
     });
 }
 
-QString RemoteLinuxCustomRunConfiguration::runConfigDefaultDisplayName()
+QString RemoteCustomRunConfiguration::runConfigDefaultDisplayName()
 {
     FilePath remoteExecutable = executable();
     QString display = remoteExecutable.isEmpty()
@@ -77,7 +77,7 @@ QString RemoteLinuxCustomRunConfiguration::runConfigDefaultDisplayName()
     return RunConfigurationFactory::decoratedTargetName(display, kit());
 }
 
-Tasks RemoteLinuxCustomRunConfiguration::checkForIssues() const
+Tasks RemoteCustomRunConfiguration::checkForIssues() const
 {
     Tasks tasks;
     if (executable().isEmpty()) {
@@ -87,23 +87,23 @@ Tasks RemoteLinuxCustomRunConfiguration::checkForIssues() const
     return tasks;
 }
 
-// RemoteLinuxCustomRunConfigurationFactory
+// RemoteCustomRunConfigurationFactory
 
-class RemoteLinuxCustomRunConfigurationFactory
+class RemoteCustomRunConfigurationFactory
     : public FixedRunConfigurationFactory
 {
 public:
-    RemoteLinuxCustomRunConfigurationFactory()
+    RemoteCustomRunConfigurationFactory()
         : FixedRunConfigurationFactory(Tr::tr("Custom Executable"), true)
     {
-        registerRunConfiguration<RemoteLinuxCustomRunConfiguration>(Constants::CustomRunConfigId);
+        registerRunConfiguration<RemoteCustomRunConfiguration>(Constants::CustomRunConfigId);
         setExecutionTypeId(Constants::ExecutionType);
     }
 };
 
-void setupRemoteLinuxCustomRunConfiguration()
+void setupRemoteCustomRunConfiguration()
 {
-    static RemoteLinuxCustomRunConfigurationFactory theRemoteLinuxCustomRunConfigurationFactory;
+    static RemoteCustomRunConfigurationFactory theRemoteCustomRunConfigurationFactory;
 }
 
 } // Remote::Internal

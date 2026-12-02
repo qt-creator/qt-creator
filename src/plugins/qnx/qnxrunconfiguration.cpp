@@ -81,7 +81,7 @@ public:
 
     ExecutableAspect executable{this};
     SymbolFileAspect symbolFile{this};
-    RemoteLinuxEnvironmentAspect environment{this};
+    RemoteEnvironmentAspect environment{this};
     ArgumentsAspect arguments{this};
     WorkingDirectoryAspect workingDir{this};
     TerminalAspect terminal{this};

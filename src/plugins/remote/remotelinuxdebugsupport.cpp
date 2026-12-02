@@ -34,10 +34,10 @@ static const QList<Id> supportedRunConfigs()
     };
 }
 
-class RemoteLinuxRunWorkerFactory final : public RunWorkerFactory
+class RemoteRunWorkerFactory final : public RunWorkerFactory
 {
 public:
-    RemoteLinuxRunWorkerFactory()
+    RemoteRunWorkerFactory()
     {
         setId("RemoteLinuxRunWorkerFactory");
         setRecipeProducer([](RunControl *runControl) {
@@ -100,10 +100,10 @@ public:
     }
 };
 
-class RemoteLinuxDebugWorkerFactory final : public ProjectExplorer::RunWorkerFactory
+class RemoteDebugWorkerFactory final : public ProjectExplorer::RunWorkerFactory
 {
 public:
-    RemoteLinuxDebugWorkerFactory()
+    RemoteDebugWorkerFactory()
     {
         setId("RemoteLinuxDebugWorkerFactory");
         setRecipeProducer([](RunControl *runControl) {
@@ -132,10 +132,10 @@ public:
     }
 };
 
-class RemoteLinuxQmlToolingWorkerFactory final : public ProjectExplorer::RunWorkerFactory
+class RemoteQmlToolingWorkerFactory final : public ProjectExplorer::RunWorkerFactory
 {
 public:
-    RemoteLinuxQmlToolingWorkerFactory()
+    RemoteQmlToolingWorkerFactory()
     {
         setId("RemoteLinuxQmlToolingWorkerFactory");
         setRecipeProducer([](RunControl *runControl) {
@@ -247,12 +247,12 @@ public:
     }
 };
 
-void setupRemoteLinuxRunAndDebugSupport()
+void setupRemoteRunAndDebugSupport()
 {
-    static RemoteLinuxRunWorkerFactory runWorkerFactory;
+    static RemoteRunWorkerFactory runWorkerFactory;
     static WindowsRunWorkerFactory windowsRunWorkerFactory;
-    static RemoteLinuxDebugWorkerFactory debugWorkerFactory;
-    static RemoteLinuxQmlToolingWorkerFactory qmlToolingWorkerFactory;
+    static RemoteDebugWorkerFactory debugWorkerFactory;
+    static RemoteQmlToolingWorkerFactory qmlToolingWorkerFactory;
     static WindowsDebugWorkerFactory windowsDebugWorkerFactory;
     static WindowsQmlToolingWorkerFactory windowsQmlToolingWorkerFactory;
 }

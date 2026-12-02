@@ -28,10 +28,10 @@ const char DISPLAY_KEY[] = "DISPLAY";
 const char VERSION_KEY[] = "RemoteLinux.EnvironmentAspect.Version";
 const int ENVIRONMENTASPECT_VERSION = 1; // Version was introduced in 4.3 with the value 1
 
-class RemoteLinuxEnvironmentAspectWidget : public EnvironmentAspectWidget
+class RemoteEnvironmentAspectWidget : public EnvironmentAspectWidget
 {
 public:
-    RemoteLinuxEnvironmentAspectWidget(RemoteLinuxEnvironmentAspect *aspect)
+    RemoteEnvironmentAspectWidget(RemoteEnvironmentAspect *aspect)
         : EnvironmentAspectWidget(aspect)
     {
         auto fetchButton = new QPushButton(Tr::tr("Fetch Device Environment"));
@@ -71,7 +71,7 @@ static bool displayAlreadySet(const Utils::EnvironmentChanges &changes)
            || Utils::contains(changes.itemsFromFile(), matcher);
 }
 
-RemoteLinuxEnvironmentAspect::RemoteLinuxEnvironmentAspect(AspectContainer *container)
+RemoteEnvironmentAspect::RemoteEnvironmentAspect(AspectContainer *container)
     : EnvironmentAspect(container)
 {
     addSupportedBaseEnvironment(Tr::tr("Clean Environment"), [this] {
@@ -97,10 +97,10 @@ RemoteLinuxEnvironmentAspect::RemoteLinuxEnvironmentAspect(AspectContainer *cont
         return m_remoteEnvironment;
     });
 
-    setConfigWidgetCreator([this] { return new RemoteLinuxEnvironmentAspectWidget(this); });
+    setConfigWidgetCreator([this] { return new RemoteEnvironmentAspectWidget(this); });
 }
 
-void RemoteLinuxEnvironmentAspect::setRemoteEnvironment(const Utils::Environment &env)
+void RemoteEnvironmentAspect::setRemoteEnvironment(const Utils::Environment &env)
 {
     if (env != m_remoteEnvironment) {
         m_remoteEnvironment = env;
@@ -109,7 +109,7 @@ void RemoteLinuxEnvironmentAspect::setRemoteEnvironment(const Utils::Environment
     m_remoteEnvironmentFetched = true;
 }
 
-void RemoteLinuxEnvironmentAspect::fromMap(const Store &map)
+void RemoteEnvironmentAspect::fromMap(const Store &map)
 {
     ProjectExplorer::EnvironmentAspect::fromMap(map);
 
@@ -127,13 +127,13 @@ void RemoteLinuxEnvironmentAspect::fromMap(const Store &map)
     }
 }
 
-void RemoteLinuxEnvironmentAspect::toMap(Store &map) const
+void RemoteEnvironmentAspect::toMap(Store &map) const
 {
     ProjectExplorer::EnvironmentAspect::toMap(map);
     map.insert(VERSION_KEY, ENVIRONMENTASPECT_VERSION);
 }
 
-void RemoteLinuxEnvironmentAspect::handleKitUpdate()
+void RemoteEnvironmentAspect::handleKitUpdate()
 {
     const IDevice::ConstPtr device = this->device();
     m_remoteEnvironment = Environment(device ? device->osType() : OsTypeLinux);

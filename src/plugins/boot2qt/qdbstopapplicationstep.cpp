@@ -25,11 +25,11 @@ namespace Qdb::Internal {
 
 // QdbStopApplicationStep
 
-class QdbStopApplicationStep final : public Remote::AbstractRemoteLinuxDeployStep
+class QdbStopApplicationStep final : public Remote::AbstractRemoteDeployStep
 {
 public:
     QdbStopApplicationStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         setWidgetExpandedByDefault(false);
 

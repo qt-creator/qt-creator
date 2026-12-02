@@ -29,11 +29,11 @@ namespace Remote::Internal {
 
 // GenericDeployStep
 
-class GenericDeployStep final : public AbstractRemoteLinuxDeployStep
+class GenericDeployStep final : public AbstractRemoteDeployStep
 {
 public:
     GenericDeployStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         flags.setDisplayStyle(StringAspect::LineEditDisplay);
         flags.setSettingsKey("RemoteLinux.RsyncDeployStep.Flags");

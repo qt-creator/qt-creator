@@ -36,11 +36,11 @@ struct UploadStorage
     QList<DeployableFile> filesToUpload;
 };
 
-class GenericDirectUploadStep final : public AbstractRemoteLinuxDeployStep
+class GenericDirectUploadStep final : public AbstractRemoteDeployStep
 {
 public:
     GenericDirectUploadStep(BuildStepList *bsl, Id id)
-        : AbstractRemoteLinuxDeployStep(bsl, id)
+        : AbstractRemoteDeployStep(bsl, id)
     {
         incremental.setSettingsKey("RemoteLinux.GenericDirectUploadStep.Incremental");
         incremental.setLabelText(Tr::tr("Incremental deployment"));

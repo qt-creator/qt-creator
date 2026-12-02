@@ -20,10 +20,10 @@ using namespace ProjectExplorer;
 
 namespace Remote::Internal {
 
-class RemoteLinuxDeployConfigurationFactory final : public DeployConfigurationFactory
+class RemoteDeployConfigurationFactory final : public DeployConfigurationFactory
 {
 public:
-    RemoteLinuxDeployConfigurationFactory()
+    RemoteDeployConfigurationFactory()
     {
         setConfigBaseId(Remote::Constants::DeployToGenericLinux);
         addSupportedTargetDeviceType(Remote::Constants::GenericLinuxOsType);
@@ -59,9 +59,9 @@ public:
     }
 };
 
-void setupRemoteLinuxDeploySupport()
+void setupRemoteDeploySupport()
 {
-    static RemoteLinuxDeployConfigurationFactory deployConfigurationFactory;
+    static RemoteDeployConfigurationFactory deployConfigurationFactory;
 }
 
 } // Remote::Internal

@@ -5,6 +5,6 @@
 
 namespace Remote::Internal {
 
-void setupRemoteLinuxRunConfiguration();
+void setupRemoteRunConfiguration();
 
 } // namespace Remote::Internal

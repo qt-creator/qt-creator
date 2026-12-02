@@ -9,12 +9,12 @@
 
 namespace Remote {
 
-class REMOTELINUX_EXPORT RemoteLinuxEnvironmentAspect : public ProjectExplorer::EnvironmentAspect
+class REMOTELINUX_EXPORT RemoteEnvironmentAspect : public ProjectExplorer::EnvironmentAspect
 {
     Q_OBJECT
 
 public:
-    explicit RemoteLinuxEnvironmentAspect(Utils::AspectContainer *container = nullptr);
+    explicit RemoteEnvironmentAspect(Utils::AspectContainer *container = nullptr);
 
     void setRemoteEnvironment(const Utils::Environment &env);
 
