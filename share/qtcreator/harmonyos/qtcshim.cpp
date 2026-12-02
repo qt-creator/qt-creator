@@ -17,6 +17,7 @@
 #include <cerrno>
 #include <cstring>
 #include <string>
+#include <type_traits>
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -142,47 +143,53 @@ static int forwardProviderSetData(void *provider, void *context, ProviderGetData
 }
 
 // And for the callbacks that get no context: the input method's text editor proxy, which only
-// passes the proxy, and the window's event filters. Each kind forwards to the one function set
+// passes the proxy, the window's event filters, and HiCollie's stuck detection, which calls its
+// task every few seconds from a thread of its own. Each kind forwards to the one function set
 // last, which is what the plugin does anyway: it hands the same function to every proxy and window.
-template<int Kind, typename Setter>
-struct SetterForward;
+template<typename T>
+constexpr bool isCallback = std::is_pointer_v<T> && std::is_function_v<std::remove_pointer_t<T>>;
 
-template<int Kind, typename Error, typename Owner, typename Result, typename... Args>
-struct SetterForward<Kind, Error (*)(Owner, Result (*)(Args...))>
+template<int Kind, typename Func>
+struct CallbackForward;
+
+template<int Kind, typename Result, typename... Args>
+struct CallbackForward<Kind, Result (*)(Args...)>
 {
     using Func = Result (*)(Args...);
-    using Setter = Error (*)(Owner, Func);
 
-    static inline Setter real = nullptr;
     static inline std::atomic<Func> target = nullptr;
 
     static Result call(Args... args) { return target.load()(args...); }
 
-    static Error set(Owner owner, Func func)
+    static Func handOver(Func func)
     {
         target = func;
-        return real(owner, func ? &call : nullptr);
+        return func ? &call : nullptr;
     }
 };
 
-// The same for setters that take the function first, like HiCollie's stuck detection, which
-// calls its task every few seconds from a thread of its own.
-template<int Kind, typename Error, typename Result, typename... Args, typename... Rest>
-struct SetterForward<Kind, Error (*)(Result (*)(Args...), Rest...)>
+template<int Kind, typename Setter>
+struct SetterForward;
+
+template<int Kind, typename Error, typename... Params>
+struct SetterForward<Kind, Error (*)(Params...)>
 {
-    using Func = Result (*)(Args...);
-    using Setter = Error (*)(Func, Rest...);
+    static_assert((isCallback<Params> + ... + 0) == 1, "a setter takes exactly one callback");
+
+    using Setter = Error (*)(Params...);
 
     static inline Setter real = nullptr;
-    static inline std::atomic<Func> target = nullptr;
 
-    static Result call(Args... args) { return target.load()(args...); }
-
-    static Error set(Func func, Rest... rest)
+    template<typename T>
+    static T forwarded(T value)
     {
-        target = func;
-        return real(func ? &call : nullptr, rest...);
+        if constexpr (isCallback<T>)
+            return CallbackForward<Kind, T>::handOver(value);
+        else
+            return value;
     }
+
+    static Error set(Params... params) { return real(forwarded(params)...); }
 };
 
 template<int Kind, typename Setter>
