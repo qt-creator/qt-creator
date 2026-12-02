@@ -15,6 +15,8 @@ left for here is what harmonydeployqt cannot know:
 - The launch arguments that reconcile the layout Qt Creator expects with the
   flat one of a HAP, the bundle name the signing profile is for, the SDK
   version, and the reason a user_grant permission has to give.
+- The request for that permission, which Qt checks but never makes
+  (qtcpasteboard.ets).
 - The native package qtctools.hnp, which is the only place the application
   may execute from. It carries the files the build names in its extras file
   and the toolchain build_device_toolchain.py lays out.
@@ -37,6 +39,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+ABILITY = "entry/src/main/ets/qability/QAbility.ets"
 ABILITY_STAGE = "entry/src/main/ets/qabilitystage/QAbilityStage.ets"
 DEVICE_PLUGINS = "/data/storage/el1/bundle/libs/arm64"
 DEVICE_RESOURCES = "/data/storage/el1/bundle/entry/resources/resfile/qtcreator"
@@ -142,7 +145,7 @@ def stage_libraries(project: Path, build: Path, search: list[Path], readelf: Pat
         print("   {} libraries staged in {}".format(len(list(arch.glob("*.so"))), arch))
 
 
-def adjust_project(project: Path, bundle: str, arguments: list[str]) -> None:
+def adjust_project(project: Path, source: Path, bundle: str, arguments: list[str]) -> None:
     stage = project / ABILITY_STAGE
     block = ("  private static appArgs?: Array<string> = [\n"
              + "".join("    {},\n".format(", ".join("'{}'".format(part) for part in group))
@@ -186,6 +189,21 @@ def adjust_project(project: Path, bundle: str, arguments: list[str]) -> None:
             '                    "QAbility"\n                ],\n'
             '                "when": "inuse"\n            }\n        }', 1)
     module.write_text(text)
+
+    # Qt checks the pasteboard permission but never requests it.
+    ability = project / ABILITY
+    shutil.copy2(source / "share/qtcreator/harmonyos/qtcpasteboard.ets", ability.parent)
+    text = ability.read_text()
+    if "qtcpasteboard" not in text:
+        call = "    qpa.handleAbilityOnWindowStageCreate(this, windowStage);\n"
+        anchor = "import qpa from 'libqohos.so';\n"
+        if text.count(call) != 1 or text.count(anchor) != 1:
+            raise SystemExit("Cannot add the pasteboard permission request to {}".format(ability))
+        text = text.replace(anchor, anchor + "import PasteboardPermission from "
+                                             "'./qtcpasteboard';\n")
+        text = text.replace(call, call + "    PasteboardPermission.requestWhenActive("
+                                         "this.context, windowStage);\n")
+        ability.write_text(text)
 
 
 def add_native_package(hap: Path, build: Path, toolchain: Path | None, hnpcli: Path) -> None:
@@ -358,6 +376,7 @@ def main() -> int:
     shutil.rmtree(resources, ignore_errors=True)
     shutil.copytree(args.build / "share/qtcreator", resources, symlinks=True)
 
+    source = args.source or Path(__file__).resolve().parents[2]
     arguments = [["-pluginpath", DEVICE_PLUGINS], ["-resourcepath", DEVICE_RESOURCES],
                  # Off by default, and on the device it is what finds the build device
                  # beside Qt Creator.
@@ -368,7 +387,6 @@ def main() -> int:
         arguments.append(["-load", "McpServer", "-mcp-port", str(args.mcp_port)])
         # The install settings are the defaults the user settings fall back to, so the
         # ui_* tools are on from the first run.
-        source = args.source or Path(__file__).resolve().parents[2]
         tools = set()
         for file in (source / "src/plugins/mcpserver").glob("*.cpp"):
             tools |= set(re.findall(r'\.name\("(ui_[a-z_]*)"\)', file.read_text()))
@@ -396,7 +414,7 @@ def main() -> int:
     if args.packages:
         search.append(args.packages / "lib")
     stage_libraries(project, args.build, search, readelf)
-    adjust_project(project, args.bundle, arguments)
+    adjust_project(project, source, args.bundle, arguments)
     if args.profile:
         check_profile_acls(args.profile, project / "entry/src/main/module.json5", toolchains)
 
