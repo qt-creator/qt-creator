@@ -54,6 +54,7 @@ struct InitEvent
     std::string threadName;
 
     std::string filePath;
+    bool hasWrittenEvents = false;
 
     TimePoint ts;
 
@@ -133,6 +134,7 @@ void init(const std::string &process, const std::string &thread, const std::stri
     initEvent.tid = std::this_thread::get_id();
     initEvent.threadName = thread;
     initEvent.filePath = path;
+    initEvent.hasWrittenEvents = false;
     initEvent.ts = now;
 
     events.reserve(eventCount);
@@ -230,10 +232,13 @@ void flush()
         return;
 
     if (std::ofstream stream(partialFilePath(initEvent.filePath), std::ios::app); stream.good()) {
+        if (initEvent.hasWrittenEvents)
+            stream << ",\n";
         stream << events[0];
         for (size_t i=1; i<events.size(); ++i) {
             stream << ",\n" << events[i];
         }
+        initEvent.hasWrittenEvents = true;
     } else {
         std::cout << "Nanotrace::flush: stream not good" << std::endl;
     }
