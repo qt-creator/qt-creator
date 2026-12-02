@@ -3794,7 +3794,7 @@ void GitTest::testBranchModelCheckoutSelection()
 
     if (withProject) {
         QCOMPARE(project->namedSettings(checkoutKey).toStringList(),
-                 (QStringList{repo.toUrlishString(), selectedRef, initialHash}));
+                 (QStringList{repo.toSettings().toString(), selectedRef, initialHash}));
         Store savedProject;
         project->toMap(savedProject);
         ProjectExplorer::ProjectManager::removeProject(project);
@@ -3803,7 +3803,7 @@ void GitTest::testBranchModelCheckoutSelection()
         QCOMPARE(project->fromMap(savedProject, &error), ProjectExplorer::Project::RestoreResult::Ok);
         ProjectExplorer::ProjectManager::addProject(project);
         QCOMPARE(project->namedSettings(checkoutKey).toStringList(),
-                 (QStringList{repo.toUrlishString(), selectedRef, initialHash}));
+                 (QStringList{repo.toSettings().toString(), selectedRef, initialHash}));
     }
     {
         BranchModel reopened;
@@ -4407,7 +4407,7 @@ void GitTest::testFileLinkResolution()
     QVERIFY(fileLink.versionControl);
     QCOMPARE(fileLink.topLevel, nestedRepository);
 
-    fileLink = parser.filePathForLink(repository, externalFile.toUrlishString());
+    fileLink = parser.filePathForLink(repository, externalFile.path());
     QCOMPARE(fileLink.filePath, externalFile);
     QVERIFY(!fileLink.versionControl);
     QVERIFY(fileLink.topLevel.isEmpty());
@@ -4422,14 +4422,14 @@ void GitTest::testFileLinkResolution()
     QVERIFY(runGit(otherRepository, {"init", "."}));
     const FilePath otherRepositoryFile = otherRepository / "other.txt";
     QVERIFY(otherRepositoryFile.writeFileContents("other repository file\n"));
-    fileLink = parser.filePathForLink(repository, otherRepositoryFile.toUrlishString());
+    fileLink = parser.filePathForLink(repository, otherRepositoryFile.path());
     QCOMPARE(fileLink.filePath, otherRepositoryFile);
     QVERIFY(fileLink.versionControl);
     QCOMPARE(fileLink.topLevel, otherRepository);
 
     const FilePath unrelatedDirectory = baseDirectory / "unrelated";
     QVERIFY(QDir().mkpath(unrelatedDirectory.toFSPathString()));
-    fileLink = parser.filePathForLink(unrelatedDirectory, repositoryFile.toUrlishString());
+    fileLink = parser.filePathForLink(unrelatedDirectory, repositoryFile.path());
     QVERIFY(fileLink.filePath.isEmpty());
     QVERIFY(!fileLink.versionControl);
     QVERIFY(fileLink.topLevel.isEmpty());

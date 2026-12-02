@@ -56,9 +56,9 @@ static QList<ProjectExplorer::Project *> projectsForRepository(const FilePath &r
 static void rememberCheckoutInProjects(const QList<ProjectExplorer::Project *> &projects,
                                        const FilePath &repository, const QStringList &checkout)
 {
-    const QVariant value = checkout.isEmpty()
-                               ? QVariant{}
-                               : QVariant(QStringList{repository.toUrlishString()} + checkout);
+    const QVariant value
+        = checkout.isEmpty() ? QVariant{}
+                             : QVariant(QStringList{repository.toSettings().toString()} + checkout);
     for (ProjectExplorer::Project *project : projects)
         project->setNamedSettings(checkoutRefKey, value);
 }
@@ -341,7 +341,7 @@ public:
             return checkoutRefs.value(repository);
         for (ProjectExplorer::Project *project : projects) {
             const QStringList checkout = project->namedSettings(checkoutRefKey).toStringList();
-            if (checkout.size() == 3 && checkout.first() == repository.toUrlishString())
+            if (checkout.size() == 3 && checkout.first() == repository.toSettings().toString())
                 return checkout.mid(1);
         }
         return {};

@@ -852,7 +852,7 @@ ShowController::ShowController(IDocument *document, const QString &id)
     };
 
     const auto onRootSetup = [this, storage] {
-        setStartupFile(VcsBase::source(this->document()).toUrlishString());
+        setStartupFile(VcsBase::source(this->document()).path());
         // Switching the merge parent changes only the diff, keep the description.
         storage->diffOnly = std::exchange(m_diffOnlyReload, false) && !m_description.isEmpty();
         if (storage->diffOnly)
@@ -3131,7 +3131,7 @@ static TopicSnapshot topicSnapshot(const FilePath &repository, const FilePath &g
     for (const FilePath &path : std::as_const(paths)) {
         if (!path.exists())
             continue;
-        result.fingerprint += path.toUrlishString();
+        result.fingerprint += path.path();
         // Metadata-directory notifications also include unrelated index/lock writes.
         if (path != gitDir && path != commonDir && path != repository / ".git")
             result.fingerprint += path.lastModified().toString(Qt::ISODateWithMs)
