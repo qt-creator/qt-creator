@@ -73,6 +73,15 @@ AcpChatWidget::AcpChatWidget(QWidget *parent)
     connect(m_addButton, &QToolButton::clicked, this, &AcpChatWidget::addNewTabFromUser);
     toolBarLayout->addWidget(m_addButton);
 
+    m_closeChatButton = new QToolButton(toolBar);
+    m_closeChatButton->setIcon(Utils::Icons::CLOSE_TOOLBAR.icon());
+    m_closeChatButton->setObjectName("closeChatButton");
+    m_closeChatButton->setToolTip(Tr::tr("Close Chat"));
+    connect(m_closeChatButton, &QToolButton::clicked, this, [this] {
+        closeTab(m_stack->currentIndex());
+    });
+    toolBarLayout->addWidget(m_closeChatButton);
+
     m_toolBarWidgetStack = new CurrentPageStack(toolBar);
     toolBarLayout->addWidget(m_toolBarWidgetStack);
 
@@ -163,6 +172,7 @@ void AcpChatWidget::updateTermsState()
         m_termsWidget->setVisible(gated);
     updateContentVisibility();
     m_addButton->setEnabled(!gated);
+    m_closeChatButton->setEnabled(!gated);
     m_moveToEditorButton->setEnabled(!gated);
     if (gated)
         return;

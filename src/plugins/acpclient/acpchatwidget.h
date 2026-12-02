@@ -72,6 +72,7 @@ private:
     QVBoxLayout *m_layout = nullptr;
     SessionSwitcherButton *m_switcherButton = nullptr;
     QToolButton *m_addButton = nullptr;
+    QToolButton *m_closeChatButton = nullptr;
     QToolButton *m_moveToEditorButton = nullptr;
 
     QStackedWidget *m_stack = nullptr;
