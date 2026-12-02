@@ -20,7 +20,6 @@ if(WIN32)
 endif()
 add_qtc_executable(qtcreator
   DEFINES
-    IDE_LIBRARY_BASENAME=\"${IDE_LIBRARY_BASE_PATH}\"
     IDE_APP_ID=\"${IDE_APP_ID}\"
   DEPENDS ExtensionSystem Qt::Core Qt::Widgets Utils shared_qtsingleapplication app_version
   SOURCES
