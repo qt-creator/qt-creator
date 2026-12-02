@@ -47,6 +47,8 @@
 #include <QTimer>
 #include <QUuid>
 
+#include <memory>
+
 using namespace ProjectExplorer;
 using namespace Utils;
 
@@ -185,12 +187,14 @@ void WindowsDeviceDetectionTest::testDetectToolchainsAndCreateKit()
     QVERIFY2(hasDrive, "The device root did not list any drives (e.g. C:/).");
 
     // Trigger the same auto-detection the device settings page runs. The completion
-    // callback only covers the device tools recipe; toolchain and kit registration
-    // continue asynchronously and are polled for below.
-    bool detectionDone = false;
+    // callback runs after the detectors, the MSVC initialization and the kit creation.
+    // The cleanup above cancels a detection that is still running, which writes to the flag.
+    const auto detectionDone = std::make_shared<bool>(false);
     const ToolDetectionLogger logger([](const QString &msg) { qDebug().noquote() << msg; });
-    device->runAutoDetect(logger, [&detectionDone] { detectionDone = true; });
-    QVERIFY2(waitFor([&] { return detectionDone; }, 180 * 1000),
+    device->runAutoDetect(logger, [detectionDone](QtTaskTree::DoneWith) {
+        *detectionDone = true;
+    });
+    QVERIFY2(waitFor([&] { return *detectionDone; }, 180 * 1000),
              "Auto-detection did not finish.");
 
     // Toolchains are registered synchronously; the MSVC compiler command and the kit are

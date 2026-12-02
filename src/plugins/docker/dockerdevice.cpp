@@ -1785,20 +1785,18 @@ Result<Environment> DockerDevice::inheritedEnvironmentIfKnown() const
     return make_unexpected(Tr::tr("Environment could not be captured."));
 }
 
-void DockerDevice::runAutoDetect(
-    const ToolDetectionLogger &logger, const std::function<void()> &onDone)
+QtTaskTree::ExecutableItem DockerDevice::connectRecipe(const ToolDetectionLogger &logger)
 {
-    const Result<> containerAccess = updateContainerAccess();
-    if (!containerAccess) {
-        if (logger) {
+    return QtTaskTree::QSyncTask([this, weakSelf = weak_from_this(), logger] {
+        if (!weakSelf.lock())
+            return false;
+        const Result<> containerAccess = updateContainerAccess();
+        if (!containerAccess && logger) {
             logger.logTopLevel(Tr::tr("Failed to start container."));
             logger.logItem(containerAccess.error());
         }
-        onDone();
-        return;
-    }
-
-    IDevice::runAutoDetect(logger, onDone);
+        return bool(containerAccess);
+    });
 }
 
 bool DockerDevice::prepareForBuild(const Target *target)

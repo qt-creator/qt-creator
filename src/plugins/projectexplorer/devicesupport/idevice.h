@@ -302,8 +302,8 @@ public:
     QList<DeviceToolAspect *> deviceToolAspects(DeviceToolAspect::ToolTypes supportType) const;
 
     std::function<void(Layouting::Layout *)> deviceToolsGui();
-    virtual void runAutoDetect(const ToolDetectionLogger &logger,
-                               const std::function<void()> &onDone);
+    void runAutoDetect(const ToolDetectionLogger &logger,
+                       const std::function<void(QtTaskTree::DoneWith)> &onDone);
     void detectToolsAndKits(
         const std::function<void(const Utils::Result<QList<Kit *>> &)> &callback);
 
@@ -381,8 +381,6 @@ public:
 
     void requestToolDetection(const Utils::FilePaths &searchPaths,
                                const ToolDetectionLogger &logger = {});
-    void registerToolDetectionTask(quint64 token);
-    void deregisterToolDetectionTask(quint64 token);
 
     virtual Utils::Result<> supportsBuildingProject(const Utils::FilePath &projectDir) const;
 
@@ -414,6 +412,9 @@ protected:
 
     virtual void initDeviceToolAspects();
 
+    // Connects the device before tool detection, and ends with an error to skip it.
+    virtual QtTaskTree::ExecutableItem connectRecipe(const ToolDetectionLogger &logger);
+
     // Drops the environment cached by systemEnvironmentWithError().
     void invalidateSystemEnvironment() const;
 
@@ -437,8 +438,10 @@ private:
     bool kitCreationEnabled() const;
     bool lacksDeviceToolAspects() const;
     void addMissingDeviceToolAspects();
-    quint64 startToolDetection(const Utils::FilePaths &searchPaths,
-                               const ToolDetectionLogger &logger);
+    void startToolDetection(const QtTaskTree::Group &recipe,
+                            const std::function<void(QtTaskTree::DoneWith)> &onDone);
+    void cancelToolDetection();
+    QtTaskTree::GroupItem createKitsTask(const ToolDetectionLogger &logger);
 
     const std::unique_ptr<Internal::IDevicePrivate> d;
     friend class DeviceManager;

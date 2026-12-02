@@ -326,9 +326,9 @@ void Toolchain::toolChainUpdated()
     ToolchainManager::notifyAboutUpdate(this);
 }
 
-void Toolchain::holdToolDetection(const IDevicePtr &, quint64)
+std::optional<QtTaskTree::ExecutableItem> Toolchain::initializationRecipe()
 {
-    // Nothing to wait for: a toolchain is fully known once it is registered, unless it says so.
+    return {};
 }
 
 void Toolchain::setDetectionSource(const DetectionSource &source)

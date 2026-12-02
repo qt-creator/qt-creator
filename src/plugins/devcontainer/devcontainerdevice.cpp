@@ -576,11 +576,11 @@ Group Device::upRecipe(InstanceConfig instanceConfig, Storage<ProgressPtr> progr
         const QPointer<QBarrier> guard(&barrier);
         runAutoDetect(
             ToolDetectionLogger(instanceConfig.logFunction),
-            [guard, registerDeviceKit, isDeviceKit] {
+            [guard, registerDeviceKit, isDeviceKit](DoneWith result) {
                 if (!guard)
                     return;
                 // Without a compiler and declared kits nothing else gives the device a kit.
-                if (!Utils::anyOf(KitManager::kits(), isDeviceKit))
+                if (result != DoneWith::Cancel && !Utils::anyOf(KitManager::kits(), isDeviceKit))
                     registerDeviceKit();
                 guard->advance();
             });

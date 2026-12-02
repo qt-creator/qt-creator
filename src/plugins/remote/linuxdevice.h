@@ -59,8 +59,6 @@ public:
     QString deviceStateToString() const override;
 
     void tryToConnect(const Utils::Continuation<> &cont) const override;
-    void runAutoDetect(const ProjectExplorer::ToolDetectionLogger &logger,
-                       const std::function<void()> &onDone) override;
     void closeConnection(bool announce) const;
 
     std::optional<QUrl> makeToolPortReachable(const QUrl &channel) const override;

@@ -377,8 +377,10 @@ static void detectToolsOnThisDevice()
     const ToolDetectionLogger logger([](const QString &message) {
         qCDebug(buildDeviceLog) << "detecting:" << message;
     });
-    device->runAutoDetect(logger, [] {
+    device->runAutoDetect(logger, [](QtTaskTree::DoneWith result) {
         qCDebug(buildDeviceLog) << "detection done," << KitManager::kits().size() << "kits";
+        if (result == QtTaskTree::DoneWith::Cancel)
+            return;
         const IDevice::Ptr device = DeviceManager::find(Utils::Id(thisDeviceId));
         if (!device || Utils::anyOf(KitManager::kits(), &isThisDeviceKit))
             return;

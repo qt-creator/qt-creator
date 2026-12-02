@@ -46,6 +46,7 @@
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
+#include <QtTaskTree/QBarrier>
 #endif
 
 using namespace Core;
@@ -496,6 +497,7 @@ void DeviceManager::removeDevice(Id id)
     const IDevice::Ptr device = mutableDevice(id);
     QTC_ASSERT(device, return);
 
+    device->cancelToolDetection();
     device->aboutToBeRemoved();
     emit s_instance->deviceAboutToBeRemoved(device->id());
 
@@ -799,13 +801,12 @@ void DeviceManager::addToolDetector(
 */
 Group DeviceManager::toolDetectionRecipe(const IDevicePtr &device,
                                          const FilePaths &searchPaths,
-                                         const ToolDetectionLogger &logger,
-                                         quint64 token)
+                                         const ToolDetectionLogger &logger)
 {
     QTC_ASSERT(device, return {});
     const ToolDetectionRequest request{
-        device, token, searchPaths, DetectionSource::forDevice(device), logger};
-    GroupItems detectors{parallel, continueOnError};
+        device, searchPaths, DetectionSource::forDevice(device), logger};
+    GroupItems detectors{parallel, finishAllAndSuccess};
     for (const ToolDetectorEntry &entry : std::as_const(d->toolDetectors)) {
         if (!entry.guard)
             continue;
@@ -908,8 +909,38 @@ public:
 
     void initToolAspects() { initDeviceToolAspects(); }
 
+    bool connected = false;
+
 private:
+    ExecutableItem connectRecipe(const ToolDetectionLogger &) final
+    {
+        return QSyncTask([this] { connected = true; });
+    }
+
     IDeviceWidget *createWidget() final { return nullptr; }
+};
+
+class FailingConnectDevice final : public TestDevice
+{
+public:
+    void initToolAspects() { initDeviceToolAspects(); }
+
+    void tryToConnect(const Continuation<> &cont) const final { cont(ResultError("no route")); }
+};
+
+class FailingRecipeDevice final : public TestDevice
+{
+public:
+    void initToolAspects() { initDeviceToolAspects(); }
+
+private:
+    ExecutableItem connectRecipe(const ToolDetectionLogger &logger) final
+    {
+        return QSyncTask([logger] {
+            logger.logTopLevel("Failed to start container.");
+            return false;
+        });
+    }
 };
 
 class TestToolFactory final : public DeviceToolAspectFactory
@@ -1345,9 +1376,112 @@ private slots:
             return QSyncTask([&source, request] { source = request.source; });
         });
         const auto done = std::make_shared<bool>(false);
-        device->runAutoDetect({}, [done] { *done = true; });
+        device->runAutoDetect({}, [done](DoneWith) { *done = true; });
         QTRY_VERIFY(*done);
         QCOMPARE(source, DetectionSource(DetectionSource::Temporary, deviceId.toString()));
+    }
+
+    void testToolDetectorsAreAskedAfterConnecting()
+    {
+        const Id deviceId("DeviceManagerTest.ConnectingDevice");
+        const auto device = std::make_shared<TemporaryToolsDevice>(deviceId);
+        device->initToolAspects();
+        DeviceManager::addDevice(device);
+        // Removing the device ends a running detection, which still writes to these.
+        std::optional<bool> connectedWhenAsked;
+        bool done = false;
+        const auto cleanup = qScopeGuard([deviceId] { DeviceManager::removeDevice(deviceId); });
+        QObject guard;
+        DeviceManager::addToolDetector(
+            &guard, {}, [&connectedWhenAsked, dev = device.get()](const ToolDetectionRequest &) {
+                connectedWhenAsked = dev->connected;
+                return QSyncTask([] {});
+            });
+
+        device->runAutoDetect({}, [&done](DoneWith) { done = true; });
+        QTRY_VERIFY(done);
+        QCOMPARE(connectedWhenAsked, std::optional<bool>(true));
+    }
+
+    void testFailedConnectionSkipsToolDetection()
+    {
+        const auto device = std::make_shared<FailingConnectDevice>();
+        device->initToolAspects();
+        DeviceManager::addDevice(device);
+        bool asked = false;
+        QStringList log;
+        QList<DoneWith> result;
+        QObject guard;
+        const auto cleanup = qScopeGuard([id = device->id()] { DeviceManager::removeDevice(id); });
+        DeviceManager::addToolDetector(&guard, {}, [&asked](const ToolDetectionRequest &) {
+            asked = true;
+            return QSyncTask([] {});
+        });
+
+        const ToolDetectionLogger logger([&log](const QString &message) { log.append(message); });
+        device->runAutoDetect(logger, [&result](DoneWith r) { result.append(r); });
+        QTRY_COMPARE(result, QList<DoneWith>{DoneWith::Error});
+        QVERIFY(!asked);
+        QVERIFY(log.contains("Connection failed: no route"));
+    }
+
+    void testDetectToolsAndKitsReportsConnectFailure()
+    {
+        const auto device = std::make_shared<FailingRecipeDevice>();
+        device->initToolAspects();
+        DeviceManager::addDevice(device);
+        const auto cleanup = qScopeGuard([id = device->id()] { DeviceManager::removeDevice(id); });
+
+        const auto error = std::make_shared<std::optional<QString>>();
+        device->detectToolsAndKits([error](const Result<QList<Kit *>> &result) {
+            *error = result ? QString() : result.error();
+        });
+        QTRY_VERIFY(error->has_value());
+        QCOMPARE(**error, QString("Failed to start container."));
+    }
+
+    void testSupersededToolDetectionIsCancelled()
+    {
+        const Id deviceId("DeviceManagerTest.SupersededDevice");
+        const auto device = std::make_shared<TemporaryToolsDevice>(deviceId);
+        device->initToolAspects();
+        DeviceManager::addDevice(device);
+        // Removing the device ends a running detection, which still writes to these.
+        int started = 0;
+        int cancelled = 0;
+        QList<DoneWith> firstDone;
+        QList<DoneWith> secondDone;
+        bool removed = false;
+        QObject guard;
+        const auto cleanup = qScopeGuard([deviceId, &removed] {
+            if (!removed)
+                DeviceManager::removeDevice(deviceId);
+        });
+        // The barrier never advances, so it only ends by being torn down.
+        DeviceManager::addToolDetector(
+            &guard, {}, [&started, &cancelled](const ToolDetectionRequest &) {
+                return QBarrierTask([&started, &cancelled](QBarrier &barrier) {
+                    ++started;
+                    QObject::connect(&barrier, &QObject::destroyed, [&cancelled] {
+                        ++cancelled;
+                    });
+                });
+            });
+
+        device->runAutoDetect({}, [&firstDone](DoneWith result) { firstDone.append(result); });
+        QTRY_COMPARE(started, 1);
+        QVERIFY(firstDone.isEmpty());
+
+        device->runAutoDetect({}, [&secondDone](DoneWith result) { secondDone.append(result); });
+        QCOMPARE(firstDone, QList<DoneWith>{DoneWith::Cancel});
+        QCOMPARE(cancelled, 1);
+        QTRY_COMPARE(started, 2);
+        QVERIFY(secondDone.isEmpty());
+
+        DeviceManager::removeDevice(deviceId);
+        removed = true;
+        QCOMPARE(secondDone, QList<DoneWith>{DoneWith::Cancel});
+        QCOMPARE(cancelled, 2);
     }
 };
 

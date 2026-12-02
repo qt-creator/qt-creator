@@ -85,9 +85,6 @@ public:
 
     ProjectExplorer::IDeviceWidget *createWidget() override;
     QList<ProjectExplorer::Task> validate() const override;
-    void runAutoDetect(const ProjectExplorer::ToolDetectionLogger &logger,
-                       const std::function<void()> &onDone) override;
-
     Utils::ProcessInterface *createProcessInterface() const override;
 
     bool canCreateProcessModel() const override { return true; }
@@ -147,6 +144,8 @@ protected:
     void toMap(Utils::Store &map) const final;
 
 private:
+    QtTaskTree::ExecutableItem connectRecipe(
+        const ProjectExplorer::ToolDetectionLogger &logger) override;
     QtTaskTree::ExecutableItem signalOperationRecipeImpl(
         const ProjectExplorer::SignalOperationData &data,
         const QtTaskTree::Storage<Utils::Result<>> &resultStorage) const final;

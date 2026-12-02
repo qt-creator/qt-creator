@@ -27,10 +27,6 @@ public:
     static Ptr create() { return Ptr(new WindowsDevice); }
 
     ProjectExplorer::IDeviceWidget *createWidget() override;
-    void runAutoDetect(
-        const ProjectExplorer::ToolDetectionLogger &logger,
-        const std::function<void()> &onDone) override;
-
     bool hasDeviceTester() const override { return true; }
     ProjectExplorer::DeviceTester *createDeviceTester() override;
 

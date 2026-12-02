@@ -1379,27 +1379,6 @@ void LinuxDevice::tryToConnect(const Continuation<> &cont) const
     }
 }
 
-void LinuxDevice::runAutoDetect(
-    const ToolDetectionLogger &logger,
-    const std::function<void()> &onDone)
-{
-    if (logger)
-        logger.logTopLevel(Tr::tr("Connecting..."));
-    const std::weak_ptr<IDevice> weakSelf = shared_from_this();
-    tryToConnect(Continuation<>([weakSelf, logger, onDone](const Result<> &res) {
-        const IDevice::Ptr self = weakSelf.lock();
-        if (!self)
-            return;
-        if (!res) {
-            if (logger)
-                logger.logTopLevel(Tr::tr("Connection failed: %1").arg(res.error()));
-            onDone();
-            return;
-        }
-        self->IDevice::runAutoDetect(logger, onDone);
-    }));
-}
-
 void LinuxDevice::closeConnection(bool announce) const
 {
     d->closeConnection(announce);

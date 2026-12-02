@@ -39,7 +39,7 @@
 #include <utils/fsengine/fsengine.h>
 #include <utils/futuresynchronizer.h>
 
-#include <utils/globaltasktree.h>
+#include <QtTaskTree/QSingleTaskTreeRunner>
 
 #include <QComboBox>
 #include <QCoreApplication>
@@ -55,6 +55,7 @@
 #include <QString>
 #include <QVersionNumber>
 
+#include <memory>
 #include <utility>
 
 /*!
@@ -321,10 +322,9 @@ public:
 
     QHash<Id, DeviceToolAspect *> deviceToolAspects;
 
-    quint64 toolDetectionToken = 0;
-    int toolDetectionTaskCount = 0;
-    std::function<void()> toolDetectionDone;
-    ToolDetectionLogger toolDetectionLogger;
+    QSingleTaskTreeRunner toolDetectionRunner;
+    QObject toolDetectionShutdownContext;
+    bool toolDetectionResetsOnShutdown = false;
 
     bool isTesting = false;
 
@@ -504,24 +504,6 @@ static void createKitsForBuildDevice(const IDevicePtr &device, const ToolDetecti
         logger.logTopLevel(Tr::tr("Created kit \"%1\".").arg(kit->displayName()));
 }
 
-void IDevice::registerToolDetectionTask(quint64 token)
-{
-    if (token && token == d->toolDetectionToken)
-        ++d->toolDetectionTaskCount;
-}
-
-void IDevice::deregisterToolDetectionTask(quint64 token)
-{
-    if (!token || token != d->toolDetectionToken)
-        return;
-    if (--d->toolDetectionTaskCount > 0)
-        return;
-    if (kitCreationEnabled())
-        createKitsForBuildDevice(shared_from_this(), d->toolDetectionLogger);
-    if (d->toolDetectionDone)
-        std::exchange(d->toolDetectionDone, {})();
-}
-
 bool IDevice::isUp() const
 {
     const DeviceState state = deviceState();
@@ -535,38 +517,61 @@ Result<Environment> IDevice::getUnixEnvironment(const FilePath &scriptToSource) 
     return Utils::getUnixEnvironment(filePath("env"), osType(), scriptToSource);
 }
 
-quint64 IDevice::startToolDetection(const FilePaths &searchPaths, const ToolDetectionLogger &logger)
+GroupItem IDevice::createKitsTask(const ToolDetectionLogger &logger)
 {
-    // A new detection supersedes a running one: its tasks stop being counted as
-    // soon as the token changes, so end it rather than leave its caller waiting.
-    if (d->toolDetectionDone)
-        std::exchange(d->toolDetectionDone, {})();
-    const quint64 token = ++d->toolDetectionToken;
-    d->toolDetectionLogger = logger;
-    // Two tasks are open from the start. The request itself is one, so that a
-    // handler finishing before the next one is asked does not already end the
-    // detection, and the caller closes it. The detector recipe is the other,
-    // closed by onDetectorsDone.
-    d->toolDetectionTaskCount = 2;
-    const auto onDetectorsDone = [weakSelf = weak_from_this(), token] {
-        if (const IDevice::Ptr self = weakSelf.lock())
-            self->deregisterToolDetectionTask(token);
-    };
-    GlobalTaskTree::start(
-        DeviceManager::toolDetectionRecipe(shared_from_this(), searchPaths, logger, token),
-        {},
-        onDetectorsDone);
-    return token;
+    return QSyncTask([weakSelf = weak_from_this(), logger] {
+        const IDevice::Ptr self = weakSelf.lock();
+        if (self && self->kitCreationEnabled())
+            createKitsForBuildDevice(self, logger);
+    });
+}
+
+// A new detection supersedes a running one. That one is cancelled rather than
+// dropped, so that its caller is not left waiting.
+void IDevice::startToolDetection(const Group &recipe, const std::function<void(DoneWith)> &onDone)
+{
+    // A running tree holds a reference to this device, so it lives until shutdown.
+    // Drop it before the plugins of its detectors are deleted.
+    if (!d->toolDetectionResetsOnShutdown) {
+        d->toolDetectionResetsOnShutdown = true;
+        QObject::connect(Utils::shutdownGuard(), &QObject::destroyed,
+                         &d->toolDetectionShutdownContext,
+                         [runner = &d->toolDetectionRunner] { runner->reset(); });
+    }
+    d->toolDetectionRunner.cancel();
+    d->toolDetectionRunner.start(recipe, {}, [onDone](DoneWith result) {
+        if (onDone)
+            onDone(result);
+    });
+}
+
+void IDevice::cancelToolDetection()
+{
+    d->toolDetectionRunner.cancel();
 }
 
 void IDevice::requestToolDetection(const FilePaths &searchPaths, const ToolDetectionLogger &logger)
 {
-    deregisterToolDetectionTask(startToolDetection(searchPaths, logger));
+    startToolDetection(
+        Group{DeviceManager::toolDetectionRecipe(shared_from_this(), searchPaths, logger),
+              createKitsTask(logger)},
+        {});
 }
 
 FilePaths IDevice::toolSearchPaths() const
 {
     return d->autoDetectionPaths();
+}
+
+// The returned pointer does not own the device. Its deleter keeps a reference and gives
+// it up on the main thread, so a canceled search that outlives its tree does not destroy
+// the device on a pool thread.
+static IDeviceConstPtr releasedOnMainThread(std::shared_ptr<IDevice> device)
+{
+    return IDeviceConstPtr(device.get(), [device](const IDevice *) mutable {
+        if (QCoreApplication *app = QCoreApplication::instance())
+            QMetaObject::invokeMethod(app, [device = std::move(device)] {}, Qt::QueuedConnection);
+    });
 }
 
 Group IDevice::autoDetectDeviceToolsRecipe(ToolDetectionLogger logger)
@@ -629,7 +634,7 @@ Group IDevice::autoDetectDeviceToolsRecipe(ToolDetectionLogger logger)
             return data;
         };
 
-        task.setConcurrentCallData(searchForTools, *iterator, device);
+        task.setConcurrentCallData(searchForTools, *iterator, releasedOnMainThread(device));
     };
 
     const auto onSearchDone = [weakDevice, iterator, logger](const Async<Data> &task) {
@@ -679,9 +684,9 @@ Group IDevice::autoDetectDeviceToolsRecipe(ToolDetectionLogger logger)
         searchPaths,
         QSyncTask(setupSearchPaths),
         For (iterator) >> Do {
-            AsyncTask<Data>(onSetupSearch, onSearchDone)
+            AsyncTask<Data>(onSetupSearch, onSearchDone, CallDoneFlag::OnSuccess)
         },
-        onGroupDone(onDone)
+        onGroupDone(onDone, CallDoneFlag::OnSuccess | CallDoneFlag::OnError)
     };
     // clang-format on
 }
@@ -1685,10 +1690,12 @@ std::function<void(Layouting::Layout *)> IDevice::deviceToolsGui()
                     if (lv)
                         lv->appendPlainText(msg);
                 });
-                const auto onDone = [btn = QPointer<QWidget>(detectButton), logger] {
+                const auto onDone = [btn = QPointer<QWidget>(detectButton),
+                                     logger](DoneWith result) {
                     if (btn)
                         btn->setEnabled(true);
-                    logger.logTopLevel(Tr::tr("Done."));
+                    logger.logTopLevel(
+                        result == DoneWith::Cancel ? Tr::tr("Canceled.") : Tr::tr("Done."));
                 };
                 device->runAutoDetect(logger, onDone);
             });
@@ -1765,21 +1772,73 @@ std::function<void(Layouting::Layout *)> IDevice::deviceToolsGui()
     };
 }
 
-void IDevice::runAutoDetect(
-    const ToolDetectionLogger &logger,
-    const std::function<void()> &onDone)
+class DeviceConnection
 {
-    // The tool handlers and the recipe below search independently of each
-    // other, and both belong to this detection: it is done when the last of
-    // them is, not when the faster half is.
-    const quint64 token = startToolDetection(toolSearchPaths(), logger);
-    registerToolDetectionTask(token);
-    d->toolDetectionDone = onDone;
-    const auto onRecipeDone = [self = shared_from_this(), token] {
-        self->deregisterToolDetectionTask(token);
+public:
+    std::weak_ptr<const IDevice> device;
+    Result<> result = ResultOk;
+};
+
+class DeviceConnectionTaskAdapter final
+{
+public:
+    void operator()(DeviceConnection *task, QTaskInterface *iface) const
+    {
+        const IDevice::ConstPtr device = task->device.lock();
+        if (!device) {
+            task->result = ResultError(Tr::tr("The device was removed."));
+            iface->reportDone(DoneResult::Error);
+            return;
+        }
+        device->tryToConnect(Continuation<>(iface, [task, iface](const Result<> &result) {
+            task->result = result;
+            iface->reportDone(toDoneResult(result.has_value()));
+        }));
+    }
+};
+
+using DeviceConnectionTask = QCustomTask<DeviceConnection, DeviceConnectionTaskAdapter>;
+
+// Ends with an error when the device cannot be connected, so that nothing is detected on it.
+ExecutableItem IDevice::connectRecipe(const ToolDetectionLogger &logger)
+{
+    const auto onSetup = [weakSelf = weak_from_this(), logger](DeviceConnection &connection) {
+        const IDevice::Ptr self = weakSelf.lock();
+        if (self && !self->isUp() && logger)
+            logger.logTopLevel(Tr::tr("Connecting..."));
+        connection.device = weakSelf;
     };
-    GlobalTaskTree::start(autoDetectDeviceToolsRecipe(logger), {}, onRecipeDone);
-    deregisterToolDetectionTask(token);
+    const auto onError = [logger](const DeviceConnection &connection) {
+        if (logger)
+            logger.logTopLevel(Tr::tr("Connection failed: %1").arg(connection.result.error()));
+    };
+    return DeviceConnectionTask(onSetup, onError, CallDoneFlag::OnError);
+}
+
+void IDevice::runAutoDetect(const ToolDetectionLogger &logger,
+                            const std::function<void(DoneWith)> &onDone)
+{
+    // The search paths and what the detectors read from the device are only
+    // available once the device is connected.
+    const auto onDetectorsSetup = [weakSelf = weak_from_this(), logger](QTaskTree &tree) {
+        const IDevice::Ptr self = weakSelf.lock();
+        if (!self)
+            return SetupResult::StopWithError;
+        tree.setRecipe(
+            DeviceManager::toolDetectionRecipe(self, self->toolSearchPaths(), logger));
+        return SetupResult::Continue;
+    };
+
+    // The device tools and the tool detectors search independently of each other,
+    // and both belong to this detection: it is done when the last of them is.
+    startToolDetection(
+        Group{connectRecipe(logger),
+              Group{parallel,
+                    finishAllAndSuccess,
+                    autoDetectDeviceToolsRecipe(logger),
+                    QTaskTreeTask(onDetectorsSetup)},
+              createKitsTask(logger)},
+        onDone);
 }
 
 // Only a device offering kit creation gets kits out of the detection itself, so
@@ -1789,7 +1848,22 @@ void IDevice::detectToolsAndKits(
 {
     const IDevice::Ptr self = shared_from_this();
 
-    const auto reportKits = [self, callback] {
+    const auto messages = std::make_shared<QStringList>();
+    const ToolDetectionLogger logger([messages](const QString &message) {
+        messages->append(message.trimmed());
+    });
+
+    const auto reportKits = [self, callback, messages](DoneWith result) {
+        if (result == DoneWith::Cancel) {
+            callback(ResultError(Tr::tr("The tool detection was canceled.")));
+            return;
+        }
+        if (result == DoneWith::Error) {
+            messages->removeAll(Tr::tr("Connecting..."));
+            callback(ResultError(messages->isEmpty() ? Tr::tr("The device could not be connected.")
+                                                     : messages->join('\n')));
+            return;
+        }
         const QList<Kit *> buildKits = Utils::filtered(KitManager::kits(), [self](Kit *kit) {
             return BuildDeviceKitAspect::deviceId(kit) == self->id();
         });
@@ -1808,14 +1882,7 @@ void IDevice::detectToolsAndKits(
         }));
     };
 
-    const auto onConnected = [self, reportKits, callback](const Result<> &res) {
-        if (!res)
-            callback(ResultError(res.error()));
-        else
-            self->runAutoDetect({}, reportKits);
-    };
-
-    tryToConnect({Utils::shutdownGuard(), onConnected});
+    runAutoDetect(logger, reportKits);
 }
 
 void IDevice::aboutToBeRemoved() const

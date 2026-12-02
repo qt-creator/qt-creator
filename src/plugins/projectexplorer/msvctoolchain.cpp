@@ -32,6 +32,8 @@
 #include <utils/temporarydirectory.h>
 #include <utils/winutils.h>
 
+#include <QtTaskTree/QBarrier>
+
 #include <QComboBox>
 #include <QDateTime>
 #include <QDir>
@@ -44,6 +46,7 @@
 #include <QLabel>
 #include <QLoggingCategory>
 #include <QMutex>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
@@ -1057,29 +1060,25 @@ static QFuture<MsvcToolchain::GenerateEnvResult> captureEnvironment(const FilePa
 
 void MsvcToolchain::initEnvModWatcher(const QFuture<GenerateEnvResult> &future)
 {
+    m_envModPending = true;
     m_envModWatcher.setFuture(future);
 }
 
-// The compiler is known only once the vcvars environment capture has run, so keep the detection
-// that just registered this toolchain open until then - the release is bound to the watcher
-// finishing, which also covers a capture that fails or is cancelled.
-void MsvcToolchain::holdToolDetection(const IDevicePtr &device, quint64 token)
+// The compiler is known only once the vcvars environment capture has run and its result was
+// handled. The watcher finishing also covers a capture that fails or is cancelled.
+std::optional<QtTaskTree::ExecutableItem> MsvcToolchain::initializationRecipe()
 {
-    if (!m_envModWatcher.isRunning())
-        return;
-    device->registerToolDetectionTask(token);
-    m_detectionDeviceId = device->id();
-    m_detectionToken = token;
-}
-
-void MsvcToolchain::releaseToolDetection()
-{
-    if (!m_detectionToken)
-        return;
-    if (const IDevice::Ptr device = DeviceManager::find(m_detectionDeviceId))
-        device->deregisterToolDetectionTask(m_detectionToken);
-    m_detectionDeviceId = {};
-    m_detectionToken = 0;
+    if (!m_envModPending)
+        return {};
+    const auto onSetup = [self = QPointer<MsvcToolchain>(this)](QtTaskTree::QBarrier &barrier) {
+        if (!self || !self->m_envModPending)
+            return QtTaskTree::SetupResult::StopWithSuccess;
+        QObject::connect(&self->m_envModWatcher, &QFutureWatcherBase::finished,
+                         &barrier, &QtTaskTree::QBarrier::advance);
+        QObject::connect(self, &QObject::destroyed, &barrier, &QtTaskTree::QBarrier::advance);
+        return QtTaskTree::SetupResult::Continue;
+    };
+    return QtTaskTree::QBarrierTask(onSetup);
 }
 
 void MsvcToolchain::handleEnvModResult()
@@ -1198,8 +1197,9 @@ MsvcToolchain::MsvcToolchain(Utils::Id typeId)
     setTypeDisplayName(Tr::tr("MSVC"));
     connect(&m_envModWatcher, &QFutureWatcher<GenerateEnvResult>::resultReadyAt,
             this, &MsvcToolchain::handleEnvModResult);
-    connect(&m_envModWatcher, &QFutureWatcherBase::finished,
-            this, &MsvcToolchain::releaseToolDetection);
+    connect(&m_envModWatcher, &QFutureWatcherBase::finished, this, [this] {
+        m_envModPending = false;
+    });
     addToAvailableMsvcToolchains(this);
     setTargetAbiKey(KEY_ROOT "SupportedAbi");
     setVersionFlagsAndParser({}, [](const QString &, const QString &stdErr) -> QVersionNumber {

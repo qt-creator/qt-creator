@@ -30,9 +30,11 @@
 #include "toolchainkitaspect.h"
 
 #include <QComboBox>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QtTaskTree/QBarrier>
 #endif // WITH_TESTS
 
 using namespace Utils;
@@ -120,13 +122,15 @@ ToolchainManager *ToolchainManager::instance()
     return m_instance;
 }
 
-static void detectDeviceToolchains(const ToolDetectionRequest &request)
+static Toolchains detectDeviceToolchains(const ToolDetectionRequest &request)
 {
     const ToolDetectionLogger &logger = request.logger;
     ToolchainDetector detector(ToolchainManager::toolchains(), request.device, request.searchPaths);
     Toolchains toRegister;
+    Toolchains detected;
     for (ToolchainFactory *f : ToolchainFactory::allToolchainFactories()) {
         for (Toolchain * const tc : f->autoDetect(detector)) {
+            detected << tc;
             if (!ToolchainManager::toolchains().contains(tc)) {
                 toRegister << tc;
                 tc->setDetectionSource(request.source);
@@ -142,12 +146,23 @@ static void detectDeviceToolchains(const ToolDetectionRequest &request)
             logger.logItem(Tr::tr("Found toolchain: %1").arg(tc->displayName()));
     }
     ToolchainManager::registerToolchains(toRegister);
+    return detected;
+}
 
-    // Kits are created when the detection ends. Some toolchains are not complete yet
-    // (MSVC knows its compiler only after the vcvars environment was captured).
-    // These keep the detection open, so that the kits wait for them.
-    for (Toolchain * const tc : std::as_const(toRegister))
-        tc->holdToolDetection(request.device, request.token);
+// Kits are created when the detection ends. Some toolchains are not complete yet
+// (MSVC knows its compiler only after the vcvars environment was captured).
+// The detection waits for these, so that the kits do too.
+static QtTaskTree::ExecutableItem deviceToolchainsRecipe(const ToolDetectionRequest &request)
+{
+    const auto onSetup = [request](QtTaskTree::QTaskTree &tree) {
+        QtTaskTree::GroupItems initializations{QtTaskTree::parallel};
+        for (Toolchain * const tc : detectDeviceToolchains(request)) {
+            if (const std::optional<QtTaskTree::ExecutableItem> recipe = tc->initializationRecipe())
+                initializations.append(*recipe);
+        }
+        tree.setRecipe(initializations);
+    };
+    return QtTaskTree::QTaskTreeTask(onSetup);
 }
 
 void ToolchainManager::restoreToolchains()
@@ -162,9 +177,7 @@ void ToolchainManager::restoreToolchains()
     emit m_instance->toolchainsLoaded();
 
     DeviceManager::addToolDetector(m_instance, Tr::tr("Searching for toolchains..."),
-                                   [](const ToolDetectionRequest &request) {
-        return QtTaskTree::QSyncTask([request] { detectDeviceToolchains(request); });
-    });
+                                   &deviceToolchainsRecipe);
 
     connect(DeviceManager::instance(), &DeviceManager::deviceUpdated, m_instance, [](Id deviceId) {
         // A device changed, e.g. reconnected. Retry toolchains on it that were invalid, so
@@ -569,11 +582,147 @@ public:
     QList<OutputLineParser *> createOutputParsers() const override { return {}; }
 };
 
+using BarrierPointer = QPointer<QtTaskTree::QBarrier>;
+
+// Its initialization ends only when the test says so.
+class InitBarrierToolchain final : public ValidityTestToolchain
+{
+public:
+    explicit InitBarrierToolchain(BarrierPointer *barrier) : m_barrier(barrier) {}
+
+    std::optional<QtTaskTree::ExecutableItem> initializationRecipe() final
+    {
+        return QtTaskTree::QBarrierTask([barrier = m_barrier](QtTaskTree::QBarrier &b) {
+            *barrier = &b;
+        });
+    }
+
+private:
+    BarrierPointer *m_barrier;
+};
+
+class InitBarrierFactory final : public ToolchainFactory
+{
+public:
+    explicit InitBarrierFactory(BarrierPointer *barrier) : m_barrier(barrier)
+    {
+        setSupportedToolchainType(validityTestTypeId());
+    }
+
+    Toolchains autoDetect(const ToolchainDetector &detector) const final
+    {
+        for (Toolchain * const tc : detector.alreadyKnown) {
+            if (tc->typeId() == validityTestTypeId())
+                return {tc};
+        }
+        return {new InitBarrierToolchain(m_barrier)};
+    }
+
+    std::unique_ptr<ToolchainConfigWidget> createConfigurationWidget(
+        const ToolchainBundle &) const final
+    {
+        return nullptr;
+    }
+
+private:
+    BarrierPointer *m_barrier;
+};
+
+class InitBarrierDevice final : public IDevice
+{
+public:
+    InitBarrierDevice()
+    {
+        setupId(AutoDetected, Id("ToolchainManagerTest.InitBarrierDevice"));
+        setType("TestType");
+        setOsType(HostOsInfo::hostOs());
+        setHasTemporaryTools(true);
+    }
+
+    void initToolAspects() { initDeviceToolAspects(); }
+
+private:
+    QtTaskTree::ExecutableItem connectRecipe(const ToolDetectionLogger &) final
+    {
+        return QtTaskTree::QSyncTask([] {});
+    }
+
+    IDeviceWidget *createWidget() final { return nullptr; }
+};
+
 class ToolchainManagerTest : public QObject
 {
     Q_OBJECT
 
 private slots:
+    void testDetectionWaitsForToolchainInitialization_data()
+    {
+        QTest::addColumn<bool>("cancel");
+        QTest::newRow("finish") << false;
+        QTest::newRow("cancel") << true;
+    }
+
+    void testDetectionWaitsForToolchainInitialization()
+    {
+        QFETCH(bool, cancel);
+
+        BarrierPointer barrier;
+        QList<QtTaskTree::DoneWith> result;
+        const auto device = std::make_shared<InitBarrierDevice>();
+        device->initToolAspects();
+        const InitBarrierFactory factory(&barrier);
+        DeviceManager::addDevice(device);
+        // Removing the device ends a running detection, which still writes to these.
+        bool removed = false;
+        const QScopeGuard cleanup([&] {
+            if (!removed)
+                DeviceManager::removeDevice(device->id());
+            ToolchainManager::deregisterToolchains(ToolchainManager::toolchains([](const Toolchain *tc) {
+                return tc->typeId() == validityTestTypeId();
+            }));
+        });
+
+        device->runAutoDetect({}, [&result](QtTaskTree::DoneWith r) { result.append(r); });
+        QTRY_VERIFY(barrier);
+        QVERIFY(result.isEmpty());
+
+        if (cancel) {
+            DeviceManager::removeDevice(device->id());
+            removed = true;
+            QCOMPARE(result, QList<QtTaskTree::DoneWith>{QtTaskTree::DoneWith::Cancel});
+        } else {
+            barrier->advance();
+            QTRY_COMPARE(result, QList<QtTaskTree::DoneWith>{QtTaskTree::DoneWith::Success});
+        }
+    }
+
+    void testDetectionWaitsForRegisteredToolchain()
+    {
+        BarrierPointer barrier;
+        QList<QtTaskTree::DoneWith> first;
+        QList<QtTaskTree::DoneWith> second;
+        const auto device = std::make_shared<InitBarrierDevice>();
+        device->initToolAspects();
+        const InitBarrierFactory factory(&barrier);
+        DeviceManager::addDevice(device);
+        const QScopeGuard cleanup([&] {
+            DeviceManager::removeDevice(device->id());
+            ToolchainManager::deregisterToolchains(ToolchainManager::toolchains([](const Toolchain *tc) {
+                return tc->typeId() == validityTestTypeId();
+            }));
+        });
+
+        device->runAutoDetect({}, [&first](QtTaskTree::DoneWith r) { first.append(r); });
+        QTRY_VERIFY(barrier);
+
+        // The second run gets the registered toolchain back, which is still initializing.
+        device->runAutoDetect({}, [&second](QtTaskTree::DoneWith r) { second.append(r); });
+        QVERIFY(second.isEmpty());
+
+        barrier->advance();
+        QTRY_COMPARE(second, QList<QtTaskTree::DoneWith>{QtTaskTree::DoneWith::Success});
+    }
+
     void testRevalidateOnDeviceUpdate()
     {
         const IDevice::ConstPtr desktop = DeviceManager::defaultDesktopDevice();
@@ -663,7 +812,7 @@ private slots:
 
         const ValidityTestFactory factory;
         const ToolDetectionRequest request{
-            std::const_pointer_cast<IDevice>(desktop), 0, {compiler.parentDir()},
+            std::const_pointer_cast<IDevice>(desktop), {compiler.parentDir()},
             DetectionSource::forDevice(desktop), {}};
         detectDeviceToolchains(request);
 

@@ -18,7 +18,6 @@ class ToolDetectionRequest
 {
 public:
     IDevicePtr device;
-    quint64 token = 0;
     Utils::FilePaths searchPaths;
     DetectionSource source;
     ToolDetectionLogger logger;
@@ -71,8 +70,7 @@ public:
                                 const ToolDetector &detector);
     static QtTaskTree::Group toolDetectionRecipe(const IDevicePtr &device,
                                                  const Utils::FilePaths &searchPaths,
-                                                 const ToolDetectionLogger &logger,
-                                                 quint64 token = 0);
+                                                 const ToolDetectionLogger &logger);
 
 signals:
     void deviceAdded(Utils::Id id);

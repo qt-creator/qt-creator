@@ -24,6 +24,8 @@
 #include <QTest>
 #include <QTimer>
 
+#include <memory>
+
 using namespace ProjectExplorer;
 using namespace Utils;
 
@@ -203,9 +205,9 @@ private slots:
         const ToolDetectionLogger logger([](const QString &message) {
             qDebug().noquote() << "detection:" << message;
         });
-        bool done = false;
-        device->runAutoDetect(logger, [&done] { done = true; });
-        QTRY_VERIFY_WITH_TIMEOUT(done, 240 * 1000);
+        const auto done = std::make_shared<bool>(false);
+        device->runAutoDetect(logger, [done](QtTaskTree::DoneWith) { *done = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(*done, 240 * 1000);
 
         const QList<Toolchain *> deviceToolchains = Utils::filtered(
             ToolchainManager::toolchains(), [&device](Toolchain *toolchain) {
@@ -271,9 +273,9 @@ private slots:
             qDebug().noquote() << "detection:" << message;
         });
 
-        bool done = false;
-        device->runAutoDetect(logger, [&done] { done = true; });
-        QTRY_VERIFY_WITH_TIMEOUT(done, 240 * 1000);
+        const auto done = std::make_shared<bool>(false);
+        device->runAutoDetect(logger, [done](QtTaskTree::DoneWith) { *done = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(*done, 240 * 1000);
         QVERIFY(!log.isEmpty());
     }
 

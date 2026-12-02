@@ -222,17 +222,18 @@ void HarmonyOsDevice::updateFileAccess()
 }
 
 // Reports nothing until the device can execute a tool it did not install itself.
-void HarmonyOsDevice::runAutoDetect(const ToolDetectionLogger &logger,
-                                    const std::function<void()> &onDone)
+QtTaskTree::ExecutableItem HarmonyOsDevice::connectRecipe(const ToolDetectionLogger &logger)
 {
-    updateFileAccess();
-    if (!fileAccess()) {
+    return QtTaskTree::QSyncTask([this, weakSelf = weak_from_this(), logger] {
+        if (!weakSelf.lock())
+            return false;
+        updateFileAccess();
+        if (fileAccess())
+            return true;
         if (logger)
             logger.logTopLevel(Tr::tr("The device is not reachable."));
-        onDone();
-        return;
-    }
-    IDevice::runAutoDetect(logger, onDone);
+        return false;
+    });
 }
 
 ProcessInterface *HarmonyOsDevice::createProcessInterface() const
