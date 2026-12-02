@@ -246,7 +246,6 @@ void searchForSymbols(QPromise<SearchResultItem> &promise,
 
     SearchSymbols symbolSearch;
     symbolSearch.setSymbolsToSearchFor(parameters.types);
-    CPlusPlus::Snapshot::const_iterator it = snapshot.begin();
 
     QString findString = (parameters.flags & FindRegularExpression
                               ? parameters.text : QRegularExpression::escape(parameters.text));
@@ -286,15 +285,13 @@ void searchForSymbols(QPromise<SearchResultItem> &promise,
             promise.addResult(item);
     };
 
-    while (it != snapshot.end()) {
+    for (const CPlusPlus::Document::Ptr &doc : snapshot) {
         promise.suspendIfRequested();
         if (promise.isCanceled())
             break;
-        if (filePaths.isEmpty() || filePaths.contains(it.value()->filePath()))
-            search(symbolSearch(it.value()));
-        ++it;
-        ++progress;
-        promise.setProgressValue(progress);
+        if (filePaths.isEmpty() || filePaths.contains(doc->filePath()))
+            search(symbolSearch(doc));
+        promise.setProgressValue(++progress);
     }
     promise.suspendIfRequested();
 }
