@@ -270,7 +270,9 @@ public:
         if (DeviceFileAccessPtr fileAccess = cachedFileAccess())
             return fileAccess;
 
-        if (!DockerApi::instance(q->type())->imageExists(q->repoAndTag()))
+        DockerApi *api = DockerApi::instance(q->type());
+        QTC_ASSERT(api, return nullptr);
+        if (!api->imageExists(q->repoAndTag()))
             return nullptr;
 
         SynchronizedValue<DeviceFileAccessPtr>::unique_lock fileAccess = m_fileAccess.writeLocked();
