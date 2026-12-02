@@ -118,4 +118,8 @@ QTCREATOR_UTILS_EXPORT int endOfNextWord(const QString &string, int position = 0
 
 QTCREATOR_UTILS_EXPORT QString ansiColoredText(const QString &text, const QColor &color);
 
+using DescriptionList = QList<std::pair<QString, QString>>;
+
+QTCREATOR_UTILS_EXPORT QString htmlDescriptionList(const DescriptionList &termsAndDescriptions);
+
 } // namespace Utils

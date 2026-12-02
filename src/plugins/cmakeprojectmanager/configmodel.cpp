@@ -8,6 +8,7 @@
 #include <utils/algorithm.h>
 #include <utils/macroexpander.h>
 #include <utils/qtcassert.h>
+#include <utils/stringutils.h>
 #include <utils/theme/theme.h>
 
 #include <QFont>
@@ -669,37 +670,31 @@ Qt::ItemFlags ConfigModelTreeItem::flags(int column) const
 QString ConfigModelTreeItem::toolTip() const
 {
     QTC_ASSERT(dataItem, return QString());
-    QStringList tooltip;
-    if (!dataItem->description.isEmpty())
-        tooltip << dataItem->description;
-
-    const QString pattern = "<dt style=\"font-weight:bold\">%1</dt><dd>%2</dd>";
+    Utils::DescriptionList tooltip;
     const QString value = dataItem->currentValue();
     if (dataItem->isInitial) {
         if (!dataItem->kitValue.isEmpty())
-            tooltip << pattern.arg(Tr::tr("Kit:")).arg(dataItem->kitValue);
+            tooltip.append({Tr::tr("Kit:"), dataItem->kitValue});
 
-        tooltip << pattern.arg(Tr::tr("Initial Configuration:")).arg(value);
+        tooltip.append({Tr::tr("Initial Configuration:"), value});
 
         const QString expandedValue = dataItem->expandedValue(m_macroExpander());
         const bool showExpanded = expandedValue != value;
         if (showExpanded)
-            tooltip << pattern.arg(Tr::tr("Expands to:")).arg(expandedValue);
+            tooltip.append({Tr::tr("Expands to:"), expandedValue});
     } else {
-        if (!dataItem->initialValue.isEmpty()) {
-            tooltip << pattern.arg(Tr::tr("Initial Configuration:"))
-                          .arg(dataItem->initialValue);
-        }
+        if (!dataItem->initialValue.isEmpty())
+            tooltip.append({Tr::tr("Initial Configuration:"), dataItem->initialValue});
 
-        if (dataItem->inCMakeCache) {
-            tooltip << pattern.arg(Tr::tr("Current Configuration:")).arg(value);
-        } else {
-            tooltip << pattern.arg(Tr::tr("Not in CMakeCache.txt")).arg(QString());
-        }
+        if (dataItem->inCMakeCache)
+            tooltip.append({Tr::tr("Current Configuration:"), value});
+        else
+            tooltip.append({Tr::tr("Not in CMakeCache.txt"), {}});
     }
-    tooltip << pattern.arg(Tr::tr("Type:")).arg(dataItem->typeDisplay());
+    tooltip.append({Tr::tr("Type:"), dataItem->typeDisplay()});
 
-    return "<dl style=\"white-space:pre\">" + tooltip.join(QString()) + "</dl>";
+    return "<div style=\"white-space:pre\">" + dataItem->description
+           + Utils::htmlDescriptionList(tooltip) + "</div>";
 }
 
 QString ConfigModelTreeItem::currentValue() const

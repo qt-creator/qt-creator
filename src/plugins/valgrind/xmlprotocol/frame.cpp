@@ -5,8 +5,9 @@
 
 #include "../valgrindtr.h"
 
+#include <utils/stringutils.h>
+
 #include <QList>
-#include <QPair>
 #include <QString>
 
 #include <algorithm>
@@ -136,8 +137,7 @@ QString Frame::toolTip() const
             location += ':' + QString::number(line());
     }
 
-    using StringPair = QPair<QString, QString>;
-    QList<StringPair> lines;
+    Utils::DescriptionList lines;
 
     if (!functionName().isEmpty())
         lines.append({Tr::tr("Function:"), functionName()});
@@ -150,19 +150,8 @@ QString Frame::toolTip() const
     if (!object().isEmpty())
         lines.append({Tr::tr("Object:"), object()});
 
-    QString html = "<html><head>"
-                   "<style>dt { font-weight:bold; } dd { font-family: monospace; }</style>\n"
-                   "</head><body><dl>";
-
-    for (const StringPair &pair : std::as_const(lines)) {
-        html += "<dt>";
-        html += pair.first;
-        html += "</dt><dd>";
-        html += pair.second;
-        html += "</dd>\n";
-    }
-    html += "</dl></body></html>";
-    return html;
+    return "<html><head><style>dd { font-family: monospace; }</style></head><body>"
+           + Utils::htmlDescriptionList(lines) + "</body></html>";
 }
 
 } // namespace Valgrind::XmlProtocol

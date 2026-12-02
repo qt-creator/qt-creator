@@ -17,6 +17,7 @@
 
 #include <utils/fsengine/fileiconprovider.h>
 #include <utils/qtcassert.h>
+#include <utils/stringutils.h>
 #include <utils/utilsicons.h>
 
 #include <QLoggingCategory>
@@ -200,8 +201,7 @@ static QString lineColumnString(const Link &location)
 
 static QString createExplainingStepToolTipString(const ExplainingStep &step)
 {
-    using StringPair = QPair<QString, QString>;
-    QList<StringPair> lines;
+    Utils::DescriptionList lines;
 
     if (!step.message.isEmpty()) {
         lines.push_back({Tr::tr("Message:"),
@@ -210,20 +210,8 @@ static QString createExplainingStepToolTipString(const ExplainingStep &step)
 
     lines.push_back({Tr::tr("Location:"), step.location.toString()});
 
-    QString html = QLatin1String("<html>"
-                   "<head>"
-                   "<style>dt { font-weight:bold; } dd { font-family: monospace; }</style>\n"
-                   "<body><dl>");
-
-    for (const StringPair &pair : std::as_const(lines)) {
-        html += QLatin1String("<dt>");
-        html += pair.first;
-        html += QLatin1String("</dt><dd>");
-        html += pair.second;
-        html += QLatin1String("</dd>\n");
-    }
-    html += QLatin1String("</dl></body></html>");
-    return html;
+    return "<html><head><style>dd { font-family: monospace; }</style></head><body>"
+           + Utils::htmlDescriptionList(lines) + "</body></html>";
 }
 
 static QString createLocationString(const Link &location)

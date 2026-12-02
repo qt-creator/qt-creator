@@ -688,4 +688,24 @@ QString ansiColoredText(const QString &text, const QColor &color)
     return formatString.arg(color.red()).arg(color.green()).arg(color.blue()).arg(text);
 }
 
+/*!
+    Returns \a termsAndDescriptions as an HTML description list with bold
+    terms, for tooltips. Both are HTML, so callers escape plain text.
+    Callers style the descriptions with a style sheet for \c dd elements.
+*/
+QString htmlDescriptionList(const DescriptionList &termsAndDescriptions)
+{
+    if (termsAndDescriptions.isEmpty())
+        return {};
+
+    QString html = "<dl>";
+    for (const auto &[term, description] : termsAndDescriptions) {
+        html += "<dt style=\"font-weight:bold\">" + term + "</dt>";
+        if (!description.isEmpty())
+            html += "<dd>" + description + "</dd>";
+    }
+    html += "</dl>";
+    return html;
+}
+
 } // namespace Utils

@@ -43,6 +43,8 @@ private slots:
     void testCleanJson();
     void testCleanJson_data();
     void testApplyJsonPatch();
+    void testHtmlDescriptionList_data();
+    void testHtmlDescriptionList();
 };
 
 void tst_StringUtils::testCleanJson_data()
@@ -612,6 +614,33 @@ void tst_StringUtils::testNormalizeNewlinesInByteArray()
     const QByteArray normalized = Utils::normalizeNewlines(input);
 
     QCOMPARE(normalized, expected);
+}
+
+void tst_StringUtils::testHtmlDescriptionList_data()
+{
+    QTest::addColumn<DescriptionList>("input");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("empty") << DescriptionList() << QString();
+    QTest::newRow("term only")
+        << DescriptionList{{"A", {}}}
+        << QString(R"(<dl><dt style="font-weight:bold">A</dt></dl>)");
+    QTest::newRow("term and description")
+        << DescriptionList{{"A", "b"}}
+        << QString(R"(<dl><dt style="font-weight:bold">A</dt><dd>b</dd></dl>)");
+    QTest::newRow("several")
+        << DescriptionList{{"A", "b"}, {"C", {}}, {"D", "e"}}
+        << QString(R"(<dl><dt style="font-weight:bold">A</dt><dd>b</dd>)"
+                   R"(<dt style="font-weight:bold">C</dt>)"
+                   R"(<dt style="font-weight:bold">D</dt><dd>e</dd></dl>)");
+}
+
+void tst_StringUtils::testHtmlDescriptionList()
+{
+    QFETCH(DescriptionList, input);
+    QFETCH(QString, expected);
+
+    QCOMPARE(Utils::htmlDescriptionList(input), expected);
 }
 
 

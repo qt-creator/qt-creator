@@ -18,6 +18,7 @@
 #include <utils/hostosinfo.h>
 #include <utils/qtcprocess.h>
 #include <utils/qtcassert.h>
+#include <utils/stringutils.h>
 
 #include <cppeditor/clangdiagnosticconfigsmodel.h>
 
@@ -58,8 +59,7 @@ QString createDiagnosticToolTipString(
     std::optional<FixitStatus> status,
     bool showSteps)
 {
-    using StringPair = QPair<QString, QString>;
-    QList<StringPair> lines;
+    Utils::DescriptionList lines;
 
     if (!diagnostic.category.isEmpty()) {
         lines.push_back({Tr::tr("Category:"),
@@ -84,17 +84,16 @@ QString createDiagnosticToolTipString(
     }
 
     if (showSteps && !diagnostic.explainingSteps.isEmpty()) {
-        StringPair steps;
-        steps.first = Tr::tr("Steps:");
+        QString steps;
         for (const ExplainingStep &step : diagnostic.explainingSteps) {
-            if (!steps.second.isEmpty())
-                steps.second += "<br>";
-            steps.second += QString("%1:%2: %3")
+            if (!steps.isEmpty())
+                steps += "<br>";
+            steps += QString("%1:%2: %3")
                     .arg(step.location.targetFilePath.toUserOutput(),
                          lineColumnString(step.location),
                          step.message);
         }
-        lines << steps;
+        lines.push_back({Tr::tr("Steps:"), steps});
     }
 
     const QString url = documentationUrl(diagnostic.name);
@@ -103,21 +102,8 @@ QString createDiagnosticToolTipString(
                          QString("<a href=\"%1\">%1</a>").arg(url)});
     }
 
-    QString html = QLatin1String("<html>"
-                                 "<head>"
-                                 "<style>dt { font-weight:bold; } dd { font-family: monospace; }</style>"
-                                 "</head>\n"
-                                 "<body><dl>");
-
-    for (const StringPair &pair : std::as_const(lines)) {
-        html += QLatin1String("<dt>");
-        html += pair.first;
-        html += QLatin1String("</dt><dd>");
-        html += pair.second;
-        html += QLatin1String("</dd>\n");
-    }
-    html += QLatin1String("</dl></body></html>");
-    return html;
+    return "<html><head><style>dd { font-family: monospace; }</style></head><body>"
+           + Utils::htmlDescriptionList(lines) + "</body></html>";
 }
 
 QString hintAboutBuildBeforeAnalysis()

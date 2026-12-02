@@ -9,6 +9,7 @@
 
 #include <utils/algorithm.h>
 #include <utils/qtcassert.h>
+#include <utils/stringutils.h>
 
 #include <QStringList>
 
@@ -184,31 +185,32 @@ QVariant DataModel::data(const QModelIndex &index, int role) const
             return data(index, Qt::DisplayRole);
 
         QString ret = "<html><head><style>\n"
-            "dt { font-weight: bold; }\n"
             "dd { font-family: monospace; }\n"
             "tr.head, td.head { font-weight: bold; }\n"
             "tr.head { text-decoration: underline; }\n"
             "td.group { padding-left: 20px; }\n"
             "td { white-space: nowrap; }\n"
-            "</style></head>\n<body><dl>\n";
+            "</style></head>\n<body>";
 
-        QString entry = "<dt>%1</dt><dd>%2</dd>\n";
         // body, function info first
-        ret += entry.arg(Tr::tr("Function:")).arg(func->name().toHtmlEscaped());
-        ret += entry.arg(Tr::tr("File:")).arg(func->file());
+        Utils::DescriptionList functionInfo{
+            {Tr::tr("Function:"), func->name().toHtmlEscaped()},
+            {Tr::tr("File:"), func->file()}};
         if (!func->costItems().isEmpty()) {
             const CostItem *firstItem = func->costItems().constFirst();
             for (int i = 0; i < d->m_data->positions().size(); ++i) {
-                ret += entry.arg(ParseData::prettyStringForPosition(d->m_data->positions().at(i)))
-                       .arg(firstItem->position(i));
+                functionInfo.append(
+                    {ParseData::prettyStringForPosition(d->m_data->positions().at(i)),
+                     QString::number(firstItem->position(i))});
             }
         }
-        ret += entry.arg(Tr::tr("Object:")).arg(func->object());
-        ret += entry.arg(Tr::tr("Called:")).arg(Tr::tr("%n time(s)", nullptr, func->called()));
-        ret += "</dl><p/>";
+        functionInfo.append({Tr::tr("Object:"), func->object()});
+        functionInfo.append({Tr::tr("Called:"), Tr::tr("%n time(s)", nullptr, func->called())});
+        ret += Utils::htmlDescriptionList(functionInfo);
+        ret += "<p/>";
 
         // self/inclusive costs
-        entry = "<td class='group'>%1</td><td>%2</td>";
+        const QString entry = "<td class='group'>%1</td><td>%2</td>";
         ret += "<table>";
         ret += "<thead><tr class='head'>";
         ret += "<td>" + Tr::tr("Events") + "</td>";

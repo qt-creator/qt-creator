@@ -672,7 +672,7 @@ QString Kit::toHtml(const Tasks &additional, const QString &extraText) const
     if (!isValid() || hasWarning() || !additional.isEmpty())
         str << "<p>" << ProjectExplorer::toHtml(additional + validate()) << "</p>";
 
-    str << "<dl style=\"white-space:pre\">";
+    Utils::DescriptionList items;
     for (KitAspectFactory *factory : KitManager::kitAspectFactories()) {
         if (!isAspectRelevant(factory->id()))
             continue;
@@ -686,11 +686,11 @@ QString Kit::toHtml(const Tasks &additional, const QString &extraText) const
                 contents = contents.mid(0, pos);
                 contents += "&lt;...&gt;";
             }
-            str << "<dt style=\"font-weight:bold\">" << j.first
-                << ":</dt><dd>" << contents << "</dd>";
+            items.append({j.first + ':', contents});
         }
     }
-    str << "</dl></body></html>";
+    str << "<div style=\"white-space:pre\">" << Utils::htmlDescriptionList(items) << "</div>";
+    str << "</body></html>";
     return result;
 }
 
