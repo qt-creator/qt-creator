@@ -5,6 +5,7 @@
 #include "nanotrace.h"
 
 #include <chrono>
+#include <filesystem>
 #include <thread>
 #include <fstream>
 #include <iostream>
@@ -87,6 +88,13 @@ static std::vector< TraceEvent > events;
 
 static thread_local InitEvent initEvent;
 
+// The trace is only moved to its destination once it is complete, so that
+// whoever has the destination open never reads a partial trace.
+static std::string partialFilePath(const std::string &filePath)
+{
+    return filePath + ".part";
+}
+
 static int32_t getProcessId() {
 #ifdef _WIN32
 return static_cast< int32_t >(GetCurrentProcessId());
@@ -148,7 +156,7 @@ void init(const std::string &process, const std::string &thread, const std::stri
                                 -1,
                                 {{"name", thread}}});
 
-    if (std::ofstream stream(path, std::ios::trunc); stream.good())
+    if (std::ofstream stream(partialFilePath(path), std::ios::trunc); stream.good())
         stream << "{ \"traceEvents\": [\n";
     else
         std::cout << "Nanotrace::init: stream not good" << std::endl;
@@ -173,10 +181,18 @@ void shutdown()
 
     flush();
 
-    if (std::ofstream stream(initEvent.filePath, std::ios::app); stream.good())
+    const std::string partialPath = partialFilePath(initEvent.filePath);
+    if (std::ofstream stream(partialPath, std::ios::app); stream.good())
         stream << "\n] }";
     else
         std::cout << "Nanotrace::shutdown: stream not good" << std::endl;
+
+    std::error_code error;
+    std::filesystem::rename(partialPath, initEvent.filePath, error);
+    if (error) {
+        std::cout << "Nanotrace::shutdown: cannot move trace to " << initEvent.filePath << ": "
+                  << error.message() << std::endl;
+    }
     initEvent = {};
 }
 
@@ -213,7 +229,7 @@ void flush()
     if (events.empty())
         return;
 
-    if (std::ofstream stream(initEvent.filePath, std::ios::app); stream.good()) {
+    if (std::ofstream stream(partialFilePath(initEvent.filePath), std::ios::app); stream.good()) {
         stream << events[0];
         for (size_t i=1; i<events.size(); ++i) {
             stream << ",\n" << events[i];
