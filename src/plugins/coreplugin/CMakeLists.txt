@@ -386,7 +386,7 @@ qtc_add_resources(Core "find_images"
   FILES ${find_images}
 )
 
-qtc_add_resources(Core "images"
+qtc_add_resources(Core "core_images"
   PREFIX "/core"
   FILES
     images/expandarrow.png

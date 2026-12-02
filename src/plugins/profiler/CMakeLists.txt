@@ -307,7 +307,7 @@ qtc_add_resources(Profiler "perf_resources"
   FILES tracepoints.sh
 )
 
-qtc_add_resources(Profiler "images"
+qtc_add_resources(Profiler "profiler_images"
   PREFIX "/profiler"
   FILES
     images/mode_profiler_mask.png

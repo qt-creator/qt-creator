@@ -13,7 +13,7 @@ add_qtc_library(TerminalLib
     terminalview.cpp terminalview.h
 )
 
-qtc_add_resources(TerminalLib "images"
+qtc_add_resources(TerminalLib "terminal_lib_images"
   PREFIX "/terminal"
   FILES images/passwordlock.png
 )

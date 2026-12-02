@@ -41,7 +41,7 @@ extend_qtc_library(Tracing
   SOURCES trackpaintergpu.cpp trackpaintergpu.h
 )
 
-qtc_add_resources(Tracing "images"
+qtc_add_resources(Tracing "tracing_images"
   PREFIX "/tracing"
   FILES
     images/edit.png

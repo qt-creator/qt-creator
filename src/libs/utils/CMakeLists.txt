@@ -256,7 +256,7 @@ qtc_add_resources(Utils utils_mimetypes
 
 file(GLOB images RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} images/*.png)
 file(GLOB tooltip_images RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} tooltip/images/*.png)
-qtc_add_resources(Utils "images"
+qtc_add_resources(Utils "utils_images"
   PREFIX "/utils"
   FILES ${images} ${tooltip_images}
 )
