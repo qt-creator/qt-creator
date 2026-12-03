@@ -2600,6 +2600,8 @@ private slots:
     void mapsTheReportedSourcePath();
     void mapsAQmlScriptUrlToAProjectFile_data() { addBackendRows(); }
     void mapsAQmlScriptUrlToAProjectFile();
+    void picksTheQmlProjectFileWithTheBreakpoint_data() { addBackendRows(); }
+    void picksTheQmlProjectFileWithTheBreakpoint();
     void printsAnEvaluatedQmlObjectAsATree_data() { addBackendRows(); }
     void printsAnEvaluatedQmlObjectAsATree();
     void removesTheQmlRunToLineBreakpointAfterTheStop_data() { addBackendRows(); }
@@ -19313,9 +19315,9 @@ void tst_backends::mapsAQmlScriptUrlToAProjectFile()
         std::make_unique<QmlImpl>(QmlImplStartData{
             .inferiorStartData = ProcessRunData{{testData.executable, {}}, {},
                                                 Environment::systemEnvironment()},
-            .findFile = [projectFile](const QUrl &url) -> FilePath {
+            .findFile = [projectFile](const QUrl &url) -> FilePaths {
                 if (url.scheme() == "qrc" && url.fileName() == projectFile.fileName())
-                    return projectFile;
+                    return {projectFile};
                 return {};
             }}));
     DebuggerEngineInterface *engine = debuggerBackend->engine();
@@ -19356,6 +19358,90 @@ void tst_backends::mapsAQmlScriptUrlToAProjectFile()
     RefreshRequest stackRequest;
     stackRequest.kind = RefreshKind::FullStack;
     stackRequest.requestId = 351;
+    engine->refresh(stackRequest);
+    QTRY_VERIFY_WITH_TIMEOUT(responses.contains(int(RefreshKind::FullStack)), s_timeout);
+    const GdbMi frames = responses.value(int(RefreshKind::FullStack))["stack"]["frames"];
+    QVERIFY(frames.childCount() > 0);
+    QCOMPARE(FilePath::fromUserInput(frames.childAt(0)["file"].data()), projectFile);
+
+    debuggerBackend->clearEvents();
+    engine->shutdownEngine();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::EngineShutdownFinished),
+                             s_timeout);
+}
+
+// With several open projects, more than one file can have the name the runtime
+// gives a script. The breakpoint that stopped it was set in the right one.
+void tst_backends::picksTheQmlProjectFileWithTheBreakpoint()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Qml)
+        QSKIP("Only the qml backend is handed a file finder.");
+
+    const InferiorTestData testData = inferiorTestData(backend);
+    const FilePath projectFile = FilePath::fromUserInput(BACKENDS_TEST_SOURCE_DIR)
+                                 / testData.source.fileName();
+    QVERIFY(projectFile.isFile());
+    QTemporaryDir otherProject;
+    QVERIFY(otherProject.isValid());
+    const FilePath otherFile = FilePath::fromString(otherProject.path())
+                               / testData.source.fileName();
+    QVERIFY(otherFile.writeFileContents("import QtQml\nQtObject {}\n"));
+
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<QmlImpl>(QmlImplStartData{
+            .inferiorStartData = ProcessRunData{{testData.executable, {}}, {},
+                                                Environment::systemEnvironment()},
+            .findFile = [projectFile, otherFile](const QUrl &url) -> FilePaths {
+                if (url.scheme() == "qrc" && url.fileName() == projectFile.fileName())
+                    return {otherFile, projectFile};
+                return {};
+            }}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    QHash<quint64, bool> insertResults;
+    connect(engine, &DebuggerEngineInterface::breakpointEvent, this,
+            [&insertResults](quint64 requestId, BreakpointOp, bool ok, const GdbMi &) {
+        insertResults[requestId] = ok;
+    });
+    connect(engine, &DebuggerEngineInterface::inferiorEvent, debuggerBackend.get(),
+            [engine, testData, projectFile, otherFile](InferiorEvent event) {
+        if (event == InferiorEvent::EngineSetupOk) {
+            BreakpointChangeRequest request;
+            request.op = BreakpointOp::Insert;
+            request.requestId = 352;
+            request.params.type = BreakpointByFileAndLine;
+            request.params.fileName = projectFile;
+            request.params.textPosition.line = testData.breakpointLine;
+            request.params.enabled = true;
+            engine->changeBreakpoint(request);
+            // A disabled one at the same line of the other file cannot have caused the stop.
+            request.requestId = 354;
+            request.params.fileName = otherFile;
+            request.params.enabled = false;
+            engine->changeBreakpoint(request);
+        }
+    });
+
+    engine->start();
+    QTRY_VERIFY_WITH_TIMEOUT(insertResults.contains(352) && insertResults.contains(354)
+                             || debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_qmlStartupTimeout);
+    QVERIFY2(insertResults.value(352), "the breakpoint was never inserted");
+    QVERIFY2(insertResults.value(354), "the disabled breakpoint was never inserted");
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::SpontaneousStop), s_timeout);
+
+    QCOMPARE(debuggerBackend->stoppedFile(), projectFile);
+
+    QHash<int, GdbMi> responses;
+    connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+            [&responses](quint64, RefreshKind kind, const GdbMi &data) {
+        responses[int(kind)] = data;
+    });
+    RefreshRequest stackRequest;
+    stackRequest.kind = RefreshKind::FullStack;
+    stackRequest.requestId = 353;
     engine->refresh(stackRequest);
     QTRY_VERIFY_WITH_TIMEOUT(responses.contains(int(RefreshKind::FullStack)), s_timeout);
     const GdbMi frames = responses.value(int(RefreshKind::FullStack))["stack"]["frames"];

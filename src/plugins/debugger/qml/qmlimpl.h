@@ -38,8 +38,9 @@ public:
     // Whether every command's turnaround goes into the log.
     bool logTimeStamps = false;
     // Maps the URL the runtime names a script by, typically a qrc: one, to
-    // the project file it was built from. Empty when no file is known.
-    std::function<Utils::FilePath(const QUrl &)> findFile;
+    // the project files it may have been built from. Several projects can
+    // have a file under the same name. Empty when no file is known.
+    std::function<Utils::FilePaths(const QUrl &)> findFile;
     // Where a runtime started here serves the debug connection when its
     // command line says so already. Empty to have a free port picked for it.
     QUrl qmlServer;
@@ -178,7 +179,8 @@ private:
     // The number the runtime addresses a breakpoint by, which a restart changes
     // while the id the model knows stays what it was.
     int serviceNumberFor(const QString &responseId) const;
-    Utils::FilePath toLocalFile(const QString &scriptName) const;
+    Utils::FilePath toLocalFile(const QString &scriptName,
+                                const Utils::FilePaths &preferred = {});
     void handleBreakEvent(const QVariantMap &response);
     void reportBreakpointHit(const QString &responseId, int hits,
                              const QString &functionName);
@@ -268,6 +270,7 @@ private:
     // Collapsed objects are watched too, but only these show their properties.
     QSet<int> m_debugIdsWithProperties;
     QHash<int, QmlDebug::FileReference> m_sourceForDebugId;
+    QHash<QString, Utils::FilePath> m_fileForScript;
     QHash<int, int> m_engineIdForDebugId;
     // The watch the client handed out for each object, by the object's debug id.
     QHash<int, quint32> m_objectWatches;

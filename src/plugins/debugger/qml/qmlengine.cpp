@@ -2546,10 +2546,7 @@ DebuggerEngine *createQmlEngine(const DebuggerRunParameters &rp, bool isCompanio
     startData.runAsUser = rp.runAsUser();
     startData.watchdogTimeout = std::chrono::seconds(settings().gdbWatchdogTimeout());
     startData.logTimeStamps = settings().logTimeStamps();
-    startData.findFile = [rp](const QUrl &url) {
-        const FilePaths paths = rp.findQmlFile(url);
-        return paths.isEmpty() ? FilePath() : paths.first();
-    };
+    startData.findFile = [rp](const QUrl &url) { return rp.findQmlFile(url); };
     auto engine = new GenericDebuggerEngine("QML (QmlImpl)", new QmlImpl(startData));
     // Companions recognize the QML engine by this.
     engine->setObjectName("QmlEngine");

@@ -523,6 +523,7 @@ void QmlImpl::resetTransientState()
     m_inameForDebugId.clear();
     m_debugIdsWithProperties.clear();
     m_sourceForDebugId.clear();
+    m_fileForScript.clear();
     m_engineIdForDebugId.clear();
     m_objectWatches.clear();
     m_knownDelegateIds.clear();
@@ -802,15 +803,24 @@ void QmlImpl::finishTracepointHit(const std::shared_ptr<TracepointHit> &hit)
     hit->finished();
 }
 
-FilePath QmlImpl::toLocalFile(const QString &scriptName) const
+// Of several files under the script's name, the one a breakpoint was hit in
+// is the one the runtime runs. It stays the choice for later lookups.
+FilePath QmlImpl::toLocalFile(const QString &scriptName, const FilePaths &preferred)
 {
     const QUrl url(scriptName);
-    if (m_startData.findFile) {
-        const FilePath found = m_startData.findFile(url);
-        if (!found.isEmpty())
-            return found;
+    const FilePaths candidates = m_startData.findFile ? m_startData.findFile(url) : FilePaths();
+    if (candidates.isEmpty())
+        return FilePath::fromUrl(url);
+    if (candidates.size() == 1)
+        return candidates.first();
+    for (const FilePath &candidate : candidates) {
+        if (preferred.contains(candidate)) {
+            m_fileForScript.insert(scriptName, candidate);
+            return candidate;
+        }
     }
-    return FilePath::fromUrl(url);
+    const FilePath known = m_fileForScript.value(scriptName);
+    return candidates.contains(known) ? known : candidates.first();
 }
 
 void QmlImpl::handleBreakEvent(const QVariantMap &response)
@@ -826,12 +836,17 @@ void QmlImpl::handleBreakEvent(const QVariantMap &response)
     // belongs to is whatever was put at the location it stopped at.
     const QString stoppedFile = FilePath::fromUrl(QUrl(scriptName)).fileName();
     QStringList hitHere;
+    FilePaths hitFiles;
+    if (m_runToLineLine == lineNumber && m_runToLineFile.fileName() == stoppedFile)
+        hitFiles.append(m_runToLineFile);
     for (auto it = m_activeBreakpointsByResponseId.cbegin();
          it != m_activeBreakpointsByResponseId.cend(); ++it) {
         const BreakpointParameters &params = it->params;
         if (params.textPosition.line == lineNumber
             && params.fileName.fileName() == stoppedFile) {
             hitHere.append(it.key());
+            if (params.enabled)
+                hitFiles.append(params.fileName);
         }
     }
 
@@ -890,7 +905,7 @@ void QmlImpl::handleBreakEvent(const QVariantMap &response)
 
     clearRunToLineBreakpoints();
     if (!scriptName.isEmpty())
-        emit locationChanged(toLocalFile(scriptName), lineNumber);
+        emit locationChanged(toLocalFile(scriptName, hitFiles), lineNumber);
     emit inferiorEvent(std::exchange(m_interruptRequested, false)
                        ? InferiorEvent::StopOk : InferiorEvent::SpontaneousStop);
 
