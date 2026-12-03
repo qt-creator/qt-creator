@@ -12,6 +12,9 @@
 #include "iostoolhandler.h"
 #include "iostr.h"
 #include "simulatorcontrol.h"
+#ifdef Q_OS_MACOS
+#include "simulatorview.h"
+#endif
 
 #include <debugger/debuggerconstants.h>
 #include <debugger/debuggerruncontrol.h>
@@ -684,6 +687,14 @@ static Group iosToolKicker(
                 deviceId = dev->uniqueDeviceID();
             const IosToolHandler::RunKind runKind = debugInfo.cppDebug ? IosToolHandler::DebugRun
                                                                        : IosToolHandler::NormalRun;
+#ifdef Q_OS_MACOS
+            // A debugged application gets the simulator among the views of the debugger.
+            if (deviceType.type == IosDeviceType::SimulatedDevice
+                && runControl->runMode() != ProjectExplorer::Constants::DEBUG_RUN_MODE
+                && IosConfigurations::showSimulatorsInCreator()) {
+                showIosSimulator(deviceType.identifier);
+            }
+#endif
             handler->requestRunApp(bundleDir, args, runKind, deviceId);
         });
     };
@@ -852,6 +863,13 @@ static Group debugRecipe(RunControl *runControl)
     } else {
         rp.setStartMode(AttachToLocalProcess);
         rp.setLldbPlatform("ios-simulator");
+#ifdef Q_OS_MACOS
+        if (IosConfigurations::showSimulatorsInCreator()) {
+            rp.setDeviceViewFactory([udid = identifierForRunControl(runControl)] {
+                return createIosSimulatorDeviceView(udid);
+            });
+        }
+#endif
     }
 
     BarrierKickerGetter kicker;

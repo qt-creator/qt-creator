@@ -74,6 +74,8 @@ const bool IgnoreAllDevicesDefault = false;
 
 const char SettingsGroup[] = "IosConfigurations";
 const char ignoreAllDevicesKey[] = "IgnoreAllDevices";
+const bool ShowSimulatorsInCreatorDefault = true;
+const char showSimulatorsInCreatorKey[] = "ShowSimulatorsInCreator";
 
 const char freeTeamTag[] = "isFreeProvisioningTeam";
 const char emailTag[] = "eMail";
@@ -420,6 +422,23 @@ void IosConfigurations::setIgnoreAllDevices(bool ignoreDevices)
     }
 }
 
+/*!
+    Returns whether running an application on a simulator shows the simulator
+    in Qt Creator, instead of in the Simulator app.
+*/
+bool IosConfigurations::showSimulatorsInCreator()
+{
+    return m_instance->m_showSimulatorsInCreator;
+}
+
+void IosConfigurations::setShowSimulatorsInCreator(bool show)
+{
+    if (show != m_instance->m_showSimulatorsInCreator) {
+        m_instance->m_showSimulatorsInCreator = show;
+        m_instance->save();
+    }
+}
+
 FilePath IosConfigurations::developerPath()
 {
     return m_instance->m_developerPath;
@@ -435,6 +454,8 @@ void IosConfigurations::save()
     QtcSettings *settings = Core::ICore::settings();
     settings->beginGroup(SettingsGroup);
     settings->setValueWithDefault(ignoreAllDevicesKey, m_ignoreAllDevices, IgnoreAllDevicesDefault);
+    settings->setValueWithDefault(showSimulatorsInCreatorKey, m_showSimulatorsInCreator,
+                                  ShowSimulatorsInCreatorDefault);
     settings->endGroup();
 }
 
@@ -451,6 +472,8 @@ void IosConfigurations::load()
     QtcSettings *settings = Core::ICore::settings();
     settings->beginGroup(SettingsGroup);
     m_ignoreAllDevices = settings->value(ignoreAllDevicesKey, IgnoreAllDevicesDefault).toBool();
+    m_showSimulatorsInCreator
+        = settings->value(showSimulatorsInCreatorKey, ShowSimulatorsInCreatorDefault).toBool();
     settings->endGroup();
 }
 

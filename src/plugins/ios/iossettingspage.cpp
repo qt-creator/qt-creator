@@ -34,6 +34,7 @@ private:
 
 private:
     QCheckBox *m_deviceAskCheckBox;
+    QCheckBox *m_showSimulatorsCheckBox;
 };
 
 IosSettingsWidget::IosSettingsWidget()
@@ -42,6 +43,13 @@ IosSettingsWidget::IosSettingsWidget()
 
     m_deviceAskCheckBox = new QCheckBox(Tr::tr("Ask about devices not in developer mode"));
     m_deviceAskCheckBox->setChecked(!IosConfigurations::ignoreAllDevices());
+
+    m_showSimulatorsCheckBox = new QCheckBox(
+        Tr::tr("Show simulators in Qt Creator when running applications"));
+    m_showSimulatorsCheckBox->setToolTip(
+        Tr::tr("Shows the simulator in the iOS Simulator view, or among the debugger views when "
+               "debugging, instead of opening Simulator or Device Hub."));
+    m_showSimulatorsCheckBox->setChecked(IosConfigurations::showSimulatorsInCreator());
 
     auto xcodeLabel = new QLabel(
         Tr::tr("Configure available simulator devices in <a href=\"%1\">Xcode</a>.")
@@ -59,7 +67,7 @@ IosSettingsWidget::IosSettingsWidget()
         },
         Group {
             title(Tr::tr("Simulator")),
-            Row { xcodeLabel }
+            Column { m_showSimulatorsCheckBox, xcodeLabel }
         },
         st
     }.attachTo(this);
@@ -79,6 +87,7 @@ void IosSettingsWidget::apply()
 void IosSettingsWidget::saveSettings()
 {
     IosConfigurations::setIgnoreAllDevices(!m_deviceAskCheckBox->isChecked());
+    IosConfigurations::setShowSimulatorsInCreator(m_showSimulatorsCheckBox->isChecked());
 }
 
 // IosSettingsPage

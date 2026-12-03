@@ -77,6 +77,8 @@ public:
     static void initialize();
     static bool ignoreAllDevices();
     static void setIgnoreAllDevices(bool ignoreDevices);
+    static bool showSimulatorsInCreator();
+    static void setShowSimulatorsInCreator(bool show);
     static bool isAnyProjectConfiguredForIosDevice();
     static Utils::FilePath developerPath();
     static QVersionNumber xcodeVersion();
@@ -103,6 +105,7 @@ private:
     Utils::FilePath m_developerPath;
     QVersionNumber m_xcodeVersion;
     bool m_ignoreAllDevices;
+    bool m_showSimulatorsInCreator;
     QFileSystemWatcher *m_provisioningDataWatcher = nullptr;
     ProvisioningProfiles m_provisioningProfiles;
     DevelopmentTeams m_developerTeams;

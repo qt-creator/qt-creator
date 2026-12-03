@@ -46,6 +46,13 @@ using namespace std::placeholders;
 static QString CONSOLE_PATH_TEMPLATE = QDir::homePath() +
         "/Library/Developer/CoreSimulator/Devices/%1/data/tmp/%2";
 
+// A simulator that Qt Creator shows itself boots without the Simulator app.
+using StartSimulatorFunction = void (*)(QPromise<SimulatorControl::Response> &, const QString &);
+static StartSimulatorFunction startSimulatorFunction()
+{
+    return IosConfigurations::showSimulatorsInCreator() ? &bootSimulator : &startSimulator;
+}
+
 struct ParserState {
     enum Kind {
         Msg,
@@ -198,7 +205,7 @@ private:
  *               |
  *               v
  *     +---------+----------+             +--------------------------------+
- *     |  SimulatorRunning  +---No------> +SimulatorControl::startSimulator|
+ *     |  SimulatorRunning  +---No------> + Internal::bootSimulator        |
  *     +---------+----------+             +--------+-----------------------+
  *              Yes                                |
  *               |                                 |
@@ -216,7 +223,7 @@ private:
  *                 |
  *                 v
  *       +-------------------+             +----------------------------- - --+
- *       | SimulatorRunning? +---NO------> + SimulatorControl::startSimulator |
+ *       | SimulatorRunning? +---NO------> + Internal::bootSimulator          |
  *       +--------+----------+             +----------------+-----------------+
  *                YES                                       |
  *                 |                                        |
@@ -710,7 +717,7 @@ void IosSimulatorToolHandlerPrivate::requestTransferApp(const FilePath &appBundl
     if (!SimulatorControl::isSimulatorRunning(m_deviceId)) {
         const auto onStartSetup = [this](Async<SimulatorControl::Response> &task) {
             isTransferringApp(m_bundlePath, m_deviceId, 0, 100, "");
-            task.setConcurrentCallData(Internal::startSimulator, m_deviceId);
+            task.setConcurrentCallData(startSimulatorFunction(), m_deviceId);
         };
         const auto onStartDone = [this](const Async<SimulatorControl::Response> &task) {
             if (!task.isResultAvailable())
@@ -729,6 +736,9 @@ void IosSimulatorToolHandlerPrivate::requestTransferApp(const FilePath &appBundl
         };
 
         startTask = AsyncTask<SimulatorControl::Response>(onStartSetup, onStartDone);
+    } else if (!IosConfigurations::showSimulatorsInCreator()) {
+        // Qt Creator may have booted it without the Simulator app.
+        openSimulatorApp();
     }
 
     const auto onInstallSetup = [this](Async<SimulatorControl::Response> &task) {
@@ -791,7 +801,7 @@ void IosSimulatorToolHandlerPrivate::requestRunApp(const FilePath &appBundlePath
 
     if (!SimulatorControl::isSimulatorRunning(m_deviceId)) {
         const auto onStartSetup = [this](Async<SimulatorControl::Response> &task) {
-            task.setConcurrentCallData(Internal::startSimulator, m_deviceId);
+            task.setConcurrentCallData(startSimulatorFunction(), m_deviceId);
         };
         const auto onStartDone = [this](const Async<SimulatorControl::Response> &task) {
             if (!task.isResultAvailable())
@@ -810,6 +820,9 @@ void IosSimulatorToolHandlerPrivate::requestRunApp(const FilePath &appBundlePath
         };
 
         startTask = AsyncTask<SimulatorControl::Response>(onStartSetup, onStartDone);
+    } else if (!IosConfigurations::showSimulatorsInCreator()) {
+        // Qt Creator may have booted it without the Simulator app.
+        openSimulatorApp();
     }
 
     struct LaunchData

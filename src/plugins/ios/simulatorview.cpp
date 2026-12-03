@@ -11,6 +11,7 @@
 
 #include <coreplugin/icore.h>
 #include <coreplugin/inavigationwidgetfactory.h>
+#include <coreplugin/navigationwidget.h>
 
 #include <utils/algorithm.h>
 #include <utils/async.h>
@@ -21,6 +22,7 @@
 #include <utils/qtcprocess.h>
 #include <utils/qtcsettings.h>
 #include <utils/qtdesignwidgets.h>
+#include <utils/shutdownguard.h>
 #include <utils/stylehelper.h>
 #include <utils/temporarydirectory.h>
 #include <utils/temporaryfile.h>
@@ -31,7 +33,9 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMainWindow>
 #include <QPainter>
+#include <QPointer>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -413,9 +417,24 @@ void SimulatorView::updateDevices()
     });
 }
 
+/*!
+    Selects the simulator \a udid, once the list of simulators is updated and
+    if it has the simulator.
+*/
+void SimulatorView::selectDevice(const QString &udid)
+{
+    m_pendingDeviceId = udid;
+    if (const int index = m_deviceBox->findData(udid); index >= 0) {
+        m_pendingDeviceId.clear();
+        m_deviceBox->setCurrentIndex(index);
+    }
+    updateDevices();
+}
+
 void SimulatorView::populateDeviceBox()
 {
-    const QString previousId = currentDeviceId();
+    const QString previousId = m_pendingDeviceId.isEmpty() ? currentDeviceId()
+                                                           : m_pendingDeviceId;
     QSignalBlocker blocker(m_deviceBox);
     // The list may be open, so it is only rebuilt if other simulators are listed.
     bool sameDevices = m_deviceBox->count() == m_devices.size();
@@ -435,6 +454,7 @@ void SimulatorView::populateDeviceBox()
     }
 
     int index = m_deviceBox->findData(previousId);
+    m_pendingDeviceId.clear();
     if (index < 0) {
         index = 0;
         for (int i = 0; i < m_devices.size(); ++i) {
@@ -631,6 +651,14 @@ void SimulatorView::handleScreenshot()
 const char simulatorViewId[] = "Ios.SimulatorView";
 const char simulatorWindowContext[] = "Ios.SimulatorWindow";
 
+// The views that show the simulator of an application run, unlike those among
+// the views of the debugger.
+static QList<QPointer<SimulatorView>> &runViews()
+{
+    static QList<QPointer<SimulatorView>> views;
+    return views;
+}
+
 static DetachableWidget *createDetachableSimulatorView()
 {
     auto view = new SimulatorView;
@@ -655,12 +683,70 @@ public:
     }
 
 private:
-    NavigationView createWidget() final { return {createDetachableSimulatorView(), {}}; }
+    NavigationView createWidget() final
+    {
+        DetachableWidget *widget = createDetachableSimulatorView();
+        runViews().append(static_cast<SimulatorView *>(widget->content()));
+        return {widget, {}};
+    }
 };
 
 void setupIosSimulatorView()
 {
     static SimulatorViewFactory theSimulatorViewFactory;
+}
+
+// A view in a window of its own, for modes without a side bar for it. Closing
+// the window deletes the view.
+static SimulatorView *showSeparateSimulatorView()
+{
+    auto view = new SimulatorView;
+    runViews().append(view);
+    view->setWindowTitle(Tr::tr("iOS Simulator"));
+    view->setAttribute(Qt::WA_DeleteOnClose);
+    view->setAttribute(Qt::WA_QuitOnClose, false);
+    view->setAttribute(Qt::WA_ShowWithoutActivating);
+    view->popOutButton()->hide();
+    const QSize mainWindowSize = ICore::mainWindow()->size();
+    view->resize(mainWindowSize.width() / 3, mainWindowSize.height() * 2 / 3);
+    ICore::registerWindow(view, Context(simulatorWindowContext));
+    QObject::connect(shutdownGuard(), &QObject::destroyed, view, [view] { delete view; });
+    view->show();
+    return view;
+}
+
+/*!
+    Shows the simulator \a udid in the simulator view, as when an application
+    is run on it. A view that is already in a window of its own is reused.
+    Otherwise the view is shown in the navigation side bar, or in a window of
+    its own if the current mode has no side bar for it.
+*/
+void showIosSimulator(const QString &udid)
+{
+    runViews().removeAll(nullptr);
+    SimulatorView *view = Utils::findOrDefault(runViews(), [](const QPointer<SimulatorView> &v) {
+        return v->window() != ICore::mainWindow() && v->window()->isVisible();
+    });
+    if (view) {
+        view->window()->raise();
+    } else if (auto widget = qobject_cast<DetachableWidget *>(
+                   NavigationWidget::showSubWidget(simulatorViewId, Side::Right))) {
+        view = qobject_cast<SimulatorView *>(widget->content());
+    }
+    if (!view)
+        view = showSeparateSimulatorView();
+    view->selectDevice(udid);
+}
+
+/*!
+    Creates a simulator view that shows the simulator \a udid, for the views
+    of the debugger while an application is debugged on it.
+*/
+QWidget *createIosSimulatorDeviceView(const QString &udid)
+{
+    DetachableWidget *widget = createDetachableSimulatorView();
+    static_cast<SimulatorView *>(widget->content())->selectDevice(udid);
+    return widget;
 }
 
 } // Ios::Internal

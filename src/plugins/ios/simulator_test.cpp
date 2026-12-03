@@ -6,18 +6,37 @@
 #include "devicechrome.h"
 #include "simulatordevice.h"
 #include "simulatorkeys.h"
+#include "simulatorview.h"
 
+#include <coreplugin/coreconstants.h>
+#include <coreplugin/icore.h>
+#include <coreplugin/inavigationwidgetfactory.h>
+#include <coreplugin/modemanager.h>
+#include <coreplugin/navigationwidget.h>
+
+#include <debugger/debuggerconstants.h>
+
+#include <utils/algorithm.h>
+#include <utils/detachablewidget.h>
 #include <utils/filepath.h>
 
+#include <QAbstractButton>
+#include <QApplication>
+#include <QComboBox>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMainWindow>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QPointer>
+#include <QScopeGuard>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QTest>
 
+using namespace Core;
 using namespace Utils;
 
 namespace Ios::Internal {
@@ -118,6 +137,10 @@ private slots:
     void testChromeDrawsCompositeForPlaceholderSlices();
     void testChromePrefersSlicesOverComposite();
     void testChromeWithoutUsableSlicesOrComposite();
+
+    void testARunReusesTheViewInAWindowOfItsOwn();
+    void testARunInAModeWithoutSideBarKeepsTheFocus();
+    void testAnUnlistedSimulatorLeavesTheSelectionToTheUser();
 };
 
 void SimulatorTest::testKeyStrokes_data()
@@ -381,6 +404,115 @@ void SimulatorTest::testChromeWithoutUsableSlicesOrComposite()
     bundle.writeChrome({{"sizing", sizing(5, 5, 5, 5)}});
 
     QVERIFY(!DeviceChrome::load(bundle.resources()));
+}
+
+class TestNavigationWidgetFactory final : public INavigationWidgetFactory
+{
+public:
+    TestNavigationWidgetFactory()
+    {
+        setDisplayName("Test");
+        setId("Ios.Test.NavigationView");
+    }
+
+private:
+    NavigationView createWidget() final { return {new QWidget, {}}; }
+};
+
+static QList<SimulatorView *> simulatorViews()
+{
+    QList<SimulatorView *> views;
+    for (QWidget *widget : QApplication::allWidgets()) {
+        if (auto view = qobject_cast<SimulatorView *>(widget))
+            views.append(view);
+    }
+    return views;
+}
+
+void SimulatorTest::testARunReusesTheViewInAWindowOfItsOwn()
+{
+    ModeManager::activateMode(Core::Constants::MODE_EDIT);
+    const QList<SimulatorView *> before = simulatorViews();
+    const auto added = [&before] {
+        return Utils::filtered(simulatorViews(),
+                               [&before](SimulatorView *v) { return !before.contains(v); });
+    };
+    const QString udid = "Test.Simulator";
+
+    showIosSimulator(udid);
+    QCOMPARE(added().size(), 1);
+    const QPointer<SimulatorView> view = added().first();
+    QCOMPARE(view->window(), ICore::mainWindow());
+    const QPointer<DetachableWidget> sideBarWidget
+        = qobject_cast<DetachableWidget *>(view->parentWidget());
+    QVERIFY(sideBarWidget);
+    const auto closeWindow = qScopeGuard([view] {
+        if (view)
+            view->window()->close();
+    });
+
+    view->popOutButton()->click();
+    QVERIFY(view->window() != ICore::mainWindow());
+
+    // The side bar shows another view in place of the one that was popped out.
+    const TestNavigationWidgetFactory factory;
+    QTRY_VERIFY(NavigationWidget::activateSubWidget(factory.id(), Side::Right));
+    QTRY_VERIFY(!sideBarWidget);
+    QVERIFY(view);
+
+    showIosSimulator(udid);
+    QCOMPARE(added(), QList<SimulatorView *>{view});
+}
+
+void SimulatorTest::testARunInAModeWithoutSideBarKeepsTheFocus()
+{
+    ModeManager::activateMode(Debugger::Constants::MODE_DEBUG);
+    QWidget *mainWindow = ICore::mainWindow();
+    mainWindow->activateWindow();
+    QTRY_COMPARE(QApplication::activeWindow(), mainWindow);
+    const QList<SimulatorView *> before = simulatorViews();
+    const auto added = [&before] {
+        return Utils::filtered(simulatorViews(),
+                               [&before](SimulatorView *v) { return !before.contains(v); });
+    };
+    const QString udid = "Test.Simulator";
+
+    showIosSimulator(udid);
+    QCOMPARE(added().size(), 1);
+    const QPointer<SimulatorView> view = added().first();
+    const auto closeWindow = qScopeGuard([view] {
+        if (view)
+            view->window()->close();
+    });
+    QVERIFY(view->window() != mainWindow);
+    QVERIFY(QTest::qWaitForWindowExposed(view->window()));
+    const bool mainWindowStayedActive = QApplication::activeWindow() == mainWindow;
+
+    showIosSimulator(udid);
+    QCOMPARE(added(), QList<SimulatorView *>{view});
+
+    view->window()->close();
+    QTRY_VERIFY(!view);
+
+    if (QGuiApplication::platformName() == "offscreen")
+        QSKIP("The offscreen platform activates every window that it shows.");
+    QVERIFY(mainWindowStayedActive);
+}
+
+void SimulatorTest::testAnUnlistedSimulatorLeavesTheSelectionToTheUser()
+{
+    SimulatorView view;
+    view.selectDevice("Test.Simulator");
+    QTRY_VERIFY_WITH_TIMEOUT(!view.m_updatingDevices, 30000);
+    if (view.m_deviceBox->count() < 2)
+        QSKIP("This needs two or more simulators.");
+
+    const int chosen = view.m_deviceBox->currentIndex() == 0 ? 1 : 0;
+    view.m_deviceBox->setCurrentIndex(chosen);
+    view.updateDevices();
+    QVERIFY(view.m_updatingDevices);
+    QTRY_VERIFY_WITH_TIMEOUT(!view.m_updatingDevices, 30000);
+    QCOMPARE(view.m_deviceBox->currentIndex(), chosen);
 }
 
 QObject *createSimulatorTest()

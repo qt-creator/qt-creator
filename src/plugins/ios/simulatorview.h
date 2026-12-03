@@ -34,6 +34,8 @@ class SimulatorStateWatcher;
 class StatusDot;
 
 void setupIosSimulatorView();
+void showIosSimulator(const QString &udid);
+QWidget *createIosSimulatorDeviceView(const QString &udid);
 
 class SimulatorView final : public QWidget
 {
@@ -42,9 +44,12 @@ class SimulatorView final : public QWidget
 public:
     explicit SimulatorView(QWidget *parent = nullptr);
 
+    void selectDevice(const QString &udid);
     QAbstractButton *popOutButton() const;
 
 private:
+    friend class SimulatorTest;
+
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
 
@@ -89,6 +94,7 @@ private:
     std::unique_ptr<Utils::TemporaryFilePath> m_shotFile;
     QTimer *m_streamTimer;
     QList<SimulatorInfo> m_devices;
+    QString m_pendingDeviceId;
     SimulatorStateWatcher *m_stateWatcher = nullptr;
     bool m_updatingDevices = false;
     bool m_devicesOutdated = false;

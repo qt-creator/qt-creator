@@ -126,6 +126,13 @@ static Result<> launchSimulator(const QString &simUdid,
     return runCommand({"/usr/bin/open", simulatorAppOpenArguments()}, nullptr);
 }
 
+/*!
+    Opens the Simulator app, which shows the simulators that are booted.
+*/
+void openSimulatorApp()
+{
+    Process::startDetached({"/usr/bin/open", simulatorAppOpenArguments()});
+}
 
 static bool isAvailable(const QJsonObject &object)
 {
