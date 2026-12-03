@@ -454,6 +454,7 @@ private slots:
     void testNamespaceFromQObjectRtti();
 
     void testTerminateMessage();
+    void testWinShortPathName();
 
     void testCdbDisassemblyKeepsDecoratedNames();
 
@@ -11494,6 +11495,48 @@ void DebuggerUnitTests::testTerminateMessage()
 
     QVERIFY(!isTerminateMessage(u"Application exited with exit code 1"));
     QVERIFY(!isTerminateMessage(u""));
+}
+
+void DebuggerUnitTests::testWinShortPathName()
+{
+    QVERIFY(isAscii("C:/build/app.exe"));
+    QVERIFY(!isAscii(QString::fromUtf8("C:/J\xc3\xbcrgen/app.exe")));
+
+    // ASCII entries, empty entries and missing paths come back unchanged.
+    QCOMPARE(winShortPathList("C:\\a;;C:\\b"), QString("C:\\a;;C:\\b"));
+    const QString missing = QString::fromUtf8("C:/does/not/exist/\xc3\xbc");
+    QCOMPARE(winShortPathName(missing), missing);
+    QCOMPARE(winShortExecutablePath("C:\\a\\b.exe"), QString("C:\\a\\b.exe"));
+
+    // Only the non-ASCII prefix goes, so that a/plugin.cpp stays apart from b/plugin.cpp.
+    QCOMPARE(asciiPathTail("C:/proj/a/plugin.cpp"), QString("C:/proj/a/plugin.cpp"));
+    QCOMPARE(asciiPathTail(QString::fromUtf8("C:/J\xc3\xbcrgen/proj/a/plugin.cpp")),
+             QString("proj/a/plugin.cpp"));
+    QCOMPARE(asciiPathTail(QString::fromUtf8("C:/proj/\xc3\xbc/a/plugin.cpp")),
+             QString("a/plugin.cpp"));
+    QCOMPARE(asciiPathTail(QString::fromUtf8("C:/proj/J\xc3\xbcrgen.cpp")),
+             QString::fromUtf8("J\xc3\xbcrgen.cpp"));
+
+    if (!HostOsInfo::isWindowsHost())
+        return;
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString longDir = tmp.path() + QString::fromUtf8("/J\xc3\xbcrgen");
+    QVERIFY(QDir().mkpath(longDir));
+    const QString shortDir = winShortPathName(longDir);
+    if (shortDir == longDir)
+        QSKIP("No 8.3 names on this volume");
+    QVERIFY(isAscii(shortDir));
+    QVERIFY(!shortDir.contains('\\'));
+    QCOMPARE(QFileInfo(shortDir).canonicalFilePath(), QFileInfo(longDir).canonicalFilePath());
+
+    const QString exe = longDir + "/LongExecutableName.exe";
+    QFile file(exe);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    const QString shortExe = winShortExecutablePath(exe);
+    QVERIFY(isAscii(shortExe));
+    QVERIFY(shortExe.endsWith("/LongExecutableName.exe"));
 }
 
 void DebuggerUnitTests::testUnresolvedLegacyLanguagesSurviveASave()

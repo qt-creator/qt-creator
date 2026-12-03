@@ -16,7 +16,11 @@
 #include <tlhelp32.h>
 #include <psapi.h>
 
+#include <string>
+
 #endif // Q_OS_WIN
+
+#include <algorithm>
 
 namespace Debugger::Internal {
 
@@ -189,6 +193,23 @@ bool isFatalWinException(unsigned long code)
     return true;
 }
 
+QString winShortPathName(const QString &path)
+{
+    if (isAscii(path))
+        return path;
+    const std::wstring longPath = QString(path).replace('/', '\\').toStdWString();
+    const DWORD size = GetShortPathNameW(longPath.c_str(), nullptr, 0);
+    if (size == 0)
+        return path;
+    std::wstring shortPath(size, L'\0');
+    const DWORD length = GetShortPathNameW(longPath.c_str(), shortPath.data(), size);
+    if (length == 0 || length >= size)
+        return path;
+    shortPath.resize(length);
+    const QString result = QString::fromStdWString(shortPath);
+    return path.contains('\\') ? result : QString(result).replace('\\', '/');
+}
+
 #else // Q_OS_WIN
 
 bool winResumeThread(unsigned long, QString *) { return false; }
@@ -197,8 +218,45 @@ void formatWindowsException(unsigned long , quint64, unsigned long,
                             quint64, quint64, QTextStream &) { }
 bool isFatalWinException(unsigned long) { return false; }
 bool isDebuggerWinException(unsigned long) { return false; }
+QString winShortPathName(const QString &path) { return path; }
 
 #endif // !Q_OS_WIN
+
+bool isAscii(const QString &str)
+{
+    return std::all_of(str.cbegin(), str.cend(), [](QChar c) { return c.unicode() < 0x80; });
+}
+
+QString asciiPathTail(const QString &path)
+{
+    if (isAscii(path))
+        return path;
+    const QStringList parts = path.split('/');
+    qsizetype first = parts.size() - 1;
+    while (first > 0 && isAscii(parts.at(first)) && isAscii(parts.at(first - 1)))
+        --first;
+    return parts.mid(first).join('/');
+}
+
+// gdb on Windows sees module paths only in the ANSI code page, and fails to load
+// the symbols of a DLL whose path is not ASCII. The 8.3 names are ASCII, and the
+// loader reports a module under the path it was found by.
+QString winShortPathList(const QString &pathList)
+{
+    const QStringList paths = pathList.split(';');
+    QStringList shortPaths;
+    for (const QString &path : paths)
+        shortPaths.append(winShortPathName(path));
+    return shortPaths.join(';');
+}
+
+QString winShortExecutablePath(const QString &path)
+{
+    const qsizetype slash = qMax(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+    if (slash < 0 || !isAscii(path.mid(slash + 1)))
+        return winShortPathName(path);
+    return winShortPathName(path.left(slash)) + path.mid(slash);
+}
 
 // What the C++ runtime prints on its way out. There is no record for it, so
 // the debuggee's own output is all there is to go by.

@@ -221,6 +221,7 @@ private: ////////// General Interface //////////
     QString breakpointLocation(const BreakpointParameters &data); // For gdb/MI.
     QString breakpointLocation2(const BreakpointParameters &data); // For gdb/CLI fallback.
     QString breakLocation(const Utils::FilePath &file) const;
+    bool isWindowsGdb() const;
     void updateTracepointCaptures(const Breakpoint &bp);
 
     //

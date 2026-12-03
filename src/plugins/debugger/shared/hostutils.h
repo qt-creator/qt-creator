@@ -43,6 +43,19 @@ bool isFatalWinException(unsigned long code);
 // Check for EXCEPTION_BREAKPOINT, EXCEPTION_SINGLE_STEP
 bool isDebuggerWinException(unsigned long code);
 
+// The 8.3 form of a non-ASCII path, or the path itself if there is none.
+QString winShortPathName(const QString &path);
+QString winShortPathList(const QString &pathList);
+// Like winShortPathName(), but an ASCII file name stays, as the program derives
+// its application name from it.
+QString winShortExecutablePath(const QString &path);
+
+bool isAscii(const QString &str);
+
+// The path itself if it is ASCII, else its longest ASCII tail of components (at
+// least the file name).
+QString asciiPathTail(const QString &path);
+
 bool isTerminateMessage(const QStringView msg);
 bool isPtraceRefusal(const QString &message);
 QString msgPtraceRefused(bool startedByUs);

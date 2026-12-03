@@ -2393,6 +2393,25 @@ QString GdbEngine::breakLocation(const FilePath &file) const
     return where;
 }
 
+bool GdbEngine::isWindowsGdb() const
+{
+    return runParameters().debugger().command.executable().osType() == OsTypeWindows;
+}
+
+static BreakpointPathUsage pathUsage(const BreakpointParameters &data)
+{
+    if (data.pathUsage != BreakpointPathUsageEngineDefault)
+        return data.pathUsage;
+    const ProjectExplorer::Project *project = ProjectManager::projectForFile(data.fileName);
+    return project ? BreakpointUseFullPath : BreakpointUseShortPath;
+}
+
+// A Windows gdb does not match a non-ASCII path from the debug information.
+static QString fullPathLocation(bool windowsGdb, const FilePath &file, const QString &mappedPath)
+{
+    return windowsGdb && !isAscii(file.path()) ? asciiPathTail(file.path()) : mappedPath;
+}
+
 QString GdbEngine::breakpointLocation(const BreakpointParameters &data)
 {
     QTC_ASSERT(data.type != UnknownBreakpointType, return QString());
@@ -2408,17 +2427,14 @@ QString GdbEngine::breakpointLocation(const BreakpointParameters &data)
     if (data.type == BreakpointByAddress)
         return addressSpec(data.address);
 
-    BreakpointPathUsage usage = data.pathUsage;
-    if (usage == BreakpointPathUsageEngineDefault) {
-        ProjectExplorer::Project *project = ProjectManager::projectForFile(data.fileName);
-        usage = project ? BreakpointUseFullPath : BreakpointUseShortPath;
-    }
+    const BreakpointPathUsage usage = pathUsage(data);
 
     const FilePath buildDir = runParameters().buildDirectory();
 
     const QString fileName = usage == BreakpointUseFullPath
-                                 ? buildDir.withNewMappedPath(data.fileName).path()
-                                 : breakLocation(data.fileName);
+            ? fullPathLocation(isWindowsGdb(), data.fileName,
+                               buildDir.withNewMappedPath(data.fileName).path())
+            : breakLocation(data.fileName);
 
     // The argument is simply a C-quoted version of the argument to the
     // non-MI "break" command, including the "original" quoting it wants.
@@ -2428,14 +2444,11 @@ QString GdbEngine::breakpointLocation(const BreakpointParameters &data)
 
 QString GdbEngine::breakpointLocation2(const BreakpointParameters &data)
 {
-    BreakpointPathUsage usage = data.pathUsage;
-    if (usage == BreakpointPathUsageEngineDefault) {
-        ProjectExplorer::Project *project = ProjectManager::projectForFile(data.fileName);
-        usage = project ? BreakpointUseFullPath : BreakpointUseShortPath;
-    }
+    const BreakpointPathUsage usage = pathUsage(data);
 
     const QString fileName = usage == BreakpointUseFullPath
-        ? data.fileName.path() : breakLocation(data.fileName);
+        ? fullPathLocation(isWindowsGdb(), data.fileName, data.fileName.path())
+        : breakLocation(data.fileName);
     return GdbMi::escapeCString(fileName) + ':' + QString::number(data.textPosition.line);
 }
 
@@ -4325,7 +4338,9 @@ void GdbEngine::setEnvironmentVariables()
         setupDebugInfoDEnvironment(baseEnv);
     Environment runEnv = runParameters().inferior().environment;
     const EnvironmentItems items = baseEnv.diff(runEnv);
+    bool pathInDiff = false;
     for (const EnvironmentItem &item : items) {
+        pathInDiff = pathInDiff || isWindowsPath(item.name);
         // imitate the weird windows gdb behavior of setting the case of the path environment
         // variable name to an all uppercase PATH
         const QString name = isWindowsPath(item.name) ? "PATH" : item.name;
@@ -4335,8 +4350,17 @@ void GdbEngine::setEnvironmentVariables()
         } else {
             if (name != item.name)
                 runCommand({"unset environment " + item.name});
-            runCommand({"-gdb-set environment " + name + '=' + item.value});
+            const QString value = isWindowsPath(item.name) ? winShortPathList(item.value)
+                                                           : item.value;
+            runCommand({"-gdb-set environment " + name + '=' + value});
         }
+    }
+    // An unchanged PATH is not in the diff, and gdb would hand its own long one on.
+    if (isWindowsPath("PATH") && !pathInDiff && runEnv.hasKey("PATH")) {
+        const QString path = runEnv.value("PATH");
+        const QString shortPath = winShortPathList(path);
+        if (shortPath != path)
+            runCommand({"-gdb-set environment PATH=" + shortPath});
     }
 }
 
@@ -4787,10 +4811,15 @@ void GdbEngine::setupInferior()
 
         setEnvironmentVariables();
         setExecArguments(rp);
-        if (!rp.inferior().workingDirectory.isEmpty())
-            runCommand({"cd " + rp.inferior().workingDirectory.path()});
-
+        QString workingDirectory = rp.inferior().workingDirectory.path();
         QString executable = rp.inferior().command.executable().path();
+        if (HostOsInfo::isWindowsHost() && rp.debugger().command.executable().isLocal()) {
+            workingDirectory = winShortPathName(workingDirectory);
+            executable = winShortExecutablePath(executable);
+        }
+        if (!workingDirectory.isEmpty())
+            runCommand({"cd " + workingDirectory});
+
         runCommand({"-file-exec-and-symbols \"" + executable + '"',
                     CB(handleFileExecAndSymbols)});
     }

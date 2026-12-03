@@ -53,20 +53,29 @@ bool isExecutionVerb(const QString &verb)
               });
 }
 
-static QString breakLocation(const ContextData &context)
+// A Windows gdb does not match a non-ASCII path from the debug information.
+static QString gdbSourcePath(const Utils::FilePath &file, const Utils::FilePath &gdb)
+{
+    if (gdb.osType() == Utils::OsTypeWindows)
+        return asciiPathTail(file.path());
+    return file.path();
+}
+
+static QString breakLocation(const ContextData &context, const Utils::FilePath &gdb)
 {
     if (context.address)
         return "*0x" + QString::number(context.address, 16);
-    return '"' + context.fileName.path() + "\":" + QString::number(context.textPosition.line);
+    return '"' + gdbSourcePath(context.fileName, gdb) + "\":"
+           + QString::number(context.textPosition.line);
 }
 
 // The MI form of the same location: -break-insert cannot parse the quoted
 // "file":line linespec that the CLI commands take.
-static QString miBreakLocation(const ContextData &context)
+static QString miBreakLocation(const ContextData &context, const Utils::FilePath &gdb)
 {
     if (context.address)
         return "*0x" + QString::number(context.address, 16);
-    return "--source \"" + context.fileName.path() + "\" --line "
+    return "--source \"" + gdbSourcePath(context.fileName, gdb) + "\" --line "
            + QString::number(context.textPosition.line);
 }
 
@@ -76,6 +85,11 @@ static QString dotEscape(QString str)
     str.replace('\\', '.');
     str.replace('/', '.');
     return str;
+}
+
+static QString breakpointFile(const BreakpointParameters &params, const Utils::FilePath &gdb)
+{
+    return gdbSourcePath(params.fileNameForDebugger(), gdb);
 }
 
 static QString quotedPath(const QString &path)
@@ -325,12 +339,17 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
             const bool onHost = true;
             setInferiorEnvironment(m_startData.debuggerRunData.environment, inferiorEnvironment,
                                    onHost);
-            if (!inferiorRunData.workingDirectory.isEmpty())
-                runCommand({"cd " + inferiorRunData.workingDirectory.path()});
+            QString workingDirectory = inferiorRunData.workingDirectory.path();
+            QString executable = inferiorRunData.command.executable().nativePath();
+            if (HostOsInfo::isWindowsHost() && gdbExecutable().isLocal()) {
+                workingDirectory = winShortPathName(workingDirectory);
+                executable = winShortExecutablePath(executable);
+            }
+            if (!workingDirectory.isEmpty())
+                runCommand({"cd " + workingDirectory});
             setExecArguments(inferiorRunData.command);
 
-            runCommand({"-file-exec-and-symbols "
-                        + quotedPath(inferiorRunData.command.executable().nativePath()),
+            runCommand({"-file-exec-and-symbols " + quotedPath(executable),
                        [this](const DebuggerResponse &response) {
                 if (response.resultClass != ResultDone) {
                     QString why = response.data["msg"].data();
@@ -585,7 +604,12 @@ GdbImpl::~GdbImpl()
 bool GdbImpl::usesOutputCollector() const
 {
     return std::holds_alternative<ProcessRunData>(m_startData.inferiorStartData)
-           && m_startData.debuggerRunData.command.executable().isLocal();
+           && gdbExecutable().isLocal();
+}
+
+FilePath GdbImpl::gdbExecutable() const
+{
+    return m_startData.debuggerRunData.command.executable();
 }
 
 bool GdbImpl::usesTargetAsync() const
@@ -597,10 +621,13 @@ bool GdbImpl::usesTargetAsync() const
 void GdbImpl::setInferiorEnvironment(const Environment &base, const Environment &environment,
                                      bool onHost)
 {
+    const bool shortenPath = onHost && HostOsInfo::isWindowsHost();
+    bool pathInDiff = false;
     for (const EnvironmentItem &item : base.diff(environment)) {
         // A Windows gdb spells the variable PATH, whatever the case it came in.
-        const bool isWindowsPath = onHost && HostOsInfo::isWindowsHost()
+        const bool isWindowsPath = shortenPath
                                    && item.name.compare("path", Qt::CaseInsensitive) == 0;
+        pathInDiff = pathInDiff || isWindowsPath;
         const QString name = isWindowsPath ? "PATH" : item.name;
         if (item.operation == EnvironmentItem::Unset
                 || item.operation == EnvironmentItem::SetDisabled) {
@@ -608,8 +635,16 @@ void GdbImpl::setInferiorEnvironment(const Environment &base, const Environment 
         } else {
             if (name != item.name)
                 runCommand({"unset environment " + item.name});
-            runCommand({"-gdb-set environment " + name + '=' + item.value});
+            const QString value = isWindowsPath ? winShortPathList(item.value) : item.value;
+            runCommand({"-gdb-set environment " + name + '=' + value});
         }
+    }
+    // An unchanged PATH is not in the diff, and gdb would hand its own long one on.
+    if (shortenPath && !pathInDiff && environment.hasKey("PATH")) {
+        const QString path = environment.value("PATH");
+        const QString shortPath = winShortPathList(path);
+        if (shortPath != path)
+            runCommand({"-gdb-set environment PATH=" + shortPath});
     }
 }
 
@@ -1112,7 +1147,7 @@ void GdbImpl::execute(const ExecutionRequest &request)
         m_gdbProc.kill();
         break;
     case ExecutionCommand::RunToLine:
-        runOwnBreakpointCommand("tbreak " + breakLocation(request.context),
+        runOwnBreakpointCommand("tbreak " + breakLocation(request.context, gdbExecutable()),
                                 [this](const DebuggerResponse &response) {
             registerInternalBreakpointNumber(
                 parseTemporaryBreakpointNumber(response.consoleStreamOutput));
@@ -1138,8 +1173,9 @@ void GdbImpl::execute(const ExecutionRequest &request)
         // a resume arriving before the reply cannot hit it either, and let the
         // reply decide: "<MULTIPLE>" is how every gdb that can be met here
         // spells more than one location.
-        const QString location = breakLocation(request.context);
-        runOwnBreakpointCommand("-break-insert -t -d " + miBreakLocation(request.context),
+        const QString location = breakLocation(request.context, gdbExecutable());
+        runOwnBreakpointCommand("-break-insert -t -d "
+                                    + miBreakLocation(request.context, gdbExecutable()),
                                 [this, location](const DebuggerResponse &response) {
             const GdbMi bkpt = response.data["bkpt"];
             const QString number = bkpt["number"].data();
@@ -1647,7 +1683,8 @@ void GdbImpl::changeBreakpoint(const BreakpointChangeRequest &request)
     }
 }
 
-static QString gdbBreakpointLocation(const BreakpointParameters &params, const QString &mainFunction)
+static QString gdbBreakpointLocation(const BreakpointParameters &params,
+                                     const QString &mainFunction, const Utils::FilePath &gdb)
 {
     switch (params.type) {
     case BreakpointAtThrow:
@@ -1661,7 +1698,7 @@ static QString gdbBreakpointLocation(const BreakpointParameters &params, const Q
     case BreakpointByAddress:
         return "*0x" + QString::number(params.address, 16);
     default:
-        return "\"\\\"" + GdbMi::escapeCString(params.fileNameForDebugger().path()) + "\\\":"
+        return "\"\\\"" + GdbMi::escapeCString(breakpointFile(params, gdb)) + "\\\":"
                + QString::number(params.textPosition.line) + '"';
     }
 }
@@ -1783,8 +1820,8 @@ void GdbImpl::insertBreakpointCommand(const BreakpointChangeRequest &request)
         cmd.arg("stringcutoff", 10000);
         cmd.arg("displaystringlimit", 100);
 
-        cmd.arg("spec", QString(GdbMi::escapeCString(params.fileNameForDebugger().path()) + ':'
-                                + QString::number(params.textPosition.line)));
+        cmd.arg("spec", QString(GdbMi::escapeCString(breakpointFile(params, gdbExecutable()))
+                                + ':' + QString::number(params.textPosition.line)));
         cmd.flags = DebuggerCommand::NeedsTemporaryStop;
         const QString message = params.message;
         const QString command = params.command;
@@ -1821,7 +1858,8 @@ void GdbImpl::insertBreakpointCommand(const BreakpointChangeRequest &request)
     }
     function += gdbBreakpointLocation(params, m_startData.mainFunctionName.isEmpty()
                                                   ? m_startData.mainFunctionGuess
-                                                  : m_startData.mainFunctionName);
+                                                  : m_startData.mainFunctionName,
+                                      gdbExecutable());
 
     const bool restrictToModule = params.type == BreakpointByFunction
                                   && !params.module.isEmpty();
