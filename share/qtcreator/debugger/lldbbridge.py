@@ -141,7 +141,11 @@ class Dumper(DumperBase):
         self.arkLock_ = threading.Lock()
         self.placedModules_ = set()
         self.reportedModules_ = {}
-        self.placingModules_ = False
+        self.placingModules_ = threading.Lock()
+        self.localCopyPaths_ = None
+        self.localCopies_ = {}
+        self.loaderListsModules_ = False
+        self.loaderWatched_ = False
         self.interpreterBreakpointResolvers = []
         self.interpreterResolverHookBreakpoint = None
         self.objectAvailableBreakpoint = None
@@ -1472,8 +1476,8 @@ class Dumper(DumperBase):
     # program is let go.
     def watchMappedHost(self):
         breakpoint = self.target.BreakpointCreateByName('qtcHostWaiting')
-        breakpoint.SetScriptCallbackBody('lldb.theDumper.restoreMappedModules();'
-                                         ' lldb.theDumper.releaseMappedHost(); return False')
+        breakpoint.SetScriptCallbackBody(
+            'return lldb.theDumper.restoreMappedModulesAtStop(releaseHost=True)')
 
     def releaseMappedHost(self):
         if self.releasedHost_:
@@ -1498,32 +1502,76 @@ class Dumper(DumperBase):
             return
         self.reportedModules_[module.GetFileSpec().GetFilename()] = (path, slide)
 
+    def isPlacedAt(self, path, slide):
+        header = self.target.FindModule(lldb.SBFileSpec(path)).GetObjectFileHeaderAddress()
+        address = header.GetLoadAddress(self.target)
+        return address != lldb.LLDB_INVALID_ADDRESS and address - header.GetFileAddress() == slide
+
     def restoreMappedModules(self):
-        loaded = set()
-        for module in self.target.modules:
-            address = module.GetObjectFileHeaderAddress().GetLoadAddress(self.target)
-            if address != lldb.LLDB_INVALID_ADDRESS:
-                loaded.add(module.GetFileSpec().GetFilename())
-        self.placeMappedModules()
-        for name, (path, slide) in list(self.reportedModules_.items()):
-            if name not in loaded:
+        for path, slide in list(self.reportedModules_.values()):
+            if not self.isPlacedAt(path, slide):
                 self.placeModule(path, slide)
+        if not self.loaderListsModules():
+            self.placeMappedModulesNow()
+
+    def placeExclusively(self, place):
+        if not self.placingModules_.acquire(False):
+            return
+        try:
+            place()
+            self.releaseApplication()
+        finally:
+            self.placingModules_.release()
+
+    # An exception in a breakpoint callback makes lldb keep the stop.
+    def restoreMappedModulesAtStop(self, releaseHost=False):
+        try:
+            self.placeExclusively(self.restoreMappedModules)
+            if releaseHost:
+                self.releaseMappedHost()
+        except Exception as error:
+            self.report('Cannot restore the mapped modules: %s' % error)
+        return False
+
+    def loaderListsModules(self):
+        if self.loaderListsModules_:
+            return True
+        executable = self.target.GetExecutable().GetFilename()
+        for module in self.target.modules:
+            name = module.GetFileSpec().GetFilename()
+            if (not name or name in self.placedModules_ or name in self.reportedModules_
+                    or name == executable or name == '[vdso]' or self.isLoader(name)):
+                continue
+            if module.GetObjectFileHeaderAddress().GetLoadAddress(self.target) \
+                    != lldb.LLDB_INVALID_ADDRESS:
+                self.loaderListsModules_ = True
+                break
+        return self.loaderListsModules_
 
     # A platform that did not launch the process reports no module list for it, so
     # nothing is loaded: no frame can be named and no breakpoint can be placed. The
     # memory regions do say which file is mapped where, so the libraries that are
     # available on this side are placed at the address the process has them at.
     def placeMappedModules(self):
-        paths = self.execSearchPaths()
-        if not paths or self.placingModules_:
-            return
-        self.placingModules_ = True
-        try:
-            self.placeMappedModulesNow(paths)
-        finally:
-            self.placingModules_ = False
+        self.placeExclusively(self.placeMappedModulesNow)
 
-    def placeMappedModulesNow(self, paths):
+    def localCopies(self, paths):
+        if paths != self.localCopyPaths_:
+            self.localCopyPaths_ = paths
+            self.localCopies_ = {}
+            for path in paths:
+                try:
+                    names = os.listdir(path)
+                except OSError:
+                    continue
+                for name in names:
+                    self.localCopies_.setdefault(name, os.path.join(path, name))
+        return self.localCopies_
+
+    def placeMappedModulesNow(self):
+        paths = self.execSearchPaths()
+        if not paths:
+            return
         # A library is mapped in several parts; the lowest one is where it was loaded.
         mapped = {}
         regions = self.process.GetMemoryRegions()
@@ -1541,13 +1589,11 @@ class Dumper(DumperBase):
                 mapped[key] = (base, name)
 
         placed = 0
+        copies = self.localCopies(paths)
         for key, (base, remote) in mapped.items():
-            local = None
-            for path in paths:
-                candidate = os.path.join(path, key)
-                if os.path.exists(candidate):
-                    local = candidate
-                    break
+            if key in self.reportedModules_:
+                continue
+            local = copies.get(key)
             if not local and self.isLoader(key):
                 local = self.fetchedFromDevice(remote)
             if not local:
@@ -1558,7 +1604,6 @@ class Dumper(DumperBase):
                 placed += 1
         if placed:
             self.report('Placed %s module(s) from the memory map of the process.' % placed)
-        self.releaseApplication()
 
     # The application holds itself in a constructor of an injected library until this byte
     # is cleared. That library is mapped together with the application's own one, which the
@@ -1602,10 +1647,10 @@ class Dumper(DumperBase):
         breakpoint = self.target.BreakpointCreateByName('_dl_debug_state')
         if not breakpoint.GetNumLocations():
             return
-        # Returning False keeps the stop here, so the engine never learns of it.
         error = breakpoint.SetScriptCallbackBody(
-            'lldb.theDumper.restoreMappedModules(); return False')
+            'return lldb.theDumper.restoreMappedModulesAtStop()')
         if error.Success():
+            self.loaderWatched_ = True
             self.report('Watching the loader for libraries mapped later.')
 
     # Started by the system for debugging, the application waits for its ArkTS debugger
@@ -2498,19 +2543,10 @@ class Dumper(DumperBase):
             action = 'library-unloaded'
         else:
             return
-        lost = False
         for i in range(lldb.SBTarget.GetNumModulesFromEvent(event)):
             module = lldb.SBTarget.GetModuleAtIndexFromEvent(i, event)
             name = toCString(str(module.GetFileSpec()))
-            if action == 'library-unloaded' \
-                    and (os.path.basename(name) in self.placedModules_
-                         or os.path.basename(name) in self.reportedModules_):
-                lost = True
             self.report('%s={target-name="%s",host-name="%s"}' % (action, name, name))
-        # The loader keeps only what it mapped itself, so a module the process mapped
-        # without it is gone from the target once the loader's list is read.
-        if lost and self.process.GetState() == lldb.eStateStopped:
-            self.restoreMappedModules()
 
     def reportThreadChanges(self, state):
         # lldb broadcasts no per-thread create or exit event, so the process'
@@ -2597,6 +2633,9 @@ class Dumper(DumperBase):
                 return
             self.eventState = state
             if state == lldb.eStateStopped:
+                # An interrupted stop runs no breakpoint callback, the loader's included.
+                if self.loaderWatched_ and lldb.SBProcess.GetInterruptedFromEvent(event):
+                    self.restoreMappedModulesAtStop()
                 stoppedThread = self.threadToReport()
                 if stoppedThread:
                     frame = stoppedThread.GetFrameAtIndex(0)
