@@ -5,6 +5,7 @@
 
 #include "devicechrome.h"
 #include "simulatordevice.h"
+#include "simulatorkeys.h"
 
 #include <utils/filepath.h>
 
@@ -99,8 +100,17 @@ class SimulatorTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void testKeyStrokes_data();
+    void testKeyStrokes();
+    void testKeyStrokesCoverPrintableAscii();
+    void testKeyStrokeRejectsOtherCharacters();
+    void testKeyNames_data();
+    void testKeyNames();
+
     void testOrientationFromInterface_data();
     void testOrientationFromInterface();
+    void testDisplayToNative_data();
+    void testDisplayToNative();
 
     void testChromeLayout();
     void testChromeAcceptsTwoPointEdges();
@@ -109,6 +119,118 @@ private slots:
     void testChromePrefersSlicesOverComposite();
     void testChromeWithoutUsableSlicesOrComposite();
 };
+
+void SimulatorTest::testKeyStrokes_data()
+{
+    QTest::addColumn<QChar>("character");
+    QTest::addColumn<int>("keyCode");
+    QTest::addColumn<bool>("shift");
+
+    // Codes from HIToolbox's Events.h (kVK_ANSI_A = 0x00, ...).
+    QTest::newRow("a") << QChar('a') << 0x00 << false;
+    QTest::newRow("A") << QChar('A') << 0x00 << true;
+    QTest::newRow("s") << QChar('s') << 0x01 << false;
+    QTest::newRow("z") << QChar('z') << 0x06 << false;
+    QTest::newRow("q") << QChar('q') << 0x0C << false;
+    QTest::newRow("m") << QChar('m') << 0x2E << false;
+    QTest::newRow("1") << QChar('1') << 0x12 << false;
+    QTest::newRow("!") << QChar('!') << 0x12 << true;
+    QTest::newRow("0") << QChar('0') << 0x1D << false;
+    QTest::newRow(")") << QChar(')') << 0x1D << true;
+    QTest::newRow("=") << QChar('=') << 0x18 << false;
+    QTest::newRow("+") << QChar('+') << 0x18 << true;
+    QTest::newRow("-") << QChar('-') << 0x1B << false;
+    QTest::newRow("_") << QChar('_') << 0x1B << true;
+    QTest::newRow("[") << QChar('[') << 0x21 << false;
+    QTest::newRow("}") << QChar('}') << 0x1E << true;
+    QTest::newRow("'") << QChar('\'') << 0x27 << false;
+    QTest::newRow("\"") << QChar('"') << 0x27 << true;
+    QTest::newRow(";") << QChar(';') << 0x29 << false;
+    QTest::newRow(":") << QChar(':') << 0x29 << true;
+    QTest::newRow("backslash") << QChar('\\') << 0x2A << false;
+    QTest::newRow("|") << QChar('|') << 0x2A << true;
+    QTest::newRow(",") << QChar(',') << 0x2B << false;
+    QTest::newRow("<") << QChar('<') << 0x2B << true;
+    QTest::newRow("/") << QChar('/') << 0x2C << false;
+    QTest::newRow("?") << QChar('?') << 0x2C << true;
+    QTest::newRow(".") << QChar('.') << 0x2F << false;
+    QTest::newRow(">") << QChar('>') << 0x2F << true;
+    QTest::newRow("`") << QChar('`') << 0x32 << false;
+    QTest::newRow("~") << QChar('~') << 0x32 << true;
+    QTest::newRow("space") << QChar(' ') << 0x31 << false;
+    QTest::newRow("newline") << QChar('\n') << 0x24 << false;
+    QTest::newRow("tab") << QChar('\t') << 0x30 << false;
+}
+
+void SimulatorTest::testKeyStrokes()
+{
+    QFETCH(QChar, character);
+    QFETCH(int, keyCode);
+    QFETCH(bool, shift);
+
+    const std::optional<KeyStroke> stroke = keyStrokeForCharacter(character);
+    QVERIFY(stroke);
+    QCOMPARE(stroke->keyCode, ushort(keyCode));
+    QCOMPARE(stroke->shift, shift);
+}
+
+void SimulatorTest::testKeyStrokesCoverPrintableAscii()
+{
+    QHash<QPair<ushort, bool>, QChar> typedBy;
+    for (char c = 0x20; c <= 0x7e; ++c) {
+        const std::optional<KeyStroke> stroke = keyStrokeForCharacter(QChar::fromLatin1(c));
+        QVERIFY2(stroke, qPrintable(QString("No key for \"%1\"").arg(c)));
+        const QPair<ushort, bool> key(stroke->keyCode, stroke->shift);
+        QVERIFY2(!typedBy.contains(key),
+                 qPrintable(QString("\"%1\" and \"%2\" are typed the same way")
+                                .arg(typedBy.value(key))
+                                .arg(c)));
+        typedBy.insert(key, QChar::fromLatin1(c));
+    }
+}
+
+void SimulatorTest::testKeyStrokeRejectsOtherCharacters()
+{
+    QVERIFY(!keyStrokeForCharacter(QChar(0xe9)));  // e with acute accent
+    QVERIFY(!keyStrokeForCharacter(QChar(0x20ac))); // euro sign
+    QVERIFY(!keyStrokeForCharacter(QChar('\r')));
+}
+
+void SimulatorTest::testKeyNames_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<int>("keyCode");
+
+    QTest::newRow("return") << "return" << 0x24;
+    QTest::newRow("Return") << "Return" << 0x24;
+    QTest::newRow("tab") << "tab" << 0x30;
+    QTest::newRow("backspace") << "backspace" << 0x33;
+    QTest::newRow("escape") << "escape" << 0x35;
+    QTest::newRow("forwarddelete") << "forwarddelete" << 0x75;
+    QTest::newRow("home") << "home" << 0x73;
+    QTest::newRow("end") << "end" << 0x77;
+    QTest::newRow("pageup") << "pageup" << 0x74;
+    QTest::newRow("pagedown") << "pagedown" << 0x79;
+    QTest::newRow("left") << "left" << 0x7B;
+    QTest::newRow("right") << "right" << 0x7C;
+    QTest::newRow("down") << "down" << 0x7D;
+    QTest::newRow("up") << "up" << 0x7E;
+    QTest::newRow("unknown") << "bogus" << -1;
+}
+
+void SimulatorTest::testKeyNames()
+{
+    QFETCH(QString, name);
+    QFETCH(int, keyCode);
+
+    const std::optional<ushort> code = keyCodeForName(name);
+    if (keyCode < 0) {
+        QVERIFY(!code);
+        return;
+    }
+    QVERIFY(code);
+    QCOMPARE(*code, ushort(keyCode));
+}
 
 void SimulatorTest::testOrientationFromInterface_data()
 {
@@ -130,6 +252,41 @@ void SimulatorTest::testOrientationFromInterface()
     QFETCH(DeviceOrientation, deviceOrientation);
 
     QCOMPARE(deviceOrientationForInterface(interfaceOrientation), deviceOrientation);
+}
+
+void SimulatorTest::testDisplayToNative_data()
+{
+    QTest::addColumn<DeviceOrientation>("orientation");
+    QTest::addColumn<QSize>("displaySize");
+    QTest::addColumn<QPointF>("display");
+    QTest::addColumn<QPointF>("native");
+
+    // A 100 x 200 screen. Turned to the left, the native top right corner is shown
+    // top left; turned to the right, the native bottom left corner is.
+    QTest::newRow("portrait") << DeviceOrientation::Portrait << QSize(100, 200)
+                              << QPointF(10, 20) << QPointF(10, 20);
+    QTest::newRow("left, origin") << DeviceOrientation::LandscapeLeft << QSize(200, 100)
+                                  << QPointF(0, 0) << QPointF(100, 0);
+    QTest::newRow("left") << DeviceOrientation::LandscapeLeft << QSize(200, 100)
+                          << QPointF(30, 10) << QPointF(90, 30);
+    QTest::newRow("right, origin") << DeviceOrientation::LandscapeRight << QSize(200, 100)
+                                   << QPointF(0, 0) << QPointF(0, 200);
+    QTest::newRow("right") << DeviceOrientation::LandscapeRight << QSize(200, 100)
+                           << QPointF(30, 10) << QPointF(10, 170);
+    QTest::newRow("upside down") << DeviceOrientation::PortraitUpsideDown << QSize(100, 200)
+                                 << QPointF(10, 20) << QPointF(90, 180);
+}
+
+void SimulatorTest::testDisplayToNative()
+{
+    QFETCH(DeviceOrientation, orientation);
+    QFETCH(QSize, displaySize);
+    QFETCH(QPointF, display);
+    QFETCH(QPointF, native);
+
+    const QTransform transform = displayTransformFor(QSize(100, 200), orientation);
+    QCOMPARE(transform.mapRect(QRect(0, 0, 100, 200)).size(), displaySize);
+    QCOMPARE(transform.inverted().map(display), native);
 }
 
 void SimulatorTest::testChromeLayout()

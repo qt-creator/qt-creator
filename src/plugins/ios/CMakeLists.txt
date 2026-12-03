@@ -26,10 +26,12 @@ add_qtc_plugin(Ios
 
 extend_qtc_plugin(Ios
   CONDITION APPLE
-  DEPENDS ${FWAppKit} ${FWCoreFoundation} ${FWFoundation} ${FWIOKit} ${FWIOSurface}
+  DEPENDS ${FWAppKit} ${FWCoreFoundation} ${FWFoundation} ${FWIOKit} ${FWIOSurface} McpServerLib
   SOURCES
     devicechrome.h devicechrome.mm
     simulatordevice.h simulatordevice.mm
+    simulatorkeys.cpp simulatorkeys.h
+    simulatormcp.cpp simulatormcp.h
     simulatorscreen.cpp simulatorscreen.h
     simulatorview.cpp simulatorview.h
 )

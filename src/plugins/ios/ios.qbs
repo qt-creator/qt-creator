@@ -8,6 +8,7 @@ QtcPlugin {
     Depends { name: "QmakeProjectManager" }
     Depends { name: "CMakeProjectManager" }
     Depends { name: "Debugger" }
+    Depends { name: "McpServerLib"; condition: qbs.targetOS.contains("macos") }
     Depends { name: "QtSupport" }
     Depends { name: "Qt"; submodules: ["widgets", "xml", "network"] }
 
@@ -59,6 +60,10 @@ QtcPlugin {
             "devicechrome.mm",
             "simulatordevice.h",
             "simulatordevice.mm",
+            "simulatorkeys.cpp",
+            "simulatorkeys.h",
+            "simulatormcp.cpp",
+            "simulatormcp.h",
             "simulatorscreen.cpp",
             "simulatorscreen.h",
             "simulatorview.cpp",

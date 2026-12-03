@@ -7,6 +7,7 @@
 #include "iosconfigurations.h"
 #include "iosconstants.h"
 #include "iostr.h"
+#include "simulatorkeys.h"
 
 #include <utils/filepath.h>
 #include <utils/qtcassert.h>
@@ -230,6 +231,12 @@ qreal rotationForOrientation(DeviceOrientation orientation)
     return 0;
 }
 
+QTransform displayTransformFor(const QSize &screenPixels, DeviceOrientation orientation)
+{
+    return QImage::trueMatrix(QTransform().rotate(rotationForOrientation(orientation)),
+                              screenPixels.width(), screenPixels.height());
+}
+
 class DtuhidConnection
 {
 public:
@@ -424,6 +431,11 @@ public:
     }
 
     qreal rotation() const { return rotationForOrientation(orientation); }
+
+    QTransform displayTransform() const
+    {
+        return displayTransformFor(active().surfaceSize, orientation);
+    }
 
     SimulatorDevice *q = nullptr;
     QString udid;
@@ -875,6 +887,42 @@ bool SimulatorDevice::hasFrame() const
                        [](const std::unique_ptr<DeviceScreen> &screen) { return screen->surface; });
 }
 
+unsigned SimulatorDevice::activeScreenId() const
+{
+    return d->active().screenId;
+}
+
+QImage SimulatorDevice::screenshot() const
+{
+    const DeviceScreen &screen = d->active();
+    if (!screen.surface)
+        return {};
+    const auto surface = (IOSurfaceRef)screen.surface;
+    if (IOSurfaceLock(surface, kIOSurfaceLockReadOnly, nullptr) != kIOReturnSuccess)
+        return {};
+    // Without a rotation, transformed() returns the frame itself, which shares the surface.
+    const qreal rotation = d->rotation();
+    const QImage copy = qFuzzyIsNull(rotation)
+                            ? screen.frame().copy()
+                            : screen.frame().transformed(QTransform().rotate(rotation));
+    IOSurfaceUnlock(surface, kIOSurfaceLockReadOnly, nullptr);
+    return copy;
+}
+
+QImage SimulatorDevice::renderDevice(qreal pixelsPerPoint) const
+{
+    const QSizeF canvas = d->canvasSize(true);
+    const bool sideways = d->orientation == DeviceOrientation::LandscapeLeft
+                          || d->orientation == DeviceOrientation::LandscapeRight;
+    const QSize size = ((sideways ? canvas.transposed() : canvas) * pixelsPerPoint).toSize();
+    QImage image(size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    ChromeCache cache;
+    paint(painter, QRectF(image.rect()), 1, true, cache);
+    return image;
+}
+
 QTransform SimulatorDevice::canvasTransform(const QRectF &bounds, bool withChrome) const
 {
     const QSizeF canvas = d->canvasSize(withChrome);
@@ -938,6 +986,16 @@ QPointF SimulatorDevice::canvasToNative(const QPointF &canvasPos, bool withChrom
     return (canvasPos - screen.topLeft()) * (d->active().surfaceSize.width() / screen.width());
 }
 
+QPointF SimulatorDevice::displayToNative(const QPointF &displayPixel) const
+{
+    return d->displayTransform().inverted().map(displayPixel);
+}
+
+QSize SimulatorDevice::displaySize() const
+{
+    return d->displayTransform().mapRect(QRect(QPoint(), d->active().surfaceSize)).size();
+}
+
 int SimulatorDevice::buttonAt(const QPointF &canvasPos) const
 {
     const std::optional<DeviceChrome> &chrome = d->active().chrome;
@@ -999,6 +1057,43 @@ void SimulatorDevice::releaseKeys()
     for (const ushort keyCode : std::as_const(d->pressedKeys))
         d->sendKeyCode(keyCode, false);
     d->pressedKeys.clear();
+}
+
+Result<> SimulatorDevice::typeText(const QString &text)
+{
+    if (!d->canType())
+        return ResultError(Tr::tr("The simulator does not accept keyboard input."));
+    QList<KeyStroke> strokes;
+    for (const QChar character : text) {
+        const std::optional<KeyStroke> stroke = keyStrokeForCharacter(character);
+        if (!stroke) {
+            return ResultError(Tr::tr("The character \"%1\" cannot be typed. Only characters "
+                                      "of a US keyboard layout are supported.")
+                                   .arg(character));
+        }
+        strokes.append(*stroke);
+    }
+    for (const KeyStroke &stroke : std::as_const(strokes)) {
+        if (stroke.shift)
+            d->sendKeyCode(shiftKeyCode, true);
+        d->sendKeyCode(stroke.keyCode, true);
+        d->sendKeyCode(stroke.keyCode, false);
+        if (stroke.shift)
+            d->sendKeyCode(shiftKeyCode, false);
+    }
+    return ResultOk;
+}
+
+Result<> SimulatorDevice::pressKey(const QString &key)
+{
+    if (!d->canType())
+        return ResultError(Tr::tr("The simulator does not accept keyboard input."));
+    const std::optional<ushort> keyCode = keyCodeForName(key);
+    if (!keyCode)
+        return ResultError(Tr::tr("Unknown key \"%1\".").arg(key));
+    d->sendKeyCode(*keyCode, true);
+    d->sendKeyCode(*keyCode, false);
+    return ResultOk;
 }
 
 QStringList SimulatorDevice::buttonNames() const

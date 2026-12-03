@@ -15,6 +15,7 @@
 #include "iostoolhandler.h"
 #include "iostr.h"
 #include "iosrunconfiguration.h"
+#include "simulatormcp.h"
 #include "simulator_test.h"
 #include "simulatorview.h"
 
@@ -79,6 +80,7 @@ class IosPlugin final : public ExtensionSystem::IPlugin
         setupIosSettingsPage();
 #ifdef Q_OS_MACOS
         setupIosSimulatorView();
+        registerSimulatorMcpTools();
 #ifdef WITH_TESTS
         addTestCreator(createSimulatorTest);
 #endif

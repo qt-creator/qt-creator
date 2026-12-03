@@ -29,6 +29,8 @@ enum class TouchPhase { Begin, Move, End };
 DeviceOrientation deviceOrientationForInterface(unsigned interfaceOrientation);
 // How far the screen is turned clockwise for display when the device is held so.
 qreal rotationForOrientation(DeviceOrientation orientation);
+// Maps a screen's native pixels to the pixels shown when the device is held so.
+QTransform displayTransformFor(const QSize &screenPixels, DeviceOrientation orientation);
 
 // Hinge angles of the postures a foldable device is put into.
 inline constexpr qreal foldedHingeAngle = 0;
@@ -55,17 +57,25 @@ public:
 
     QString udid() const;
     bool hasFrame() const;
+    unsigned activeScreenId() const;
+
+    QImage screenshot() const;
+    QImage renderDevice(qreal pixelsPerPoint) const;
 
     QTransform canvasTransform(const QRectF &bounds, bool withChrome) const;
     void paint(QPainter &painter, const QRectF &bounds, qreal devicePixelRatio, bool withChrome,
                ChromeCache &cache) const;
     bool isOnScreen(const QPointF &canvasPos, bool withChrome) const;
     QPointF canvasToNative(const QPointF &canvasPos, bool withChrome) const;
+    QPointF displayToNative(const QPointF &displayPixel) const;
+    QSize displaySize() const;
     int buttonAt(const QPointF &canvasPos) const;
 
     Utils::Result<> touch(TouchPhase phase, const QPointF &nativePixel);
     bool sendKeyEvent(QKeyEvent *event);
     void releaseKeys();
+    Utils::Result<> typeText(const QString &text);
+    Utils::Result<> pressKey(const QString &key);
 
     QStringList buttonNames() const;
     Utils::Result<> setButtonPressed(const QString &name, bool pressed);
