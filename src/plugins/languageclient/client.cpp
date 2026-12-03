@@ -181,6 +181,10 @@ public:
     ~ClientPrivate()
     {
         using namespace TextEditor;
+        // Destroying a response handler can close documents, which needs intact members.
+        m_responseHandlers.clear();
+        disconnect(Core::EditorManager::instance(), nullptr, this, nullptr);
+
         // FIXME: instead of replacing the completion provider in the text document store the
         // completion provider as a prioritised list in the text document
         // temporary container needed since m_resetAssistProvider is changed in resetAssistProviders
