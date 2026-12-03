@@ -4,6 +4,7 @@
 #include "boostcodeparser.h"
 #include "boosttestconstants.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Overview.h>
 #include <cplusplus/Token.h>
 #include <utils/qtcassert.h>

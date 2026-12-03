@@ -5,7 +5,7 @@
 
 #include "boosttesttreeitem.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <cplusplus/LookupContext.h>
 #include <cplusplus/SimpleLexer.h>
 #include <cplusplus/TypeOfExpression.h>
@@ -45,7 +45,7 @@ private:
     const QByteArray &m_source;
     const CPlusPlus::LanguageFeatures &m_features;
     const CPlusPlus::Document::Ptr &m_doc;
-    const CPlusPlus::Snapshot m_snapshot;
+    const CPlusPlus::Snapshot &m_snapshot;
     CPlusPlus::LookupContext m_lookupContext;
     CPlusPlus::TypeOfExpression m_typeOfExpression;
     CPlusPlus::Tokens m_tokens;
