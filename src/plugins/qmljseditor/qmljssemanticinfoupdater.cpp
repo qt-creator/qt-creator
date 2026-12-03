@@ -16,9 +16,36 @@
 
 namespace QmlJSEditor::Internal {
 
-SemanticInfoUpdater::SemanticInfoUpdater() = default;
+static QList<SemanticInfoUpdater *> &allUpdaters()
+{
+    static QList<SemanticInfoUpdater *> updaters;
+    return updaters;
+}
 
-SemanticInfoUpdater::~SemanticInfoUpdater() = default;
+SemanticInfoUpdater::SemanticInfoUpdater()
+{
+    allUpdaters().append(this);
+}
+
+SemanticInfoUpdater::~SemanticInfoUpdater()
+{
+    allUpdaters().removeOne(this);
+}
+
+/*!
+    Aborts all semantic info updaters and waits for their threads to finish.
+
+    Must be called before the QML/JS model manager is destroyed, because the
+    threads access it.
+*/
+void SemanticInfoUpdater::abortAndWaitForAll()
+{
+    const QList<SemanticInfoUpdater *> updaters = allUpdaters();
+    for (SemanticInfoUpdater *updater : updaters)
+        updater->abort();
+    for (SemanticInfoUpdater *updater : updaters)
+        updater->wait();
+}
 
 void SemanticInfoUpdater::abort()
 {

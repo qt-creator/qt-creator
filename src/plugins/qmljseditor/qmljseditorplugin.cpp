@@ -12,6 +12,7 @@
 #include "qmljsoutline.h"
 #include "qmljsquickfixassist.h"
 #include "qmljsquickfix_test.h"
+#include "qmljssemanticinfoupdater.h"
 #include "qmllsclientsettings.h"
 #include "qmltaskmanager.h"
 
@@ -539,6 +540,12 @@ class QmlJSEditorPlugin final : public ExtensionSystem::IPlugin
     {
         setupQmllsClient();
         return true;
+    }
+
+    ShutdownFlag aboutToShutdown() final
+    {
+        SemanticInfoUpdater::abortAndWaitForAll();
+        return SynchronousShutdown;
     }
 };
 

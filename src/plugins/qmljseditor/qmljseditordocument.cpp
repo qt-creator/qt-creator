@@ -504,7 +504,8 @@ QmlJSEditorDocumentPrivate::QmlJSEditorDocumentPrivate(QmlJSEditorDocument *pare
 
 QmlJSEditorDocumentPrivate::~QmlJSEditorDocumentPrivate()
 {
-    m_semanticInfoUpdater->abort();
+    if (m_semanticInfoUpdater)
+        m_semanticInfoUpdater->abort();
     // clean up all marks, otherwise a callback could try to access deleted members.
     // see QTCREATORBUG-20199
     cleanDiagnosticMarks();
@@ -535,7 +536,8 @@ void QmlJSEditorDocumentPrivate::onDocumentUpdated(Document::Ptr doc)
     if (doc->ast()) {
         // got a correctly parsed (or recovered) file.
         m_semanticInfoDocRevision = doc->editorRevision();
-        m_semanticInfoUpdater->update(doc, ModelManagerInterface::instance()->snapshot());
+        if (m_semanticInfoUpdater)
+            m_semanticInfoUpdater->update(doc, ModelManagerInterface::instance()->snapshot());
     } else if (doc->language().isFullySupportedLanguage()
                && m_qmllsStatus.semanticWarningsSource == QmllsStatus::Source::EmbeddedCodeModel) {
         createTextMarks(doc->diagnosticMessages());
@@ -547,7 +549,7 @@ void QmlJSEditorDocumentPrivate::reupdateSemanticInfo()
 {
     // If the editor is newer than the semantic info (possibly with update in progress),
     // new semantic infos won't be accepted anyway. We'll get a onDocumentUpdated anyhow.
-    if (q->document()->revision() != m_semanticInfoDocRevision)
+    if (q->document()->revision() != m_semanticInfoDocRevision || !m_semanticInfoUpdater)
         return;
 
     m_semanticInfoUpdater->reupdate(ModelManagerInterface::instance()->snapshot());
