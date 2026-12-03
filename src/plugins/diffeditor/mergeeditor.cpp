@@ -39,10 +39,13 @@
 
 #include <QAction>
 #include <QContextMenuEvent>
+#include <QDialog>
 #include <QHash>
 #include <QHBoxLayout>
+#include <QHelpEvent>
 #include <QLabel>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QScopedValueRollback>
@@ -437,8 +440,72 @@ public:
     }
 
     void setContextMenuHandler(ContextMenuHandler handler) { m_contextMenuHandler = std::move(handler); }
+    void setBaseAnnotationProvider(const MergeSnapshot &base)
+    {
+        m_requestBaseAnnotation = base.requestAnnotation;
+        m_baseAnnotationsEnabled = base.annotationsEnabled;
+    }
+
+    void setAnnotationSelectionHandler(std::function<void(bool)> handler)
+    {
+        m_annotationSelectionChanged = std::move(handler);
+    }
+
+    void setRegularAnnotationHandler(MergeSnapshot::SetAnnotationActive handler)
+    {
+        m_setRegularAnnotationActive = std::move(handler);
+    }
+
+    void setRegularAnnotationActive(bool active)
+    {
+        if (m_setRegularAnnotationActive)
+            m_setRegularAnnotationActive(active);
+    }
+
+    void clearBaseAnnotation()
+    {
+        if (m_baseLine == 0)
+            return;
+        ++m_baseAnnotationGeneration;
+        m_baseLine = 0;
+        m_baseAnchor = {};
+        m_baseMark.reset();
+        viewport()->update();
+    }
 
 protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() == Qt::LeftButton) {
+            if (canShowBaseAnnotation() && m_requestBaseAnnotation) {
+                const auto line = baseLineAt(event->position().toPoint());
+                if (line) {
+                    clearBaseAnnotation();
+                    m_annotationSelectionChanged(true);
+                    selectBaseLine(*line);
+                    event->accept();
+                    return;
+                }
+            }
+            if (m_annotationSelectionChanged)
+                m_annotationSelectionChanged(false);
+        }
+        TextEditorWidget::mousePressEvent(event);
+    }
+
+    bool viewportEvent(QEvent *event) override
+    {
+        if (event->type() == QEvent::ToolTip && m_baseMark && canShowBaseAnnotation()) {
+            const auto help = static_cast<QHelpEvent *>(event);
+            const auto line = baseLineAt(help->pos());
+            if (line && line->block == m_baseAnchor.block() && line->number == m_baseLine) {
+                showTextMarksToolTip(help->globalPos(), {}, m_baseMark.get());
+                return true;
+            }
+        }
+        return TextEditorWidget::viewportEvent(event);
+    }
+
     void resizeEvent(QResizeEvent *event) override
     {
         TextEditorWidget::resizeEvent(event);
@@ -448,6 +515,7 @@ protected:
     void paintEvent(QPaintEvent *event) override
     {
         TextEditorWidget::paintEvent(event);
+        paintBaseAnnotation(event->rect());
         if (m_activeId < 0)
             return;
         const QTextBlock first = document()->findBlockByNumber(m_activeFirst - 1);
@@ -480,6 +548,133 @@ protected:
     }
 
 private:
+    struct BaseLine
+    {
+        QTextBlock block;
+        int number;
+        QRectF textRect;
+    };
+
+    QList<BaseLine> baseLinesInBlock(const QTextBlock &block, qreal top) const
+    {
+        QList<BaseLine> lines;
+        for (Utils::LayoutItem *item : editorLayout()->layoutItems(block)) {
+            if (item->category() == inlineDiffGhostCategory()) {
+                const auto ghost = dynamic_cast<Utils::TextLayoutItem *>(item);
+                const QTextLayout *layout = ghost ? ghost->layout() : nullptr;
+                if (layout) {
+                    for (int i = 0; i < layout->lineCount(); ++i) {
+                        const QTextLine line = layout->lineAt(i);
+                        const int number = inlineDiffGhostBaselineLine(layout, line.textStart());
+                        if (number > 0) {
+                            lines.append({block, number, line.naturalTextRect().translated(
+                                                             contentOffset().x(), top)});
+                        }
+                    }
+                }
+            }
+            top += item->height();
+        }
+        return lines;
+    }
+
+    std::optional<BaseLine> baseLineAt(const QPoint &position) const
+    {
+        const auto layout = editorLayout();
+        if (!layout || !viewport()->rect().contains(position))
+            return {};
+        QTextBlock block = firstVisibleBlock();
+        qreal top = blockBoundingGeometry(block).translated(contentOffset()).top();
+        for (; block.isValid(); block = block.next()) {
+            if (!block.isVisible() || !layout->isBlockVisibleInEditor(block))
+                continue;
+            const qreal bottom = top + blockBoundingRect(block).height();
+            if (position.y() < bottom) {
+                for (const BaseLine &line : baseLinesInBlock(block, top)) {
+                    if (position.y() >= line.textRect.top() && position.y() < line.textRect.bottom())
+                        return line;
+                }
+                return {};
+            }
+            top = bottom;
+        }
+        return {};
+    }
+
+    bool canShowBaseAnnotation() const
+    {
+        return displaySettings().m_displayAnnotations && m_baseAnnotationsEnabled
+               && m_baseAnnotationsEnabled();
+    }
+
+    void selectBaseLine(const BaseLine &line)
+    {
+        m_baseAnchor = QTextCursor(line.block);
+        m_baseLine = line.number;
+        const auto generation = m_baseAnnotationGeneration;
+        m_requestBaseAnnotation(line.number,
+            [guard = QPointer<MergeEditorTextWidget>(this), generation](
+                   const LineAnnotation &annotation) {
+                if (!guard || generation != guard->m_baseAnnotationGeneration)
+                    return;
+                if (!annotation) {
+                    guard->m_annotationSelectionChanged(false);
+                    return;
+                }
+                if (!guard->m_baseAnnotationDocument)
+                    guard->m_baseAnnotationDocument = TextDocumentPtr(new TextDocument);
+                guard->m_baseAnnotationDocument->setFontSettings(guard->textDocument()->fontSettings());
+                guard->m_baseMark = annotation(guard->m_baseAnnotationDocument.get(), 1);
+                guard->viewport()->update();
+            });
+    }
+
+    void paintBaseAnnotation(const QRect &eventRect)
+    {
+        if (!m_baseMark || !canShowBaseAnnotation()
+            || TextDocument::marksAnnotationHidden(m_baseMark->category().id)) {
+            return;
+        }
+        const QTextBlock block = m_baseAnchor.block();
+        if (!block.isValid() || !editorLayout()->isBlockVisibleInEditor(block)
+            || block.blockNumber() < firstVisibleBlock().blockNumber()
+            || block.blockNumber() > cursorForPosition(viewport()->rect().bottomLeft()).blockNumber()) {
+            return;
+        }
+        const qreal top = blockBoundingGeometry(block).translated(contentOffset()).top();
+        for (const BaseLine &line : baseLinesInBlock(block, top)) {
+            if (line.number != m_baseLine || !eventRect.intersects(
+                    QRectF(0, line.textRect.top(), viewport()->width(), line.textRect.height())
+                        .toAlignedRect())) {
+                continue;
+            }
+            QPainter painter(viewport());
+            painter.setFont(document()->defaultFont());
+            painter.setPen(palette().color(QPalette::Text));
+            const qreal fade = line.textRect.height() / 2;
+            qreal left = line.textRect.right() + fade;
+            if (displaySettings().m_annotationAlignment == AnnotationAlignment::RightSide) {
+                const qreal width = painter.fontMetrics().horizontalAdvance(
+                    m_baseMark->lineAnnotation()) + 3 * fade;
+                left = (std::max)(left, viewport()->width() - width);
+            }
+            QRectF rect(left, line.textRect.top(), viewport()->width() - left,
+                        line.textRect.height());
+            if (!rect.isEmpty())
+                m_baseMark->paintAnnotation(painter, eventRect, &rect, fade, fade, contentOffset());
+            break;
+        }
+    }
+
+    std::function<void(bool)> m_annotationSelectionChanged;
+    MergeSnapshot::SetAnnotationActive m_setRegularAnnotationActive;
+    MergeSnapshot::RequestAnnotation m_requestBaseAnnotation;
+    std::function<bool()> m_baseAnnotationsEnabled;
+    TextDocumentPtr m_baseAnnotationDocument;
+    std::unique_ptr<TextMark> m_baseMark;
+    QTextCursor m_baseAnchor;
+    int m_baseLine = 0;
+    quint64 m_baseAnnotationGeneration = 0;
     ContextMenuHandler m_contextMenuHandler;
     QTextCursor m_paddingAnchor;
     int m_paddingHeight = -1;
@@ -615,6 +810,7 @@ struct MergeDecorations
     InlineDiffRenderModel renderModel;
     QList<int> oursLines;
     QList<int> theirsLines;
+    QList<int> unchangedBaseLines;
 };
 
 class MergeEditor final : public IEditor
@@ -761,6 +957,10 @@ public:
             });
             m_toolBar->addSeparator();
         }
+        m_showBaseAction = m_toolBar->addAction(Tr::tr("Show Base"));
+        m_showBaseAction->setObjectName("MergeEditor.ShowBase");
+        m_showBaseAction->setEnabled(false);
+        connect(m_showBaseAction, &QAction::triggered, this, &MergeEditor::showBase);
         m_hideUnchangedAction = m_toolBar->addAction(Utils::Icons::COLLAPSE_TOOLBAR.icon(),
                                                     Tr::tr("Hide Unchanged Lines"));
         m_hideUnchangedAction->setObjectName("MergeEditor.HideUnchanged");
@@ -798,6 +998,8 @@ public:
         connect(m_resultDocument->document(), &QTextDocument::contentsChanged,
                 this, [this] {
                     m_markedResolved = false;
+                    selectAnnotationView(nullptr);
+                    clearResultBlame();
                     updateConflicts();
                     m_updateTimer.start();
                 });
@@ -805,17 +1007,24 @@ public:
                 this, [this] {
                     m_reviewingResolution = false;
                     updateActions();
+                    scheduleResultBlame();
                 });
         connect(&m_updateTimer, &QTimer::timeout, this, &MergeEditor::updateResultState);
         m_updateTimer.setSingleShot(true);
         m_updateTimer.setInterval(150);
+        m_resultBlameTimer.setSingleShot(true);
+        m_resultBlameTimer.setInterval(500);
+        connect(&m_resultBlameTimer, &QTimer::timeout, this, &MergeEditor::requestResultBlame);
 
         m_recenterTimer.setSingleShot(true);
         connect(&m_recenterTimer, &QTimer::timeout, this, [this] {
-            if (m_reviewingResolution || isDraggingScrollBar())
+            if (m_reviewingResolution || isDraggingScrollBar() || m_resultConflicts.isEmpty())
                 return;
-            if (!m_resultConflicts.isEmpty())
-                gotoHunk(m_resultConflicts.at(m_currentConflict).firstLine);
+            const int conflictLine = m_resultConflicts.at(m_currentConflict).firstLine;
+            if (!m_baseAnnotationView && currentCursorLine() == conflictLine)
+                gotoHunk(conflictLine);
+            else
+                centerActiveConflictViews();
         });
         connect(m_splitter, &QSplitter::splitterMoved, this, [this] { m_recenterTimer.start(); });
         updateActions();
@@ -828,6 +1037,7 @@ public:
         if (!m_input.id.isEmpty() && editorRegistryById().value(m_input.id) == this)
             editorRegistryById().remove(m_input.id);
         m_updateTimer.stop();
+        m_resultBlameTimer.stop();
         m_recenterTimer.stop();
         m_initRunner.reset();
         m_diskRunner.reset();
@@ -1028,6 +1238,9 @@ private:
 
     void initialize(const InitialMergeData &data)
     {
+        m_showBaseAction->setEnabled(m_base->exists);
+        if (m_base->watchAnnotationSettings)
+            m_base->watchAnnotationSettings(this, [this] { scheduleResultBlame(); });
         m_model = data.model;
         m_regionConflictIds = data.regionConflictIds;
         m_combinedConflicts = data.combinedConflicts;
@@ -1039,6 +1252,14 @@ private:
         connect(m_resultWidget->verticalScrollBar(), &QScrollBar::valueChanged,
                 this, [this] { updateActions(); });
         for (MergeEditorTextWidget *view : {m_resultWidget, m_oursWidget, m_theirsWidget}) {
+            view->setBaseAnnotationProvider(*m_base);
+            view->setAnnotationSelectionHandler([this, view](bool baseLine) {
+                selectAnnotationView(baseLine ? view : nullptr);
+            });
+            connect(view, &Utils::PlainTextEdit::cursorPositionChanged, this, [this] {
+                if (!m_synchronizingScroll)
+                    selectAnnotationView(nullptr);
+            });
             view->updateViewportPadding();
             view->viewport()->installEventFilter(this);
             connect(view, &Utils::PlainTextEdit::updateRequest, this,
@@ -1081,13 +1302,109 @@ private:
         QTimer::singleShot(0, this, [this] { gotoCurrentConflict(); });
     }
 
+    void selectAnnotationView(MergeEditorTextWidget *baseView)
+    {
+        if (m_baseAnnotationView == baseView)
+            return;
+        if (m_baseAnnotationView)
+            m_baseAnnotationView->clearBaseAnnotation();
+        m_baseAnnotationView = baseView;
+        for (auto *pane : {m_resultWidget, m_oursWidget, m_theirsWidget})
+            pane->setRegularAnnotationActive(!baseView);
+        scheduleResultBlame();
+    }
+
+    void clearResultBlame()
+    {
+        ++m_resultBlameGeneration;
+        m_resultBlameTimer.stop();
+        m_resultBlame.reset();
+    }
+
+    int resultBlameBaseLine() const
+    {
+        const QTextBlock block = m_resultWidget->textCursor().block();
+        if (m_baseAnnotationView || !m_base || !m_base->requestAnnotation
+            || !m_base->annotationsEnabled || !m_base->annotationsEnabled()
+            || m_mappingRevision != m_resultDocument->document()->revision()
+            || (block == m_resultWidget->document()->lastBlock() && block.text().isEmpty())
+            || looksLikePlaceholder(block, m_parsed, conflictId(block))) {
+            return 0;
+        }
+        return m_unchangedBaseLines.value(block.blockNumber());
+    }
+
+    void scheduleResultBlame()
+    {
+        clearResultBlame();
+        if (resultBlameBaseLine() > 0)
+            m_resultBlameTimer.start();
+    }
+
+    void requestResultBlame()
+    {
+        const int baseLine = resultBlameBaseLine();
+        if (baseLine <= 0)
+            return;
+        const int resultLine = m_resultWidget->textCursor().blockNumber() + 1;
+        const auto generation = m_resultBlameGeneration;
+        m_base->requestAnnotation(baseLine,
+            [guard = QPointer<MergeEditor>(this), generation, resultLine](
+                   const LineAnnotation &annotation) {
+                if (guard && generation == guard->m_resultBlameGeneration && annotation)
+                    guard->m_resultBlame = annotation(guard->m_resultDocument.get(), resultLine);
+            });
+    }
+
+    void showBase()
+    {
+        if (m_baseDialog) {
+            m_baseDialog->raise();
+            m_baseDialog->activateWindow();
+            return;
+        }
+
+        const TextDocumentPtr document(new TextDocument("DiffEditor.MergeSnapshot"));
+        document->setMimeType(m_input.resultDocument->mimeType());
+        if (!document->setPlainText(m_base->text))
+            return;
+
+        auto dialog = new QDialog(m_splitter);
+        m_baseDialog = dialog;
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        dialog->setWindowTitle(Tr::tr("Merge Base: %1").arg(m_input.title));
+        auto layout = new QVBoxLayout(dialog);
+        auto view = new TextEditorWidget;
+        view->setObjectName("MergeEditor.Base");
+        view->setTextDocument(document);
+        view->setReadOnly(true);
+        view->setMergeConflictResolutionEnabled(false);
+        view->setupGenericHighlighter();
+        layout->addWidget(view);
+
+        if (m_currentConflict >= 0 && m_currentConflict < m_resultConflicts.size()) {
+            const int id = m_resultConflicts.at(m_currentConflict).id;
+            for (const MergeRegion &region : std::as_const(m_model.regions)) {
+                if (m_regionConflictIds.value(region.id, -1) == id) {
+                    view->gotoLine(region.base.startLine);
+                    break;
+                }
+            }
+        }
+        if (m_base->setupView)
+            m_base->setupView(view);
+        dialog->resize(m_topSplitter->size());
+        dialog->show();
+        view->setFocus();
+    }
+
     void setupSide(QVBoxLayout *layout, TextDocumentPtr *document,
                    MergeEditorTextWidget **widget, const MergeSnapshot &side,
                    const TextDiff &diff, bool isTheirs)
     {
         *document = TextDocumentPtr(new TextDocument("DiffEditor.MergeSnapshot"));
         (*document)->setMimeType(m_input.resultDocument->mimeType());
-        (*document)->setPlainText(side.exists ? side.text : QString());
+        const auto textLoaded = (*document)->setPlainText(side.exists ? side.text : QString());
         auto title = qobject_cast<QLabel *>(layout->itemAt(0)->widget());
         title->setText(isTheirs ? Tr::tr("Incoming: %1").arg(side.displayName)
                                : Tr::tr("Current: %1").arg(side.displayName));
@@ -1108,6 +1425,8 @@ private:
             diff.chunk, diff.leftEndsWithNewline, diff.rightEndsWithNewline);
         decorator->apply(renderModel.ghosts, renderModel.changes);
         layout->addWidget(*widget);
+        if (side.exists && textLoaded && side.setupView)
+            (*widget)->setRegularAnnotationHandler(side.setupView(*widget));
         if (!side.exists)
             layout->itemAt(0)->widget()->setToolTip(Tr::tr("File does not exist in this side."));
     }
@@ -1195,11 +1514,13 @@ private:
         const QString text = m_resultDocument->plainText();
         const int revision = m_resultDocument->document()->revision();
         const auto setup = [base = m_base->exists ? m_base->text : QString(),
+                            hasBase = m_base->exists,
                             ours = m_ours->text, theirs = m_theirs->text, text]
             (Utils::Async<MergeDecorations> &async) {
             async.setConcurrentCallData(
                 [](QPromise<MergeDecorations> &promise, const QString &base,
-                   const QString &ours, const QString &theirs, const QString &text) {
+                   bool hasBase, const QString &ours, const QString &theirs,
+                   const QString &text) {
                     const TextDiff diff = computeTextDiff(base, text, Utils::Differ::Default,
                                                           QFuture<void>(promise.future()));
                     if (promise.isCanceled())
@@ -1207,6 +1528,25 @@ private:
                     MergeDecorations data;
                     data.renderModel = mapChunkToRenderModel(
                         diff.chunk, diff.leftEndsWithNewline, diff.rightEndsWithNewline);
+                    if (hasBase) {
+                        if (base == text) {
+                            const int lineCount = text.count('\n') + 1;
+                            for (int line = 1; line <= lineCount && !promise.isCanceled(); ++line)
+                                data.unchangedBaseLines.append(line);
+                        } else {
+                            int baseLine = diff.chunk.startingLineNumber[LeftSide];
+                            for (const RowData &row : diff.chunk.rows) {
+                                if (promise.isCanceled())
+                                    return;
+                                const auto &left = row.line[LeftSide];
+                                const auto &right = row.line[RightSide];
+                                if (left.textLineType == TextLineData::TextLine)
+                                    ++baseLine;
+                                if (right.textLineType == TextLineData::TextLine)
+                                    data.unchangedBaseLines.append(row.equal ? baseLine : 0);
+                            }
+                        }
+                    }
                     const QFuture<void> future(promise.future());
                     data.oursLines = computeTextLineMapping(ours, text, future);
                     if (promise.isCanceled())
@@ -1214,7 +1554,7 @@ private:
                     data.theirsLines = computeTextLineMapping(theirs, text, future);
                     if (!promise.isCanceled())
                         promise.addResult(data);
-                }, base, ours, theirs, text);
+                }, base, hasBase, ours, theirs, text);
         };
         const auto done = [guard = QPointer<MergeEditor>(this), revision](
                               const Utils::Async<MergeDecorations> &async) {
@@ -1223,11 +1563,13 @@ private:
                 return;
             }
             guard->m_mappingRevision = revision;
+            guard->m_unchangedBaseLines = async.result().unchangedBaseLines;
             guard->m_oursLineMapping = async.result().oursLines;
             guard->m_theirsLineMapping = async.result().theirsLines;
             guard->m_resultRenderModel = async.result().renderModel;
             guard->applyResultDecorations(guard->m_resultRenderModel);
             guard->updateCollapsedLines();
+            guard->scheduleResultBlame();
             if (guard->m_reviewingResolution) {
                 guard->m_resultWidget->ensureCursorVisible();
             } else if (guard->m_alignAfterUpdate) {
@@ -1863,6 +2205,7 @@ private:
 
     void gotoHunk(int line)
     {
+        selectAnnotationView(nullptr);
         m_reviewingResolution = false;
         const QScopedValueRollback guard(m_synchronizingScroll, true);
         gotoLine(m_resultWidget, line);
@@ -1873,6 +2216,7 @@ private:
 
     void gotoCurrentConflict()
     {
+        selectAnnotationView(nullptr);
         const QScopedValueRollback guard(m_synchronizingScroll, true);
         if (m_currentConflict >= 0 && m_currentConflict < m_resultConflicts.size()) {
             const int line = m_resultConflicts.at(m_currentConflict).firstLine;
@@ -2107,6 +2451,9 @@ private:
     QAction *m_bothAction = nullptr;
     QAction *m_markResolvedAction = nullptr;
     QAction *m_textEditorAction = nullptr;
+    MergeEditorTextWidget *m_baseAnnotationView = nullptr;
+    QPointer<QDialog> m_baseDialog;
+    QAction *m_showBaseAction = nullptr;
     QAction *m_hideUnchangedAction = nullptr;
     bool m_synchronizingScroll = false;
     InlineDiffRenderModel m_resultRenderModel;
@@ -2122,6 +2469,10 @@ private:
         QTextCursor anchor;
     };
     std::vector<CollapsedSection> m_collapsedControls;
+    QList<int> m_unchangedBaseLines;
+    std::unique_ptr<TextMark> m_resultBlame;
+    quint64 m_resultBlameGeneration = 0;
+    QTimer m_resultBlameTimer;
     QTimer m_updateTimer;
     QTimer m_recenterTimer;
     bool m_positioningControls = false;

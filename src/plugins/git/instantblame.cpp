@@ -104,6 +104,7 @@ public:
     QString previousFileName; ///< relative file path in the parent commit, if it differs (renames)
     int line = -1;            ///< current line number in current file
     int originalLine = -1;    ///< original line number in the original file
+    BlameContext context = BlameContext::Editor;
     bool modified = false;    ///< line is locally modified (uncommitted)
 };
 
@@ -222,7 +223,8 @@ public:
                     const Utils::FilePath &topLevel,
                     const QString &ref,
                     const QString &commandFilePath,
-                    const Utils::FilePath &workingFilePath);
+                    const Utils::FilePath &workingFilePath,
+                    BlameContext context = BlameContext::Editor);
     void setEnabled(bool enabled);
     void schedule(int delay = 0);
     void clear();
@@ -239,6 +241,7 @@ private:
     QString m_ref;
     QString m_commandFilePath;
     Utils::FilePath m_workingFilePath;
+    BlameContext m_context = BlameContext::Editor;
     bool m_enabled = false;
     Utils::TextEncoding m_encoding;
     Author m_author;
@@ -429,7 +432,8 @@ static QString blameToolTipText(const CommitInfo &info)
         addAction("blame", Tr::tr("Blame %1").arg(info.hash.left(8)));
         addAction("blameParent", Tr::tr("Blame Parent"));
         addAction("showFile", Tr::tr("File at %1").arg(info.hash.left(8)));
-        addAction("revert", Tr::tr("Revert %1").arg(info.hash.left(8)));
+        if (info.context != BlameContext::Merge)
+            addAction("revert", Tr::tr("Revert %1").arg(info.hash.left(8)));
         addAction("logLine", Tr::tr("Log for line %1").arg(info.line));
         addAction("diffParent", Tr::tr("Diff Against Parent"));
     } else {
@@ -1282,12 +1286,14 @@ QStringList instantBlameArguments(const QString &filePath, const QString &ref, i
 
 DiffEditor::LineAnnotation instantBlameAnnotation(const QString &output,
                                                   const FilePath &topLevel,
-                                                  const FilePath &filePath, int line)
+                                                  const FilePath &filePath, int line,
+                                                  BlameContext context)
 {
     CommitInfo info = parseBlameOutput(output.split('\n'), filePath, line, {});
     if (info.hash.isEmpty())
         return {};
     info.topLevel = topLevel;
+    info.context = context;
     return [info](TextDocument *document, int displayLine) {
         return std::make_unique<BlameMark>(document, displayLine, info);
     };
@@ -1367,7 +1373,8 @@ void BlameController::setContext(TextEditorWidget *widget,
                                  const FilePath &topLevel,
                                  const QString &ref,
                                  const QString &commandFilePath,
-                                 const FilePath &workingFilePath)
+                                 const FilePath &workingFilePath,
+                                 BlameContext context)
 {
     clear();
     ++m_contextGeneration;
@@ -1377,6 +1384,7 @@ void BlameController::setContext(TextEditorWidget *widget,
     m_ref = ref;
     m_commandFilePath = commandFilePath;
     m_workingFilePath = workingFilePath;
+    m_context = context;
     m_encoding = gitClient().defaultCommitEncoding();
     m_author = {};
     loadRepositoryConfiguration();
@@ -1386,7 +1394,7 @@ void BlameController::setContext(TextEditorWidget *widget,
 
 void BlameController::setEnabled(bool enabled)
 {
-    if (m_enabled == enabled)
+    if (m_enabled == enabled && enabled)
         return;
     m_enabled = enabled;
     if (enabled)
@@ -1555,6 +1563,7 @@ void BlameController::perform()
             return;
         }
         infoStorage->topLevel = topLevel;
+        infoStorage->context = guard->m_context;
         guard->m_blameMark = std::make_unique<BlameMark>(document.get(), line, *infoStorage);
     };
     const auto onLogSetup = [infoStorage, topLevel, ref, encoding,
@@ -1691,23 +1700,30 @@ BaselineBlame::BaselineBlame(TextEditorWidget *widget,
                              const FilePath &topLevel,
                              const QString &ref,
                              const QString &relativeFile,
-                             const FilePath &workingFilePath)
+                             const FilePath &workingFilePath,
+                             BlameContext context)
     : QObject(widget)
     , m_controller(new BlameController(this))
 {
-    m_controller->setContext(widget, topLevel, ref, relativeFile, workingFilePath);
+    m_controller->setContext(widget, topLevel, ref, relativeFile, workingFilePath, context);
     connect(widget, &PlainTextEdit::cursorPositionChanged,
             this, [this] {
                 if (settings().instantBlame())
                     m_controller->schedule(500);
             });
     connect(&settings().instantBlame, &BaseAspect::changed, this,
-            [this] { m_controller->setEnabled(settings().instantBlame()); });
+            [this] { m_controller->setEnabled(m_active && settings().instantBlame()); });
     const auto schedule = [this] { m_controller->schedule(); };
     connect(&settings().instantBlameIgnoreSpaceChanges, &BaseAspect::changed, this, schedule);
     connect(&settings().instantBlameIgnoreLineMoves, &BaseAspect::changed, this, schedule);
     connect(&settings().instantBlameShowSubject, &BaseAspect::changed, this, schedule);
     m_controller->setEnabled(settings().instantBlame());
+}
+
+void BaselineBlame::setActive(bool active)
+{
+    m_active = active;
+    m_controller->setEnabled(active && settings().instantBlame());
 }
 
 #ifdef WITH_TESTS

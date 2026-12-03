@@ -163,6 +163,7 @@ InlineDiffRenderModel mapChunkToRenderModel(const ChunkData &chunk,
         }
         if (!pendingGhost.lines.isEmpty()) {
             pendingGhost.anchorLine = runStartRightLine;
+            pendingGhost.baselineStartLine = runStartLeftLine;
             model.ghosts.append(pendingGhost);
         }
         if (hasPendingChange)

@@ -93,6 +93,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
@@ -2588,6 +2589,7 @@ private slots:
     void testDiffEditorBlameAnnotation();
     void testShowMergeParents_data();
     void testShowMergeParents();
+    void testMergeEditorBlameAnnotation();
     void testFileLinkResolution();
     void testFileLinkContextMenu();
     void testRevisionFilenameCollision();
@@ -3440,7 +3442,8 @@ void GitTest::testInlineDiffFile()
 // Builds a repo whose file.txt is left unmerged: "base" is committed first,
 // then "local" on the current branch and "side" on the merged branch.
 static void createConflictedRepo(const FilePath &repo, const QByteArray &local = "local\n",
-                                 const QStringList &files = {"file.txt"})
+                                 const QStringList &files = {"file.txt"},
+                                 const QByteArray &commonSuffix = {})
 {
     const auto runGit = [repo](const QStringList &arguments) {
         return gitClient().vcsSynchronousExec(repo, arguments).result()
@@ -3451,16 +3454,16 @@ static void createConflictedRepo(const FilePath &repo, const QByteArray &local =
     QVERIFY(runGit({"config", "user.name", "test"}));
     QVERIFY(runGit({"config", "commit.gpgsign", "false"}));
     for (const QString &file : files)
-        QVERIFY((repo / file).writeFileContents("base\n"));
+        QVERIFY((repo / file).writeFileContents("base\n" + commonSuffix));
     QVERIFY(runGit(QStringList{"add"} + files));
     QVERIFY(runGit({"commit", "-m", "initial"}));
     QVERIFY(runGit({"checkout", "-b", "side"}));
     for (const QString &file : files)
-        QVERIFY((repo / file).writeFileContents("side\n"));
+        QVERIFY((repo / file).writeFileContents("side\n" + commonSuffix));
     QVERIFY(runGit({"commit", "-am", "side"}));
     QVERIFY(runGit({"checkout", "-"}));
     for (const QString &file : files)
-        QVERIFY((repo / file).writeFileContents(local));
+        QVERIFY((repo / file).writeFileContents(local + commonSuffix));
     QVERIFY(runGit({"commit", "-am", "local"}));
     QVERIFY(!runGit({"merge", "side"})); // conflicts
 }
@@ -5729,6 +5732,110 @@ void GitTest::testBranchRefreshRetry()
     QTRY_COMPARE(refreshFinishedSpy.size(), 1);
     QCOMPARE(refreshFinishedSpy.takeFirst().at(0).toBool(), true);
     QVERIFY(model.localBranchNames().contains("main"));
+}
+
+void GitTest::testMergeEditorBlameAnnotation()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const FilePath repo = FilePath::fromString(directory.path()).canonicalPath();
+    const FilePath file = repo / "file.txt";
+    createConflictedRepo(repo, "local\n", {"file.txt"}, "unchanged\n");
+
+    const bool previousBlame = settings().instantBlame();
+    const bool previousSubject = settings().instantBlameShowSubject();
+    const bool previousMergeTool = settings().useInternalMergeTool();
+    const auto restore = qScopeGuard([=] {
+        settings().instantBlame.setValue(previousBlame);
+        settings().instantBlameShowSubject.setValue(previousSubject);
+        settings().useInternalMergeTool.setValue(previousMergeTool);
+    });
+    settings().instantBlame.setValue(false);
+    settings().instantBlameShowSubject.setValue(true);
+    settings().useInternalMergeTool.setValue(true);
+
+    gitClient().merge(repo, {"file.txt"});
+    IEditor *editor = EditorManager::currentEditor();
+    QVERIFY(editor);
+    const auto cleanup = qScopeGuard([editor, file] {
+        EditorManager::closeDocuments({editor->document()}, false);
+        if (IDocument *document = DocumentModel::documentForFilePath(file))
+            EditorManager::closeDocuments({document}, false);
+    });
+    QWidget *widget = editor->widget();
+    QTRY_VERIFY(widget->findChild<TextEditorWidget *>("MergeEditor.Incoming"));
+    const auto current = widget->findChild<TextEditorWidget *>("MergeEditor.Current");
+    const auto incoming = widget->findChild<TextEditorWidget *>("MergeEditor.Incoming");
+    QVERIFY(current);
+
+    const auto annotation = [](TextEditorWidget *pane, int line = 1) {
+        for (const TextMark *mark : pane->textDocument()->marks()) {
+            if (mark->category().id == Id(Constants::TEXT_MARK_CATEGORY_BLAME)
+                && mark->lineNumber() == line) {
+                return mark->lineAnnotation();
+            }
+        }
+        return QString();
+    };
+    settings().instantBlame.setValue(true);
+    QTRY_VERIFY(annotation(current).endsWith("local"));
+    QTRY_VERIFY(annotation(incoming).endsWith("side"));
+
+    const QRect currentLine = current->cursorRect(QTextCursor(current->document()->begin()));
+    const QPoint removedLine(currentLine.left() + 2,
+                             currentLine.top() - currentLine.height() / 2);
+    QVERIFY(current->viewport()->rect().contains(removedLine));
+    const int halfWidth = current->viewport()->width() / 2;
+    const QRect annotationArea(halfWidth, removedLine.y() - 2, halfWidth, 5);
+    const QImage before = current->viewport()->grab(annotationArea).toImage();
+    QTest::mouseClick(current->viewport(), Qt::LeftButton, Qt::NoModifier, removedLine);
+    QTRY_VERIFY(current->viewport()->grab(annotationArea).toImage() != before);
+    const auto baseAnnotationAvailable = [&] {
+        QHelpEvent hover(QEvent::ToolTip, removedLine, current->viewport()->mapToGlobal(removedLine));
+        QApplication::sendEvent(current->viewport(), &hover);
+        return Utils::anyOf(QApplication::topLevelWidgets(), [](QWidget *window) {
+            return window->isVisible() && (window->windowFlags() & Qt::WindowType_Mask) == Qt::ToolTip
+                   && Utils::anyOf(window->findChildren<QLabel *>(), [](QLabel *label) {
+                          const QString text = label->text();
+                          return text.contains(">initial</p>")
+                                 && text.contains("href=\"diffParent\"")
+                                 && !text.contains("href=\"copyHash\"")
+                                 && !text.contains("href=\"revert\"");
+                      })
+                   && Utils::anyOf(window->findChildren<QToolButton *>(), [](QToolButton *button) {
+                          return button->toolTip() == "Copy Hash to Clipboard";
+                      });
+        });
+    };
+    QTRY_VERIFY(baseAnnotationAvailable());
+    QVERIFY(annotation(current).isEmpty());
+    QVERIFY(annotation(incoming).isEmpty());
+    QTest::mouseClick(current->viewport(), Qt::LeftButton, Qt::NoModifier, currentLine.center());
+    QTRY_VERIFY(annotation(current).endsWith("local"));
+    QTRY_VERIFY(annotation(incoming).endsWith("side"));
+
+    const auto result = widget->findChild<TextEditorWidget *>("MergeEditor.Result");
+    QVERIFY(result);
+    result->gotoLine(2);
+    QTRY_VERIFY(annotation(result, 2).endsWith("initial"));
+    result->gotoLine(1);
+    QVERIFY(annotation(result, 2).isEmpty());
+    QVERIFY(annotation(result).isEmpty());
+
+    const auto showBase = editor->toolBar()->findChild<QAction *>("MergeEditor.ShowBase");
+    QVERIFY(showBase);
+    QVERIFY(showBase->isEnabled());
+    showBase->trigger();
+    const auto base = widget->findChild<TextEditorWidget *>("MergeEditor.Base");
+    QVERIFY(base);
+    QVERIFY(base->isReadOnly());
+    QCOMPARE(base->toPlainText(), "base\nunchanged\n");
+    QTRY_VERIFY(annotation(base).endsWith("initial"));
+
+    settings().instantBlame.setValue(false);
+    QVERIFY(annotation(current).isEmpty());
+    QVERIFY(annotation(incoming).isEmpty());
+    QVERIFY(annotation(base).isEmpty());
 }
 
 void GitTest::testMergeEditorFromFileLists_data()

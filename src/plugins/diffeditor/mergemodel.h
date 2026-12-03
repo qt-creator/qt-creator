@@ -4,12 +4,16 @@
 #pragma once
 
 #include "diffeditor_global.h"
+#include "diffeditorcontroller.h"
 
 #include <QFuture>
 #include <QList>
 #include <QStringList>
 
+#include <functional>
 #include <optional>
+
+namespace TextEditor { class TextEditorWidget; }
 
 namespace DiffEditor {
 
@@ -17,9 +21,16 @@ namespace DiffEditor {
 class DIFFEDITOR_EXPORT MergeSnapshot
 {
 public:
+    using SetAnnotationActive = std::function<void(bool)>;
+    using RequestAnnotation = std::function<void(int, const AnnotationCallback &)>;
+
     bool exists = true;
     QString text;
     QString displayName;
+    std::function<SetAnnotationActive(TextEditor::TextEditorWidget *)> setupView = {};
+    RequestAnnotation requestAnnotation = {};
+    std::function<bool()> annotationsEnabled = {};
+    std::function<void(QObject *, const std::function<void()> &)> watchAnnotationSettings = {};
 };
 
 struct DIFFEDITOR_EXPORT MergeTextRange

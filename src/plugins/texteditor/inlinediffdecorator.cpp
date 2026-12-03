@@ -32,6 +32,18 @@ Utils::Id inlineDiffGhostCategory()
     return INLINE_DIFF_GHOST_CATEGORY;
 }
 
+constexpr int GhostBaselineLineProperty = QTextFormat::UserProperty + 590;
+
+int inlineDiffGhostBaselineLine(const QTextLayout *layout, int textPosition)
+{
+    for (const QTextLayout::FormatRange &range : layout->formats()) {
+        if (range.start <= textPosition && textPosition < range.start + range.length
+            && range.format.hasProperty(GhostBaselineLineProperty))
+            return range.format.intProperty(GhostBaselineLineProperty);
+    }
+    return 0;
+}
+
 QChar inlineDiffGhostSign(const QTextLayout *layout, int textPosition)
 {
     for (const QTextLayout::FormatRange &range : layout->formats()) {
@@ -90,11 +102,14 @@ static std::unique_ptr<QTextLayout> createGhostLayout(
 
     int lineStart = 0;
     for (int i = 0; i < lines.size(); ++i) {
-        if (i < maxGhostLines && i < ghost.diffSigns.size()) {
+        if (i < maxGhostLines && i < ghost.lines.size()) {
             QTextLayout::FormatRange sign;
             sign.start = lineStart;
             sign.length = int(lines.at(i).size()) + 1;
-            sign.format.setProperty(INLINE_DIFF_SIGN_PROPERTY_ID, ghost.diffSigns.at(i).unicode());
+            if (i < ghost.diffSigns.size())
+                sign.format.setProperty(INLINE_DIFF_SIGN_PROPERTY_ID, ghost.diffSigns.at(i).unicode());
+            if (ghost.baselineStartLine > 0)
+                sign.format.setProperty(GhostBaselineLineProperty, ghost.baselineStartLine + i);
             formats << sign;
         }
         if (i < charHighlights.size()) {

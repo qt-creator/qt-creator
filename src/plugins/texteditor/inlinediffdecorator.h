@@ -25,6 +25,7 @@ class TextEditorWidget;
 
 // category of the ghost row layout items in Utils::TextEditorLayout
 TEXTEDITOR_EXPORT Utils::Id inlineDiffGhostCategory();
+TEXTEDITOR_EXPORT int inlineDiffGhostBaselineLine(const QTextLayout *layout, int textPosition);
 TEXTEDITOR_EXPORT QChar inlineDiffGhostSign(const QTextLayout *layout, int textPosition);
 // the text covered by the character level change highlights the decorator
 // applied to the widget, in document order (for tests)
@@ -56,6 +57,7 @@ public:
         QStringList lines;
         QList<CharRanges> charHighlights; // one entry per line, may be shorter than lines
         QList<QChar> diffSigns; // one entry per removed line
+        int baselineStartLine = 0;
     };
 
     class TEXTEDITOR_EXPORT ChangedRange

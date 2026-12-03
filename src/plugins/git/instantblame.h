@@ -26,12 +26,15 @@ namespace Git::Internal {
 
 class BlameController;
 
+enum class BlameContext { Editor, Merge };
+
 void toggleBlameGutter(TextEditor::TextEditorWidget *widget, const Utils::FilePath &topLevel);
 
 QStringList instantBlameArguments(const QString &filePath, const QString &ref, int line);
 DiffEditor::LineAnnotation instantBlameAnnotation(const QString &output,
                                                   const Utils::FilePath &topLevel,
-                                                  const Utils::FilePath &filePath, int line);
+                                                  const Utils::FilePath &filePath, int line,
+                                                  BlameContext context = BlameContext::Editor);
 
 // Shows blame annotations at a fixed revision for the line under the cursor
 // of an editor widget whose document contains that revision of the file, for
@@ -45,10 +48,13 @@ public:
                   const Utils::FilePath &topLevel,
                   const QString &ref,
                   const QString &relativeFile,
-                  const Utils::FilePath &workingFilePath);
+                  const Utils::FilePath &workingFilePath,
+                  BlameContext context = BlameContext::Editor);
+    void setActive(bool active);
 
 private:
     BlameController *m_controller = nullptr;
+    bool m_active = true;
 };
 
 class InstantBlame : public QObject

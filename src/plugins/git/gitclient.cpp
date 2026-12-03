@@ -1624,35 +1624,20 @@ static bool isMissingMergeStage(const QString &error)
            || error.contains("exists on disk, but not in");
 }
 
-static void fetchMergeStage(const FilePath &workingDirectory, const QString &relativeFile,
-                            const FilePath &sourceFile, int stage, const QString &displayName,
-                            const DiffEditor::MergeInput::SnapshotCallback &callback,
-                            const QString &reference = {})
+static void fetchMergeBlob(const FilePath &workingDirectory, const FilePath &sourceFile,
+                           const QString &blob, const QString &displayName,
+                           const DiffEditor::MergeInput::SnapshotCallback &callback,
+                           const QString &revision = {})
 {
-    if (!reference.isEmpty()) {
-        gitClient().enqueueCommand(
-            {workingDirectory,
-             {"log", "--no-show-signature", "--decorate=short", "-1",
-              "--format=%h%d: %s", reference, "--"},
-             RunFlag::NoOutput | RunFlag::ForceCLocale,
-             {}, {},
-             [workingDirectory, relativeFile, sourceFile, stage, displayName,
-              callback, reference](const CommandResult &result) {
-                 const QString revision = result.result() == ProcessResult::FinishedWithSuccess
-                                              ? result.cleanedStdOut().trimmed() : reference;
-                 fetchMergeStage(workingDirectory, relativeFile, sourceFile, stage,
-                                 revision + " - " + displayName, callback);
-             }});
-        return;
-    }
     const TextEncoding encoding = gitClient().encoding(GitClient::EncodingSource, sourceFile);
     gitClient().enqueueCommand(
         {workingDirectory,
-         {"show", QString(":%1:%2").arg(stage).arg(relativeFile)},
+         {"show", blob},
          RunFlag::NoOutput | RunFlag::ForceCLocale,
          {},
          gitClient().encoding(GitClient::EncodingSource, sourceFile),
-         [callback, displayName, encoding](const CommandResult &result) {
+         [callback, displayName, encoding, workingDirectory, sourceFile,
+          revision](const CommandResult &result) {
              if (result.result() == ProcessResult::FinishedWithSuccess) {
                  TextFileFormat format;
                  format.setEncoding(encoding);
@@ -1662,7 +1647,54 @@ static void fetchMergeStage(const FilePath &workingDirectory, const QString &rel
                      callback(Utils::ResultError(Tr::tr("The merge input is not valid text.")));
                      return;
                  }
-                 callback(DiffEditor::MergeSnapshot{true, text, displayName});
+                 DiffEditor::MergeSnapshot snapshot = {true, text, displayName};
+                 if (!revision.isEmpty()) {
+                     snapshot.setupView = [workingDirectory, sourceFile, revision](
+                                              TextEditor::TextEditorWidget *widget) {
+                         auto blame = new BaselineBlame(
+                             widget, workingDirectory, revision,
+                             sourceFile.relativeChildPath(workingDirectory).path(), sourceFile,
+                             BlameContext::Merge);
+                         return [guard = QPointer<BaselineBlame>(blame)](bool active) {
+                             if (guard)
+                                 guard->setActive(active);
+                         };
+                     };
+                     snapshot.annotationsEnabled = [] { return settings().instantBlame(); };
+                     snapshot.watchAnnotationSettings = [](
+                         QObject *context, const std::function<void()> &refresh) {
+                         for (BaseAspect *aspect : {&settings().instantBlame,
+                                                   &settings().instantBlameIgnoreSpaceChanges,
+                                                   &settings().instantBlameIgnoreLineMoves,
+                                                   &settings().instantBlameShowSubject}) {
+                             QObject::connect(aspect, &BaseAspect::changed, context, refresh);
+                         }
+                     };
+                     snapshot.requestAnnotation = [workingDirectory, sourceFile, revision](
+                         int line, const DiffEditor::AnnotationCallback &done) {
+                         if (!settings().instantBlame()) {
+                             done({});
+                             return;
+                         }
+                         const QString path = sourceFile.relativeChildPath(workingDirectory).path();
+                         gitClient().enqueueCommand(
+                             {workingDirectory,
+                              instantBlameArguments(path, revision, line),
+                              RunFlag::NoOutput,
+                              {}, {},
+                              [workingDirectory, sourceFile, line, done](const CommandResult &result) {
+                                  if (settings().instantBlame()
+                                      && result.result() == ProcessResult::FinishedWithSuccess) {
+                                      done(instantBlameAnnotation(result.cleanedStdOut(),
+                                                               workingDirectory, sourceFile, line,
+                                                                   BlameContext::Merge));
+                                  } else {
+                                      done({});
+                                  }
+                              }});
+                     };
+                 }
+                 callback(snapshot);
                  return;
              }
              const QString error = result.cleanedStdErr();
@@ -1671,6 +1703,54 @@ static void fetchMergeStage(const FilePath &workingDirectory, const QString &rel
                  return;
              }
              callback(Utils::ResultError(error));
+         }});
+}
+
+static void fetchMergeStage(const FilePath &workingDirectory, const QString &relativeFile,
+                            const FilePath &sourceFile, int stage, const QString &displayName,
+                            const DiffEditor::MergeInput::SnapshotCallback &callback,
+                            const QString &reference = {})
+{
+    const QString stageBlob = QString(":%1:%2").arg(stage).arg(relativeFile);
+    if (reference.isEmpty()) {
+        fetchMergeBlob(workingDirectory, sourceFile, stageBlob, displayName, callback);
+        return;
+    }
+
+    gitClient().enqueueCommand(
+        {workingDirectory,
+         {"log", "--no-show-signature", "--decorate=short", "-1",
+          "--format=%H%n%h%d: %s", reference, "--"},
+         RunFlag::NoOutput | RunFlag::ForceCLocale,
+         {}, {},
+         [workingDirectory, relativeFile, sourceFile, stageBlob, displayName,
+          callback, reference](const CommandResult &result) {
+             if (result.result() != ProcessResult::FinishedWithSuccess) {
+                 fetchMergeBlob(workingDirectory, sourceFile, stageBlob,
+                                reference + " - " + displayName, callback);
+                 return;
+             }
+             const QString output = result.cleanedStdOut().trimmed();
+             const QString revision = output.section('\n', 0, 0);
+             const QString title = output.section('\n', 1) + " - " + displayName;
+             // A rename or a recursive merge can leave stage contents that differ
+             // from this path in the commit. Only blame a verified snapshot.
+             gitClient().enqueueCommand(
+                 {workingDirectory,
+                  {"rev-parse", revision + ":" + relativeFile, stageBlob},
+                  RunFlag::NoOutput | RunFlag::ForceCLocale,
+                  {}, {},
+                  [workingDirectory, sourceFile, stageBlob, title, callback,
+                   revision](const CommandResult &result) {
+                      const QStringList objects = result.cleanedStdOut().trimmed().split('\n');
+                      if (result.result() == ProcessResult::FinishedWithSuccess
+                          && objects.size() == 2 && objects.first() == objects.last()) {
+                          fetchMergeBlob(workingDirectory, sourceFile, objects.first(), title,
+                                         callback, revision);
+                      } else {
+                          fetchMergeBlob(workingDirectory, sourceFile, stageBlob, title, callback);
+                      }
+                  }});
          }});
 }
 
@@ -1689,10 +1769,6 @@ static IEditor *openInternalMergeEditor(const FilePath &topLevel, const FilePath
     input.id = "git-merge:" + topLevel.path() + ":" + relativeFile;
     input.title = title;
     input.resultDocument = textEditor->editorWidget()->textDocumentPtr();
-    input.fetchBase = [topLevel, relativeFile, filePath](
-                          const DiffEditor::MergeInput::SnapshotCallback &callback) {
-        fetchMergeStage(topLevel, relativeFile, filePath, 1, Tr::tr("BASE"), callback);
-    };
     const GitClient::CommandInProgress operation = gitClient().checkCommandInProgress(topLevel);
     QString oursRole = Tr::tr("HEAD");
     QString theirsRole = Tr::tr("MERGE_HEAD");
@@ -1708,6 +1784,29 @@ static IEditor *openInternalMergeEditor(const FilePath &topLevel, const FilePath
         theirsRole = Tr::tr("Parent of the commit being reverted");
         theirsReference = "REVERT_HEAD^";
     }
+    input.fetchBase = [topLevel, relativeFile, filePath, operation, theirsReference](
+                          const DiffEditor::MergeInput::SnapshotCallback &callback) {
+        const QString label = Tr::tr("BASE");
+        if (operation == GitClient::Revert) {
+            fetchMergeStage(topLevel, relativeFile, filePath, 1, label, callback, "REVERT_HEAD");
+        } else if (theirsReference != "MERGE_HEAD") {
+            fetchMergeStage(topLevel, relativeFile, filePath, 1, label, callback,
+                            theirsReference + "^");
+        } else {
+            gitClient().enqueueCommand(
+                {topLevel,
+                 {"merge-base", "--all", "HEAD", theirsReference},
+                 RunFlag::NoOutput,
+                 {}, {},
+                 [topLevel, relativeFile, filePath, label, callback](const CommandResult &result) {
+                     const QString base = result.cleanedStdOut().trimmed();
+                     const bool uniqueBase = result.result() == ProcessResult::FinishedWithSuccess
+                                             && !base.contains('\n');
+                     fetchMergeStage(topLevel, relativeFile, filePath, 1, label, callback,
+                                     uniqueBase ? base : QString());
+                 }});
+        }
+    };
     input.fetchOurs = [topLevel, relativeFile, filePath, oursRole](
                          const DiffEditor::MergeInput::SnapshotCallback &callback) {
         fetchMergeStage(topLevel, relativeFile, filePath, 2, oursRole, callback, "HEAD");
