@@ -636,7 +636,8 @@ void DapEngine::handleResponse(DapResponseType type, const QJsonObject &response
     case DapResponseType::ConfigurationDone:
         showMessage("configurationDone", LogDebug);
         qCDebug(logCategory()) << "configurationDone success";
-        handleDapConfigurationDone();
+        if (state() == EngineRunRequested)
+            handleDapConfigurationDone();
         break;
     case DapResponseType::Continue:
         showMessage("continue", LogDebug);
@@ -926,8 +927,11 @@ void DapEngine::handleStoppedEvent(const QJsonObject &event)
         }
     }
 
+    // The stop can come before the answer to configurationDone.
     if (state() == InferiorStopRequested)
         notifyInferiorStopOk();
+    else if (state() == EngineRunRequested)
+        notifyEngineRunAndInferiorStopOk();
     else
         notifyInferiorSpontaneousStop();
 
