@@ -66,6 +66,7 @@ public:
     void createNewOutputWindow(SerialControl *rc);
 
     bool closeTabs(CloseTabMode mode);
+    QStringList disconnectAll();
 
     void appendMessage(SerialControl *rc, const QString &out, Utils::OutputFormat format);
 

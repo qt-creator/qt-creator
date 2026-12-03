@@ -10,6 +10,8 @@ namespace Constants {
 
 inline constexpr char OUTPUT_PANE_TITLE[] = QT_TRANSLATE_NOOP("QtC::SerialTerminal", "Serial Terminal");
 
+inline constexpr char DISCONNECT_STEP_ID[] = "SerialTerminal.DisconnectStep";
+
 // Settings entries
 inline constexpr char SETTINGS_GROUP[] = "SerialTerminalPlugin";
 inline constexpr char SETTINGS_BAUDRATE[] = "BaudRate";

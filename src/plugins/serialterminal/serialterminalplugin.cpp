@@ -1,6 +1,7 @@
 // Copyright (C) 2018 Benjamin Balga
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
+#include "serialdisconnectstep.h"
 #include "serialoutputpane.h"
 #include "serialterminalsettings.h"
 
@@ -28,6 +29,8 @@ public:
         m_serialOutputPane = std::make_unique<SerialOutputPane>(m_settings);
         connect(m_serialOutputPane.get(), &SerialOutputPane::settingsChanged,
                 this, &SerialTerminalPlugin::settingsChanged);
+
+        setupSerialDisconnectStep([this] { return m_serialOutputPane->disconnectAll(); });
 
         connect(Core::ICore::instance(), &Core::ICore::saveSettingsRequested,
                 this, [this] { m_settings.save(Core::ICore::settings()); });

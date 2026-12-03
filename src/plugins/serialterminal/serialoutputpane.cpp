@@ -684,6 +684,18 @@ void SerialOutputPane::disconnectControl()
     }
 }
 
+QStringList SerialOutputPane::disconnectAll()
+{
+    QStringList portNames;
+    for (const SerialControlTab &tab : std::as_const(m_serialControlTabs)) {
+        if (tab.serialControl && tab.serialControl->isRunning()) {
+            portNames.append(tab.serialControl->portName());
+            tab.serialControl->stop(true);
+        }
+    }
+    return portNames;
+}
+
 void SerialOutputPane::resetControl()
 {
     SerialControl *current = currentSerialControl();

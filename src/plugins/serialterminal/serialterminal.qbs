@@ -5,6 +5,7 @@ QtcPlugin {
     condition: Qt.serialport.present
 
     Depends { name: "Core" }
+    Depends { name: "ProjectExplorer" }
     Depends { name: "TextEditor" }
     Depends { name: "Utils" }
     Depends { name: "Qt.serialport"; required: false }
@@ -16,6 +17,8 @@ QtcPlugin {
         "serialcontrol.h",
         "serialdevicemodel.cpp",
         "serialdevicemodel.h",
+        "serialdisconnectstep.cpp",
+        "serialdisconnectstep.h",
         "serialoutputpane.cpp",
         "serialoutputpane.h",
         "serialterminalconstants.h",
