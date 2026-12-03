@@ -134,6 +134,7 @@ private slots:
     void cancelBeforeDelivery();
     void requestTask();
     void requestTaskCanceledByTree();
+    void fileAround();
     void clipboard();
     void pickerRemembersSelection();
     void pickerCancel();
@@ -362,6 +363,25 @@ void tst_AiAssistance::requestTaskCanceledByTree()
     tree.cancel();
     QCOMPARE(cancelSpy.count(), 1);
     QTRY_VERIFY(provider.lastResponse.isNull());
+}
+
+void tst_AiAssistance::fileAround()
+{
+    const FilePath file = FilePath::fromString("/project/source.cpp");
+
+    const AiContextItem item = AiContextItem::fromFileAround(file, 30);
+    QCOMPARE(item.kind, AiContextItem::File);
+    QCOMPARE(item.filePath, file);
+    QVERIFY(item.range);
+    QCOMPARE(item.range->begin.line, 10);
+    QCOMPARE(item.range->end.line, 50);
+
+    const AiContextItem nearTop = AiContextItem::fromFileAround(file, 5, 10);
+    QVERIFY(nearTop.range);
+    QCOMPARE(nearTop.range->begin.line, 1);
+    QCOMPARE(nearTop.range->end.line, 15);
+
+    QVERIFY(!AiContextItem::fromFileAround(file, 0).range);
 }
 
 void tst_AiAssistance::clipboard()

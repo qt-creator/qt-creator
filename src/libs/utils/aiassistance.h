@@ -36,6 +36,7 @@ public:
 
     static AiContextItem fromFile(const FilePath &filePath,
                               const std::optional<Text::Range> &range = {});
+    static AiContextItem fromFileAround(const FilePath &filePath, int line, int contextLines = 20);
     static AiContextItem fromText(const QString &name, const QString &text);
     static AiContextItem fromImage(const QString &name, const QImage &image);
 
@@ -200,6 +201,7 @@ QTCREATOR_UTILS_EXPORT QAction *createAction(const QString &text,
                                              const std::function<AiRequest()> &request,
                                              QObject *parent);
 
+QTCREATOR_UTILS_EXPORT QString explainPrompt(const QString &subject);
 QTCREATOR_UTILS_EXPORT QString toPlainText(const AiRequest &request);
 QTCREATOR_UTILS_EXPORT QString excerpt(const FilePath &filePath, const Text::Range &range);
 QTCREATOR_UTILS_EXPORT Id clipboardProviderId();

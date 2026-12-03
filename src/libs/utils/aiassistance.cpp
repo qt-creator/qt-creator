@@ -69,7 +69,7 @@ const char clipboardTargetId[] = "Clipboard";
     \brief The AiContextItem class is a piece of context that goes along with
     the prompt of an AiRequest.
 
-    Create items with fromFile(), fromText(), and fromImage().
+    Create items with fromFile(), fromFileAround(), fromText(), and fromImage().
 */
 
 /*!
@@ -308,6 +308,20 @@ AiContextItem AiContextItem::fromFile(const FilePath &filePath,
     item.filePath = filePath;
     item.range = range;
     return item;
+}
+
+/*!
+    Returns an item for the lines of \a filePath within \a contextLines of
+    \a line, or for the whole file if \a line is not positive.
+*/
+AiContextItem AiContextItem::fromFileAround(const FilePath &filePath, int line, int contextLines)
+{
+    if (line <= 0)
+        return fromFile(filePath);
+    Text::Range range;
+    range.begin.line = std::max(1, line - contextLines);
+    range.end.line = line + contextLines;
+    return fromFile(filePath, range);
 }
 
 /*!
@@ -987,6 +1001,18 @@ QAction *createAction(const QString &text, const std::function<AiRequest()> &req
     onTargetsChanged(action, update);
     QObject::connect(action, &QAction::triggered, action, [request] { submit(request()); });
     return action;
+}
+
+/*!
+    Returns a prompt that asks to explain the root cause of the attached
+    \a subject, such as a diagnostic, to suggest a fix, and to ask whether to
+    apply it.
+*/
+QString explainPrompt(const QString &subject)
+{
+    return "Explain the root cause of the attached " + subject
+           + " and suggest a fix, then ask whether to apply it. Be concise and concrete. "
+             "If unsure, say so.";
 }
 
 static QString fenced(const QString &text)

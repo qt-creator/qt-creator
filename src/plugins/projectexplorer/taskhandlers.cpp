@@ -282,35 +282,18 @@ void setupTaskHandlers(
     registerQueuedTaskHandlers();
 }
 
-// Lines around the issue that are quoted for the AI.
-const int explainContextLines = 20;
-
 AiRequest explainIssueRequest(const Task &task)
 {
     AiRequest request;
     request.id = "ProjectExplorer.ExplainIssue";
     request.title = Tr::tr("Explain Issue");
-    if (task.origin().isEmpty())
-        request.prompt = "A software tool has emitted a diagnostic. ";
-    else
-        request.prompt = QString("The tool \"%1\" has emitted a diagnostic. ").arg(task.origin());
-    request.prompt += "Please explain what it is about. "
-                      "Be as concise and concrete as possible and try to name the root cause. "
-                      "If you don't know the answer, just say so. "
-                      "If possible, also provide a solution, ideally in the form of a diff.";
+    request.prompt = AiAssistance::explainPrompt(
+        task.origin().isEmpty() ? QString("diagnostic")
+                                : QString("diagnostic from \"%1\"").arg(task.origin()));
     request.context.append(AiContextItem::fromText("Diagnostic", task.description()));
     const FilePath file = task.file();
-    if (!file.isEmpty() && file.exists()) {
-        const int line = task.line();
-        if (line > 0) {
-            Text::Range range;
-            range.begin.line = std::max(1, line - explainContextLines);
-            range.end.line = line + explainContextLines;
-            request.context.append(AiContextItem::fromFile(file, range));
-        } else {
-            request.context.append(AiContextItem::fromFile(file));
-        }
-    }
+    if (!file.isEmpty() && file.exists())
+        request.context.append(AiContextItem::fromFileAround(file, task.line()));
     return request;
 }
 

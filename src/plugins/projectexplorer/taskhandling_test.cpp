@@ -219,7 +219,7 @@ void TaskHandlingTest::testExplainIssueRequest()
     task.setOrigin("Clang");
     const Utils::AiRequest request = explainIssueRequest(task);
     QCOMPARE(request.id, Utils::Id("ProjectExplorer.ExplainIssue"));
-    QVERIFY(request.prompt.contains("\"Clang\""));
+    QVERIFY(request.prompt.contains("diagnostic from \"Clang\""));
     QCOMPARE(request.context.size(), 2);
     QCOMPARE(request.context.at(0).kind, Utils::AiContextItem::Text);
     QVERIFY(request.context.at(0).text.contains("something is wrong"));
@@ -232,7 +232,7 @@ void TaskHandlingTest::testExplainIssueRequest()
     const Task fileless(Task::Warning, "no file", {}, -1, "Test.Explain");
     const Utils::AiRequest filelessRequest = explainIssueRequest(fileless);
     QCOMPARE(filelessRequest.context.size(), 1);
-    QVERIFY(filelessRequest.prompt.startsWith("A software tool"));
+    QVERIFY(filelessRequest.prompt.contains("attached diagnostic and"));
 }
 
 QObject *createTaskHandlingTest()
