@@ -9,13 +9,11 @@
 #include "qmljsdocument.h"
 #include "qmljsinterpreter.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <utils/environment.h>
 #include <utils/filepath.h>
-#include <utils/futuresynchronizer.h>
 #include <utils/id.h>
 #include <utils/qrcparser.h>
-#include <utils/synchronizedvalue.h>
 
 #include <QFuture>
 #include <QHash>
@@ -24,6 +22,8 @@
 #include <QStringList>
 #include <QThreadPool>
 #include <QVersionNumber>
+
+#include <memory>
 
 QT_FORWARD_DECLARE_CLASS(QTimer)
 
@@ -105,7 +105,6 @@ public:
 
     using CppDataHash = QHash<QString, CppData>;
 
-public:
     ModelManagerInterface(QObject *parent = nullptr);
     ~ModelManagerInterface() override;
 
@@ -195,7 +194,7 @@ public:
 
     virtual void resetCodeModel();
     void removeProjectInfo(ProjectBase *project);
-    void maybeQueueCppQmlTypeUpdate(const CPlusPlus::Document::Ptr &doc);
+    void maybeQueueCppQmlTypeUpdate(const CPlusPlus::DocumentPtr &doc);
 
     QFuture<void> refreshSourceFiles(const Utils::FilePaths &sourceFiles,
                                      bool emitDocumentOnDiskChanged);
@@ -212,7 +211,7 @@ signals:
 protected:
     void updateProjectInfo(const ProjectInfo &pinfo, ProjectBase *p);
 
-    Q_INVOKABLE void queueCppQmlTypeUpdate(const CPlusPlus::Document::Ptr &doc, bool scan);
+    Q_INVOKABLE void queueCppQmlTypeUpdate(const CPlusPlus::DocumentPtr &doc, bool scan);
     Q_INVOKABLE void asyncReset();
     virtual void startCppQmlTypeUpdate();
     QMutex *mutex() const;
@@ -236,9 +235,6 @@ protected:
                       ModelManagerInterface *modelManager,
                       QmlJS::Dialect mainLanguage,
                       bool emitDocChangedOnDisk);
-    static void updateCppQmlTypes(QPromise<void> &promise, ModelManagerInterface *qmlModelManager,
-                const CPlusPlus::Snapshot &snapshot,
-                const QHash<QString, QPair<CPlusPlus::Document::Ptr, bool>> &documents);
 
     void maybeScan(const PathsAndLanguages &importPaths);
     void updateImportPaths();
@@ -250,84 +246,8 @@ protected:
     void cancelAllThreads();
 
 private:
-    void joinAllThreads(bool cancelOnWait = false);
-    void iterateQrcFiles(ProjectBase *project,
-                         QrcResourceSelector resources,
-                         const std::function<void(Utils::QrcParser::ConstPtr)> &callback);
-    ViewerContext getVContext(const ViewerContext &vCtx, const Document::Ptr &doc, bool limitToProject) const;
-
-    struct SyncedData
-    {
-        SyncedData(const Utils::FilePaths &defaultImportPaths);
-        QmlJS::Snapshot m_validSnapshot;
-        QmlJS::Snapshot m_newestSnapshot;
-        PathsAndLanguages m_allImportPaths;
-        Utils::FilePaths m_applicationPaths;
-        Utils::FilePaths m_defaultImportPaths;
-        QmlJS::QmlLanguageBundles m_activeBundles;
-        QmlJS::QmlLanguageBundles m_extendedBundles;
-        QHash<Dialect, QmlJS::ViewerContext> m_defaultVContexts;
-        bool m_shouldScanImports = false;
-        QSet<Utils::FilePath> m_scannedPaths;
-        ProjectBase *m_defaultProject = nullptr;
-        ProjectInfo m_defaultProjectInfo;
-        QHash<ProjectBase *, ProjectInfo> m_projects;
-        QMultiHash<Utils::FilePath, ProjectBase *> m_fileToProject;
-    };
-    Utils::SynchronizedValue<SyncedData> m_syncedData;
-
-    QTimer *m_updateCppQmlTypesTimer = nullptr;
-    QTimer *m_asyncResetTimer = nullptr;
-    QHash<QString, QPair<CPlusPlus::Document::Ptr, bool>> m_queuedCppDocuments;
-    QFuture<void> m_cppQmlTypesUpdater;
-    Utils::QrcCache m_qrcCache;
-    QHash<Utils::FilePath, QString> m_qrcContents;
-
-    struct SyncedCppData
-    {
-        CppDataHash m_cppDataHash;
-        QHash<QString, QList<CPlusPlus::Document::Ptr>> m_cppDeclarationFiles;
-    };
-    Utils::SynchronizedValue<SyncedCppData> m_syncedCppData;
-
-    PluginDumper *m_pluginDumper = nullptr;
-
-    mutable QMutex m_futuresMutex;
-    Utils::FutureSynchronizer m_futureSynchronizer;
-
-    bool m_indexerDisabled = false;
-    QThreadPool m_threadPool;
-
-private:
-    Utils::FilePaths importPathsNames(const SyncedData &lockedData) const;
-
-    static bool findNewQmlApplicationInPath(
-        const Utils::FilePath &path,
-        const Snapshot &snapshot,
-        ModelManagerInterface *modelManager,
-        QSet<Utils::FilePath> *newLibraries,
-        Utils::SynchronizedValue<ModelManagerInterface::SyncedData>::unique_lock &lock);
-
-    static void findNewLibraryImports(const Document::Ptr &doc,
-                                      const Snapshot &snapshot,
-                                      ModelManagerInterface *modelManager,
-                                      Utils::FilePaths *importedFiles,
-                                      QSet<Utils::FilePath> *scannedPaths,
-                                      QSet<Utils::FilePath> *newLibraries,
-                                      Utils::SynchronizedValue<SyncedData>::unique_lock *lock);
-
-    static bool findNewQmlLibraryInPath(const Utils::FilePath &path,
-                                        const Snapshot &snapshot,
-                                        ModelManagerInterface *modelManager,
-                                        Utils::FilePaths *importedFiles,
-                                        QSet<Utils::FilePath> *scannedPaths,
-                                        QSet<Utils::FilePath> *newLibraries,
-                                        bool ignoreMissing,
-                                        Utils::SynchronizedValue<SyncedData>::unique_lock *lock);
-
-    void updateLibraryInfo(const Utils::FilePath &path,
-                           const QmlJS::LibraryInfo &info,
-                           Utils::SynchronizedValue<SyncedData>::unique_lock &lock);
+    class Private;
+    const std::unique_ptr<Private> d;
 };
 
 } // namespace QmlJS

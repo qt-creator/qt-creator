@@ -13,11 +13,14 @@
 #include "qmljsutils.h"
 #include "qmljsviewercontext.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/cppmodelmanagerbase.h>
 #include <utils/algorithm.h>
 #include <utils/async.h>
+#include <utils/futuresynchronizer.h>
 #include <utils/hostosinfo.h>
 #include <utils/stringutils.h>
+#include <utils/synchronizedvalue.h>
 
 #ifdef WITH_TESTS
 #include <extensionsystem/pluginmanager.h>
@@ -85,27 +88,120 @@ static FilePaths environmentImportPaths()
     return paths;
 }
 
-ModelManagerInterface::ModelManagerInterface(QObject *parent)
-    : QObject(parent)
-    , m_syncedData(environmentImportPaths())
-    , m_pluginDumper(new PluginDumper(this))
+class ModelManagerInterface::Private
 {
-    m_threadPool.setMaxThreadCount(4);
-    m_futureSynchronizer.setCancelOnWait(false);
-    m_indexerDisabled = qEnvironmentVariableIsSet("QTC_NO_QML_CODE_INDEXER") || qEnvironmentVariableIsSet("QTC_NO_CODE_INDEXER");
+public:
+    Private(ModelManagerInterface *q)
+        : q(q)
+        , m_syncedData(environmentImportPaths())
+        , m_pluginDumper(new PluginDumper(q))
+    {}
 
-    m_updateCppQmlTypesTimer = new QTimer(this);
+    ModelManagerInterface * const q;
+
+    void joinAllThreads(bool cancelOnWait = false);
+    void iterateQrcFiles(ProjectBase *project,
+                         QrcResourceSelector resources,
+                         const std::function<void(Utils::QrcParser::ConstPtr)> &callback);
+    ViewerContext getVContext(const ViewerContext &vCtx, const Document::Ptr &doc, bool limitToProject) const;
+
+    struct SyncedData
+    {
+        SyncedData(const Utils::FilePaths &defaultImportPaths);
+        QmlJS::Snapshot m_validSnapshot;
+        QmlJS::Snapshot m_newestSnapshot;
+        PathsAndLanguages m_allImportPaths;
+        Utils::FilePaths m_applicationPaths;
+        Utils::FilePaths m_defaultImportPaths;
+        QmlJS::QmlLanguageBundles m_activeBundles;
+        QmlJS::QmlLanguageBundles m_extendedBundles;
+        QHash<Dialect, QmlJS::ViewerContext> m_defaultVContexts;
+        bool m_shouldScanImports = false;
+        QSet<Utils::FilePath> m_scannedPaths;
+        ProjectBase *m_defaultProject = nullptr;
+        ProjectInfo m_defaultProjectInfo;
+        QHash<ProjectBase *, ProjectInfo> m_projects;
+        QMultiHash<Utils::FilePath, ProjectBase *> m_fileToProject;
+    };
+    Utils::SynchronizedValue<SyncedData> m_syncedData;
+
+    QTimer *m_updateCppQmlTypesTimer = nullptr;
+    QTimer *m_asyncResetTimer = nullptr;
+    QHash<QString, QPair<CPlusPlus::Document::Ptr, bool>> m_queuedCppDocuments;
+    QFuture<void> m_cppQmlTypesUpdater;
+    Utils::QrcCache m_qrcCache;
+    QHash<Utils::FilePath, QString> m_qrcContents;
+
+    struct SyncedCppData
+    {
+        CppDataHash m_cppDataHash;
+        QHash<QString, QList<CPlusPlus::Document::Ptr>> m_cppDeclarationFiles;
+    };
+    Utils::SynchronizedValue<SyncedCppData> m_syncedCppData;
+
+    PluginDumper *m_pluginDumper = nullptr;
+
+    mutable QMutex m_futuresMutex;
+    Utils::FutureSynchronizer m_futureSynchronizer;
+
+    bool m_indexerDisabled = false;
+    QThreadPool m_threadPool;
+
+    Utils::FilePaths importPathsNames(const SyncedData &lockedData) const;
+
+    static bool findNewQmlApplicationInPath(
+        const Utils::FilePath &path,
+        const Snapshot &snapshot,
+        ModelManagerInterface *modelManager,
+        QSet<Utils::FilePath> *newLibraries,
+        Utils::SynchronizedValue<SyncedData>::unique_lock &lock);
+
+    static void findNewLibraryImports(const Document::Ptr &doc,
+                                      const Snapshot &snapshot,
+                                      ModelManagerInterface *modelManager,
+                                      Utils::FilePaths *importedFiles,
+                                      QSet<Utils::FilePath> *scannedPaths,
+                                      QSet<Utils::FilePath> *newLibraries,
+                                      Utils::SynchronizedValue<SyncedData>::unique_lock *lock);
+
+    static bool findNewQmlLibraryInPath(const Utils::FilePath &path,
+                                        const Snapshot &snapshot,
+                                        ModelManagerInterface *modelManager,
+                                        Utils::FilePaths *importedFiles,
+                                        QSet<Utils::FilePath> *scannedPaths,
+                                        QSet<Utils::FilePath> *newLibraries,
+                                        bool ignoreMissing,
+                                        Utils::SynchronizedValue<SyncedData>::unique_lock *lock);
+
+    static void updateCppQmlTypes(QPromise<void> &promise, ModelManagerInterface *qmlModelManager,
+                                  const CPlusPlus::Snapshot &snapshot,
+                                  const QHash<QString, QPair<CPlusPlus::Document::Ptr, bool>> &documents);
+
+    void updateLibraryInfo(const Utils::FilePath &path,
+                           const QmlJS::LibraryInfo &info,
+                           Utils::SynchronizedValue<SyncedData>::unique_lock &lock);
+};
+
+ModelManagerInterface::ModelManagerInterface(QObject *parent)
+    : QObject(parent), d(new Private(this))
+{
+    d->m_threadPool.setMaxThreadCount(4);
+    d->m_futureSynchronizer.setCancelOnWait(false);
+    d->m_indexerDisabled = qEnvironmentVariableIsSet("QTC_NO_QML_CODE_INDEXER")
+                           || qEnvironmentVariableIsSet("QTC_NO_CODE_INDEXER");
+
+    d->m_updateCppQmlTypesTimer = new QTimer(this);
     const int second = 1000;
-    m_updateCppQmlTypesTimer->setInterval(second);
-    m_updateCppQmlTypesTimer->setSingleShot(true);
-    connect(m_updateCppQmlTypesTimer, &QTimer::timeout,
+    d->m_updateCppQmlTypesTimer->setInterval(second);
+    d->m_updateCppQmlTypesTimer->setSingleShot(true);
+    connect(d->m_updateCppQmlTypesTimer, &QTimer::timeout,
             this, &ModelManagerInterface::startCppQmlTypeUpdate);
 
-    m_asyncResetTimer = new QTimer(this);
+    d->m_asyncResetTimer = new QTimer(this);
     const int fifteenSeconds = 15000;
-    m_asyncResetTimer->setInterval(fifteenSeconds);
-    m_asyncResetTimer->setSingleShot(true);
-    connect(m_asyncResetTimer, &QTimer::timeout, this, &ModelManagerInterface::resetCodeModel);
+    d->m_asyncResetTimer->setInterval(fifteenSeconds);
+    d->m_asyncResetTimer->setSingleShot(true);
+    connect(d->m_asyncResetTimer, &QTimer::timeout, this, &ModelManagerInterface::resetCodeModel);
 
     qRegisterMetaType<QmlJS::Document::Ptr>("QmlJS::Document::Ptr");
     qRegisterMetaType<QmlJS::LibraryInfo>("QmlJS::LibraryInfo");
@@ -113,7 +209,7 @@ ModelManagerInterface::ModelManagerInterface(QObject *parent)
     qRegisterMetaType<QmlJS::PathAndLanguage>("QmlJS::PathAndLanguage");
     qRegisterMetaType<QmlJS::PathsAndLanguages>("QmlJS::PathsAndLanguages");
 
-    m_syncedData.write([](SyncedData &ld) {
+    d->m_syncedData.write([](Private::SyncedData &ld) {
         ld.m_defaultProjectInfo.qtQmlPath = FilePath::fromUserInput(
             QLibraryInfo::path(QLibraryInfo::Qml2ImportsPath));
         ld.m_defaultProjectInfo.qmllsPath
@@ -133,15 +229,15 @@ ModelManagerInterface::ModelManagerInterface(QObject *parent)
 ModelManagerInterface::~ModelManagerInterface()
 {
     Q_ASSERT(g_instance == this);
-    m_cppQmlTypesUpdater.cancel();
-    m_cppQmlTypesUpdater.waitForFinished();
+    d->m_cppQmlTypesUpdater.cancel();
+    d->m_cppQmlTypesUpdater.waitForFinished();
 
     while (true) {
-        joinAllThreads(true);
+        d->joinAllThreads(true);
         // Keep these 2 mutexes in the same order as inside instanceForFuture()
         QMutexLocker instanceLocker(&g_instanceMutex);
-        QMutexLocker futureLocker(&m_futuresMutex);
-        if (m_futureSynchronizer.isEmpty()) {
+        QMutexLocker futureLocker(&d->m_futuresMutex);
+        if (d->m_futureSynchronizer.isEmpty()) {
             g_instance = nullptr;
             return;
         }
@@ -240,7 +336,7 @@ FilePath ModelManagerInterface::qmlformatForBinPath(const FilePath &binPath, con
 
 void ModelManagerInterface::activateScan()
 {
-    const bool shouldScan = m_syncedData.update([](SyncedData &sd) {
+    const bool shouldScan = d->m_syncedData.update([](Private::SyncedData &sd) {
         if (!sd.m_shouldScanImports) {
             sd.m_shouldScanImports = true;
             return true;
@@ -316,7 +412,7 @@ void ModelManagerInterface::loadQmlTypeDescriptionsInternal(
 void ModelManagerInterface::setDefaultProject(const ModelManagerInterface::ProjectInfo &pInfo,
                                               ProjectBase *p)
 {
-    m_syncedData.write([p, pInfo](SyncedData &sd) {
+    d->m_syncedData.write([p, pInfo](Private::SyncedData &sd) {
         sd.m_defaultProject = p;
         sd.m_defaultProjectInfo = pInfo;
     });
@@ -324,42 +420,42 @@ void ModelManagerInterface::setDefaultProject(const ModelManagerInterface::Proje
 
 void ModelManagerInterface::cancelAllThreads()
 {
-    m_cppQmlTypesUpdater.cancel();
+    d->m_cppQmlTypesUpdater.cancel();
     // Don't execute the scheduled updates for the old session anymore
-    m_updateCppQmlTypesTimer->stop();
-    m_asyncResetTimer->stop();
-    QMutexLocker locker(&m_futuresMutex);
-    m_futureSynchronizer.cancelAllFutures();
+    d->m_updateCppQmlTypesTimer->stop();
+    d->m_asyncResetTimer->stop();
+    QMutexLocker locker(&d->m_futuresMutex);
+    d->m_futureSynchronizer.cancelAllFutures();
 }
 
 void ModelManagerInterface::waitForFinished()
 {
-    m_futureSynchronizer.waitForFinished();
+    d->m_futureSynchronizer.waitForFinished();
 }
 
 Snapshot ModelManagerInterface::snapshot() const
 {
-    return m_syncedData.readLocked()->m_validSnapshot;
+    return d->m_syncedData.readLocked()->m_validSnapshot;
 }
 
 Snapshot ModelManagerInterface::newestSnapshot() const
 {
-    return m_syncedData.readLocked()->m_newestSnapshot;
+    return d->m_syncedData.readLocked()->m_newestSnapshot;
 }
 
 QThreadPool *ModelManagerInterface::threadPool()
 {
-    return &m_threadPool;
+    return &d->m_threadPool;
 }
 
 QSet<FilePath> ModelManagerInterface::scannedPaths() const
 {
-    return m_syncedData.readLocked()->m_scannedPaths;
+    return d->m_syncedData.readLocked()->m_scannedPaths;
 }
 
 void ModelManagerInterface::removeFromScannedPaths(const PathsAndLanguages &pathsAndLanguages)
 {
-    m_syncedData.write([&pathsAndLanguages](SyncedData &sd) {
+    d->m_syncedData.write([&pathsAndLanguages](Private::SyncedData &sd) {
         for (const PathAndLanguage &path : pathsAndLanguages)
             sd.m_scannedPaths.remove(path.path());
     });
@@ -368,7 +464,7 @@ void ModelManagerInterface::removeFromScannedPaths(const PathsAndLanguages &path
 void ModelManagerInterface::updateSourceFiles(const FilePaths &files,
                                               bool emitDocumentOnDiskChanged)
 {
-    if (m_indexerDisabled)
+    if (d->m_indexerDisabled)
         return;
     refreshSourceFiles(files, emitDocumentOnDiskChanged);
 }
@@ -379,7 +475,7 @@ QFuture<void> ModelManagerInterface::refreshSourceFiles(const FilePaths &sourceF
     if (sourceFiles.isEmpty())
         return QFuture<void>();
 
-    QFuture<void> result = Utils::asyncRun(&m_threadPool, &ModelManagerInterface::parse,
+    QFuture<void> result = Utils::asyncRun(&d->m_threadPool, &ModelManagerInterface::parse,
                                            workingCopyInternal(), sourceFiles, this,
                                            Dialect(Dialect::Qml), emitDocumentOnDiskChanged);
     addFuture(result);
@@ -387,7 +483,7 @@ QFuture<void> ModelManagerInterface::refreshSourceFiles(const FilePaths &sourceF
     if (sourceFiles.count() > 1)
          addTaskInternal(result, Tr::tr("Parsing QML Files"), Constants::TASK_INDEX);
 
-    bool scan = m_syncedData.update([&sourceFiles](SyncedData &sd) {
+    bool scan = d->m_syncedData.update([&sourceFiles](Private::SyncedData &sd) {
         if (sourceFiles.count() > 1 && !sd.m_shouldScanImports) {
             if (!sd.m_shouldScanImports) {
                 sd.m_shouldScanImports = true;
@@ -405,7 +501,7 @@ QFuture<void> ModelManagerInterface::refreshSourceFiles(const FilePaths &sourceF
 
 void ModelManagerInterface::fileChangedOnDisk(const FilePath &path)
 {
-    addFuture(Utils::asyncRun(&m_threadPool, &ModelManagerInterface::parse, workingCopyInternal(),
+    addFuture(Utils::asyncRun(&d->m_threadPool, &ModelManagerInterface::parse, workingCopyInternal(),
                               FilePaths({path}), this, Dialect(Dialect::AnyLanguage), true));
 }
 
@@ -413,7 +509,7 @@ void ModelManagerInterface::removeFiles(const FilePaths &files)
 {
     emit aboutToRemoveFiles(files);
 
-    m_syncedData.write([&files](SyncedData &sd) {
+    d->m_syncedData.write([&files](Private::SyncedData &sd) {
         for (const FilePath &file : files) {
             sd.m_validSnapshot.remove(file);
             sd.m_newestSnapshot.remove(file);
@@ -502,15 +598,15 @@ static QSet<FilePath> generatedQrc(
     return res;
 }
 
-void ModelManagerInterface::iterateQrcFiles(
+void ModelManagerInterface::Private::iterateQrcFiles(
         ProjectBase *project, QrcResourceSelector resources,
         const std::function<void(QrcParser::ConstPtr)> &callback)
 {
     QList<ProjectInfo> pInfos;
     if (project) {
-        pInfos.append(projectInfo(project));
+        pInfos.append(q->projectInfo(project));
     } else {
-        pInfos = projectInfos();
+        pInfos = q->projectInfos();
         if (resources == ActiveQrcResources) // make the result predictable
             Utils::sort(pInfos, &pInfoLessThanActive);
         else
@@ -540,7 +636,7 @@ QStringList ModelManagerInterface::qrcPathsForFile(const FilePath &file,
                                                    QrcResourceSelector resources)
 {
     QStringList res;
-    iterateQrcFiles(project, resources, [&](const QrcParser::ConstPtr &qrcFile) {
+    d->iterateQrcFiles(project, resources, [&](const QrcParser::ConstPtr &qrcFile) {
         qrcFile->collectResourceFilesForSourceFile(file, &res, locale);
     });
     return res;
@@ -552,7 +648,7 @@ FilePaths ModelManagerInterface::filesAtQrcPath(const QString &path, const QLoca
 {
     QString normPath = QrcParser::normalizedQrcFilePath(path);
     FilePaths res;
-    iterateQrcFiles(project, resources, [&](const QrcParser::ConstPtr &qrcFile) {
+    d->iterateQrcFiles(project, resources, [&](const QrcParser::ConstPtr &qrcFile) {
         qrcFile->collectFilesAtPath(normPath, &res, locale);
     });
     return res;
@@ -566,7 +662,7 @@ QMap<QString, FilePaths> ModelManagerInterface::filesInQrcPath(const QString &pa
 {
     QString normPath = QrcParser::normalizedQrcDirectoryPath(path);
     QMap<QString, FilePaths> res;
-    iterateQrcFiles(project, resources, [&](const QrcParser::ConstPtr &qrcFile) {
+    d->iterateQrcFiles(project, resources, [&](const QrcParser::ConstPtr &qrcFile) {
         qrcFile->collectFilesInPath(normPath, &res, addDirs, locale);
     });
     return res;
@@ -574,28 +670,28 @@ QMap<QString, FilePaths> ModelManagerInterface::filesInQrcPath(const QString &pa
 
 QList<ModelManagerInterface::ProjectInfo> ModelManagerInterface::projectInfos() const
 {
-    return m_syncedData.readLocked()->m_projects.values();
+    return d->m_syncedData.readLocked()->m_projects.values();
 }
 
 bool ModelManagerInterface::containsProject(ProjectBase *project) const
 {
-    return m_syncedData.readLocked()->m_projects.contains(project);
+    return d->m_syncedData.readLocked()->m_projects.contains(project);
 }
 
 ModelManagerInterface::ProjectInfo ModelManagerInterface::projectInfo(ProjectBase *project) const
 {
-    return m_syncedData.readLocked()->m_projects.value(project);
+    return d->m_syncedData.readLocked()->m_projects.value(project);
 }
 
 void ModelManagerInterface::updateProjectInfo(const ProjectInfo &pinfo, ProjectBase *p)
 {
-    if (pinfo.project.isNull() || !p || m_indexerDisabled)
+    if (pinfo.project.isNull() || !p || d->m_indexerDisabled)
         return;
 
     Snapshot snapshot;
     ProjectInfo oldInfo;
 
-    m_syncedData.write([&oldInfo, &snapshot, p, &pinfo](SyncedData &sd) {
+    d->m_syncedData.write([&oldInfo, &snapshot, p, &pinfo](Private::SyncedData &sd) {
         ProjectInfo &storedInfo = sd.m_projects[p];
         oldInfo = storedInfo;
         storedInfo = pinfo;
@@ -606,7 +702,7 @@ void ModelManagerInterface::updateProjectInfo(const ProjectInfo &pinfo, ProjectB
 
     if (oldInfo.qmlDumpPath != pinfo.qmlDumpPath
             || oldInfo.qmlDumpEnvironment != pinfo.qmlDumpEnvironment) {
-        m_pluginDumper->scheduleRedumpPlugins();
+        d->m_pluginDumper->scheduleRedumpPlugins();
     }
 
 
@@ -624,7 +720,7 @@ void ModelManagerInterface::updateProjectInfo(const ProjectInfo &pinfo, ProjectB
 
     FilePaths newFiles;
 
-    m_syncedData.write([p, &pinfo, &deletedFiles, &snapshot, &newFiles](SyncedData &sd) {
+    d->m_syncedData.write([p, &pinfo, &deletedFiles, &snapshot, &newFiles](Private::SyncedData &sd) {
         for (const FilePath &oldFile : std::as_const(deletedFiles))
             sd.m_fileToProject.remove(oldFile, p);
 
@@ -640,15 +736,15 @@ void ModelManagerInterface::updateProjectInfo(const ProjectInfo &pinfo, ProjectB
     updateSourceFiles(newFiles, false);
 
     // update qrc cache
-    m_qrcContents = pinfo.resourceFileContents;
+    d->m_qrcContents = pinfo.resourceFileContents;
     for (const FilePath &newQrc : std::as_const(pinfo.allResourceFiles))
-        m_qrcCache.addPath(newQrc, m_qrcContents.value(newQrc));
+        d->m_qrcCache.addPath(newQrc, d->m_qrcContents.value(newQrc));
     for (const FilePath &newQrc : pinfo.generatedQrcFiles)
-        m_qrcCache.addPath(newQrc, m_qrcContents.value(newQrc));
+        d->m_qrcCache.addPath(newQrc, d->m_qrcContents.value(newQrc));
     for (const FilePath &oldQrc : std::as_const(oldInfo.allResourceFiles))
-        m_qrcCache.removePath(oldQrc);
+        d->m_qrcCache.removePath(oldQrc);
 
-    m_pluginDumper->loadBuiltinTypes(pinfo);
+    d->m_pluginDumper->loadBuiltinTypes(pinfo);
     emit projectInfoUpdated(pinfo);
 }
 
@@ -660,7 +756,7 @@ void ModelManagerInterface::removeProjectInfo(ProjectBase *project)
     // update with an empty project info to clear data
     updateProjectInfo(info, project);
 
-    m_syncedData.write([project](SyncedData &ld) { ld.m_projects.remove(project); });
+    d->m_syncedData.write([project](Private::SyncedData &ld) { ld.m_projects.remove(project); });
 }
 
 /*!
@@ -697,7 +793,7 @@ ModelManagerInterface::ProjectInfo ModelManagerInterface::projectInfoForPath(
 QList<ModelManagerInterface::ProjectInfo> ModelManagerInterface::allProjectInfosForPath(
     const FilePath &path) const
 {
-    QList<ProjectBase *> projects = m_syncedData.get([&path](const SyncedData &sd) {
+    QList<ProjectBase *> projects = d->m_syncedData.get([&path](const Private::SyncedData &sd) {
         auto projects = sd.m_fileToProject.values(path);
         if (projects.isEmpty())
             projects = sd.m_fileToProject.values(path.canonicalPath());
@@ -711,7 +807,7 @@ QList<ModelManagerInterface::ProjectInfo> ModelManagerInterface::allProjectInfos
             infos.append(info);
     }
     if (infos.isEmpty()) {
-        return {m_syncedData.readLocked()->m_defaultProjectInfo};
+        return {d->m_syncedData.readLocked()->m_defaultProjectInfo};
     }
     std::sort(infos.begin(), infos.end(), &pInfoLessThanImports);
     return infos;
@@ -724,12 +820,12 @@ void ModelManagerInterface::emitDocumentChangedOnDisk(Document::Ptr doc)
 
 void ModelManagerInterface::updateQrcFile(const FilePath &path)
 {
-    m_qrcCache.updatePath(path, m_qrcContents.value(path));
+    d->m_qrcCache.updatePath(path, d->m_qrcContents.value(path));
 }
 
 void ModelManagerInterface::updateDocument(const Document::Ptr &doc)
 {
-    m_syncedData.write([&doc](SyncedData &sd) {
+    d->m_syncedData.write([&doc](Private::SyncedData &sd) {
         sd.m_validSnapshot.insert(doc);
         sd.m_newestSnapshot.insert(doc, true);
     });
@@ -737,9 +833,10 @@ void ModelManagerInterface::updateDocument(const Document::Ptr &doc)
     emit documentUpdated(doc);
 }
 
-void ModelManagerInterface::updateLibraryInfo(const FilePath &path,
-                                              const LibraryInfo &info,
-                                              SynchronizedValue<SyncedData>::unique_lock &lock)
+void ModelManagerInterface::Private::updateLibraryInfo(
+    const FilePath &path,
+    const LibraryInfo &info,
+    SynchronizedValue<Private::SyncedData>::unique_lock &lock)
 {
     if (!info.pluginTypeInfoError().isEmpty())
         qCDebug(qmljsLog) << "Dumping errors for " << path << ":" << info.pluginTypeInfoError();
@@ -749,13 +846,13 @@ void ModelManagerInterface::updateLibraryInfo(const FilePath &path,
 
     // only emit if we got new useful information
     if (info.isValid())
-        emit libraryInfoUpdated(path, info);
+        emit q->libraryInfoUpdated(path, info);
 }
 
 void ModelManagerInterface::updateLibraryInfo(const FilePath &path, const LibraryInfo &info)
 {
-    SynchronizedValue<SyncedData>::unique_lock lock = m_syncedData.writeLocked();
-    updateLibraryInfo(path, info, lock);
+    SynchronizedValue<Private::SyncedData>::unique_lock lock = d->m_syncedData.writeLocked();
+    d->updateLibraryInfo(path, info, lock);
 }
 
 static FilePaths filesInDirectoryForLanguages(const FilePath &path,
@@ -853,7 +950,7 @@ static LibraryStatus libraryStatus(const FilePath &path,
             : LibraryStatus::Unknown;
 }
 
-bool ModelManagerInterface::findNewQmlApplicationInPath(
+bool ModelManagerInterface::Private::findNewQmlApplicationInPath(
     const FilePath &path,
     const Snapshot &snapshot,
     ModelManagerInterface *modelManager,
@@ -879,14 +976,14 @@ bool ModelManagerInterface::findNewQmlApplicationInPath(
     LibraryInfo libraryInfo = LibraryInfo(qmltypesFile.toUrlishString());
     const FilePath libraryPath = path.absolutePath();
     newLibraries->insert(libraryPath);
-    modelManager->updateLibraryInfo(path, libraryInfo, lock);
+    modelManager->d->updateLibraryInfo(path, libraryInfo, lock);
     lock.unlock();
     modelManager->loadPluginTypes(libraryPath.canonicalPath(), libraryPath, QString(), QString());
     lock.lock();
     return true;
 }
 
-bool ModelManagerInterface::findNewQmlLibraryInPath(const FilePath &path,
+bool ModelManagerInterface::Private::findNewQmlLibraryInPath(const FilePath &path,
                                                     const Snapshot &snapshot,
                                                     ModelManagerInterface *modelManager,
                                                     FilePaths *importedFiles,
@@ -906,7 +1003,7 @@ bool ModelManagerInterface::findNewQmlLibraryInPath(const FilePath &path,
         if (!ignoreMissing) {
             LibraryInfo libraryInfo(LibraryInfo::NotFound);
             if (lock)
-                modelManager->updateLibraryInfo(path, libraryInfo, *lock);
+                modelManager->d->updateLibraryInfo(path, libraryInfo, *lock);
             else
                 modelManager->updateLibraryInfo(path, libraryInfo);
         }
@@ -929,7 +1026,7 @@ bool ModelManagerInterface::findNewQmlLibraryInPath(const FilePath &path,
     const FilePath libraryPath = qmldirFile.absolutePath();
     newLibraries->insert(libraryPath);
     if (lock)
-        modelManager->updateLibraryInfo(libraryPath, LibraryInfo(qmldirParser), *lock);
+        modelManager->d->updateLibraryInfo(libraryPath, LibraryInfo(qmldirParser), *lock);
     else
         modelManager->updateLibraryInfo(libraryPath, LibraryInfo(qmldirParser));
 
@@ -973,7 +1070,7 @@ static FilePath modulePath(const ImportInfo &import, const FilePaths &paths)
     return modPaths.value(0); // first is best match
 }
 
-void ModelManagerInterface::findNewLibraryImports(const Document::Ptr &doc,
+void ModelManagerInterface::Private::findNewLibraryImports(const Document::Ptr &doc,
                                                   const Snapshot &snapshot,
                                                   ModelManagerInterface *modelManager,
                                                   FilePaths *importedFiles,
@@ -992,7 +1089,7 @@ void ModelManagerInterface::findNewLibraryImports(const Document::Ptr &doc,
                             lock);
 
     // scan dir and lib imports
-    const FilePaths importPaths = lock ? modelManager->importPathsNames(**lock)
+    const FilePaths importPaths = lock ? modelManager->d->importPathsNames(**lock)
                                        : modelManager->importPathsNames();
     const auto imports = doc->bind()->imports();
     for (const ImportInfo &import : imports) {
@@ -1086,7 +1183,7 @@ void ModelManagerInterface::parseLoop(QSet<FilePath> &scannedPaths,
             findNewImplicitImports(doc, snapshot, &importedFiles, &scannedPaths);
             findNewFileImports(doc, snapshot, &importedFiles, &scannedPaths);
 
-            findNewLibraryImports(doc,
+            Private::findNewLibraryImports(doc,
                                   snapshot,
                                   modelManager,
                                   &importedFiles,
@@ -1197,7 +1294,7 @@ void ModelManagerInterface::importScanAsync(QPromise<void> &promise, const Worki
         if (forceRescan || !scannedPaths.contains(toScan.path)) {
             FilePaths importedFiles;
             if (forceRescan
-                || (!findNewQmlLibraryInPath(toScan.path,
+                || (!Private::findNewQmlLibraryInPath(toScan.path,
                                              snapshot,
                                              modelManager,
                                              &importedFiles,
@@ -1244,7 +1341,7 @@ void ModelManagerInterface::importScanAsync(QPromise<void> &promise, const Worki
     }
 }
 
-FilePaths ModelManagerInterface::importPathsNames(const SyncedData &lockedData) const
+FilePaths ModelManagerInterface::Private::importPathsNames(const SyncedData &lockedData) const
 {
     FilePaths names;
     names.reserve(lockedData.m_allImportPaths.size());
@@ -1255,32 +1352,32 @@ FilePaths ModelManagerInterface::importPathsNames(const SyncedData &lockedData) 
 
 FilePaths ModelManagerInterface::importPathsNames() const
 {
-    return importPathsNames(*m_syncedData.readLocked());
+    return d->importPathsNames(*d->m_syncedData.readLocked());
 }
 
 QmlLanguageBundles ModelManagerInterface::activeBundles() const
 {
-    return m_syncedData.readLocked()->m_activeBundles;
+    return d->m_syncedData.readLocked()->m_activeBundles;
 }
 
 QmlLanguageBundles ModelManagerInterface::extendedBundles() const
 {
-    return m_syncedData.readLocked()->m_extendedBundles;
+    return d->m_syncedData.readLocked()->m_extendedBundles;
 }
 
 void ModelManagerInterface::maybeScan(const PathsAndLanguages &importPaths)
 {
-    if (m_indexerDisabled)
+    if (d->m_indexerDisabled)
         return;
     PathsAndLanguages pathToScan;
-    m_syncedData.write([&pathToScan, &importPaths](SyncedData &sd) {
+    d->m_syncedData.write([&pathToScan, &importPaths](Private::SyncedData &sd) {
         for (const PathAndLanguage &importPath : importPaths)
             if (!sd.m_scannedPaths.contains(importPath.path()))
                 pathToScan.maybeInsert(importPath);
     });
 
     if (pathToScan.length() >= 1) {
-        QFuture<void> result = Utils::asyncRun(&m_threadPool,
+        QFuture<void> result = Utils::asyncRun(&d->m_threadPool,
                                                &ModelManagerInterface::importScanAsync,
                                                workingCopyInternal(), pathToScan,
                                                this, true, true, false);
@@ -1308,13 +1405,13 @@ static FilePaths minimalPrefixPaths(const FilePaths &paths)
 
 void ModelManagerInterface::updateImportPaths()
 {
-    if (m_indexerDisabled)
+    if (d->m_indexerDisabled)
         return;
 
     PathsAndLanguages allImportPaths;
     FilePaths importedFiles;
 
-    SynchronizedValue<SyncedData>::unique_lock lock = m_syncedData.writeLocked();
+    SynchronizedValue<Private::SyncedData>::unique_lock lock = d->m_syncedData.writeLocked();
 
     FilePaths allApplicationDirectories;
     QmlLanguageBundles activeBundles;
@@ -1373,7 +1470,7 @@ void ModelManagerInterface::updateImportPaths()
     QSet<FilePath> newLibraries;
 
     for (const Document::Ptr &doc : std::as_const(snapshot))
-        findNewLibraryImports(doc,
+        Private::findNewLibraryImports(doc,
                               snapshot,
                               this,
                               &importedFiles,
@@ -1383,7 +1480,7 @@ void ModelManagerInterface::updateImportPaths()
 
     for (const FilePath &path : std::as_const(allApplicationDirectories)) {
         allImportPaths.maybeInsert(path, Dialect::Qml);
-        findNewQmlApplicationInPath(path, snapshot, this, &newLibraries, lock);
+        Private::findNewQmlApplicationInPath(path, snapshot, this, &newLibraries, lock);
     }
     for (const FilePath &qrcPath : generatedQrc(lock->m_projects.values()))
         updateQrcFile(qrcPath);
@@ -1404,7 +1501,7 @@ void ModelManagerInterface::loadPluginTypes(const FilePath &libraryPath,
                                             const QString &importUri,
                                             const QString &importVersion)
 {
-    m_pluginDumper->loadPluginTypes(libraryPath, importPath, importUri, importVersion);
+    d->m_pluginDumper->loadPluginTypes(libraryPath, importPath, importUri, importVersion);
 }
 
 // is called *inside a c++ parsing thread*, to allow hanging on to source and ast
@@ -1429,33 +1526,33 @@ void ModelManagerInterface::maybeQueueCppQmlTypeUpdate(const CPlusPlus::Document
 
 void ModelManagerInterface::queueCppQmlTypeUpdate(const CPlusPlus::Document::Ptr &doc, bool scan)
 {
-    QPair<CPlusPlus::Document::Ptr, bool> prev = m_queuedCppDocuments.value(doc->filePath().path());
+    QPair<CPlusPlus::Document::Ptr, bool> prev = d->m_queuedCppDocuments.value(doc->filePath().path());
     if (prev.first && prev.second)
         prev.first->releaseSourceAndAST();
-    m_queuedCppDocuments.insert(doc->filePath().path(), {doc, scan});
-    m_updateCppQmlTypesTimer->start();
+    d->m_queuedCppDocuments.insert(doc->filePath().path(), {doc, scan});
+    d->m_updateCppQmlTypesTimer->start();
 }
 
 void ModelManagerInterface::startCppQmlTypeUpdate()
 {
     // if a future is still running, delay
-    if (m_cppQmlTypesUpdater.isRunning()) {
-        m_updateCppQmlTypesTimer->start();
+    if (d->m_cppQmlTypesUpdater.isRunning()) {
+        d->m_updateCppQmlTypesTimer->start();
         return;
     }
 
     if (!CPlusPlus::CppModelManagerBase::hasSnapshots())
         return;
 
-    m_cppQmlTypesUpdater = Utils::asyncRun(&ModelManagerInterface::updateCppQmlTypes, this,
+    d->m_cppQmlTypesUpdater = Utils::asyncRun(&Private::updateCppQmlTypes, this,
                                            CPlusPlus::CppModelManagerBase::snapshot(),
-                                           m_queuedCppDocuments);
-    m_queuedCppDocuments.clear();
+                                           d->m_queuedCppDocuments);
+    d->m_queuedCppDocuments.clear();
 }
 
 void ModelManagerInterface::asyncReset()
 {
-    m_asyncResetTimer->start();
+    d->m_asyncResetTimer->start();
 }
 
 static bool rescanExports(const QString &fileName, FindExportedCppTypes &finder,
@@ -1490,7 +1587,7 @@ static bool rescanExports(const QString &fileName, FindExportedCppTypes &finder,
     return hasNewInfo;
 }
 
-void ModelManagerInterface::updateCppQmlTypes(QPromise<void> &promise,
+void ModelManagerInterface::Private::updateCppQmlTypes(QPromise<void> &promise,
         ModelManagerInterface *qmlModelManager, const CPlusPlus::Snapshot &snapshot,
         const QHash<QString, QPair<CPlusPlus::Document::Ptr, bool>> &documents)
 {
@@ -1499,7 +1596,7 @@ void ModelManagerInterface::updateCppQmlTypes(QPromise<void> &promise,
 
     CppDataHash newData;
     QHash<QString, QList<CPlusPlus::Document::Ptr>> newDeclarations;
-    qmlModelManager->m_syncedCppData.read([&newData, &newDeclarations](const SyncedCppData &sd) {
+    qmlModelManager->d->m_syncedCppData.read([&newData, &newDeclarations](const SyncedCppData &sd) {
         newData = sd.m_cppDataHash;
         newDeclarations = sd.m_cppDeclarationFiles;
     });
@@ -1552,7 +1649,7 @@ void ModelManagerInterface::updateCppQmlTypes(QPromise<void> &promise,
         doc->releaseSourceAndAST();
     }
 
-    qmlModelManager->m_syncedCppData.write(
+    qmlModelManager->d->m_syncedCppData.write(
         [qmlModelManager, hasNewInfo, &newData, &newDeclarations](SyncedCppData &sd) {
             sd.m_cppDataHash = newData;
             sd.m_cppDeclarationFiles = newDeclarations;
@@ -1564,24 +1661,24 @@ void ModelManagerInterface::updateCppQmlTypes(QPromise<void> &promise,
 
 ModelManagerInterface::CppDataHash ModelManagerInterface::cppData() const
 {
-    return m_syncedCppData.readLocked()->m_cppDataHash;
+    return d->m_syncedCppData.readLocked()->m_cppDataHash;
 }
 
 LibraryInfo ModelManagerInterface::builtins(const Document::Ptr &doc) const
 {
     const ProjectInfo info = projectInfoForPath(doc->fileName());
     if (!info.qtQmlPath.isEmpty())
-        return m_syncedData.readLocked()->m_validSnapshot.libraryInfo(info.qtQmlPath);
+        return d->m_syncedData.readLocked()->m_validSnapshot.libraryInfo(info.qtQmlPath);
     return LibraryInfo();
 }
 
 ViewerContext ModelManagerInterface::completeVContext(const ViewerContext &vCtx,
                                                       const Document::Ptr &doc) const
 {
-    return getVContext(vCtx, doc, false);
+    return d->getVContext(vCtx, doc, false);
 }
 
-ViewerContext ModelManagerInterface::getVContext(const ViewerContext &vCtx,
+ViewerContext ModelManagerInterface::Private::getVContext(const ViewerContext &vCtx,
                                                  const Document::Ptr &doc,
                                                  bool limitToProject) const
 {
@@ -1595,9 +1692,9 @@ ViewerContext ModelManagerInterface::getVContext(const ViewerContext &vCtx,
         res.language = doc->language();
     ProjectInfo info;
     if (!doc.isNull())
-        info = projectInfoForPath(doc->fileName());
-    ViewerContext defaultVCtx = defaultVContext(res.language, Document::Ptr(nullptr), false);
-    ProjectInfo defaultInfo = defaultProjectInfo();
+        info = q->projectInfoForPath(doc->fileName());
+    ViewerContext defaultVCtx = q->defaultVContext(res.language, Document::Ptr(nullptr), false);
+    ProjectInfo defaultInfo = q->defaultProjectInfo();
     if (info.qtQmlPath.isEmpty()) {
         info.qtQmlPath = defaultInfo.qtQmlPath;
         info.qtVersionString = defaultInfo.qtVersionString;
@@ -1692,7 +1789,7 @@ ViewerContext ModelManagerInterface::defaultVContext(Dialect language,
                   || doc->language() == Dialect::QmlQtQuick2Ui))
             language = doc->language();
     }
-    ViewerContext defaultCtx = m_syncedData.readLocked()->m_defaultVContexts.value(language);
+    ViewerContext defaultCtx = d->m_syncedData.readLocked()->m_defaultVContexts.value(language);
     defaultCtx.language = language;
     return autoComplete ? completeVContext(defaultCtx, doc) : defaultCtx;
 }
@@ -1701,21 +1798,21 @@ ViewerContext ModelManagerInterface::projectVContext(Dialect language, const Doc
 {
     // Returns context limited to the project the file belongs to
     ViewerContext defaultCtx = defaultVContext(language, doc, false);
-    return getVContext(defaultCtx, doc, true);
+    return d->getVContext(defaultCtx, doc, true);
 }
 
 ModelManagerInterface::ProjectInfo ModelManagerInterface::defaultProjectInfo() const
 {
-    return m_syncedData.readLocked()->m_defaultProjectInfo;
+    return d->m_syncedData.readLocked()->m_defaultProjectInfo;
 }
 
 void ModelManagerInterface::setDefaultVContext(const ViewerContext &vContext)
 {
-    m_syncedData.write(
-        [&vContext](SyncedData &sd) { sd.m_defaultVContexts[vContext.language] = vContext; });
+    d->m_syncedData.write(
+        [&vContext](Private::SyncedData &sd) { sd.m_defaultVContexts[vContext.language] = vContext; });
 }
 
-void ModelManagerInterface::joinAllThreads(bool cancelOnWait)
+void ModelManagerInterface::Private::joinAllThreads(bool cancelOnWait)
 {
     while (true) {
         FutureSynchronizer futureSynchronizer;
@@ -1733,20 +1830,20 @@ void ModelManagerInterface::joinAllThreads(bool cancelOnWait)
 void ModelManagerInterface::test_joinAllThreads()
 {
     while (true) {
-        joinAllThreads();
+        d->joinAllThreads();
         // In order to process all onFinished handlers of finished futures
         QCoreApplication::processEvents();
-        QMutexLocker lock(&m_futuresMutex);
+        QMutexLocker lock(&d->m_futuresMutex);
         // If handlers created new futures, repeat the loop
-        if (m_futureSynchronizer.isEmpty())
+        if (d->m_futureSynchronizer.isEmpty())
             return;
     }
 }
 
 void ModelManagerInterface::addFuture(const QFuture<void> &future)
 {
-    QMutexLocker lock(&m_futuresMutex);
-    m_futureSynchronizer.addFuture(future);
+    QMutexLocker lock(&d->m_futuresMutex);
+    d->m_futureSynchronizer.addFuture(future);
 }
 
 Document::Ptr ModelManagerInterface::ensuredGetDocumentForPath(const FilePath &filePath)
@@ -1754,7 +1851,7 @@ Document::Ptr ModelManagerInterface::ensuredGetDocumentForPath(const FilePath &f
     QmlJS::Document::Ptr document = newestSnapshot().document(filePath);
     if (!document) {
         document = QmlJS::Document::create(filePath, QmlJS::Dialect::Qml);
-        m_syncedData.write([&document](SyncedData &sd) { sd.m_newestSnapshot.insert(document); });
+        d->m_syncedData.write([&document](Private::SyncedData &sd) { sd.m_newestSnapshot.insert(document); });
     }
 
     return document;
@@ -1764,7 +1861,7 @@ void ModelManagerInterface::resetCodeModel()
 {
     FilePaths documents;
 
-    m_syncedData.write([&documents](SyncedData &sd) {
+    d->m_syncedData.write([&documents](Private::SyncedData &sd) {
         // find all documents currently in the code model
         for (const Document::Ptr &doc : std::as_const(sd.m_validSnapshot))
             documents.append(doc->fileName());
@@ -1788,7 +1885,7 @@ FilePath ModelManagerInterface::fileToSource(const FilePath &path)
     if (!path.scheme().isEmpty())
         return path;
 
-    const FilePaths applicationPaths = m_syncedData.readLocked()->m_applicationPaths;
+    const FilePaths applicationPaths = d->m_syncedData.readLocked()->m_applicationPaths;
 
     for (const FilePath &p : applicationPaths) {
         if (!p.isEmpty() && path.isChildOf(p)) {
@@ -1801,7 +1898,7 @@ FilePath ModelManagerInterface::fileToSource(const FilePath &path)
             if (!reversePath.endsWith('/'))
                 reversePath.append('/');
             QrcParser::MatchResult res;
-            iterateQrcFiles(nullptr,
+            d->iterateQrcFiles(nullptr,
                             QrcResourceSelector::AllQrcResources,
                             [&](const QrcParser::ConstPtr &qrcFile) {
                                 if (!qrcFile)
@@ -1829,7 +1926,7 @@ FilePath ModelManagerInterface::fileToSource(const FilePath &path)
     return path;
 }
 
-ModelManagerInterface::SyncedData::SyncedData(const FilePaths &defaultImportPaths)
+ModelManagerInterface::Private::SyncedData::SyncedData(const FilePaths &defaultImportPaths)
     : m_defaultImportPaths(defaultImportPaths)
 {}
 
