@@ -662,6 +662,25 @@ void PerspectivesViewPrivate::resetCurrentPerspective()
     setCentralWidget(&m_editorPlaceHolder);
     m_mainWindow.showCentralWidget(true);
     m_currentPerspective->d->resetPerspective();
+
+    // A dock area keeps its size while its docks are put back, so the size
+    // the docks would get in a fresh layout has to be set explicitly.
+    for (const Qt::DockWidgetArea area : {Qt::LeftDockWidgetArea, Qt::RightDockWidgetArea,
+                                          Qt::TopDockWidgetArea, Qt::BottomDockWidgetArea}) {
+        QList<QDockWidget *> docks = m_mainWindow.docksInArea(area);
+        docks.removeOne(&m_toolBarDock);
+        if (docks.isEmpty())
+            continue;
+        const Qt::Orientation orientation
+            = area == Qt::TopDockWidgetArea || area == Qt::BottomDockWidgetArea
+                  ? Qt::Vertical : Qt::Horizontal;
+        int size = 0;
+        for (QDockWidget *dock : docks) {
+            size = qMax(size, orientation == Qt::Vertical ? dock->sizeHint().height()
+                                                          : dock->sizeHint().width());
+        }
+        m_mainWindow.resizeDocks({docks.first()}, {size}, orientation);
+    }
 }
 
 void PerspectivesViewPrivate::setCentralWidget(QWidget *widget)
