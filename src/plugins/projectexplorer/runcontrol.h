@@ -156,6 +156,7 @@ public:
     void setRunRecipe(const QtTaskTree::Group &group);
 
     void initiateStart();
+    void initiateRestart();
     void initiateStop();
     void forceStop();
 
@@ -312,6 +313,7 @@ signals:
     void started();
     void canceled();
     void stopped();
+    void restarting();
     void applicationProcessHandleChanged(QPrivateSignal);
     void acceptsStandardInputChanged(QPrivateSignal);
     void outputPaneActionsEnabledChanged();

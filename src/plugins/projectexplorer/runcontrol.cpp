@@ -42,6 +42,8 @@
 #include <QLoggingCategory>
 #include <QTimer>
 
+#include <utility>
+
 #if defined (WITH_JOURNALD)
 #include "journaldwatcher.h"
 #endif
@@ -268,6 +270,8 @@ public:
     Id runMode;
     Group m_runRecipe {};
     QSingleTaskTreeRunner m_taskTreeRunner;
+    enum class PendingStop { None, Stop, Restart };
+    PendingStop pendingStop = PendingStop::None;
 
     // The application process, as long as it is writable, i.e. does not run in a terminal.
     QPointer<Process> stdInProcess;
@@ -425,17 +429,40 @@ void RunControl::setRunRecipe(const Group &group)
 
 void RunControl::initiateStart()
 {
+    d->pendingStop = RunControlPrivate::PendingStop::None;
     emit aboutToStart();
     d->startTaskTree();
 }
 
+/*!
+    Stops the running application and starts it again once it has stopped,
+    emitting restarting() before the new start.
+    A stop requested before it has stopped, by initiateStop() or forceStop(),
+    wins, whether it came before or after the restart.
+
+    A run that suppresses its application output is deleted when it stops,
+    so it is only stopped.
+*/
+
+void RunControl::initiateRestart()
+{
+    QTC_ASSERT(isRunning(), return);
+    using PendingStop = RunControlPrivate::PendingStop;
+    if (d->pendingStop == PendingStop::Stop)
+        return;
+    d->pendingStop = suppressApplicationOutput() ? PendingStop::Stop : PendingStop::Restart;
+    emit canceled();
+}
+
 void RunControl::initiateStop()
 {
+    d->pendingStop = RunControlPrivate::PendingStop::Stop;
     emit canceled();
 }
 
 void RunControl::forceStop()
 {
+    d->pendingStop = RunControlPrivate::PendingStop::Stop;
     d->m_taskTreeRunner.reset();
     d->emitStopped();
 }
@@ -1014,7 +1041,14 @@ void RunControlPrivate::emitStopped()
     q->setApplicationProcessHandle(ProcessHandle());
     if (stdInHandler)
         q->setStandardInputHandler({});
+    const QPointer<RunControl> guard(q);
     emit q->stopped();
+    if (!guard || std::exchange(pendingStop, PendingStop::None) != PendingStop::Restart
+        || q->isRunning()) {
+        return;
+    }
+    emit q->restarting();
+    q->initiateStart();
 }
 
 bool RunControl::isRunning() const
@@ -1451,6 +1485,24 @@ QObject *createRunWorkerConflictTest()
     return new RunWorkerConflictTest;
 }
 
+static Group stopsOnCancelRecipe(RunControl *runControl)
+{
+    const auto onSetup = [runControl](QBarrier &barrier) {
+        QObject::connect(runControl, &RunControl::canceled, &barrier, [&barrier] {
+            barrier.stopWithResult(DoneResult::Error);
+        });
+    };
+    return Group{QBarrierTask(onSetup)};
+}
+
+static Group stopsLaterOnCancelRecipe(RunControl *runControl)
+{
+    const auto onSetup = [](std::chrono::milliseconds &timeout) {
+        timeout = std::chrono::hours(1);
+    };
+    return Group{QTimeoutTask(onSetup)}.withCancel(runControl->canceler());
+}
+
 class RunControlOutputPaneTest : public QObject
 {
     Q_OBJECT
@@ -1477,6 +1529,183 @@ private slots:
         runControl->initiateStop();
         QTRY_VERIFY(!stoppedSpy.isEmpty());
         QTRY_VERIFY(!stop->isEnabled());
+    }
+
+    void testRestartWithSynchronousStop()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setRunRecipe(stopsOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+        QVERIFY(runControl.isRunning());
+
+        runControl.initiateRestart();
+        QCOMPARE(stoppedSpy.count(), 1);
+        QCOMPARE(restartingSpy.count(), 1);
+        QCOMPARE(aboutToStartSpy.count(), 2);
+        QVERIFY(runControl.isRunning());
+
+        runControl.initiateStop();
+        QCOMPARE(stoppedSpy.count(), 2);
+        QCOMPARE(restartingSpy.count(), 1);
+        QCOMPARE(aboutToStartSpy.count(), 2);
+        QVERIFY(!runControl.isRunning());
+    }
+
+    void testRestartWithAsynchronousStop()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setRunRecipe(stopsLaterOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+
+        runControl.initiateRestart();
+        QVERIFY(runControl.isRunning());
+        QVERIFY(stoppedSpy.isEmpty());
+        QTRY_COMPARE(aboutToStartSpy.count(), 2);
+        QCOMPARE(stoppedSpy.count(), 1);
+        QCOMPARE(restartingSpy.count(), 1);
+        QVERIFY(runControl.isRunning());
+
+        runControl.initiateStop();
+        QTRY_COMPARE(stoppedSpy.count(), 2);
+        QCOMPARE(aboutToStartSpy.count(), 2);
+        QVERIFY(!runControl.isRunning());
+    }
+
+    void testStopWinsOverRestart()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setRunRecipe(stopsLaterOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+
+        runControl.initiateRestart();
+        runControl.initiateStop();
+        QTRY_COMPARE(stoppedSpy.count(), 1);
+        QCOMPARE(restartingSpy.count(), 0);
+        QCOMPARE(aboutToStartSpy.count(), 1);
+        QVERIFY(!runControl.isRunning());
+    }
+
+    void testStopBeforeRestartWins()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setRunRecipe(stopsLaterOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+
+        runControl.initiateStop();
+        QVERIFY(runControl.isRunning());
+        runControl.initiateRestart();
+        QTRY_COMPARE(stoppedSpy.count(), 1);
+        QCOMPARE(restartingSpy.count(), 0);
+        QCOMPARE(aboutToStartSpy.count(), 1);
+        QVERIFY(!runControl.isRunning());
+    }
+
+    void testRestartPreparesOutputLikeReRun()
+    {
+        auto runControl = new RunControl(Constants::NORMAL_RUN_MODE);
+        runControl->setDeviceForTest(DeviceManager::defaultDesktopDevice());
+        runControl->setRunRecipe(stopsLaterOnCancelRecipe(runControl));
+        BoolAspect &cleanOldOutput = appOutputPane().settings().cleanOldOutput;
+        const bool cleaned = cleanOldOutput();
+        cleanOldOutput.setValue(true);
+        QAction *stop = Core::ActionManager::command(Constants::STOP)->action();
+        QSignalSpy clearedSpy(runControl, &RunControl::outputCleared);
+        QSignalSpy aboutToStartSpy(runControl, &RunControl::aboutToStart);
+        appOutputPane().prepareRunControlStart(runControl);
+        const auto cleanup = qScopeGuard([&cleanOldOutput, cleaned] {
+            cleanOldOutput.setValue(cleaned);
+            appOutputPane().closeTabsWithoutPrompt();
+        });
+        runControl->initiateStart();
+        QTRY_VERIFY(stop->isEnabled());
+
+        runControl->initiateRestart();
+        QTRY_COMPARE(aboutToStartSpy.count(), 2);
+        QCOMPARE(clearedSpy.count(), 1);
+        QVERIFY(runControl->isRunning());
+        // The pane handles the end of the old run queued, so wait for an event behind it.
+        bool queuedAfterStop = false;
+        QTimer::singleShot(0, runControl, [&queuedAfterStop] { queuedAfterStop = true; });
+        QTRY_VERIFY(queuedAfterStop);
+        QVERIFY(stop->isEnabled());
+
+        QSignalSpy stoppedSpy(runControl, &RunControl::stopped);
+        runControl->initiateStop();
+        QTRY_VERIFY(!stoppedSpy.isEmpty());
+        QTRY_VERIFY(!stop->isEnabled());
+    }
+
+    void testForceStopWinsOverRestart()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setRunRecipe(stopsLaterOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+
+        runControl.initiateRestart();
+        runControl.forceStop();
+        QCOMPARE(stoppedSpy.count(), 1);
+        QCOMPARE(restartingSpy.count(), 0);
+        QCOMPARE(aboutToStartSpy.count(), 1);
+        QVERIFY(!runControl.isRunning());
+    }
+
+    void testStoppedListenerWinsOverRestart()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setRunRecipe(stopsOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+
+        connect(&runControl, &RunControl::stopped, &runControl, &RunControl::initiateStop,
+                Qt::SingleShotConnection);
+        runControl.initiateRestart();
+        QCOMPARE(restartingSpy.count(), 0);
+        QCOMPARE(aboutToStartSpy.count(), 1);
+        QVERIFY(!runControl.isRunning());
+
+        runControl.initiateStart();
+        connect(&runControl, &RunControl::stopped, &runControl, &RunControl::initiateStart,
+                Qt::SingleShotConnection);
+        runControl.initiateRestart();
+        QCOMPARE(restartingSpy.count(), 0);
+        QCOMPARE(aboutToStartSpy.count(), 3);
+        QVERIFY(runControl.isRunning());
+
+        runControl.initiateStop();
+        QVERIFY(!runControl.isRunning());
+    }
+
+    void testRestartWithSuppressedOutputOnlyStops()
+    {
+        RunControl runControl(Constants::NORMAL_RUN_MODE);
+        runControl.setSuppressApplicationOutput(true);
+        runControl.setRunRecipe(stopsLaterOnCancelRecipe(&runControl));
+        QSignalSpy aboutToStartSpy(&runControl, &RunControl::aboutToStart);
+        QSignalSpy stoppedSpy(&runControl, &RunControl::stopped);
+        QSignalSpy restartingSpy(&runControl, &RunControl::restarting);
+        runControl.initiateStart();
+
+        runControl.initiateRestart();
+        QTRY_COMPARE(stoppedSpy.count(), 1);
+        QCOMPARE(restartingSpy.count(), 0);
+        QCOMPARE(aboutToStartSpy.count(), 1);
+        QVERIFY(!runControl.isRunning());
     }
 };
 

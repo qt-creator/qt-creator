@@ -717,6 +717,10 @@ void AppOutputPane::createNewOutputWindow(RunControl *rc)
             }
         }
     });
+    connect(rc, &RunControl::restarting, this, [this, rc] {
+        if (const RunControlTab * const tab = tabFor(rc))
+            prepareReRun(*tab);
+    });
     connect(rc, &RunControl::acceptsStandardInputChanged, this, [this, rc] {
         if (const RunControlTab * const tab = tabFor(rc))
             updateInputWidget(*tab);
@@ -1134,11 +1138,16 @@ void AppOutputPane::reRunRunControl()
     QTC_ASSERT(tab->runControl, return);
     QTC_ASSERT(!tab->runControl->isRunning(), return);
 
-    tab->window->flush();
-    if (handleOldOutput(tab->window))
-        tab->runControl->reportOutputCleared();
-    tab->window->scrollToBottom();
+    prepareReRun(*tab);
     tab->runControl->initiateStart();
+}
+
+void AppOutputPane::prepareReRun(const RunControlTab &tab) const
+{
+    tab.window->flush();
+    if (handleOldOutput(tab.window))
+        tab.runControl->reportOutputCleared();
+    tab.window->scrollToBottom();
 }
 
 void AppOutputPane::attachToRunControl()

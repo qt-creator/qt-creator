@@ -156,6 +156,7 @@ private:
     };
 
     void updateInputWidget(const RunControlTab &tab);
+    void prepareReRun(const RunControlTab &tab) const;
 
     void closeTab(int index, CloseTabMode cm = CloseTabWithPrompt);
     bool optionallyPromptToStop(RunControl *runControl);
