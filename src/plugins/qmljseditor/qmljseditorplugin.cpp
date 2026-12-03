@@ -13,7 +13,6 @@
 #include "qmljsquickfix_test.h"
 #include "qmljsquickfixassist.h"
 #include "qmljsscopeend_test.h"
-#include "qmljssemanticinfoupdater.h"
 #include "qmllsclientsettings.h"
 #include "qmllsclientsettings_test.h"
 #include "qmllsmovecomponent.h"
@@ -55,12 +54,14 @@
 #include <utils/commandline.h>
 #include <utils/filepath.h>
 #include <utils/fsengine/fileiconprovider.h>
+#include <utils/hostosinfo.h>
 #include <utils/macroexpander.h>
 #include <utils/mimeconstants.h>
 
 #include <QTextDocument>
 #include <QMenu>
 #include <QAction>
+#include <QThreadPool>
 
 using namespace ProjectExplorer;
 using namespace Core;
@@ -87,6 +88,7 @@ public:
 
     QmlJS::JsonSchemaManager *jsonManager() { return &m_jsonManager;}
     QmlJSQuickFixAssistProvider *quickFixAssistProvider() { return &m_quickFixAssistProvider; }
+    QThreadPool *sharedThreadPool() { return &m_sharedThreadPool; }
 
 private:
     QmlJSQuickFixAssistProvider m_quickFixAssistProvider;
@@ -97,12 +99,19 @@ private:
     QPointer<QmlJSEditorDocument> m_currentDocument;
 
     QmlJS::JsonSchemaManager m_jsonManager{{ICore::userResourcePath("json"), ICore::resourcePath("json")}};
+
+    QThreadPool m_sharedThreadPool;
 };
 
 static QmlJSEditorPluginPrivate *dd = nullptr;
 
 QmlJSEditorPluginPrivate::QmlJSEditorPluginPrivate()
 {
+    m_sharedThreadPool.setThreadPriority(QThread::LowestPriority);
+    // Visual C++ has 1MiB, macOSX has 512KiB
+    if (HostOsInfo::isWindowsHost() || HostOsInfo::isMacHost())
+        m_sharedThreadPool.setStackSize(2 * 1024 * 1024);
+
     QmlJS::ModelManagerInterface *modelManager = QmlJS::ModelManagerInterface::instance();
 
     // QML task updating manager
@@ -224,6 +233,11 @@ QmlJSEditorPluginPrivate::QmlJSEditorPluginPrivate()
 QmlJS::JsonSchemaManager *jsonManager()
 {
     return dd->jsonManager();
+}
+
+QThreadPool *sharedThreadPool()
+{
+    return dd->sharedThreadPool();
 }
 
 static void overrideTabSettings(QPointer<QmlJSEditorDocument> document)
@@ -549,12 +563,6 @@ class QmlJSEditorPlugin final : public ExtensionSystem::IPlugin
         setupQmllsClient();
         setupQmllsDownloadInfoBar();
         return true;
-    }
-
-    ShutdownFlag aboutToShutdown() final
-    {
-        SemanticInfoUpdater::abortAndWaitForAll();
-        return SynchronousShutdown;
     }
 };
 

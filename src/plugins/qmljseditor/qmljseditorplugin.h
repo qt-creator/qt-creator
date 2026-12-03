@@ -3,6 +3,12 @@
 
 #pragma once
 
+#include <QtGlobal>
+
+QT_BEGIN_NAMESPACE
+class QThreadPool;
+QT_END_NAMESPACE
+
 namespace QmlJS { class JsonSchemaManager; }
 
 namespace QmlJSEditor::Internal {
@@ -11,6 +17,7 @@ class QmlJSQuickFixAssistProvider;
 
 QmlJSQuickFixAssistProvider *quickFixAssistProvider();
 QmlJS::JsonSchemaManager *jsonManager();
+QThreadPool *sharedThreadPool();
 
 void setupQmlJSEditor();
 void inspectElement();

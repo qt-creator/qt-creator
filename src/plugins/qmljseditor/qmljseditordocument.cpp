@@ -9,7 +9,6 @@
 #include "qmljshighlighter.h"
 #include "qmljsquickfixassist.h" // required to resolve type of Internal::quickFixAssistProvider()
 #include "qmljssemantichighlighter.h"
-#include "qmljssemanticinfoupdater.h"
 #include "qmljstextmark.h"
 #include "qmllsclientsettings.h"
 #include "qmloutlinemodel.h"
@@ -478,12 +477,8 @@ QmlJSEditorDocumentPrivate::QmlJSEditorDocumentPrivate(QmlJSEditorDocument *pare
             this, &QmlJSEditorDocumentPrivate::onDocumentUpdated);
 
     // semantic info
-    m_semanticInfoUpdater = new SemanticInfoUpdater();
-    connect(m_semanticInfoUpdater, &SemanticInfoUpdater::finished,
-            m_semanticInfoUpdater, &QObject::deleteLater);
-    connect(m_semanticInfoUpdater, &SemanticInfoUpdater::updated,
+    connect(&m_semanticInfoUpdater, &SemanticInfoUpdater::updated,
             this, &QmlJSEditorDocumentPrivate::acceptNewSemanticInfo);
-    m_semanticInfoUpdater->start();
 
     // library info changes
     m_reupdateSemanticInfoTimer.setInterval(UPDATE_DOCUMENT_DEFAULT_INTERVAL);
@@ -504,8 +499,6 @@ QmlJSEditorDocumentPrivate::QmlJSEditorDocumentPrivate(QmlJSEditorDocument *pare
 
 QmlJSEditorDocumentPrivate::~QmlJSEditorDocumentPrivate()
 {
-    if (m_semanticInfoUpdater)
-        m_semanticInfoUpdater->abort();
     // clean up all marks, otherwise a callback could try to access deleted members.
     // see QTCREATORBUG-20199
     cleanDiagnosticMarks();
@@ -536,8 +529,7 @@ void QmlJSEditorDocumentPrivate::onDocumentUpdated(Document::Ptr doc)
     if (doc->ast()) {
         // got a correctly parsed (or recovered) file.
         m_semanticInfoDocRevision = doc->editorRevision();
-        if (m_semanticInfoUpdater)
-            m_semanticInfoUpdater->update(doc, ModelManagerInterface::instance()->snapshot());
+        m_semanticInfoUpdater.update(doc, ModelManagerInterface::instance()->snapshot());
     } else if (doc->language().isFullySupportedLanguage()
                && m_qmllsStatus.semanticWarningsSource == QmllsStatus::Source::EmbeddedCodeModel) {
         createTextMarks(doc->diagnosticMessages());
@@ -549,10 +541,10 @@ void QmlJSEditorDocumentPrivate::reupdateSemanticInfo()
 {
     // If the editor is newer than the semantic info (possibly with update in progress),
     // new semantic infos won't be accepted anyway. We'll get a onDocumentUpdated anyhow.
-    if (q->document()->revision() != m_semanticInfoDocRevision || !m_semanticInfoUpdater)
+    if (q->document()->revision() != m_semanticInfoDocRevision)
         return;
 
-    m_semanticInfoUpdater->reupdate(ModelManagerInterface::instance()->snapshot());
+    m_semanticInfoUpdater.reupdate(ModelManagerInterface::instance()->snapshot());
 }
 
 void QmlJSEditorDocumentPrivate::acceptNewSemanticInfo(const SemanticInfo &semanticInfo)

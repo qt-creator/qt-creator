@@ -6,43 +6,26 @@
 #include <qmljs/qmljsdocument.h>
 #include <qmljstools/qmljssemanticinfo.h>
 
-#include <QWaitCondition>
-#include <QModelIndex>
-#include <QMutex>
-#include <QThread>
+#include <QtTaskTree/QSingleTaskTreeRunner>
+
+#include <QObject>
 
 namespace QmlJSEditor::Internal {
 
-class SemanticInfoUpdater: public QThread
+class SemanticInfoUpdater : public QObject
 {
     Q_OBJECT
 
 public:
-    SemanticInfoUpdater();
-    ~SemanticInfoUpdater() override;
-
-    void abort();
-    static void abortAndWaitForAll();
     void update(const QmlJS::Document::Ptr &doc, const QmlJS::Snapshot &snapshot);
     void reupdate(const QmlJS::Snapshot &snapshot);
 
 signals:
     void updated(const QmlJSTools::SemanticInfo &semanticInfo);
 
-protected:
-    void run() override;
-
 private:
-    QmlJSTools::SemanticInfo makeNewSemanticInfo(const QmlJS::Document::Ptr &doc,
-                                                 const QmlJS::Snapshot &snapshot);
-
-private:
-    QMutex m_mutex;
-    QWaitCondition m_condition;
-    bool m_wasCancelled = false;
-    QmlJS::Document::Ptr m_sourceDocument;
-    QmlJS::Snapshot m_sourceSnapshot;
     QmlJSTools::SemanticInfo m_lastSemanticInfo;
+    QtTaskTree::QSingleTaskTreeRunner m_taskTreeRunner;
 };
 
 } // namespace QmlJSEditor::Internal

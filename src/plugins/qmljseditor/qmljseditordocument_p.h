@@ -3,13 +3,14 @@
 
 #pragma once
 
+#include "qmljssemanticinfoupdater.h"
+
 #include <languageserverprotocol/lsptypes.h>
 #include <texteditor/textdocument.h>
 #include <qmljs/qmljsdocument.h>
 #include <qmljstools/qmljssemanticinfo.h>
 
 #include <QObject>
-#include <QPointer>
 #include <QTextLayout>
 #include <QTimer>
 
@@ -23,8 +24,6 @@ class SemanticHighlighter;
 namespace Internal {
 
 class QmlOutlineModel;
-
-class SemanticInfoUpdater;
 
 class QmllsStatus
 {
@@ -70,7 +69,7 @@ public:
     QTimer m_updateDocumentTimer; // used to compress multiple document changes
     QTimer m_reupdateSemanticInfoTimer; // used to compress multiple libraryInfo changes
     int m_semanticInfoDocRevision = -1; // document revision to which the semantic info is currently updated to
-    QPointer<SemanticInfoUpdater> m_semanticInfoUpdater;
+    SemanticInfoUpdater m_semanticInfoUpdater;
     QmlJSTools::SemanticInfo m_semanticInfo;
     QVector<QTextLayout::FormatRange> m_diagnosticRanges;
     SemanticHighlighter *m_semanticHighlighter = nullptr;
