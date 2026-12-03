@@ -733,6 +733,8 @@ private slots:
     void testChatTabResponseCommands();
     void testChatWidgetOverviewHeight();
     void testChatEditorRoundTrip();
+    void testChatEditorsInOverview();
+    void testChatFocusSelectsCurrentChat();
 
     // AI assistance provider
     void testAiTargetParameters();
@@ -5630,6 +5632,195 @@ void AcpClientTest::testChatEditorRoundTrip()
     QVERIFY(Core::EditorManager::closeDocuments(chatEditorDocuments(), false));
     QTRY_VERIFY(!tab);
     Core::RightPaneWidget::instance()->setShown(false);
+}
+
+// The list of chats in the side panel also lists the chats in editors, after
+// its own. Their entries bring up and close the editors.
+void AcpClientTest::testChatEditorsInOverview()
+{
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+    QVERIFY(chatEditorDocuments().isEmpty());
+    const QScopeGuard closeChatEditors([] {
+        Core::EditorManager::closeDocuments(chatEditorDocuments(), false);
+    });
+
+    AcpChatWidget widget;
+    auto *overview = widget.findChild<AgentOverview *>();
+    QVERIFY(overview);
+    auto *switcher = widget.findChild<SessionSwitcherButton *>();
+    QVERIFY(switcher);
+    QAbstractButton *addButton = widget.findChild<QAbstractButton *>("newChatButton");
+    QVERIFY(addButton);
+    QAbstractButton *toEditorButton = widget.findChild<QAbstractButton *>("moveChatToEditorButton");
+    QVERIFY(toEditorButton);
+
+    QPointer<AcpChatTab> sideTab = widget.findChildren<AcpChatTab *>().first();
+    addButton->click();
+    QPointer<AcpChatTab> editorTab = widget.findChildren<AcpChatTab *>().last();
+    QVERIFY(sideTab != editorTab);
+    toEditorButton->click();
+    QCOMPARE(chatEditorDocuments().size(), 1);
+    const QList<Core::IEditor *> editors
+        = Core::DocumentModel::editorsForDocument(chatEditorDocuments().first());
+    QCOMPARE(editors.size(), 1);
+    QPointer<Core::IEditor> editor = editors.first();
+
+    switcher->click();
+    QVERIFY(!overview->isHidden());
+    QCOMPARE(overview->entryButtons().size(), 2);
+    QAbstractButton *sideRow = overview->entryButtons().at(0);
+    QAbstractButton *editorRow = overview->entryButtons().at(1);
+    // The chat just moved into the editor is the current one.
+    QCOMPARE(Core::EditorManager::currentEditor(), editor);
+    QVERIFY(editorRow->isChecked());
+    QVERIFY(!sideRow->isChecked());
+    QVERIFY(!sideRow->toolTip().contains(Tr::tr("Shown in an editor")));
+    QVERIFY(editorRow->toolTip().contains(Tr::tr("Shown in an editor")));
+
+    // The entry follows the title of the chat in the editor.
+    auto *controller = editorTab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    const auto update = V2::fromJson<V2::SessionUpdate>(
+        QJsonObject{{"sessionUpdate", "session_info_update"}, {"title", "In the editor"}});
+    QVERIFY(update);
+    emit controller->sessionUpdate("session", *update);
+    QVERIFY(editorRow->accessibleName().startsWith("In the editor"));
+
+    // With another editor current, the chat of the side panel is the current one.
+    Core::IEditor *textEditor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID);
+    QVERIFY(textEditor);
+    const QScopeGuard closeTextEditor([textEditor] {
+        Core::EditorManager::closeDocuments({textEditor->document()}, false);
+    });
+    QCOMPARE(Core::EditorManager::currentEditor(), textEditor);
+    QVERIFY(sideRow->isChecked());
+    QVERIFY(!editorRow->isChecked());
+
+    // Activating the entry brings up the editor and makes its chat the current
+    // one. The side panel keeps its chat and the list stays open.
+    editorRow->click();
+    QVERIFY(!overview->isHidden());
+    QVERIFY(switcher->isChecked());
+    QCOMPARE(Core::EditorManager::currentEditor(), editor);
+    QVERIFY(editorRow->isChecked());
+    QVERIFY(!sideRow->isChecked());
+    QCOMPARE(switcher->entry().sessionTitle, sideTab->sessionTitle());
+    QVERIFY(widget.isAncestorOf(sideTab));
+
+    // Choosing the chat of the side panel makes it the current one, although the
+    // chat editor stays the current editor.
+    sideRow->click();
+    QCOMPARE(Core::EditorManager::currentEditor(), editor);
+    QVERIFY(sideRow->isChecked());
+    QVERIFY(!editorRow->isChecked());
+
+    // Switching to the chat editor makes its chat the current one again.
+    Core::EditorManager::activateEditor(textEditor);
+    QVERIFY(sideRow->isChecked());
+    Core::EditorManager::activateEditor(editor);
+    QVERIFY(editorRow->isChecked());
+    QVERIFY(!sideRow->isChecked());
+    QVERIFY(!overview->isHidden());
+
+    // Closing another chat of the side panel keeps the chat editor the current one.
+    addButton->click();
+    QCOMPARE(overview->entryButtons().size(), 3);
+    QAbstractButton *addedRow = overview->entryButtons().at(1);
+    sideRow->click();
+    Core::EditorManager::activateEditor(textEditor);
+    Core::EditorManager::activateEditor(editor);
+    QVERIFY(overview->entryButtons().at(2)->isChecked());
+    auto *addedCloseButton = addedRow->findChild<QAbstractButton *>("closeChatButton");
+    QVERIFY(addedCloseButton);
+    addedCloseButton->click();
+    QCOMPARE(overview->entryButtons().size(), 2);
+    QCOMPARE(overview->entryButtons().at(1), editorRow);
+    QVERIFY(editorRow->isChecked());
+    QVERIFY(!sideRow->isChecked());
+
+    // Closing the entry closes the editor and ends the chat.
+    auto *closeButton = editorRow->findChild<QAbstractButton *>("closeChatButton");
+    QVERIFY(closeButton);
+    closeButton->click();
+    QVERIFY(chatEditorDocuments().isEmpty());
+    QCOMPARE(overview->entryButtons().size(), 1);
+    QTRY_VERIFY(!editorTab);
+    QVERIFY(sideTab);
+}
+
+// The chat that gets the focus becomes the current one in the list of chats,
+// whether it is in the side panel or in an editor.
+void AcpClientTest::testChatFocusSelectsCurrentChat()
+{
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+    QVERIFY(chatEditorDocuments().isEmpty());
+    const QScopeGuard closeChatEditors([] {
+        Core::EditorManager::closeDocuments(chatEditorDocuments(), false);
+    });
+
+    AcpChatWidget widget;
+    auto *overview = widget.findChild<AgentOverview *>();
+    QVERIFY(overview);
+    QAbstractButton *addButton = widget.findChild<QAbstractButton *>("newChatButton");
+    QVERIFY(addButton);
+    QAbstractButton *toEditorButton = widget.findChild<QAbstractButton *>("moveChatToEditorButton");
+    QVERIFY(toEditorButton);
+
+    QPointer<AcpChatTab> sideTab = widget.findChildren<AcpChatTab *>().first();
+    addButton->click();
+    QPointer<AcpChatTab> editorTab = widget.findChildren<AcpChatTab *>().last();
+    toEditorButton->click();
+    QCOMPARE(chatEditorDocuments().size(), 1);
+    QVERIFY(!widget.isAncestorOf(editorTab));
+
+    QCOMPARE(overview->entryButtons().size(), 2);
+    QAbstractButton *sideRow = overview->entryButtons().at(0);
+    QAbstractButton *editorRow = overview->entryButtons().at(1);
+    QVERIFY(editorRow->isChecked());
+
+    const auto activate = [](QWidget *window) {
+        window->activateWindow();
+        return QTest::qWaitForWindowActive(window);
+    };
+
+    widget.show();
+    if (!activate(&widget))
+        QSKIP("The window does not become active, so focus changes are not reported.");
+    sideTab->setFocus();
+    QVERIFY(sideTab->isAncestorOf(QApplication::focusWidget()));
+    QVERIFY(sideRow->isChecked());
+    QVERIFY(!editorRow->isChecked());
+
+    QWidget *mainWindow = editorTab->window();
+    QVERIFY(mainWindow != &widget);
+    if (!activate(mainWindow))
+        QSKIP("The window does not become active, so focus changes are not reported.");
+    editorTab->setFocus();
+    QVERIFY(editorTab->isAncestorOf(QApplication::focusWidget()));
+    QVERIFY(editorRow->isChecked());
+    QVERIFY(!sideRow->isChecked());
+
+    // Focus outside of the chats keeps the current one.
+    const QList<Core::IEditor *> editors
+        = Core::DocumentModel::editorsForDocument(chatEditorDocuments().first());
+    QCOMPARE(editors.size(), 1);
+    auto *toSidePanelButton
+        = editors.first()->toolBar()->findChild<QWidget *>("moveChatToSidePanelButton");
+    QVERIFY(toSidePanelButton);
+    toSidePanelButton->setFocus();
+    QCOMPARE(QApplication::focusWidget(), toSidePanelButton);
+    QVERIFY(editorRow->isChecked());
+
+    if (!activate(&widget))
+        QSKIP("The window does not become active, so focus changes are not reported.");
+    sideTab->setFocus();
+    QVERIFY(sideRow->isChecked());
+    QVERIFY(!editorRow->isChecked());
 }
 
 // The list of chats is as tall as its entries, but never takes more than a

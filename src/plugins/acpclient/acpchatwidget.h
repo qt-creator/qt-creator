@@ -7,6 +7,7 @@
 
 #include <utils/filepath.h>
 
+#include <QPointer>
 #include <QWidget>
 
 #include <functional>
@@ -62,6 +63,8 @@ private:
     void updateContentVisibility();
     void updateOverview();
     void updateSwitcherButton();
+    AcpChatTab *editorTab(int index) const;
+    void updateCurrentChatForFocus(QWidget *focusWidget);
 
     void updateTermsState();
     void createTermsWidget();
@@ -84,6 +87,11 @@ private:
     // Shared by all running chats, so that their indicators turn in step.
     RunningIndicator *m_runningIndicator = nullptr;
     bool m_overviewShown = false;
+    // The chats in editors, listed in the overview after those of m_stack.
+    QList<QPointer<AcpChatTab>> m_editorTabs;
+    // The chat of the current editor, unless a chat was chosen in or focused
+    // in the side panel since.
+    QPointer<AcpChatTab> m_currentEditorTab;
 
     AcpInspector *m_inspector = nullptr;
     bool m_blockIndexChanges = false;

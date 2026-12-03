@@ -35,9 +35,13 @@ using namespace Utils;
 
 namespace AcpClient::Internal {
 
+class AcpChatEditor;
+
 static AcpChatTab *s_pendingTab = nullptr;
 static AcpInspector *s_inspector = nullptr;
 static std::function<void(AcpChatTab *)> s_moveToSidePanel;
+// In the order in which they were opened.
+static QList<AcpChatEditor *> s_chatEditors;
 
 // Nothing to load, save or reload: the chat lives in its tab, not in a file.
 class AcpChatDocument final : public IDocument
@@ -306,10 +310,18 @@ public:
 
         connect(tab, &AcpChatTab::titleChanged, this, &AcpChatEditor::updateTitle);
         updateTitle();
+
+        ChatEditors *chatEditors = ChatEditors::instance();
+        connect(tab, &AcpChatTab::titleChanged, chatEditors, &ChatEditors::changed);
+        connect(tab, &AcpChatTab::activityChanged, chatEditors, &ChatEditors::changed);
+        connect(tab, &AcpChatTab::serverIconChanged, chatEditors, &ChatEditors::changed);
+        s_chatEditors.append(this);
+        emit chatEditors->changed();
     }
 
     ~AcpChatEditor() final
     {
+        forget();
         // The tab's panel owns the tool bar widget inside m_toolBar, so the
         // tab goes first.
         delete m_container;
@@ -318,6 +330,18 @@ public:
 
     IDocument *document() const final { return m_document.get(); }
     QWidget *toolBar() final { return m_toolBar; }
+
+    AcpChatTab *tab() const { return m_tab; }
+
+    // Takes the editor out of the list of chat editors once it closes.
+    void forget()
+    {
+        if (!s_chatEditors.removeOne(this))
+            return;
+        if (m_tab)
+            disconnect(m_tab, nullptr, ChatEditors::instance(), nullptr);
+        emit ChatEditors::instance()->changed();
+    }
 
 private:
     void updateTitle()
@@ -329,6 +353,7 @@ private:
     void moveToSidePanel()
     {
         QTC_ASSERT(m_tab, return);
+        forget();
         AcpChatTab *tab = m_tab;
         m_tab = nullptr;
         disconnect(tab, nullptr, this, nullptr);
@@ -378,6 +403,73 @@ public:
 };
 
 /*!
+    \class AcpClient::Internal::ChatEditors
+    \internal
+
+    Knows the chats that are shown in editors. changed() is emitted when one
+    is opened or closed, and when the title, activity or server icon of one
+    of their chats changes. currentTabChanged() is emitted when the current
+    editor changes, with its chat, or \c nullptr if it is no chat editor.
+*/
+
+ChatEditors *ChatEditors::instance()
+{
+    static ChatEditors theChatEditors;
+    return &theChatEditors;
+}
+
+/*!
+    Returns the chats in editors, in the order in which they were opened.
+*/
+QList<AcpChatTab *> ChatEditors::tabs()
+{
+    QList<AcpChatTab *> result;
+    for (const AcpChatEditor *editor : std::as_const(s_chatEditors)) {
+        if (AcpChatTab *tab = editor->tab())
+            result.append(tab);
+    }
+    return result;
+}
+
+static AcpChatTab *tabOfEditor(const IEditor *editor)
+{
+    for (const AcpChatEditor *chatEditor : std::as_const(s_chatEditors)) {
+        if (chatEditor == editor)
+            return chatEditor->tab();
+    }
+    return nullptr;
+}
+
+static AcpChatEditor *editorForTab(AcpChatTab *tab)
+{
+    for (AcpChatEditor *editor : std::as_const(s_chatEditors)) {
+        if (tab && editor->tab() == tab)
+            return editor;
+    }
+    return nullptr;
+}
+
+/*!
+    Brings the editor that shows \a tab to the front.
+*/
+void ChatEditors::activate(AcpChatTab *tab)
+{
+    AcpChatEditor *editor = editorForTab(tab);
+    QTC_ASSERT(editor, return);
+    EditorManager::activateEditor(editor);
+}
+
+/*!
+    Closes the editor that shows \a tab, which ends its chat.
+*/
+void ChatEditors::close(AcpChatTab *tab)
+{
+    AcpChatEditor *editor = editorForTab(tab);
+    QTC_ASSERT(editor, return);
+    EditorManager::closeEditors({editor}, false);
+}
+
+/*!
     \internal
 
     Registers the editor that shows a chat in the editor area. \a moveToSidePanel
@@ -389,6 +481,20 @@ void setupAcpChatEditor(AcpInspector *inspector,
     static AcpChatEditorFactory theAcpChatEditorFactory;
     s_inspector = inspector;
     s_moveToSidePanel = moveToSidePanel;
+    // The editor itself is only deleted later.
+    QObject::connect(EditorManager::instance(), &EditorManager::editorAboutToClose,
+                     ChatEditors::instance(), [](IEditor *closing) {
+                         for (AcpChatEditor *editor : std::as_const(s_chatEditors)) {
+                             if (editor == closing) {
+                                 editor->forget();
+                                 return;
+                             }
+                         }
+                     });
+    QObject::connect(EditorManager::instance(), &EditorManager::currentEditorChanged,
+                     ChatEditors::instance(), [](IEditor *editor) {
+                         emit ChatEditors::instance()->currentTabChanged(tabOfEditor(editor));
+                     });
 }
 
 /*!

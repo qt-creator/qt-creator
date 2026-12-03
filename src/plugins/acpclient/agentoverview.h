@@ -60,6 +60,7 @@ struct SessionEntry
     SessionActivity activity = SessionActivity::None;
     QIcon serverIcon;
     QString sessionTitle;
+    bool inEditor = false;
 };
 
 // The title of the session, or the agent name for a session without one.

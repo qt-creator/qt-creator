@@ -185,6 +185,8 @@ QString sessionEntryToolTip(const SessionEntry &entry)
         lines << entry.path;
     if (entry.activity != SessionActivity::Idle)
         lines << sessionActivityText(entry.activity);
+    if (entry.inEditor)
+        lines << Tr::tr("Shown in an editor");
     return lines.join('\n');
 }
 

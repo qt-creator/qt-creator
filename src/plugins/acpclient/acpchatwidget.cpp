@@ -16,6 +16,7 @@
 #include <utils/utilsicons.h>
 #include <utils/widgets.h>
 
+#include <QApplication>
 #include <QHBoxLayout>
 #include <QResizeEvent>
 #include <QStackedWidget>
@@ -106,11 +107,35 @@ AcpChatWidget::AcpChatWidget(QWidget *parent)
     m_overview = new AgentOverview;
     m_overview->hide();
     connect(m_overview, &AgentOverview::entryActivated, this, [this](int index) {
+        if (AcpChatTab *tab = editorTab(index)) {
+            // The side panel keeps its current chat.
+            m_currentEditorTab = tab;
+            updateOverview();
+            ChatEditors::activate(tab);
+            return;
+        }
+        // A chat chosen in the side panel is the current one, even while a chat
+        // editor stays the current editor.
+        m_currentEditorTab.clear();
         setCurrentIndex(index);
         setFocus();
     });
-    connect(m_overview, &AgentOverview::entryCloseRequested,
-            this, &AcpChatWidget::closeTab);
+    connect(m_overview, &AgentOverview::entryCloseRequested, this, [this](int index) {
+        if (AcpChatTab *tab = editorTab(index))
+            ChatEditors::close(tab);
+        else
+            closeTab(index);
+    });
+    connect(ChatEditors::instance(), &ChatEditors::changed,
+            this, &AcpChatWidget::updateOverview);
+    connect(ChatEditors::instance(), &ChatEditors::currentTabChanged,
+            this, [this](AcpChatTab *tab) {
+                m_currentEditorTab = tab;
+                updateOverview();
+            });
+    connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) {
+        updateCurrentChatForFocus(now);
+    });
     connect(m_overview, &AgentOverview::dismissRequested, this, [this] {
         setOverviewShown(false);
         m_switcherButton->setFocus();
@@ -219,18 +244,57 @@ void AcpChatWidget::updateOverview()
 {
     QList<AgentOverview::Entry> entries;
     bool anyRunning = false;
+    const auto addEntry = [&](const AcpChatTab *tab, bool inEditor) {
+        entries.append({tab->agentName(), tab->toolTip(), tab->activity(), tab->serverIcon(),
+                        tab->sessionTitle(), inEditor});
+        anyRunning |= tab->activity() == SessionActivity::Running;
+    };
     for (int i = 0; i < m_stack->count(); ++i) {
-        if (auto *tab = qobject_cast<AcpChatTab *>(m_stack->widget(i))) {
-            entries.append({tab->agentName(), tab->toolTip(), tab->activity(),
-                            tab->serverIcon(), tab->sessionTitle()});
-            anyRunning |= tab->activity() == SessionActivity::Running;
-        }
+        if (auto *tab = qobject_cast<AcpChatTab *>(m_stack->widget(i)))
+            addEntry(tab, false);
+    }
+    // The chats in editors follow those of the side panel.
+    m_editorTabs.clear();
+    for (AcpChatTab *tab : ChatEditors::tabs()) {
+        m_editorTabs.append(tab);
+        addEntry(tab, true);
     }
     m_runningIndicator->setActive(anyRunning);
     m_overview->setRunningIcon(m_runningIndicator->icon());
     m_overview->setEntries(entries);
-    m_overview->setCurrentEntry(m_stack->currentIndex());
+    const int editorIndex = m_currentEditorTab ? m_editorTabs.indexOf(m_currentEditorTab) : -1;
+    m_overview->setCurrentEntry(editorIndex >= 0 ? m_stack->count() + editorIndex
+                                                 : m_stack->currentIndex());
     updateSwitcherButton();
+}
+
+// The chat that gets the focus is the current one. Focus outside of chats
+// leaves it alone.
+void AcpChatWidget::updateCurrentChatForFocus(QWidget *focusWidget)
+{
+    AcpChatTab *tab = nullptr;
+    for (QWidget *widget = focusWidget; widget && !tab; widget = widget->parentWidget())
+        tab = qobject_cast<AcpChatTab *>(widget);
+    if (!tab)
+        return;
+    AcpChatTab *currentEditorTab = nullptr;
+    if (m_editorTabs.contains(tab))
+        currentEditorTab = tab;
+    else if (tab != m_stack->currentWidget())
+        return;
+    if (currentEditorTab == m_currentEditorTab)
+        return;
+    m_currentEditorTab = currentEditorTab;
+    updateOverview();
+}
+
+// The chat in an editor that the entry at index in the overview stands for.
+AcpChatTab *AcpChatWidget::editorTab(int index) const
+{
+    const int editorIndex = index - m_stack->count();
+    if (editorIndex < 0 || editorIndex >= m_editorTabs.size())
+        return nullptr;
+    return m_editorTabs.at(editorIndex);
 }
 
 void AcpChatWidget::updateSwitcherButton()
@@ -335,6 +399,7 @@ void AcpChatWidget::addTab(AcpChatTab *tab)
     const int index = m_stack->addWidget(tab);
     m_toolBarWidgetStack->insertWidget(index, tab->toolBarWidget());
     m_blockIndexChanges = false;
+    m_currentEditorTab.clear();
     setCurrentIndex(index);
 
     connect(tab, &AcpChatTab::titleChanged, this, &AcpChatWidget::updateOverview);
