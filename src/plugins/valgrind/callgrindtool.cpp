@@ -134,7 +134,8 @@ static Group callgrindRecipe(RunControl *runControl)
     const auto onValgrindSetup = [storage, runControl](ValgrindProcess &process) {
         QObject::connect(&process, &ValgrindProcess::valgrindStarted,
                          &process, [](qint64 pid) { setupPid(pid); });
-        setupValgrindProcess(&process, runControl, callgrindCommand(runControl, *storage));
+        setupValgrindProcess(&process, runControl, callgrindCommand(runControl, *storage),
+                             *storage);
     };
 
     const auto onDone = [runControl] {
@@ -1286,6 +1287,38 @@ private slots:
 
         QVERIFY(!spy.isEmpty());
         QVERIFY(spy.first().at(0).toString().contains("Profiling"));
+    }
+
+    void testDebuginfodDisabledWithExplicitEnvironment()
+    {
+        ProcessRunData runnable;
+        runnable.command = {FilePath::fromString("/bin/true"), {}};
+        runnable.environment.set("DEBUGINFOD_URLS", "http://localhost:1");
+
+        ValgrindSettings settings(false);
+        settings.downloadDebugInfo.setValue(false);
+        QCOMPARE(debuggeeRunData(runnable, settings).environment.value("DEBUGINFOD_URLS"),
+                 QString());
+
+        settings.downloadDebugInfo.setValue(true);
+        QCOMPARE(debuggeeRunData(runnable, settings).environment.value("DEBUGINFOD_URLS"),
+                 QString("http://localhost:1"));
+    }
+
+    void testDebuginfodDisabledWithEmptyEnvironment()
+    {
+        ProcessRunData runnable;
+        runnable.command = {FilePath::fromString("/bin/true"), {}};
+
+        ValgrindSettings settings(false);
+        settings.downloadDebugInfo.setValue(false);
+        const Environment off = debuggeeRunData(runnable, settings).environment;
+        QVERIFY(off.hasKey("DEBUGINFOD_URLS"));
+        QCOMPARE(off.value("DEBUGINFOD_URLS"), QString());
+        QVERIFY(off.hasKey("PATH"));
+
+        settings.downloadDebugInfo.setValue(true);
+        QVERIFY(!debuggeeRunData(runnable, settings).environment.hasChanges());
     }
 };
 

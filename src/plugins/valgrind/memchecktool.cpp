@@ -1236,7 +1236,7 @@ static Group memcheckRecipe(RunControl *runControl)
         const CommandLine cmd = runControl->runMode() == HELGRIND_RUN_MODE
                                     ? helgrindCommand(runControl, *storage)
                                     : memcheckCommand(runControl, *storage);
-        setupValgrindProcess(&process, runControl, cmd);
+        setupValgrindProcess(&process, runControl, cmd, *storage);
         process.setLocalServerAddress(*hostStorage);
     };
 

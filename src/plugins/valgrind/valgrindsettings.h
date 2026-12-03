@@ -70,6 +70,8 @@ public:
     Utils::StringAspect valgrindArguments{this};
     Utils::TypedSelectionAspect<ValgrindSettings::SelfModifyingCodeDetection> selfModifyingCodeDetection{this};
 
+    Utils::BoolAspect downloadDebugInfo{this};
+
     SuppressionAspect suppressions;
 
     // Memcheck

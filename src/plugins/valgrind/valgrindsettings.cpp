@@ -233,6 +233,16 @@ ValgrindSettings::ValgrindSettings(bool global)
     selfModifyingCodeDetection.addOption(Tr::tr("Everywhere Except in File-Backed Mappings"));
     selfModifyingCodeDetection.setLabelText(Tr::tr("Detect self-modifying code:"));
 
+    downloadDebugInfo.setSettingsKey(base + "DownloadDebugInfo");
+    downloadDebugInfo.setDefaultValue(false);
+    downloadDebugInfo.setLabel(Tr::tr("Download missing debug information"),
+                               BoolAspect::LabelPlacement::AtCheckBox);
+    downloadDebugInfo.setToolTip(
+        Tr::tr("Lets Valgrind fetch debug information that is not found locally from the "
+               "debuginfod servers listed in the DEBUGINFOD_URLS environment variable. This "
+               "resolves symbols in system libraries that have no debug package installed, but "
+               "a slow or unreachable server can stall the analysis without any output."));
+
     // Memcheck
     memcheckArguments.setSettingsKey(base + "Memcheck.Arguments");
     memcheckArguments.setDisplayStyle(StringAspect::LineEditDisplay);
@@ -372,7 +382,8 @@ ValgrindSettings::ValgrindSettings(bool global)
         Grid generic {
             valgrindExecutable, br,
             valgrindArguments, br,
-            selfModifyingCodeDetection, br
+            selfModifyingCodeDetection, br,
+            downloadDebugInfo, br
         };
 
         Grid memcheck {

@@ -15,6 +15,7 @@
 #include <projectexplorer/runcontrol.h>
 
 #include <utils/checkablemessagebox.h>
+#include <utils/processinterface.h>
 
 #include <QMessageBox>
 
@@ -59,8 +60,22 @@ ExecutableItem initValgrindRecipe(const Storage<ValgrindSettings> &storage, RunC
     return QSyncTask(onSetup);
 }
 
+ProcessRunData debuggeeRunData(const ProcessRunData &runnable, const ValgrindSettings &settings)
+{
+    ProcessRunData debuggee = runnable;
+    if (!settings.downloadDebugInfo()) {
+        // A local process starts with the system environment if env is empty.
+        // Setting the variable alone would remove all others then.
+        if (!debuggee.environment.hasChanges() && debuggee.command.executable().isLocal())
+            debuggee.environment = Utils::Environment::systemEnvironment();
+        // An empty value also overrides what a remote device sets at login.
+        debuggee.environment.set("DEBUGINFOD_URLS", {});
+    }
+    return debuggee;
+}
+
 void setupValgrindProcess(ValgrindProcess *process, RunControl *runControl,
-                          const CommandLine &valgrindCommand)
+                          const CommandLine &valgrindCommand, const ValgrindSettings &settings)
 {
     runControl->setIcon(ProjectExplorer::Icons::ANALYZER_START_SMALL_TOOLBAR);
 
@@ -76,7 +91,7 @@ void setupValgrindProcess(ValgrindProcess *process, RunControl *runControl,
     });
     QObject::connect(runControl, &RunControl::canceled, process, &ValgrindProcess::stop);
     process->setValgrindCommand(valgrindCommand);
-    process->setDebuggee(runControl->runnable());
+    process->setDebuggee(debuggeeRunData(runControl->runnable(), settings));
     if (auto aspect = runControl->aspectData<TerminalAspect>())
         process->setUseTerminal(aspect->useTerminal);
 }

@@ -6,7 +6,10 @@
 #include <QtTaskTree/QTaskTree>
 
 namespace ProjectExplorer { class RunControl; }
-namespace Utils { class CommandLine; }
+namespace Utils {
+class CommandLine;
+class ProcessRunData;
+} // Utils
 
 namespace Valgrind::Internal {
 
@@ -27,8 +30,11 @@ void loadValgrindSettings(ValgrindSettings &settings,
                           const ProjectExplorer::RunControl *runControl);
 QtTaskTree::ExecutableItem initValgrindRecipe(const QtTaskTree::Storage<ValgrindSettings> &storage,
                                            ProjectExplorer::RunControl *runControl);
+Utils::ProcessRunData debuggeeRunData(const Utils::ProcessRunData &runnable,
+                                      const ValgrindSettings &settings);
 void setupValgrindProcess(ValgrindProcess *process, ProjectExplorer::RunControl *runControl,
-                          const Utils::CommandLine &valgrindCommand);
+                          const Utils::CommandLine &valgrindCommand,
+                          const ValgrindSettings &settings);
 Utils::CommandLine defaultValgrindCommand(ProjectExplorer::RunControl *runControl,
                                           const ValgrindSettings &settings);
 
