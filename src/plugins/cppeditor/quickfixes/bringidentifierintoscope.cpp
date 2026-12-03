@@ -197,7 +197,7 @@ static QList<IndexItem::Ptr> matchName(const Name *name, QString *className)
 
     QString simpleName;
     QList<IndexItem::Ptr> matches;
-    CppLocatorData *locatorData = CppModelManager::locatorData();
+    const CppLocatorData &locatorData = CppModelManager::locatorData();
     const Overview oo;
     if (const QualifiedNameId *qualifiedName = name->asQualifiedNameId()) {
         const Name *name = qualifiedName->name();
@@ -206,7 +206,7 @@ static QList<IndexItem::Ptr> matchName(const Name *name, QString *className)
         } else {
             simpleName = oo.prettyName(name);
             *className = simpleName;
-            matches = locatorData->findSymbols(IndexItem::Class, *className);
+            matches = locatorData.findSymbols(IndexItem::Class, *className);
             if (matches.isEmpty()) {
                 if (const Name *name = qualifiedName->base()) {
                     if (const TemplateNameId *templateName = name->asTemplateNameId())
@@ -223,7 +223,7 @@ static QList<IndexItem::Ptr> matchName(const Name *name, QString *className)
     }
 
     if (matches.isEmpty())
-        matches = locatorData->findSymbols(IndexItem::Class, *className);
+        matches = locatorData.findSymbols(IndexItem::Class, *className);
 
     if (matches.isEmpty() && !simpleName.isEmpty())
         *className = simpleName;

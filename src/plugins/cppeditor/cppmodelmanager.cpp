@@ -1366,9 +1366,9 @@ QByteArray CppModelManager::codeModelConfiguration()
     return QByteArray::fromRawData(pp_configuration, qstrlen(pp_configuration));
 }
 
-CppLocatorData *CppModelManager::locatorData()
+CppLocatorData &CppModelManager::locatorData()
 {
-    return &d->m_locatorData;
+    return d->m_locatorData;
 }
 
 static QSet<FilePath> filteredFilesRemoved(const QSet<FilePath> &files,

@@ -1200,11 +1200,8 @@ void registerMcpTools()
                             "declaration.").arg(kind)));
             }
 
-            // locatorData() is the address of a by-value member, never null.
-            CppLocatorData *locatorData = CppModelManager::locatorData();
-
             QList<IndexItem::Ptr> matches;
-            locatorData->filterAllFiles([&](const IndexItem::Ptr &item) {
+            CppModelManager::locatorData().filterAllFiles([&](const IndexItem::Ptr &item) {
                 if ((item->type() & typeFilter)
                         && item->scopedSymbolName().contains(query, Qt::CaseInsensitive))
                     matches.append(item);
@@ -1600,7 +1597,7 @@ void registerMcpTools()
             }
             QJsonArray sameNamed;
             const QList<IndexItem::Ptr> indexed
-                = CppModelManager::locatorData()->findSymbols(IndexItem::All, newName);
+                = CppModelManager::locatorData().findSymbols(IndexItem::All, newName);
             for (const IndexItem::Ptr &item : indexed) {
                 if (sameNamed.size() >= resultLimit(args))
                     break;

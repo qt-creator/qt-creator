@@ -41,8 +41,7 @@ static void matchesFor(QPromise<void> &promise, const LocatorStorage &storage,
     const bool hasColonColon = input.contains("::");
     const QRegularExpression shortRegexp = hasColonColon
             ? ILocatorFilter::createRegExp(input.mid(input.lastIndexOf("::") + 2)) : regexp;
-    CppLocatorData *locatorData = CppModelManager::locatorData();
-    locatorData->filterAllFiles([&](const IndexItem::Ptr &info) {
+    CppModelManager::locatorData().filterAllFiles([&](const IndexItem::Ptr &info) {
         if (promise.isCanceled())
             return IndexItem::Break;
         const IndexItem::ItemType type = info->type();

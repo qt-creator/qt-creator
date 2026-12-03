@@ -1864,7 +1864,7 @@ void ModelManagerTest::testAHeaderAppearingBetweenSessionsIsNoticed()
 
     QCOMPARE(includedFilesOf(CppModelManager::snapshot(), source), FilePaths{generated});
     QTRY_VERIFY(
-        !CppModelManager::locatorData()->findSymbols(IndexItem::Class, "Generated").isEmpty());
+        !CppModelManager::locatorData().findSymbols(IndexItem::Class, "Generated").isEmpty());
 }
 
 // Between the sessions, a header of the same name appears in an include directory
@@ -2079,7 +2079,7 @@ void ModelManagerTest::testASecondSessionFindsTheSameDefinition()
     QVERIFY(refreshGuard.wait());
 
     bool indexKnowsTheDefinition = false;
-    for (const IndexItem::Ptr &entry : CppModelManager::locatorData()->findSymbols(
+    for (const IndexItem::Ptr &entry : CppModelManager::locatorData().findSymbols(
              IndexItem::Function, "theFunction")) {
         if (entry->isFunctionDefinition() && entry->filePath() == source)
             indexKnowsTheDefinition = true;
@@ -2130,9 +2130,8 @@ void ModelManagerTest::testAFileChangedInASecondSessionIsIndexedAgain()
                                  QFileDevice::FileModificationTime));
     }
 
-    CppLocatorData * const locatorData = CppModelManager::locatorData();
-    const auto indexHas = [locatorData](const QString &name) {
-        return !locatorData->findSymbols(IndexItem::Class, name).isEmpty();
+    const auto indexHas = [](const QString &name) {
+        return !CppModelManager::locatorData().findSymbols(IndexItem::Class, name).isEmpty();
     };
 
     {
@@ -2180,9 +2179,8 @@ void ModelManagerTest::testASwitchedConfigurationIsNotAnsweredWithTheOldOne()
         "TEMPLATE = app\nTARGET = p\nCONFIG(debug, debug|release): DEFINES += READ_IN_DEBUG\n"
         "INCLUDEPATH += outside\nSOURCES = switched.cpp\n"));
 
-    CppLocatorData * const locatorData = CppModelManager::locatorData();
-    const auto indexHas = [locatorData](const QString &name) {
-        return !locatorData->findSymbols(IndexItem::Class, name).isEmpty();
+    const auto indexHas = [](const QString &name) {
+        return !CppModelManager::locatorData().findSymbols(IndexItem::Class, name).isEmpty();
     };
     const auto configuration = [](BuildConfiguration::BuildType type) -> BuildConfiguration * {
         Project * const project = ProjectManager::startupProject();

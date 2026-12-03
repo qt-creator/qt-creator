@@ -98,7 +98,7 @@ public:
     static void updateCppEditorDocuments(bool projectsUpdated = false);
     static WorkingCopy workingCopy();
     static QByteArray codeModelConfiguration();
-    static CppLocatorData *locatorData();
+    static CppLocatorData &locatorData();
 
     static bool setExtraDiagnostics(const Utils::FilePath &filePath,
                                     const QString &kind,

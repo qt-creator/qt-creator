@@ -352,10 +352,6 @@ static const QString projectPartIdForFile(const FilePath &filePath)
 // qualified name first, each in the order of closeness to the declaring file.
 static FilePaths filesDefining(Symbol *declaration, const Snapshot &snapshot)
 {
-    CppLocatorData * const index = CppModelManager::locatorData();
-    if (!index)
-        return {};
-
     // As in SearchSymbols, which stores "Foo<T>" for members of templates and "~Foo"
     // for destructors.
     Overview overview;
@@ -378,7 +374,7 @@ static FilePaths filesDefining(Symbol *declaration, const Snapshot &snapshot)
     const auto outsideSnapshot = [&snapshot](const FilePath &filePath) {
         return !snapshot.contains(filePath);
     };
-    index->filterFiles(outsideSnapshot, [&](const IndexItem::Ptr &entry) {
+    CppModelManager::locatorData().filterFiles(outsideSnapshot, [&](const IndexItem::Ptr &entry) {
         if ((entry->type() & IndexItem::Function) && entry->isFunctionDefinition()
             && entry->symbolName() == name) {
             if (!qualified.isEmpty() && entry->scopedSymbolName() == qualified) {
