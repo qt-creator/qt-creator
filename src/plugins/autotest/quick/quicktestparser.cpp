@@ -120,7 +120,7 @@ static QString quickTestSrcDir(const FilePath &fileName)
 }
 
 QString QuickTestParser::quickTestName(const QuickTestParseContext &context,
-                                       const CPlusPlus::Document::Ptr &doc) const
+                                       const CPlusPlus::DocumentPtr &doc) const
 {
     const QList<CPlusPlus::Document::MacroUse> macros = doc->macroUses();
     const FilePath filePath = doc->filePath();
@@ -267,7 +267,7 @@ static bool checkQmlDocumentForQuickTestCode(QPromise<TestParseResultPtr> &promi
 
 bool QuickTestParser::handleQtQuickTest(QPromise<TestParseResultPtr> &promise,
                                         const QuickTestParseContext &context,
-                                        CPlusPlus::Document::Ptr document,
+                                        const CPlusPlus::DocumentPtr &document,
                                         ITestFramework *framework)
 {
     if (quickTestName(context, document).isEmpty())

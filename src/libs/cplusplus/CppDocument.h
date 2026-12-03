@@ -3,9 +3,9 @@
 
 #pragma once
 
+#include "cppfwd.h"
 #include "Macro.h"
 
-#include <cplusplus/CPlusPlusForwardDeclarations.h>
 #include <cplusplus/PreprocessorClient.h>
 #include <cplusplus/DependencyTable.h>
 
@@ -23,7 +23,6 @@ namespace CPlusPlus {
 class Environment;
 class LookupContext;
 class MacroArgumentReference;
-class Snapshot;
 
 class CPLUSPLUS_EXPORT Document
 {
@@ -33,7 +32,7 @@ class CPLUSPLUS_EXPORT Document
     Document(const Utils::FilePath &filePath);
 
 public:
-    typedef QSharedPointer<Document> Ptr;
+    using Ptr = DocumentPtr;
 
 public:
     ~Document();

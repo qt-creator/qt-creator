@@ -7,6 +7,7 @@
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/projectinfo.h>
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/TranslationUnit.h>
 
 #include <cctype>
@@ -42,14 +43,14 @@ void CppTodoItemsScanner::scannerParamsChanged()
     modelManager->updateSourceFiles(filesToBeUpdated);
 }
 
-void CppTodoItemsScanner::documentUpdated(CPlusPlus::Document::Ptr doc)
+void CppTodoItemsScanner::documentUpdated(const CPlusPlus::DocumentPtr &doc)
 {
     CppEditor::CppModelManager *modelManager = CppEditor::CppModelManager::instance();
     if (!modelManager->projectPart(doc->filePath()).isEmpty())
         processDocument(doc);
 }
 
-void CppTodoItemsScanner::processDocument(CPlusPlus::Document::Ptr doc)
+void CppTodoItemsScanner::processDocument(const CPlusPlus::DocumentPtr &doc)
 {
     QList<TodoItem> itemList;
     CPlusPlus::TranslationUnit *translationUnit = doc->translationUnit();

@@ -6,7 +6,7 @@
 #include "classviewsymbolinformation.h"
 #include "classviewsymbollocation.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 QT_BEGIN_NAMESPACE
 template <typename K, typename T>
@@ -29,7 +29,7 @@ public:
     ParserTreeItem(const QHash<SymbolInformation, ConstPtr> &children);
     ~ParserTreeItem();
 
-    static ConstPtr parseDocument(const CPlusPlus::Document::Ptr &doc);
+    static ConstPtr parseDocument(const CPlusPlus::DocumentPtr &doc);
     static ConstPtr mergeTrees(const Utils::FilePath &projectFilePath, const QList<ConstPtr> &docTrees);
 
     Utils::FilePath projectFilePath() const;

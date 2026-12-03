@@ -5,7 +5,9 @@
 
 #include <QObject>
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
+
+namespace Utils { class FilePath; }
 
 namespace ModelEditor::Internal {
 
@@ -21,7 +23,7 @@ public:
     QSet<QString> findClassDeclarations(const Utils::FilePath &filePath, int line = -1, int column = -1);
 
 private:
-    void appendClassDeclarationsFromDocument(CPlusPlus::Document::Ptr document, int line, int column,
+    void appendClassDeclarationsFromDocument(const CPlusPlus::DocumentPtr &document, int line, int column,
                                              QSet<QString> *classNames);
     void appendClassDeclarationsFromSymbol(CPlusPlus::Symbol *symbol, int line, int column, QSet<QString> *classNames);
 };

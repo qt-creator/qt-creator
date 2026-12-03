@@ -4,6 +4,7 @@
 #include "itestparser.h"
 
 #include <coreplugin/editormanager/editormanager.h>
+#include <cplusplus/CppDocument.h>
 #include <cppeditor/cppindexqueries.h>
 #include <cppeditor/cppmodelmanager.h>
 #include <projectexplorer/projectmanager.h>

@@ -3,12 +3,14 @@
 
 #pragma once
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 QT_BEGIN_NAMESPACE
 class QObject;
 class QTextDocument;
 QT_END_NAMESPACE
+
+namespace Utils { class FilePath; }
 
 namespace CppEditor::Internal {
 
@@ -16,7 +18,7 @@ enum MocIncludeMode { RespectMocIncludes, IgnoreMocIncludes };
 enum IncludeStyle { LocalBeforeGlobal, GlobalBeforeLocal, AutoDetect };
 
 int lineForNewIncludeDirective(const Utils::FilePath &filePath, const QTextDocument *textDocument,
-                               const CPlusPlus::Document::Ptr cppDocument,
+                               const CPlusPlus::DocumentPtr &cppDocument,
                                MocIncludeMode mocIncludeMode,
                                IncludeStyle includeStyle,
                                const QString &newIncludeFileName,

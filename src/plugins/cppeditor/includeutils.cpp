@@ -3,6 +3,7 @@
 
 #include "includeutils.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/pp-engine.h>
 #include <cplusplus/PreprocessorClient.h>
 #include <cplusplus/PreprocessorEnvironment.h>
@@ -394,7 +395,7 @@ QList<IncludeGroup> LineForNewIncludeDirective::getGroupsByIncludeType(
 }
 
 int lineForNewIncludeDirective(const Utils::FilePath &filePath, const QTextDocument *textDocument,
-                               const CPlusPlus::Document::Ptr cppDocument,
+                               const DocumentPtr &cppDocument,
                                MocIncludeMode mocIncludeMode,
                                IncludeStyle includeStyle,
                                const QString &newIncludeFileName,

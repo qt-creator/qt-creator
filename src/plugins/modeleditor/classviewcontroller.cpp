@@ -5,8 +5,9 @@
 
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/cpptoolsreuse.h>
-#include <cplusplus/Overview.h>
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/LookupContext.h>
+#include <cplusplus/Overview.h>
 
 using namespace Utils;
 namespace ModelEditor::Internal {
@@ -38,7 +39,7 @@ QSet<QString> ClassViewController::findClassDeclarations(const FilePath &filePat
     return classNames;
 }
 
-void ClassViewController::appendClassDeclarationsFromDocument(CPlusPlus::Document::Ptr document,
+void ClassViewController::appendClassDeclarationsFromDocument(const CPlusPlus::DocumentPtr &document,
                                                               int line, int column,
                                                               QSet<QString> *classNames)
 {

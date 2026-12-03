@@ -61,7 +61,7 @@ private:
     std::optional<bool> fillTestCaseData(const QtTestParseContext &context,
                                          const CPlusPlus::Snapshot &snapshot,
                                          const QString &testCaseName,
-                                         const CPlusPlus::Document::Ptr &doc,
+                                         const CPlusPlus::DocumentPtr &doc,
                                          TestCaseData &data) const;
     QtTestParseResult *createParseResult(
         const QString &testCaseName,

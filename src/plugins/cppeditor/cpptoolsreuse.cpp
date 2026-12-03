@@ -27,6 +27,7 @@
 
 #include <cplusplus/BackwardsScanner.h>
 #include <cplusplus/declarationcomments.h>
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Overview.h>
 #include <cplusplus/SimpleLexer.h>
 
@@ -250,7 +251,7 @@ QString identifierUnderCursor(QTextCursor *cursor)
     return cursor->selectedText();
 }
 
-const Macro *findCanonicalMacro(const QTextCursor &cursor, Document::Ptr document)
+const Macro *findCanonicalMacro(const QTextCursor &cursor, const DocumentPtr &document)
 {
     QTC_ASSERT(document, return nullptr);
 

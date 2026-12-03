@@ -3,6 +3,7 @@
 
 #include "searchsymbols.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Icons.h>
 
 #include <utils/qtcassert.h>
@@ -33,7 +34,7 @@ void SearchSymbols::setSymbolsToSearchFor(const SymbolTypes &types)
     symbolsToSearchFor = types;
 }
 
-IndexItem::Ptr SearchSymbols::operator()(Document::Ptr doc, const QString &scope)
+IndexItem::Ptr SearchSymbols::operator()(const DocumentPtr &doc, const QString &scope)
 {
     IndexItem::Ptr root = IndexItem::create(StringTable::insert(doc->filePath().toUrlishString()), 100);
 

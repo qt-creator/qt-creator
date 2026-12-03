@@ -31,6 +31,7 @@ add_qtc_library(CPlusPlus
     SymbolNameVisitor.cpp SymbolNameVisitor.h
     TypeOfExpression.cpp TypeOfExpression.h
     TypePrettyPrinter.cpp TypePrettyPrinter.h
+    cppfwd.h
     cppmodelmanagerbase.cpp cppmodelmanagerbase.h
     declarationcomments.cpp declarationcomments.h
     findcdbbreakpoint.cpp findcdbbreakpoint.h

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <cplusplus/Token.h>
 
 #include <QList>
@@ -20,16 +20,16 @@ class Symbol;
 
 QList<Token> CPLUSPLUS_EXPORT commentsForDeclaration(const Symbol *symbol,
                                                      const QTextDocument &textDoc,
-                                                     const Document::Ptr &cppDoc);
+                                                     const DocumentPtr &cppDoc);
 
 QList<Token> CPLUSPLUS_EXPORT commentsForDeclaration(const Symbol *symbol,
                                                      const AST *decl,
                                                      const QTextDocument &textDoc,
-                                                     const Document::Ptr &cppDoc);
+                                                     const DocumentPtr &cppDoc);
 
 QList<Token> CPLUSPLUS_EXPORT commentsForDeclaration(const QString &symbolName,
                                                      const Utils::Text::Position &pos,
                                                      const QTextDocument &textDoc,
-                                                     const Document::Ptr &cppDoc);
+                                                     const DocumentPtr &cppDoc);
 
 } // namespace CPlusPlus

@@ -6,6 +6,7 @@
 #include "cpptoolstestcase.h"
 #include "typehierarchybuilder.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Overview.h>
 #include <cplusplus/SymbolVisitor.h>
 #include <utils/algorithm.h>

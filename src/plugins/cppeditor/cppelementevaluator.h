@@ -6,7 +6,7 @@
 #include "typehierarchybuilder.h"
 
 #include <coreplugin/helpitem.h>
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <texteditor/texteditor.h>
 #include <utils/utilsicons.h>
 

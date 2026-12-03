@@ -18,7 +18,7 @@
 #include <texteditor/texteditor.h>
 #include <texteditor/textdocument.h>
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 #include <QTextEdit>
 #include <QVariant>
@@ -85,7 +85,7 @@ signals:
     void ifdefedOutBlocksUpdated(unsigned revision,
                                  const QList<TextEditor::BlockRange> &ifdefedOutBlocks);
 
-    void cppDocumentUpdated(const CPlusPlus::Document::Ptr document);    // TODO: Remove me
+    void cppDocumentUpdated(const CPlusPlus::DocumentPtr &document);    // TODO: Remove me
     void semanticInfoUpdated(const SemanticInfo semanticInfo); // TODO: Remove me
 
 protected:

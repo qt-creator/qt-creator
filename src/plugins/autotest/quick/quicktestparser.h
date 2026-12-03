@@ -44,12 +44,12 @@ private:
                          const Utils::FilePath &fileName);
     bool handleQtQuickTest(QPromise<TestParseResultPtr> &promise,
                            const QuickTestParseContext &context,
-                           CPlusPlus::Document::Ptr document,
+                           const CPlusPlus::DocumentPtr &document,
                            ITestFramework *framework);
     void handleDirectoryChanged(const Utils::FilePath &directory);
     void doUpdateWatchPaths(const Utils::FilePaths &directories);
     QString quickTestName(const QuickTestParseContext &context,
-                          const CPlusPlus::Document::Ptr &doc) const;
+                          const CPlusPlus::DocumentPtr &doc) const;
     QList<QmlJS::Document::Ptr> scanDirectoryForQuickTestQmlFiles(const Utils::FilePath &srcDir);
 
     Utils::FileSystemWatcher m_directoryWatcher;

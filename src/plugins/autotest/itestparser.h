@@ -5,7 +5,7 @@
 
 #include "testtreeitem.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <cppeditor/cppworkingcopy.h>
 
 #include <functional>
@@ -81,7 +81,7 @@ public:
                                      const Utils::FilePath &filePath);
 
     // The file as the code model has it, read now if the indexer does not deliver it.
-    static CPlusPlus::Document::Ptr document(const Utils::FilePath &fileName);
+    static CPlusPlus::DocumentPtr document(const Utils::FilePath &fileName);
 
     // Whether the include closure of \a fileName reaches a header \a isFrameworkHeader accepts.
     static bool includeClosureReaches(

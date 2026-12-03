@@ -5,6 +5,7 @@
 
 #include "cppindexqueries.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/LookupContext.h>
 
 #include <utils/algorithm.h>

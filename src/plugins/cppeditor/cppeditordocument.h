@@ -6,7 +6,7 @@
 #include "cppeditor_global.h"
 #include "cppsemanticinfo.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 #include <texteditor/blockrange.h>
 #include <texteditor/refactoroverlay.h>
@@ -71,7 +71,7 @@ signals:
                              const QList<QTextEdit::ExtraSelection> selections,
                              const QList<TextEditor::RefactorMarker> &refactorMarkers);
 
-    void cppDocumentUpdated(const CPlusPlus::Document::Ptr document);    // TODO: Remove me
+    void cppDocumentUpdated(const CPlusPlus::DocumentPtr &document);    // TODO: Remove me
     void semanticInfoUpdated(const SemanticInfo semanticInfo); // TODO: Remove me
 
     void preprocessorSettingsChanged(bool customSettings);

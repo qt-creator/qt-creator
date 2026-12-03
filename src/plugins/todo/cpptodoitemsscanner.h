@@ -6,7 +6,7 @@
 
 #include "todoitemsscanner.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 namespace Todo {
 namespace Internal {
@@ -20,8 +20,8 @@ protected:
     void scannerParamsChanged() override;
 
 private:
-    void documentUpdated(CPlusPlus::Document::Ptr doc);
-    void processDocument(CPlusPlus::Document::Ptr doc);
+    void documentUpdated(const CPlusPlus::DocumentPtr &doc);
+    void processDocument(const CPlusPlus::DocumentPtr &doc);
 };
 
 }

@@ -3,9 +3,10 @@
 
 #pragma once
 
+#include "cplusplus/Token.h"
 #include "cppeditor_global.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <texteditor/quickfix.h>
 #include <utils/id.h>
 #include <utils/searchresultitem.h>
@@ -50,8 +51,8 @@ int CPPEDITOR_EXPORT activeArgumentForPrefix(const QString &prefix);
 QStringList CPPEDITOR_EXPORT identifierWordsUnderCursor(const QTextCursor &tc);
 QString CPPEDITOR_EXPORT identifierUnderCursor(QTextCursor *cursor);
 
-const CPlusPlus::Macro CPPEDITOR_EXPORT *findCanonicalMacro(const QTextCursor &cursor,
-                                                           CPlusPlus::Document::Ptr document);
+const CPlusPlus::Macro CPPEDITOR_EXPORT *findCanonicalMacro(
+    const QTextCursor &cursor, const CPlusPlus::DocumentPtr &document);
 
 bool CPPEDITOR_EXPORT isInCommentOrString(const TextEditor::AssistInterface *interface,
                                           CPlusPlus::LanguageFeatures features);

@@ -3,8 +3,10 @@
 
 #pragma once
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <cplusplus/Overview.h>
+
+#include <utils/filepath.h>
 
 #include <QFuture>
 #include <QList>

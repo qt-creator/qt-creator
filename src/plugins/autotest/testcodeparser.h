@@ -63,7 +63,7 @@ signals:
 public:
     void emitUpdateTestTree(ITestParser *parser = nullptr);
     void updateTestTree(const QSet<ITestParser *> &parsers = {});
-    void onCppDocumentUpdated(const CPlusPlus::Document::Ptr &document);
+    void onCppDocumentUpdated(const CPlusPlus::DocumentPtr &document);
     void onQmlDocumentUpdated(const QmlJS::Document::Ptr &document);
     void onStartupProjectChanged(ProjectExplorer::Project *project);
     void onProjectPartsUpdated(ProjectExplorer::Project *project);

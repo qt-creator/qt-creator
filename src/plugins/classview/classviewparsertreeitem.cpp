@@ -5,6 +5,7 @@
 
 #include "classviewconstants.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Icons.h>
 #include <cplusplus/Overview.h>
 

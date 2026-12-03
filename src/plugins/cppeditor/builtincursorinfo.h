@@ -6,7 +6,7 @@
 #include "cppcursorinfo.h"
 #include "cppeditor_global.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 #include <QFuture>
 
@@ -18,7 +18,7 @@ public:
     static QFuture<CursorInfo> run(const CursorInfoParams &params);
 
     static SemanticInfo::LocalUseMap
-    findLocalUses(const CPlusPlus::Document::Ptr &document, const QString &content, int line, int column);
+    findLocalUses(const CPlusPlus::DocumentPtr &document, const QString &content, int line, int column);
 };
 
 } // namespace CppEditor

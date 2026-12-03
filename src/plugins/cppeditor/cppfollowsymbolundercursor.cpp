@@ -14,6 +14,7 @@
 
 #include <cplusplus/ASTPath.h>
 #include <cplusplus/BackwardsScanner.h>
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/ExpressionUnderCursor.h>
 #include <cplusplus/ResolveExpression.h>
 #include <cplusplus/SimpleLexer.h>

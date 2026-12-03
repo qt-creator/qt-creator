@@ -7,7 +7,7 @@
 
 #include "projectinfo.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <utils/filepath.h>
 #include <utils/temporarydirectory.h>
 
@@ -146,15 +146,15 @@ public:
     static bool waitForProcessedEditorDocument(
             const Utils::FilePath &filePath, int timeOutInMs = 5000);
 
-    static CPlusPlus::Document::Ptr waitForRehighlightedSemanticDocument(
+    static CPlusPlus::DocumentPtr waitForRehighlightedSemanticDocument(
         CppEditorWidget *editorWidget, int timeoutInMs = defaultTimeOutInMs);
 
     enum { defaultTimeOutInMs = 30 * 1000 /* = 30 secs*/ };
     static bool waitUntilProjectIsFullyOpened(ProjectExplorer::Project *project,
                                               int timeOutInMs = defaultTimeOutInMs);
-    static CPlusPlus::Document::Ptr waitForFileInGlobalSnapshot(const Utils::FilePath &filePath,
+    static CPlusPlus::DocumentPtr waitForFileInGlobalSnapshot(const Utils::FilePath &filePath,
             int timeOutInMs = defaultTimeOutInMs);
-    static QList<CPlusPlus::Document::Ptr> waitForFilesInGlobalSnapshot(
+    static QList<CPlusPlus::DocumentPtr> waitForFilesInGlobalSnapshot(
             const Utils::FilePaths &filePaths, int timeOutInMs = defaultTimeOutInMs);
 
     static bool writeFile(const Utils::FilePath &filePath, const QByteArray &contents);

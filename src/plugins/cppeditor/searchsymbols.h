@@ -6,8 +6,9 @@
 #include "cppindexingsupport.h"
 #include "indexitem.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <cplusplus/Overview.h>
+#include <cplusplus/SymbolVisitor.h>
 
 #include <QString>
 #include <QSet>
@@ -26,10 +27,10 @@ public:
 
     void setSymbolsToSearchFor(const SymbolTypes &types);
 
-    IndexItem::Ptr operator()(CPlusPlus::Document::Ptr doc)
+    IndexItem::Ptr operator()(const CPlusPlus::DocumentPtr &doc)
     { return operator()(doc, {}); }
 
-    IndexItem::Ptr operator()(CPlusPlus::Document::Ptr doc, const QString &scope);
+    IndexItem::Ptr operator()(const CPlusPlus::DocumentPtr &doc, const QString &scope);
 
 protected:
     using SymbolVisitor::visit;

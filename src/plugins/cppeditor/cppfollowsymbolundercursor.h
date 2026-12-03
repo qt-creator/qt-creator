@@ -6,7 +6,7 @@
 #include "cppeditor_global.h"
 #include "cursorineditor.h"
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 namespace CppEditor {
 class SymbolFinder;
@@ -21,7 +21,7 @@ public:
                   const Utils::LinkHandler &processLinkCallback,
                   bool resolveTarget,
                   const CPlusPlus::Snapshot &snapshot,
-                  const CPlusPlus::Document::Ptr &documentFromSemanticInfo,
+                  const CPlusPlus::DocumentPtr &documentFromSemanticInfo,
                   SymbolFinder *symbolFinder,
                   bool inNextSplit);
 
@@ -29,13 +29,13 @@ public:
         const CursorInEditor &data,
         const Utils::LinkHandler &processLinkCallback,
         const CPlusPlus::Snapshot &snapshot,
-        const CPlusPlus::Document::Ptr &documentFromSemanticInfo,
+        const CPlusPlus::DocumentPtr &documentFromSemanticInfo,
         SymbolFinder *symbolFinder);
 
     void switchDeclDef(const CursorInEditor &data,
                        const Utils::LinkHandler &processLinkCallback,
                        const CPlusPlus::Snapshot &snapshot,
-                       const CPlusPlus::Document::Ptr &documentFromSemanticInfo,
+                       const CPlusPlus::DocumentPtr &documentFromSemanticInfo,
                        SymbolFinder *symbolFinder);
 
     QSharedPointer<VirtualFunctionAssistProvider> virtualFunctionAssistProvider();
