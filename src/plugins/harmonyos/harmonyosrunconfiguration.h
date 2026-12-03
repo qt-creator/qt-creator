@@ -93,12 +93,14 @@ public:
 HarmonyOsExtras harmonyOsExtras(const Utils::FilePath &buildDir, const QString &buildKey);
 
 // Where the runner holds an application for a debugger, as it reported it: the libraries it
-// mapped itself, which the debugger cannot find by itself, each with its slide.
+// mapped itself, which the debugger cannot find by itself, each with its slide, and whether
+// the debugger released the application.
 class RunnerHold
 {
 public:
     qint64 pid = 0;
     QList<std::pair<Utils::FilePath, QString>> slides;
+    bool released = false;
 };
 
 // A run through the runner that holds the application until a debugger has it, and

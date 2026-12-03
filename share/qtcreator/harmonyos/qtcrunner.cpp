@@ -160,7 +160,10 @@ static void holdForDebugger(int fd, const QtcLoad::Image &image, const QtcLoad::
         qtcHostWaiting();
         ::usleep(100 * 1000);
     }
-    note(qtcHostRelease ? "released by the debugger" : "no debugger came, running anyway");
+    const bool released = qtcHostRelease;
+    note(released ? "released by the debugger" : "no debugger came, running anyway");
+    if (released)
+        ::dprintf(fd, "runner: released by the debugger\n");
 }
 
 // A crash takes the process down before main() returns, and with it the exit code, so it is

@@ -546,11 +546,21 @@ static std::optional<Group> buildDeviceRunnerDebugRecipe(RunControl *runControl)
     const auto kicker = [runControl, hold](const QStoredBarrier &held) {
         return *buildDeviceRunRecipe(runControl, RunnerDebugging{hold, held});
     };
+    // Once released, the application outlives a Detach: this never finishes, so only the run
+    // ends the group. A debugger that ends before the release ends the run.
+    const auto runOnAfterRelease = [runControl, hold](QBarrier &) {
+        if (!hold->released)
+            return SetupResult::StopWithError;
+        runControl->postMessage(Tr::tr("The application keeps running. Stop ends it."),
+                                NormalMessageFormat);
+        return SetupResult::Continue;
+    };
 
     return Group {
         hold,
         When (kicker, WorkflowPolicy::StopOnSuccessOrError) >> Do {
-            debuggerRecipe(runControl, rp, modifier)
+            debuggerRecipe(runControl, rp, modifier),
+            QBarrierTask(runOnAfterRelease)
         }
     };
 }
