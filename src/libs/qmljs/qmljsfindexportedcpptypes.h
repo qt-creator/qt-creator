@@ -4,7 +4,7 @@
 #pragma once
 
 #include "qmljs_global.h"
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 #include <languageutils/fakemetaobject.h>
 
 #include <QCoreApplication>
@@ -18,15 +18,15 @@ public:
     FindExportedCppTypes(const CPlusPlus::Snapshot &snapshot);
 
     // document must have a valid source and ast for the duration of the call
-    QStringList operator()(const CPlusPlus::Document::Ptr &document);
+    QStringList operator()(const CPlusPlus::DocumentPtr &document);
 
     QList<LanguageUtils::FakeMetaObject::ConstPtr> exportedTypes() const;
     QHash<QString, QString> contextProperties() const;
 
-    static bool maybeExportsTypes(const CPlusPlus::Document::Ptr &document);
+    static bool maybeExportsTypes(const CPlusPlus::DocumentPtr &document);
 
 private:
-    CPlusPlus::Snapshot m_snapshot;
+    const CPlusPlus::Snapshot &m_snapshot;
     QList<LanguageUtils::FakeMetaObject::ConstPtr> m_exportedTypes;
     QHash<QString, QString> m_contextProperties;
 };

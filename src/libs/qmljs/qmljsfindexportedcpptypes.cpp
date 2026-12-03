@@ -3,7 +3,6 @@
 
 #include "qmljsfindexportedcpptypes.h"
 
-#include "qmljsdocument.h"
 #include "qmljsinterpreter.h"
 #include "qmljstr.h"
 
