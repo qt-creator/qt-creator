@@ -132,6 +132,7 @@ class Dumper(DumperBase):
         self.dyldFrameworkPath = None
 
         self.isShuttingDown_ = False
+        self.killedProcess_ = None
         self.isInterrupting_ = False
         self.releasedApplication_ = False
         self.releasedHost_ = False
@@ -142,6 +143,7 @@ class Dumper(DumperBase):
         self.placedModules_ = set()
         self.reportedModules_ = {}
         self.placingModules_ = threading.Lock()
+        self.breakpointLock_ = threading.Lock()
         self.localCopyPaths_ = None
         self.localCopies_ = {}
         self.loaderListsModules_ = False
@@ -1164,9 +1166,8 @@ class Dumper(DumperBase):
         listener.StartListeningForEvents(broadcaster, moduleBits)
 
         if self.nativeMixed:
-            self.interpreterEventBreakpoint = \
-                self.target.BreakpointCreateByName('qt_qmlDebugMessageAvailable')
-            self.internalBreakpointIds.add(self.interpreterEventBreakpoint.GetID())
+            self.interpreterEventBreakpoint = self.createInternalBreakpoint(
+                self.target.BreakpointCreateByName, 'qt_qmlDebugMessageAvailable')
             self.createInterpreterResolverHookBreakpoint()
             # The service the interpreter needs is enabled from this hook, and
             # that has to happen before the inferior compiles its QML, which is
@@ -1205,9 +1206,8 @@ class Dumper(DumperBase):
         skipPrologue = self.settingValue('target.skip-prologue')
         self.commandOutput('settings set target.skip-prologue false')
         for spec in specs:
-            bp = self.target.BreakpointCreateByName(spec)
+            bp = self.createInternalBreakpoint(self.target.BreakpointCreateByName, spec)
             if bp.IsValid():
-                self.internalBreakpointIds.add(bp.GetID())
                 self.specialBreakpoints.append(bp)
         if skipPrologue:
             self.commandOutput('settings set target.skip-prologue %s' % skipPrologue)
@@ -1713,16 +1713,10 @@ class Dumper(DumperBase):
 
     def loop(self):
         event = lldb.SBEvent()
-        #broadcaster = self.target.GetBroadcaster()
         listener = self.debugger.GetListener()
-
         while True:
-            while listener.GetNextEvent(event):
+            if listener.WaitForEvent(1, event):
                 self.handleEvent(event)
-            time.sleep(0.25)
-
-            #if listener.WaitForEventForBroadcaster(0, broadcaster, event):
-            #    self.handleEvent(event)
 
     def describeError(self, error):
         desc = lldb.SBStream()
@@ -2370,11 +2364,10 @@ class Dumper(DumperBase):
         caller = thread.GetFrameAtIndex(outermost + 1)
         if not caller.IsValid():
             return
-        bp = self.target.BreakpointCreateByAddress(caller.GetPC())
+        bp = self.createInternalBreakpoint(self.target.BreakpointCreateByAddress, caller.GetPC())
         if not bp.IsValid():
             return
         bp.SetThreadIndex(thread.GetIndexID())
-        self.internalBreakpointIds.add(bp.GetID())
         self.qmlStepEscapeBreakpoint = bp
 
     def armQmlToCppStepIn(self):
@@ -2383,14 +2376,13 @@ class Dumper(DumperBase):
         # interpreter itself only ever offers the next JS statement, which is
         # the one after the call, so stepping in has to be caught there.
         self.disarmQmlToCppStepIn()
-        bp = self.target.BreakpointCreateByName('QV4::CallMethod')
+        bp = self.createInternalBreakpoint(self.target.BreakpointCreateByName, 'QV4::CallMethod')
         if not bp.IsValid() or bp.GetNumLocations() == 0:
             self.target.BreakpointDelete(bp.GetID())
             return
         thread = self.currentThread()
         if thread is not None:
             bp.SetThreadIndex(thread.GetIndexID())
-        self.internalBreakpointIds.add(bp.GetID())
         self.qmlToCppStepInBreakpoint = bp
 
     def disarmQmlToCppStepIn(self):
@@ -2424,11 +2416,10 @@ class Dumper(DumperBase):
         name = (module.GetFileSpec().GetFilename() or '') if module.IsValid() else ''
         if name.startswith('Qt') or name.startswith('libQt'):
             return False
-        bp = self.target.BreakpointCreateByAddress(address)
+        bp = self.createInternalBreakpoint(self.target.BreakpointCreateByAddress, address)
         if not bp.IsValid():
             return False
         bp.SetThreadIndex(thread.GetIndexID())
-        self.internalBreakpointIds.add(bp.GetID())
         self.process.Continue()
         landed = self.waitForNativeStop()
         self.internalBreakpointIds.discard(bp.GetID())
@@ -2485,6 +2476,7 @@ class Dumper(DumperBase):
 
     def resetInferior(self, args):
         if self.process is not None:
+            self.killedProcess_ = self.process.GetUniqueID()
             self.process.Kill()
         launchInfo = lldb.SBLaunchInfo(self.processArgs_)
         launchInfo.SetWorkingDirectory(self.workingDirectory_)
@@ -2503,12 +2495,22 @@ class Dumper(DumperBase):
         self.process.Kill()
         self.reportResult('', args)
 
+    def createInternalBreakpoint(self, create, *args):
+        with self.breakpointLock_:
+            bp = create(*args)
+            self.internalBreakpointIds.add(bp.GetID())
+        return bp
+
     def handleBreakpointEvent(self, event):
         eventType = lldb.SBBreakpoint.GetBreakpointEventTypeFromEvent(event)
         # handle only the resolved locations for now..
         if eventType & lldb.eBreakpointEventTypeLocationsResolved:
             bp = lldb.SBBreakpoint.GetBreakpointFromEvent(event)
-            if bp is not None and bp.GetID() not in self.internalBreakpointIds:
+            if bp is None:
+                return
+            with self.breakpointLock_:
+                internal = bp.GetID() in self.internalBreakpointIds
+            if not internal:
                 self.reportBreakpointUpdate(bp)
 
     def wantAutoContinue(self, frame):
@@ -2588,6 +2590,11 @@ class Dumper(DumperBase):
         if not lldb.SBProcess.EventIsProcessEvent(event):
             self.warn("UNEXPECTED event (%s)" % event.GetType())
             return
+        # Once a process is gone, lldb's events of it name no valid process.
+        if self.killedProcess_ is not None:
+            process = lldb.SBProcess.GetProcessFromEvent(event)
+            if not process.IsValid() or process.GetUniqueID() == self.killedProcess_:
+                return
 
         out = lldb.SBStream()
         event.GetDescription(out)
@@ -2841,9 +2848,8 @@ class Dumper(DumperBase):
     def createBreakpointAtMain(self):
         # On Android main() lives in a shared object rather than the executable,
         # so do not restrict the breakpoint to the executable's module.
-        bp = self.target.BreakpointCreateByName(self.mainFunction_)
-        self.internalBreakpointIds.add(bp.GetID())
-        return bp
+        return self.createInternalBreakpoint(self.target.BreakpointCreateByName,
+                                             self.mainFunction_)
 
     def breakpointCallback(self, frame, bp_loc, extra_args, internal_dict):
         command_str = extra_args.GetValueForKey('command').GetStringValue(65536)
@@ -3277,9 +3283,8 @@ class Dumper(DumperBase):
         if not self.nativeCallHookAvailable():
             return
         if getattr(self, 'nativeCallHookBreakpoint', None) is None:
-            self.nativeCallHookBreakpoint = \
-                self.target.BreakpointCreateByName('qt_v4AboutToCallNativeMethodHook')
-            self.internalBreakpointIds.add(self.nativeCallHookBreakpoint.GetID())
+            self.nativeCallHookBreakpoint = self.createInternalBreakpoint(
+                self.target.BreakpointCreateByName, 'qt_v4AboutToCallNativeMethodHook')
         self.parseAndEvaluateAllowingCalls('qt_v4NativeCallHookEnabled = 1')
 
     def disarmNativeCallStepIn(self):
@@ -3401,8 +3406,7 @@ class Dumper(DumperBase):
         addr = smc.GetValueAsUnsigned()
         if addr == 0:
             return False
-        bp = self.target.BreakpointCreateByAddress(addr)
-        self.internalBreakpointIds.add(bp.GetID())
+        bp = self.createInternalBreakpoint(self.target.BreakpointCreateByAddress, addr)
         bp.SetThreadIndex(thread.GetIndexID())
         self.process.Continue()
         landed = self.waitForNativeStop()
@@ -3485,8 +3489,7 @@ class Dumper(DumperBase):
         if addr:
             # Does not seem to hit anything on Linux:
             # self.currentThread().RunToAddress(addr)
-            bp = self.target.BreakpointCreateByAddress(addr)
-            self.internalBreakpointIds.add(bp.GetID())
+            bp = self.createInternalBreakpoint(self.target.BreakpointCreateByAddress, addr)
             if bp.GetNumLocations() == 0:
                 self.target.BreakpointDelete(bp.GetID())
                 self.reportResult(self.describeStatus('No target location found.')
@@ -3507,8 +3510,8 @@ class Dumper(DumperBase):
             else:
                 # Target line is outside the current function - fall back
                 # to a one-shot breakpoint, like the address branch above.
-                bp = self.target.BreakpointCreateByLocation(str(file), line)
-                self.internalBreakpointIds.add(bp.GetID())
+                bp = self.createInternalBreakpoint(self.target.BreakpointCreateByLocation,
+                                                   str(file), line)
                 if bp.GetNumLocations() == 0:
                     self.target.BreakpointDelete(bp.GetID())
                     self.reportResult(self.describeStatus('No target location found.')
@@ -3535,7 +3538,7 @@ class Dumper(DumperBase):
         self.reportToken(args)
         frame = self.currentFrame()
         name = str(args['function'])
-        bp = self.target.BreakpointCreateByName(name)
+        bp = self.createInternalBreakpoint(self.target.BreakpointCreateByName, name)
         numLocations = bp.GetNumLocations()
         if args.get('exact') and '::' not in name:
             # A bare name would also match members and functions in namespaces.
@@ -3546,7 +3549,6 @@ class Dumper(DumperBase):
                 if func and '::' in qualified.strip().split(' ')[-1]:
                     loc.SetEnabled(False)
                     numLocations -= 1
-        self.internalBreakpointIds.add(bp.GetID())
         if numLocations == 0:
             self.target.BreakpointDelete(bp.GetID())
             self.reportResult(self.describeStatus('No target location found.')
@@ -3565,11 +3567,10 @@ class Dumper(DumperBase):
             return
         addr = args.get('address', 0)
         if addr:
-            bp = self.target.BreakpointCreateByAddress(addr)
+            bp = self.createInternalBreakpoint(self.target.BreakpointCreateByAddress, addr)
         else:
-            bp = self.target.BreakpointCreateByLocation(
-                str(args['file']), int(args['line']))
-        self.internalBreakpointIds.add(bp.GetID())
+            bp = self.createInternalBreakpoint(self.target.BreakpointCreateByLocation,
+                                               str(args['file']), int(args['line']))
         locations = bp.GetNumLocations()
         if locations == 0:
             self.target.BreakpointDelete(bp.GetID())
@@ -3891,15 +3892,15 @@ class Dumper(DumperBase):
     def createInterpreterResolverHookBreakpoint(self):
         if self.interpreterResolverHookBreakpoint is not None:
             return
-        bp = self.target.BreakpointCreateByName('qt_qmlDebugConnectorOpen')
+        bp = self.createInternalBreakpoint(self.target.BreakpointCreateByName,
+                                           'qt_qmlDebugConnectorOpen')
         bp.SetOneShot(True)
-        self.internalBreakpointIds.add(bp.GetID())
         self.interpreterResolverHookBreakpoint = bp
 
     def ensureInterpreterAvailabilityHook(self):
         if self.objectAvailableBreakpoint is None:
-            bp = self.target.BreakpointCreateByName('qt_qmlDebugObjectAvailable')
-            self.internalBreakpointIds.add(bp.GetID())
+            bp = self.createInternalBreakpoint(self.target.BreakpointCreateByName,
+                                               'qt_qmlDebugObjectAvailable')
             self.objectAvailableBreakpoint = bp
         return self.objectAvailableBreakpoint is not None
 
