@@ -2168,6 +2168,15 @@ class Dumper(DumperBase):
         else:
             self.reportResult('error="%s"' % toCString(result.GetError()), args)
 
+    @staticmethod
+    def progressFromEvent(event):
+        if not hasattr(lldb.SBDebugger, 'GetProgressDataFromEvent'):  # Older lldb, such as 15
+            message, _, completed, _, _ = lldb.SBDebugger.GetProgressFromEvent(event)
+            return message, completed
+        data = lldb.SBDebugger.GetProgressDataFromEvent(event)
+        return (data.GetValueForKey('message').GetStringValue(200),
+                data.GetValueForKey('completed').GetIntegerValue(0))
+
     # Each step is announced twice, once as it starts and once as it ends, and
     # only the start is worth a line of its own.
     def reportProgress(self):
@@ -2176,10 +2185,9 @@ class Dumper(DumperBase):
         while True:
             if not self.progressListener.WaitForEvent(1, event):
                 continue
-            data = lldb.SBDebugger.GetProgressDataFromEvent(event)
-            if data.GetValueForKey('completed').GetIntegerValue(0) != 0:
+            message, completed = self.progressFromEvent(event)
+            if completed != 0:
                 continue
-            message = data.GetValueForKey('message').GetStringValue(200)
             if message and message != last:
                 last = message
                 self.report('progress={message="%s"}' % toCString(message))
