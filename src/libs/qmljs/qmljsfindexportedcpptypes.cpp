@@ -48,7 +48,7 @@ class FindExportsVisitor : protected ASTVisitor
     ASTMatcher _matcher;
     ASTPatternBuilder _builder;
     Overview _overview;
-    QList<CPlusPlus::Document::DiagnosticMessage> _messages;
+    QList<CPlusPlus::DiagnosticMessage> _messages;
 
 public:
     enum RegistrationFunction {
@@ -86,7 +86,7 @@ public:
         accept(translationUnit()->ast());
     }
 
-    QList<CPlusPlus::Document::DiagnosticMessage> messages() const
+    QList<CPlusPlus::DiagnosticMessage> messages() const
     {
         return _messages;
     }
@@ -247,12 +247,14 @@ protected:
         if (!nameLit) {
             int line, column;
             translationUnit()->getTokenPosition(nameExp->firstToken(), &line, &column);
-            _messages += Document::DiagnosticMessage(
-                        Document::DiagnosticMessage::Warning,
-                        _doc->filePath(),
-                        line, column,
-                        QmlJS::Tr::tr(
-                            "The type will only be available in the QML editors when the type name is a string literal."));
+            _messages += DiagnosticMessage(
+                DiagnosticMessage::Warning,
+                _doc->filePath(),
+                line,
+                column,
+                QmlJS::Tr::tr(
+                    "The type will only be available in the QML editors when the type name is a "
+                    "string literal."));
             return false;
         }
 
@@ -308,14 +310,17 @@ protected:
             packageName = QmlJS::CppQmlTypes::defaultPackage;
             int line, column;
             translationUnit()->getTokenPosition(ast->firstToken(), &line, &column);
-            _messages += Document::DiagnosticMessage(
-                        Document::DiagnosticMessage::Warning,
-                        _doc->filePath(),
-                        line, column,
-                        QmlJS::Tr::tr(
-                            "The module URI cannot be determined by static analysis. The type will not be available\n"
-                            "globally in the QML editor. You can add a \"// @uri My.Module.Uri\" annotation to let\n"
-                            "the QML editor know about a likely URI."));
+            _messages += DiagnosticMessage(
+                DiagnosticMessage::Warning,
+                _doc->filePath(),
+                line,
+                column,
+                QmlJS::Tr::tr(
+                    "The module URI cannot be determined by static analysis. The type will not be "
+                    "available\n"
+                    "globally in the QML editor. You can add a \"// @uri My.Module.Uri\" "
+                    "annotation to let\n"
+                    "the QML editor know about a likely URI."));
         }
 
         // version arguments must be integer literals
@@ -490,12 +495,12 @@ protected:
         if (!nameLit) {
             int line, column;
             translationUnit()->getTokenPosition(ast->expression_list->value->firstToken(), &line, &column);
-            _messages += Document::DiagnosticMessage(
-                        Document::DiagnosticMessage::Warning,
-                        _doc->filePath(),
-                        line, column,
-                        QmlJS::Tr::tr(
-                            "must be a string literal to be available in the QML editor"));
+            _messages += DiagnosticMessage(
+                DiagnosticMessage::Warning,
+                _doc->filePath(),
+                line,
+                column,
+                QmlJS::Tr::tr("must be a string literal to be available in the QML editor"));
             return false;
         }
 

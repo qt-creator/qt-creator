@@ -613,8 +613,7 @@ QVariant IncludesModel::headerData(int section, Qt::Orientation orientation, int
 
 // --- DiagnosticMessagesModel --------------------------------------------------------------------
 
-static bool diagnosticMessagesModelSorter(const Document::DiagnosticMessage &m1,
-                                          const Document::DiagnosticMessage &m2)
+static bool diagnosticMessagesModelSorter(const DiagnosticMessage &m1, const DiagnosticMessage &m2)
 {
     return m1.line() < m2.line();
 }
@@ -624,7 +623,7 @@ class DiagnosticMessagesModel : public QAbstractListModel
 public:
     DiagnosticMessagesModel() = default;
 
-    void configure(const QList<Document::DiagnosticMessage> &messages);
+    void configure(const QList<DiagnosticMessage> &messages);
     void clear();
 
     enum Columns { LevelColumn, LineColumnNumberColumn, MessageColumn, ColumnCount };
@@ -635,10 +634,10 @@ public:
     QVariant headerData(int section, Qt::Orientation orientation, int role) const override;
 
 private:
-    QList<Document::DiagnosticMessage> m_messages;
+    QList<DiagnosticMessage> m_messages;
 };
 
-void DiagnosticMessagesModel::configure(const QList<Document::DiagnosticMessage> &messages)
+void DiagnosticMessagesModel::configure(const QList<DiagnosticMessage> &messages)
 {
     emit layoutAboutToBeChanged();
     m_messages = messages;
@@ -672,8 +671,8 @@ QVariant DiagnosticMessagesModel::data(const QModelIndex &index, int role) const
     static const QBrush redBrush(QColor(205, 38, 38));
     static const QBrush darkRedBrushQColor(QColor(139, 0, 0));
 
-    const Document::DiagnosticMessage message = m_messages.at(index.row());
-    const auto level = static_cast<Document::DiagnosticMessage::Level>(message.level());
+    const DiagnosticMessage message = m_messages.at(index.row());
+    const auto level = static_cast<DiagnosticMessage::Level>(message.level());
 
     if (role == Qt::DisplayRole) {
         const int column = index.column();
@@ -687,11 +686,11 @@ QVariant DiagnosticMessagesModel::data(const QModelIndex &index, int role) const
         }
     } else if (role == Qt::ForegroundRole) {
         switch (level) {
-        case Document::DiagnosticMessage::Warning:
+        case DiagnosticMessage::Warning:
             return yellowOrangeBrush;
-        case Document::DiagnosticMessage::Error:
+        case DiagnosticMessage::Error:
             return redBrush;
-        case Document::DiagnosticMessage::Fatal:
+        case DiagnosticMessage::Fatal:
             return darkRedBrushQColor;
         default:
             return QVariant();

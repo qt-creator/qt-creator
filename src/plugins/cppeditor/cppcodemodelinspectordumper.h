@@ -22,7 +22,7 @@ struct Utils
     static QString toString(unsigned value);
     static QString toString(const QDateTime &dateTime);
     static QString toString(CPlusPlus::Document::CheckMode checkMode);
-    static QString toString(CPlusPlus::Document::DiagnosticMessage::Level level);
+    static QString toString(CPlusPlus::DiagnosticMessage::Level level);
     static QString toString(ProjectExplorer::HeaderPathType type);
     static QString toString(::Utils::LanguageVersion languageVersion);
     static QString toString(::Utils::LanguageExtensions languageExtension);

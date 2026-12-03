@@ -208,9 +208,9 @@ public:
         // the following diagnostic messages will be ignored.
         const QStringList ignoreList = QStringList({"ui_form.h: No such file or directory",
                                                     "QWidget: No such file or directory"});
-        QList<Document::DiagnosticMessage> cleanedDiagnosticMessages;
+        QList<DiagnosticMessage> cleanedDiagnosticMessages;
         const auto diagnosticMessages = document->diagnosticMessages();
-        for (const Document::DiagnosticMessage &message : diagnosticMessages) {
+        for (const DiagnosticMessage &message : diagnosticMessages) {
             if (!ignoreList.contains(message.text()))
                 cleanedDiagnosticMessages << message;
         }

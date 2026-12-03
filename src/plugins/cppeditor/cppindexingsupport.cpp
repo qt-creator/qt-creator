@@ -64,16 +64,16 @@ public:
         using namespace CPlusPlus;
         const QString fileName = document->filePath().toUrlishString();
 
-        const QList<Document::DiagnosticMessage> messages = document->diagnosticMessages();
-        for (const Document::DiagnosticMessage &message : messages) {
+        const QList<DiagnosticMessage> messages = document->diagnosticMessages();
+        for (const DiagnosticMessage &message : messages) {
             ++m_processedDiagnostics;
 
             QString type;
             switch (message.level()) {
-            case Document::DiagnosticMessage::Warning:
+            case DiagnosticMessage::Warning:
                 type = QLatin1String("warn"); break;
-            case Document::DiagnosticMessage::Error:
-            case Document::DiagnosticMessage::Fatal:
+            case DiagnosticMessage::Error:
+            case DiagnosticMessage::Fatal:
                 type = QLatin1String("err"); break;
             default:
                 break;

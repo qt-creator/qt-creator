@@ -69,7 +69,7 @@ public:
 
 signals:
     void codeWarningsUpdated(CPlusPlus::Document::Ptr document,
-                             const QList<CPlusPlus::Document::DiagnosticMessage> &selections);
+                             const QList<CPlusPlus::DiagnosticMessage> &selections);
 
 protected:
     using ASTVisitor::visit;
@@ -182,7 +182,7 @@ private:
     QSet<QByteArray> _potentialStatics;
     QList<CPlusPlus::AST *> _astStack;
     QList<Result> _usages;
-    QList<CPlusPlus::Document::DiagnosticMessage> _diagMsgs;
+    QList<CPlusPlus::DiagnosticMessage> _diagMsgs;
     int _chunkSize;
     int _lineOfLastUsage;
     QList<Result> _macroUses;

@@ -35,7 +35,7 @@ using namespace CPlusPlus;
 using namespace ProjectExplorer;
 using namespace Utils;
 
-using Message = Document::DiagnosticMessage;
+using Message = DiagnosticMessage;
 
 namespace CppEditor::Internal {
 

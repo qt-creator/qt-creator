@@ -43,11 +43,11 @@ void tst_Misc::diagnosticClient_error()
     bool success = doc->parse(Document::ParseTranslationUnit);
     QVERIFY(success);
 
-    QList<Document::DiagnosticMessage> diagnostics = doc->diagnosticMessages();
+    QList<DiagnosticMessage> diagnostics = doc->diagnosticMessages();
     QVERIFY(diagnostics.size() == 1);
 
-    const Document::DiagnosticMessage &msg = diagnostics.at(0);
-    QCOMPARE(msg.level(), (int) Document::DiagnosticMessage::Error);
+    const DiagnosticMessage &msg = diagnostics.at(0);
+    QCOMPARE(msg.level(), (int) DiagnosticMessage::Error);
     QCOMPARE(msg.line(), 2);
     QCOMPARE(msg.column(), 1);
 }
@@ -63,11 +63,11 @@ void tst_Misc::diagnosticClient_warning()
     bool success = doc->parse(Document::ParseTranslationUnit);
     QVERIFY(success);
 
-    QList<Document::DiagnosticMessage> diagnostics = doc->diagnosticMessages();
+    QList<DiagnosticMessage> diagnostics = doc->diagnosticMessages();
     QVERIFY(diagnostics.size() == 1);
 
-    const Document::DiagnosticMessage &msg = diagnostics.at(0);
-    QCOMPARE(msg.level(), (int) Document::DiagnosticMessage::Warning);
+    const DiagnosticMessage &msg = diagnostics.at(0);
+    QCOMPARE(msg.level(), (int) DiagnosticMessage::Warning);
     QCOMPARE(msg.line(), 1);
     QCOMPARE(msg.column(), 17);
 }

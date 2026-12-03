@@ -78,9 +78,9 @@ static QString itemKind(IndexItem::ItemType type)
 static QString diagnosticSeverity(int level)
 {
     switch (level) {
-    case CPlusPlus::Document::DiagnosticMessage::Warning: return QStringLiteral("warning");
-    case CPlusPlus::Document::DiagnosticMessage::Error: return QStringLiteral("error");
-    case CPlusPlus::Document::DiagnosticMessage::Fatal: return QStringLiteral("fatal");
+    case CPlusPlus::DiagnosticMessage::Warning: return QStringLiteral("warning");
+    case CPlusPlus::DiagnosticMessage::Error: return QStringLiteral("error");
+    case CPlusPlus::DiagnosticMessage::Fatal: return QStringLiteral("fatal");
     default: return QStringLiteral("unknown");
     }
 }
@@ -587,9 +587,9 @@ void registerMcpTools()
             }
 
             QJsonArray problems;
-            const QList<CPlusPlus::Document::DiagnosticMessage> messages
+            const QList<CPlusPlus::DiagnosticMessage> messages
                 = doc->diagnosticMessages();
-            for (const CPlusPlus::Document::DiagnosticMessage &m : messages) {
+            for (const CPlusPlus::DiagnosticMessage &m : messages) {
                 problems.append(QJsonObject{
                     {"severity", diagnosticSeverity(m.level())},
                     {"line", m.line()},

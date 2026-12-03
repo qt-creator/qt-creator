@@ -102,9 +102,9 @@ public:
 
     static bool setExtraDiagnostics(const Utils::FilePath &filePath,
                                     const QString &kind,
-                                    const QList<Document::DiagnosticMessage> &diagnostics);
+                                    const QList<CPlusPlus::DiagnosticMessage> &diagnostics);
 
-    static const QList<Document::DiagnosticMessage> diagnosticMessages();
+    static const QList<CPlusPlus::DiagnosticMessage> diagnosticMessages();
 
     static ProjectInfoList projectInfos();
     static ProjectInfo::ConstPtr projectInfo(ProjectExplorer::Project *project);

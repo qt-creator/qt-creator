@@ -3,6 +3,8 @@
 
 #include "cppmodelmanagerbase.h"
 
+#include "CppDocument.h"
+
 #include <utils/filepath.h>
 #include <utils/qtcassert.h>
 
@@ -11,13 +13,13 @@ using namespace Utils;
 namespace CPlusPlus::CppModelManagerBase {
 
 static bool (*setExtraDiagnosticsCallback)
-    (const FilePath &, const QString &, const QList<Document::DiagnosticMessage> &) = nullptr;
+    (const FilePath &, const QString &, const QList<DiagnosticMessage> &) = nullptr;
 
 static CPlusPlus::Snapshot (*snapshotCallback)() = nullptr;
 
 
 bool trySetExtraDiagnostics(const FilePath &filePath, const QString &kind,
-                            const QList<Document::DiagnosticMessage> &diagnostics)
+                            const QList<DiagnosticMessage> &diagnostics)
 {
     if (!setExtraDiagnosticsCallback)
         return false;
@@ -38,7 +40,7 @@ bool hasSnapshots()
 // Installation
 
 void registerSetExtraDiagnosticsCallback(
-    bool (*callback)(const FilePath &, const QString &, const QList<Document::DiagnosticMessage> &))
+    bool (*callback)(const Utils::FilePath &, const QString &, const QList<DiagnosticMessage> &))
 {
     QTC_ASSERT(callback, return);
     QTC_CHECK(!setExtraDiagnosticsCallback); // bark when used twice

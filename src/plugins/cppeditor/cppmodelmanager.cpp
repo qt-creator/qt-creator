@@ -225,7 +225,7 @@ public:
     std::unique_ptr<IFindFilter> m_symbolsFindFilter;
     std::unique_ptr<ILocatorFilter> m_currentDocumentFilter;
 
-    QList<Document::DiagnosticMessage> m_diagnosticMessages;
+    QList<DiagnosticMessage> m_diagnosticMessages;
 
     static void recalculateProjectPartMappings(SyncedProjectData &ld);
     static const QList<const ProjectData *> projectDataInStableOrder(const SyncedProjectData &ld);
@@ -1005,8 +1005,7 @@ CppModelManager::CppModelManager()
     setupFallbackProjectPart();
 
     qRegisterMetaType<CPlusPlus::Document::Ptr>("CPlusPlus::Document::Ptr");
-    qRegisterMetaType<QList<Document::DiagnosticMessage>>(
-                "QList<CPlusPlus::Document::DiagnosticMessage>");
+    qRegisterMetaType<QList<DiagnosticMessage>>("QList<CPlusPlus::DiagnosticMessage>");
 
     initCppTools();
 }
@@ -2439,14 +2438,14 @@ QThreadPool *CppModelManager::sharedThreadPool()
 
 bool CppModelManager::setExtraDiagnostics(const FilePath &filePath,
                                           const QString &kind,
-                                          const QList<Document::DiagnosticMessage> &diagnostics)
+                                          const QList<DiagnosticMessage> &diagnostics)
 {
     d->m_diagnosticMessages = diagnostics;
     emit m_instance->diagnosticsChanged(filePath, kind);
     return true;
 }
 
-const QList<Document::DiagnosticMessage> CppModelManager::diagnosticMessages()
+const QList<DiagnosticMessage> CppModelManager::diagnosticMessages()
 {
     return d->m_diagnosticMessages;
 }

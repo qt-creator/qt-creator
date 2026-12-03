@@ -8,6 +8,7 @@
 #include <QSharedPointer>
 
 namespace CPlusPlus {
+class DiagnosticMessage;
 class Document;
 class Snapshot;
 using DocumentPtr = QSharedPointer<Document>;

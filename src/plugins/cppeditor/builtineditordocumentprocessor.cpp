@@ -32,7 +32,7 @@ namespace CppEditor {
 namespace {
 
 QList<QTextEdit::ExtraSelection> toTextEditorSelections(
-                const QList<CPlusPlus::Document::DiagnosticMessage> &diagnostics,
+                const QList<CPlusPlus::DiagnosticMessage> &diagnostics,
                 QTextDocument *textDocument)
 {
     const TextEditor::FontSettingsData fontSettings = TextEditor::globalFontSettings().data();
@@ -41,7 +41,7 @@ QList<QTextEdit::ExtraSelection> toTextEditorSelections(
     QTextCharFormat errorFormat = fontSettings.toTextCharFormat(TextEditor::C_ERROR);
 
     QList<QTextEdit::ExtraSelection> result;
-    for (const CPlusPlus::Document::DiagnosticMessage &m : diagnostics) {
+    for (const CPlusPlus::DiagnosticMessage &m : diagnostics) {
         QTextEdit::ExtraSelection sel;
         if (m.isWarning())
             sel.format = warningFormat;
@@ -297,8 +297,8 @@ void BuiltinEditorDocumentProcessor::onSemanticInfoUpdated(const SemanticInfo se
 }
 
 void BuiltinEditorDocumentProcessor::onCodeWarningsUpdated(
-        CPlusPlus::Document::Ptr document,
-        const QList<CPlusPlus::Document::DiagnosticMessage> &codeWarnings)
+    CPlusPlus::Document::Ptr document,
+    const QList<CPlusPlus::DiagnosticMessage> &codeWarnings)
 {
     if (document.isNull())
         return;

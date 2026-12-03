@@ -24,6 +24,67 @@ class Environment;
 class LookupContext;
 class MacroArgumentReference;
 
+class CPLUSPLUS_EXPORT DiagnosticMessage
+{
+public:
+    enum Level {
+        Warning,
+        Error,
+        Fatal
+    };
+
+public:
+    DiagnosticMessage(int level, const Utils::FilePath &filePath,
+                      int line, int column,
+                      const QString &text,
+                      int length = 0)
+        : _level(level),
+        _line(line),
+        _filePath(filePath),
+        _column(column),
+        _length(length),
+        _text(text)
+    { }
+
+    int level() const
+    { return _level; }
+
+    bool isWarning() const
+    { return _level == Warning; }
+
+    bool isError() const
+    { return _level == Error; }
+
+    bool isFatal() const
+    { return _level == Fatal; }
+
+    const Utils::FilePath &filePath() const
+    { return _filePath; }
+
+    int line() const
+    { return _line; }
+
+    int column() const
+    { return _column; }
+
+    int length() const
+    { return _length; }
+
+    const QString &text() const
+    { return _text; }
+
+    bool operator==(const DiagnosticMessage &other) const;
+    bool operator!=(const DiagnosticMessage &other) const;
+
+private:
+    int _level;
+    int _line;
+    Utils::FilePath _filePath;
+    int _column;
+    int _length;
+    QString _text;
+};
+
 class CPLUSPLUS_EXPORT Document
 {
     Document(const Document &other) = delete;
@@ -128,67 +189,6 @@ public:
     void check(CheckMode mode = FullCheck);
 
     static Ptr create(const Utils::FilePath &filePath);
-
-    class CPLUSPLUS_EXPORT DiagnosticMessage
-    {
-    public:
-        enum Level {
-            Warning,
-            Error,
-            Fatal
-        };
-
-    public:
-        DiagnosticMessage(int level, const Utils::FilePath &filePath,
-                          int line, int column,
-                          const QString &text,
-                          int length = 0)
-            : _level(level),
-              _line(line),
-              _filePath(filePath),
-              _column(column),
-              _length(length),
-              _text(text)
-        { }
-
-        int level() const
-        { return _level; }
-
-        bool isWarning() const
-        { return _level == Warning; }
-
-        bool isError() const
-        { return _level == Error; }
-
-        bool isFatal() const
-        { return _level == Fatal; }
-
-        const Utils::FilePath &filePath() const
-        { return _filePath; }
-
-        int line() const
-        { return _line; }
-
-        int column() const
-        { return _column; }
-
-        int length() const
-        { return _length; }
-
-        const QString &text() const
-        { return _text; }
-
-        bool operator==(const DiagnosticMessage &other) const;
-        bool operator!=(const DiagnosticMessage &other) const;
-
-    private:
-        int _level;
-        int _line;
-        Utils::FilePath _filePath;
-        int _column;
-        int _length;
-        QString _text;
-    };
 
     void addDiagnosticMessage(const DiagnosticMessage &d)
     { _diagnosticMessages.append(d); }

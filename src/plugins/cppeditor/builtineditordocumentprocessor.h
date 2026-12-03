@@ -39,7 +39,7 @@ private:
     void onParserFinished(CPlusPlus::Document::Ptr document, CPlusPlus::Snapshot snapshot);
     void onSemanticInfoUpdated(const SemanticInfo semanticInfo);
     void onCodeWarningsUpdated(CPlusPlus::Document::Ptr document,
-                               const QList<CPlusPlus::Document::DiagnosticMessage> &codeWarnings);
+                               const QList<CPlusPlus::DiagnosticMessage> &codeWarnings);
 
     SemanticInfo::Source createSemanticInfoSource(bool force) const;
 

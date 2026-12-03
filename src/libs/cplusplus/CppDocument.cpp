@@ -192,7 +192,7 @@ class DocumentDiagnosticClient : public DiagnosticClient
     enum { MAX_MESSAGE_COUNT = 10 };
 
 public:
-    DocumentDiagnosticClient(Document *doc, QList<Document::DiagnosticMessage> *messages)
+    DocumentDiagnosticClient(Document *doc, QList<DiagnosticMessage> *messages)
         : doc(doc),
           messages(messages),
           errorCount(0)
@@ -222,30 +222,29 @@ public:
 #ifndef DO_NOT_DUMP_ALL_PARSER_ERRORS
         {
             const char *levelStr = "Unknown level";
-            if (level == Document::DiagnosticMessage::Warning) levelStr = "Warning";
-            if (level == Document::DiagnosticMessage::Error) levelStr = "Error";
-            if (level == Document::DiagnosticMessage::Fatal) levelStr = "Fatal";
+            if (level == DiagnosticMessage::Warning) levelStr = "Warning";
+            if (level == DiagnosticMessage::Error) levelStr = "Error";
+            if (level == DiagnosticMessage::Fatal) levelStr = "Fatal";
             qDebug("%s:%u:%u: %s: %s", fileId->chars(), line, column, levelStr, message.toUtf8().constData());
         }
 #endif // DO_NOT_DUMP_ALL_PARSER_ERRORS
 
-        Document::DiagnosticMessage m(convertLevel(level), doc->filePath(),
-                                      line, column, message);
+        DiagnosticMessage m(convertLevel(level), doc->filePath(), line, column, message);
         messages->append(m);
     }
 
     static int convertLevel(int level) {
         switch (level) {
-            case Warning: return Document::DiagnosticMessage::Warning;
-            case Error:   return Document::DiagnosticMessage::Error;
-            case Fatal:   return Document::DiagnosticMessage::Fatal;
-            default:      return Document::DiagnosticMessage::Error;
+            case Warning: return DiagnosticMessage::Warning;
+            case Error:   return DiagnosticMessage::Error;
+            case Fatal:   return DiagnosticMessage::Fatal;
+            default:      return DiagnosticMessage::Error;
         }
     }
 
 private:
     Document *doc;
-    QList<Document::DiagnosticMessage> *messages;
+    QList<DiagnosticMessage> *messages;
     int errorCount;
 };
 
@@ -751,7 +750,7 @@ void Document::releaseSourceAndAST()
     }
 }
 
-bool Document::DiagnosticMessage::operator==(const Document::DiagnosticMessage &other) const
+bool DiagnosticMessage::operator==(const DiagnosticMessage &other) const
 {
     return
             _line == other._line &&
@@ -762,7 +761,7 @@ bool Document::DiagnosticMessage::operator==(const Document::DiagnosticMessage &
             _text == other._text;
 }
 
-bool Document::DiagnosticMessage::operator!=(const Document::DiagnosticMessage &other) const
+bool DiagnosticMessage::operator!=(const DiagnosticMessage &other) const
 {
     return !operator==(other);
 }

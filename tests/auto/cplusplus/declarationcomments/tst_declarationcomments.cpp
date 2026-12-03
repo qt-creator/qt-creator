@@ -100,7 +100,7 @@ void TestDeclarationComments::initTestCase()
     m_cppDoc->check();
     const bool hasErrors = !m_cppDoc->diagnosticMessages().isEmpty();
     if (hasErrors) {
-        for (const Document::DiagnosticMessage &msg : m_cppDoc->diagnosticMessages())
+        for (const DiagnosticMessage &msg : m_cppDoc->diagnosticMessages())
             qDebug() << '\t' << msg.text();
     }
     QVERIFY(!hasErrors);

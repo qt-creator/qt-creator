@@ -59,9 +59,9 @@ QString Utils::toString(CPlusPlus::Document::CheckMode checkMode)
     return QString();
 }
 
-QString Utils::toString(CPlusPlus::Document::DiagnosticMessage::Level level)
+QString Utils::toString(CPlusPlus::DiagnosticMessage::Level level)
 {
-#define CASE_LEVEL(x) case CPlusPlus::Document::DiagnosticMessage::x: return QLatin1String(#x)
+#define CASE_LEVEL(x) case CPlusPlus::DiagnosticMessage::x: return QLatin1String(#x)
     switch (level) {
     CASE_LEVEL(Warning);
     CASE_LEVEL(Error);
@@ -665,13 +665,13 @@ void Dumper::dumpDocuments(const QList<CPlusPlus::Document::Ptr> &documents, boo
             }
         }
 
-        const QList<CPlusPlus::Document::DiagnosticMessage> diagnosticMessages
+        const QList<CPlusPlus::DiagnosticMessage> diagnosticMessages
                 = document->diagnosticMessages();
         if (!diagnosticMessages.isEmpty()) {
             m_out << i3 << "Diagnostic Messages:{{{4\n";
-            for (const CPlusPlus::Document::DiagnosticMessage &msg : diagnosticMessages) {
+            for (const CPlusPlus::DiagnosticMessage &msg : diagnosticMessages) {
                 const auto level =
-                    static_cast<CPlusPlus::Document::DiagnosticMessage::Level>(msg.level());
+                    static_cast<CPlusPlus::DiagnosticMessage::Level>(msg.level());
                 m_out << i4 << "at " << msg.line() << ":" << msg.column() << ", " << Utils::toString(level)
                       << ": " << msg.text() << "\n";
             }

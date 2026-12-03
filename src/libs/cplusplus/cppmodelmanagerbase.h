@@ -3,14 +3,14 @@
 
 #pragma once
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 namespace Utils { class FilePath; }
 
 namespace CPlusPlus::CppModelManagerBase {
 
 CPLUSPLUS_EXPORT bool trySetExtraDiagnostics
-    (const Utils::FilePath &filePath, const QString &, const QList<Document::DiagnosticMessage> &);
+    (const Utils::FilePath &filePath, const QString &, const QList<DiagnosticMessage> &);
 
 CPLUSPLUS_EXPORT bool hasSnapshots();
 
@@ -22,6 +22,6 @@ CPLUSPLUS_EXPORT CPlusPlus::Snapshot snapshot();
 CPLUSPLUS_EXPORT void registerSnapshotCallback(CPlusPlus::Snapshot (*)(void));
 
 CPLUSPLUS_EXPORT void registerSetExtraDiagnosticsCallback(
-    bool(*)(const Utils::FilePath &, const QString &, const QList<Document::DiagnosticMessage> &));
+    bool(*)(const Utils::FilePath &, const QString &, const QList<DiagnosticMessage> &));
 
 } // CPlusPlus::CppModelManagerBase
