@@ -123,8 +123,8 @@ Module {
 
     validate: {
         if (useCpp && qbs.toolchain.contains("msvc")
-                && Utilities.versionCompare(cpp.compilerVersion, "19.30.0") < 0) {
-            throw "You need at least MSVC2022 to build Qt Creator.";
+                && Utilities.versionCompare(cpp.compilerVersion, "19.44.0") < 0) {
+            throw "You need at least MSVC2022 17.14 to build Qt Creator.";
         }
     }
 }

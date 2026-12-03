@@ -100,7 +100,7 @@ endif()
 
 if (MSVC)
   if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS ${IDE_MSVC_VERSION_MIN})
-    message(FATAL_ERROR "You need at least MSVC2022 to build Qt Creator.")
+    message(FATAL_ERROR "You need at least MSVC2022 17.14 to build Qt Creator.")
   endif()
 endif()
 

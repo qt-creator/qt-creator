@@ -470,15 +470,6 @@ signals:
 public:
     struct HandlerAndData
     {
-#ifdef Q_OS_WIN
-        // We need to declare a constructor here, otherwise the MSVC 17.5.x compiler fails to parse
-        // the "{nullptr}" initializer in the definition below.
-        // This seems to be a compiler bug,
-        // see: https://developercommunity.visualstudio.com/t/10351118
-        HandlerAndData()
-            : handler(nullptr)
-        {}
-#endif
         FakeVimHandler *handler{nullptr};
         TextEditorWidget::SuggestionBlocker suggestionBlocker;
         bool entered = false; // whether the buffer has been given to FakeVim
