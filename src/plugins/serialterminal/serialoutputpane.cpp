@@ -138,7 +138,7 @@ QList<QWidget *> SerialOutputPane::toolBarWidgets() const
     return { m_newButton,
                 m_portsSelection, m_baudRateSelection,
                 m_connectButton, m_disconnectButton,
-                m_resetButton };
+                m_resetButton, m_lineStatesButton };
 }
 
 void SerialOutputPane::clearContents()
@@ -307,6 +307,29 @@ void SerialOutputPane::createToolButtons()
 
     connect(m_resetButton, &QToolButton::clicked,
             this, &SerialOutputPane::resetControl);
+
+    // Boards often wire DTR and RTS to their reset circuit, so changing the lines
+    // on connect can reset them.
+    m_lineStatesButton = new QToolButton;
+    m_lineStatesButton->setIcon(Utils::Icons::SETTINGS_TOOLBAR.icon());
+    m_lineStatesButton->setToolTip(Tr::tr("Control Lines on Connect"));
+    m_lineStatesButton->setPopupMode(QToolButton::InstantPopup);
+    auto lineStatesMenu = new QMenu(m_lineStatesButton);
+    QAction *dtrAction = lineStatesMenu->addAction(Tr::tr("Set DTR on Connect"));
+    dtrAction->setCheckable(true);
+    dtrAction->setChecked(m_settings.initialDtrState);
+    connect(dtrAction, &QAction::toggled, this, [this](bool checked) {
+        m_settings.setInitialDtrState(checked);
+        emit settingsChanged(m_settings);
+    });
+    QAction *rtsAction = lineStatesMenu->addAction(Tr::tr("Set RTS on Connect"));
+    rtsAction->setCheckable(true);
+    rtsAction->setChecked(m_settings.initialRtsState);
+    connect(rtsAction, &QAction::toggled, this, [this](bool checked) {
+        m_settings.setInitialRtsState(checked);
+        emit settingsChanged(m_settings);
+    });
+    m_lineStatesButton->setMenu(lineStatesMenu);
 
     // New terminal button
     m_newButton = new QToolButton;
@@ -626,6 +649,7 @@ void SerialOutputPane::connectControl()
     if (current) {
         current->setPortName(currentPortName);
         current->setBaudRate(m_devicesModel->baudRate(m_baudRateSelection->currentIndex()));
+        current->setInitialLineStates(m_settings.initialDtrState, m_settings.initialRtsState);
         // Gray out old and connect
         if (index != -1) {
             auto &tab = m_serialControlTabs[index];

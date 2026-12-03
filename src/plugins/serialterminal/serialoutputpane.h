@@ -141,6 +141,7 @@ private:
     QToolButton *m_disconnectButton = nullptr;
     QToolButton *m_resetButton = nullptr;
     QToolButton *m_newButton = nullptr;
+    QToolButton *m_lineStatesButton = nullptr;
     ComboBox *m_portsSelection = nullptr;
     ComboBox *m_baudRateSelection = nullptr;
 

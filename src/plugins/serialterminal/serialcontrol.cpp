@@ -145,6 +145,12 @@ QString SerialControl::baudRateText() const
     return QString::number(baudRate());
 }
 
+void SerialControl::setInitialLineStates(bool dtr, bool rts)
+{
+    m_initialDtrState = dtr;
+    m_initialRtsState = rts;
+}
+
 void SerialControl::pulseDataTerminalReady()
 {
     m_serialPort.setDataTerminalReady(!m_initialDtrState);

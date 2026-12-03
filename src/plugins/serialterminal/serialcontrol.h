@@ -45,6 +45,7 @@ public:
     void setBaudRate(qint32 baudRate);
     QString baudRateText() const;
 
+    void setInitialLineStates(bool dtr, bool rts);
     void pulseDataTerminalReady();
 
     qint64 writeData(const QByteArray &data);

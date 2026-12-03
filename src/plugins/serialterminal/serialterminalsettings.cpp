@@ -105,6 +105,18 @@ void Settings::setPortName(const QString &name)
     edited = true;
 }
 
+void Settings::setInitialDtrState(bool state)
+{
+    initialDtrState = state;
+    edited = true;
+}
+
+void Settings::setInitialRtsState(bool state)
+{
+    initialRtsState = state;
+    edited = true;
+}
+
 QByteArray Settings::defaultLineEnding() const
 {
     return defaultLineEndingIndex >= (unsigned int)lineEndings.size()

@@ -41,6 +41,8 @@ public:
 
     void setBaudRate(qint32 br);
     void setPortName(const QString &name);
+    void setInitialDtrState(bool state);
+    void setInitialRtsState(bool state);
 
     QByteArray defaultLineEnding() const;
     QString defaultLineEndingText() const;
