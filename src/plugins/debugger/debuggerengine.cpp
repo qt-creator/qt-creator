@@ -3328,7 +3328,10 @@ void DebuggerEngine::handleExecInterrupt()
 void DebuggerEngine::handleReset()
 {
     resetLocation();
-    resetInferior();
+    if (runParameters().restartByRerun())
+        emit requestRunControlRestart();
+    else
+        resetInferior();
 }
 
 void DebuggerEngine::handleExecStepIn()

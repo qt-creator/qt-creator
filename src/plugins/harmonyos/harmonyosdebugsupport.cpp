@@ -51,6 +51,7 @@ static DebuggerRunParameters debuggerRunParameters(RunControl *runControl)
     // it what the process has mapped: nothing else on this device can say.
     rp.setLldbPlatform("remote-ohos");
     rp.setUseContinueInsteadOfRun(true);
+    rp.setRestartByRerun(true);
     rp.setRemoteChannel(QString("127.0.0.1:%1").arg(Constants::HARMONYOS_DEBUG_PORT));
 
     if (BuildConfiguration * const bc = runControl->buildConfiguration()) {
@@ -549,6 +550,7 @@ static DebuggerRunParameters hostDebuggerRunParameters(RunControl *runControl)
     rp.setCloseMode(KillAtClose);
     rp.setLldbPlatform("remote-ohos");
     rp.setUseContinueInsteadOfRun(true);
+    rp.setRestartByRerun(true);
     rp.setContinueAfterAttach(false);
     rp.setRemoteChannel(QString("127.0.0.1:%1").arg(Constants::HARMONYOS_DEBUG_PORT));
     // The debugger runs where the terminal that built the binary does, which is not where

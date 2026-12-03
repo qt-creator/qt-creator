@@ -775,6 +775,8 @@ void EnginesDriver::start()
         connect(engine, &DebuggerEngine::kickoffTerminalProcessRequested,
                 this, &EnginesDriver::kickoffTerminalProcessRequested);
         connect(engine, &DebuggerEngine::requestRunControlStop, m_runControl, &RunControl::initiateStop);
+        connect(engine, &DebuggerEngine::requestRunControlRestart,
+                m_runControl, &RunControl::initiateRestart);
 
         const auto hasStarted = std::make_shared<bool>(false);
         connect(engine, &DebuggerEngine::engineStarted, this, [this, engine, hasStarted] {

@@ -166,6 +166,9 @@ public:
     void setUseContinueInsteadOfRun(bool on) { m_useContinueInsteadOfRun = on; }
     bool useContinueInsteadOfRun() const { return m_useContinueInsteadOfRun; }
 
+    void setRestartByRerun(bool on) { m_restartByRerun = on; }
+    bool restartByRerun() const { return m_restartByRerun; }
+
     void addExpectedSignal(const QString &signal) { m_expectedSignals.append(signal); }
     QStringList expectedSignals() const { return m_expectedSignals; }
 
@@ -429,6 +432,7 @@ private:
     bool m_isQmlDebugging = false;
     bool m_useExtendedRemote = false; // Whether to use GDB's target extended-remote or not.
     bool m_useContinueInsteadOfRun = false; // If connected to a hw debugger run is not possible but continue is used
+    bool m_restartByRerun = false; // Reset restarts the whole run instead of the inferior
     bool m_useCtrlCStub = false; // For QNX debugging.
     bool m_useTargetAsync = false;
     bool m_targetSupportsNonStop = true;
@@ -735,6 +739,7 @@ signals:
     void locationNavigationStarted();
     void locationNavigationFinished();
     void requestRunControlStop();
+    void requestRunControlRestart();
     void attachToCoreRequested(const Utils::FilePath &coreFile);
     void postMessageRequested(const QString &msg, Utils::OutputFormat format, bool appendNewLine) const;
     void interruptTerminalRequested();
