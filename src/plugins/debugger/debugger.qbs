@@ -51,7 +51,6 @@ QtcPlugin {
             "debuggerrunconfigurationaspect.cpp", "debuggerrunconfigurationaspect.h",
             "debuggerruncontrol.cpp", "debuggerruncontrol.h",
             "debuggersourcepathmappingwidget.cpp", "debuggersourcepathmappingwidget.h",
-            "debuggertest.cpp", "debuggertest.h",
             "debuggertooltipmanager.cpp", "debuggertooltipmanager.h",
             "disassembleragent.cpp", "disassembleragent.h",
             "disassemblerlines.cpp", "disassemblerlines.h",
@@ -91,6 +90,13 @@ QtcPlugin {
             "simplifytype.cpp", "simplifytype.h",
             "unstartedappwatcherdialog.cpp", "unstartedappwatcherdialog.h"
         ]
+    }
+
+    Group {
+        name: "Tests"
+        files: ["debuggertest.cpp", "debuggertest.h"]
+        cpp.optimization: "none"
+        cpp.useCxxPrecompiledHeader: false
     }
 
     Group {

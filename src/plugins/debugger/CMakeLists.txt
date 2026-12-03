@@ -48,7 +48,6 @@ add_qtc_plugin(Debugger
     debuggerrunconfigurationaspect.cpp debuggerrunconfigurationaspect.h
     debuggerruncontrol.cpp debuggerruncontrol.h
     debuggersourcepathmappingwidget.cpp debuggersourcepathmappingwidget.h
-    debuggertest.cpp debuggertest.h
     debuggertooltipmanager.cpp debuggertooltipmanager.h
     debuggertr.h
     disassembleragent.cpp disassembleragent.h
@@ -114,6 +113,14 @@ add_qtc_plugin(Debugger
     watchhandler.cpp watchhandler.h
     watchutils.cpp watchutils.h
     watchwindow.cpp watchwindow.h
+)
+
+extend_qtc_plugin(Debugger
+  SOURCES debuggertest.cpp debuggertest.h
+  # Optimizing takes minutes, and the optimized PCH would be rejected.
+  SOURCES_PROPERTIES
+    COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/Od,-O0>"
+    SKIP_PRECOMPILE_HEADERS ON
 )
 
 extend_qtc_plugin(Debugger

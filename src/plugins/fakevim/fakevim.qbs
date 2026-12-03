@@ -29,6 +29,8 @@ QtcPlugin {
 
     QtcTestFiles {
         files: ["fakevim_test.cpp", "fakevim_test.h"]
+        cpp.optimization: "none"
+        cpp.useCxxPrecompiledHeader: false
     }
 
     Group {

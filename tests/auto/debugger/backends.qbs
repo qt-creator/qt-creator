@@ -15,6 +15,8 @@ Project {
 
         files: "tst_backends.cpp"
 
+        cpp.optimization: "none"
+
         cpp.defines: {
             var defines = base.concat([
                 'DUMPERDIR="' + path + '/../../../share/qtcreator/debugger"',

@@ -172,6 +172,8 @@ add_qtc_test(tst_debugger_backends
   TIMEOUT 0
   DEPENDS Qt::Network Utils Debugger
   DEFINES ${BACKENDS_TEST_DEFINES}
+  # Optimizing takes minutes.
+  PRIVATE_COMPILE_OPTIONS $<IF:$<BOOL:${MSVC}>,/Od,-O0>
   SOURCES
     tst_backends.cpp
 )

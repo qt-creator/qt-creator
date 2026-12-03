@@ -14,6 +14,10 @@ extend_qtc_plugin(FakeVim
   CONDITION WITH_TESTS
   DEPENDS VcsBase
   SOURCES fakevim_test.cpp fakevim_test.h
+  # Optimizing takes minutes, and the optimized PCH would be rejected.
+  SOURCES_PROPERTIES
+    COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/Od,-O0>"
+    SKIP_PRECOMPILE_HEADERS ON
 )
 
 qtc_add_resources(FakeVim "images"
