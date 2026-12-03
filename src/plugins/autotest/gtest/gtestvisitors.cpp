@@ -4,6 +4,7 @@
 #include "gtestvisitors.h"
 #include "gtest_utils.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/LookupContext.h>
 #include <utils/algorithm.h>
 #include <utils/qtcassert.h>
@@ -12,11 +13,10 @@
 
 namespace Autotest::Internal {
 
-GTestVisitor::GTestVisitor(CPlusPlus::Document::Ptr doc,
+GTestVisitor::GTestVisitor(const CPlusPlus::DocumentPtr &doc,
                            const QMap<GTestCaseSpec, GTestCodeLocationList> &knownTests,
                            const QByteArray &originalSource)
     : CPlusPlus::ASTVisitor(doc->translationUnit())
-    , m_document(doc)
     , m_originalSource(originalSource)
     , m_gtestFunctions(knownTests)
 {
