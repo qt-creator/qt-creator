@@ -182,6 +182,7 @@ private slots:
     void testValidReplacementCharacterIsNotDecodingError();
     void testDecodingErrorCleanupSurvivesSplitReload_data();
     void testDecodingErrorCleanupSurvivesSplitReload();
+    void testFoldsSurviveRehighlightingInsideNestedBlock();
     void testIndentationGuides_data();
     void testIndentationGuides();
     void testTabStopOffset_data();
@@ -1114,6 +1115,65 @@ void TextEditorTest::testDecodingErrorCleanupSurvivesSplitReload()
         QVERIFY(view->editorWidget()->extraSelections(TextEditorWidget::DecodingErrorSelection).isEmpty());
     QVERIFY(externalWidget.extraSelections(TextEditorWidget::DecodingErrorSelection).isEmpty());
     QVERIFY(!document->infoBar()->containsInfo(Constants::SELECT_ENCODING));
+}
+
+static QList<int> foldedBlocks(const QTextDocument *doc)
+{
+    QList<int> result;
+    for (QTextBlock block = doc->firstBlock(); block.isValid(); block = block.next()) {
+        if (TextBlockUserData::isFolded(block))
+            result << block.blockNumber();
+    }
+    return result;
+}
+
+static QList<int> hiddenBlocks(const QTextDocument *doc)
+{
+    QList<int> result;
+    for (QTextBlock block = doc->firstBlock(); block.isValid(); block = block.next()) {
+        if (!block.isVisible())
+            result << block.blockNumber();
+    }
+    return result;
+}
+
+// A highlighter that continues in a later slice can start in a block that a block
+// nested in the fold hides as well.
+void TextEditorTest::testFoldsSurviveRehighlightingInsideNestedBlock()
+{
+    const QList<std::pair<QString, int>> lines = {
+        {"void f()", 0},
+        {"{", 1},
+        {"    if (x) {", 1},
+        {"        a;", 2},
+        {"    }", 2},
+        {"    b;", 1},
+        {"}", 1},
+        {"", 0},
+    };
+    TextDocument document;
+    QTextDocument *doc = document.document();
+    doc->setPlainText(Utils::transform<QStringList>(lines, [](const auto &line) {
+                          return line.first;
+                      }).join('\n'));
+    QTextBlock block = doc->firstBlock();
+    for (const auto &line : lines) {
+        TextBlockUserData::setFoldingIndent(block, line.second);
+        block = block.next();
+    }
+    TextBlockUserData::doFoldOrUnfold(doc->firstBlock(), false);
+    QCOMPARE(hiddenBlocks(doc), QList<int>({1, 2, 3, 4, 5, 6}));
+
+    TextDocumentLayout::FoldValidator validator;
+    validator.setup(qobject_cast<TextDocumentLayout *>(doc->documentLayout()));
+    const QTextBlock resume = doc->findBlockByNumber(4);
+    validator.reset(resume);
+    for (QTextBlock next = resume; next.isValid(); next = next.next())
+        validator.process(next);
+    validator.finalize();
+
+    QCOMPARE(foldedBlocks(doc), QList<int>({0}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({1, 2, 3, 4, 5, 6}));
 }
 
 void TextEditorTest::testIndentationGuides_data()

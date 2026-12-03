@@ -1049,12 +1049,16 @@ void TextDocumentLayout::FoldValidator::reset(const QTextBlock &firstBlock)
     m_requestDocUpdate = false;
     // Re-highlighting may resume in the middle of a folded region (e.g. after an
     // edit inside a fold, such as the on-save whitespace cleanup). The block
-    // preceding firstBlock is then still hidden. Seed m_insideFold from it so
-    // that process() keeps the still-hidden blocks hidden instead of treating
-    // m_insideFold == 0 as "not inside any fold" and revealing them.
-    const QTextBlock previous = firstBlock.previous();
-    if (previous.isValid() && !previous.isVisible())
-        m_insideFold = TextBlockUserData::foldingIndent(previous);
+    // preceding firstBlock is then still hidden. Seed m_insideFold from the
+    // first block of the fold so that process() keeps the still-hidden blocks
+    // hidden instead of treating m_insideFold == 0 as "not inside any fold" and
+    // revealing them. The preceding block itself can be nested deeper.
+    QTextBlock hidden = firstBlock.previous();
+    if (!hidden.isValid() || hidden.isVisible())
+        return;
+    while (hidden.previous().isValid() && !hidden.previous().isVisible())
+        hidden = hidden.previous();
+    m_insideFold = TextBlockUserData::foldingIndent(hidden);
 }
 
 void TextDocumentLayout::FoldValidator::process(QTextBlock block)
