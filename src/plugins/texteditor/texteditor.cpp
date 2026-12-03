@@ -5159,6 +5159,13 @@ void TextEditorWidget::restoreState(const QByteArray &state)
             for (const int blockNumber : std::as_const(collapsedBlocks)) {
                 QTextBlock block = doc->findBlockByNumber(qMax(0, blockNumber));
                 if (block.isValid()) {
+                    // A language server can start a fold at the brace that follows the
+                    // line the highlighter starts it at.
+                    if (!TextBlockUserData::canFold(block)
+                        && TextBlockUserData::canFold(block.previous())
+                        && TextBlockUserData::isFoldStartedAtBrace(block)) {
+                        block = block.previous();
+                    }
                     TextBlockUserData::doFoldOrUnfold(block, false);
                     layoutChanged = true;
                 }

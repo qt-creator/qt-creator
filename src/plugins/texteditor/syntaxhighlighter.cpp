@@ -308,6 +308,7 @@ void SyntaxHighlighterPrivate::reformatBlocks()
         highlightEndBlock = 0;
         highlightStartBlock = INT_MAX;
         qCDebug(Log) << "reformat blocks done";
+        foldValidator.setIndentsFromOtherSource(false);
         syntaxInfoUpToDate = true;
         emit q->finished();
         if (rehighlightUncheckedPending) {
@@ -961,6 +962,7 @@ void SyntaxHighlighter::setIgnoreFolding(bool ignore)
     if (d->ignoreFolding == ignore)
         return;
     d->ignoreFolding = ignore;
+    d->foldValidator.setIndentsFromOtherSource(!ignore);
     rehighlight();
 }
 

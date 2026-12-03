@@ -29,6 +29,7 @@
 #include <utils/filepath.h>
 #include <utils/temporarydirectory.h>
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
@@ -67,6 +68,14 @@ public:
             replyToShutdown();
     }
 
+    bool hasPendingFoldingRequest() const { return !m_pendingFoldingId.isUndefined(); }
+
+    void answerFoldingRequest()
+    {
+        reply(m_pendingFoldingId, QJsonArray());
+        m_pendingFoldingId = QJsonValue::Undefined;
+    }
+
     static inline QList<FakeServerInterface *> instances;
     static inline int createdCount = 0;
     static inline std::atomic_bool holdShutdown = false;
@@ -98,7 +107,11 @@ private:
     {
         const QString method = message.value("method").toString();
         if (method == "initialize") {
-            reply(message.value("id"), QJsonObject{{"capabilities", QJsonObject()}});
+            reply(
+                message.value("id"),
+                QJsonObject{{"capabilities", QJsonObject{{"foldingRangeProvider", true}}}});
+        } else if (method == "textDocument/foldingRange") {
+            m_pendingFoldingId = message.value("id");
         } else if (method == "shutdown") {
             m_pendingShutdownId = message.value("id");
             if (!holdShutdown)
@@ -122,6 +135,7 @@ private:
 
     QByteArray m_received;
     QJsonValue m_pendingShutdownId = QJsonValue::Undefined;
+    QJsonValue m_pendingFoldingId = QJsonValue::Undefined;
 };
 
 class FakeServerSettings final : public BaseSettings
@@ -220,6 +234,7 @@ private slots:
     void testUpdateClientSettingsOfTypeRestartsClientOnce();
     void testMovingSettingsRowKeepsClient();
     void testCopyKeepsId();
+    void testHighlighterFoldsUntilServerSendsRanges();
 
 private:
     QList<Client *> clients() const
@@ -582,6 +597,22 @@ void LanguageClientManagerTest::testMovingSettingsRowKeepsClient()
     QCOMPARE(clients().first(), client.data());
     QVERIFY(isLive(client));
     QTRY_COMPARE(client->state(), Client::Initialized);
+}
+
+void LanguageClientManagerTest::testHighlighterFoldsUntilServerSendsRanges()
+{
+    QTRY_COMPARE(liveClientsFor(m_firstBc).size(), 1);
+    QPointer<Client> client = liveClientsFor(m_firstBc).first();
+    QTRY_COMPARE(client->state(), Client::Initialized);
+    QCOMPARE(FakeServerInterface::instances.size(), 1);
+    FakeServerInterface * const server = FakeServerInterface::instances.first();
+
+    QTRY_VERIFY(server->hasPendingFoldingRequest());
+    QVERIFY(!m_document->isFoldingIndentExternallyProvided());
+
+    server->answerFoldingRequest();
+
+    QTRY_VERIFY(m_document->isFoldingIndentExternallyProvided());
 }
 
 QObject *createLanguageClientManagerTest()

@@ -871,6 +871,56 @@ void TextBlockUserData::doFoldOrUnfold(const QTextBlock &block, bool unfold, boo
     setFolded(block, !unfold);
 }
 
+/*!
+    Calls \a changeIndents, which replaces the folding indents of \a document,
+    and keeps the blocks that were folded before folded afterwards.
+
+    A fold whose start moved to the following block, as it does when a
+    language server starts a class at its opening brace rather than at the line
+    with the class name, moves along.
+*/
+/*!
+    Returns whether \a block starts with the opening brace of a body whose fold
+    a language server starts at \a block and the highlighter at the block
+    before it.
+*/
+bool TextBlockUserData::isFoldStartedAtBrace(const QTextBlock &block)
+{
+    return block.text().trimmed().startsWith('{');
+}
+
+void TextBlockUserData::keepFoldsWhileChangingIndents(QTextDocument *document,
+                                                     const std::function<void()> &changeIndents)
+{
+    QList<int> foldedBlocks;
+    for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
+        if (isFolded(block))
+            foldedBlocks << block.blockNumber();
+    }
+    for (int blockNumber : std::as_const(foldedBlocks)) {
+        const QTextBlock block = document->findBlockByNumber(blockNumber);
+        if (isFolded(block))
+            doFoldOrUnfold(block, true, true);
+    }
+
+    changeIndents();
+
+    for (int blockNumber : std::as_const(foldedBlocks)) {
+        QTextBlock block = document->findBlockByNumber(blockNumber);
+        if (!canFold(block) && canFold(block.next()) && isFoldStartedAtBrace(block.next()))
+            block = block.next();
+        if (canFold(block))
+            doFoldOrUnfold(block, false);
+        else
+            setFolded(block, false);
+    }
+
+    if (auto documentLayout = qobject_cast<TextDocumentLayout *>(document->documentLayout())) {
+        documentLayout->requestUpdate();
+        documentLayout->emitDocumentSizeChanged();
+    }
+}
+
 void TextDocumentLayout::setRequiredWidth(int width)
 {
     int oldw = m_requiredWidth;
@@ -1070,9 +1120,24 @@ void TextDocumentLayout::FoldValidator::process(QTextBlock block)
     if (!previous.isValid())
         return;
 
-    const bool preIsFolded = TextBlockUserData::isFolded(previous);
+    bool preIsFolded = TextBlockUserData::isFolded(previous);
     const bool preCanFold = TextBlockUserData::canFold(previous);
     const bool isVisible = block.isVisible();
+
+    // A language server can start a fold at the brace that follows the line
+    // the highlighter starts it at. While the indents are recomputed, block.next()
+    // still has its old indent, so a block can only look unfoldable here when
+    // that indent came from the other source. A fold nested in a folded block is
+    // hidden together with the line in front of it.
+    const bool bothVisible = previous.isVisible() && isVisible;
+    const bool bothHidden = !previous.isVisible() && !isVisible;
+    if (m_indentsFromOtherSource && !preIsFolded && preCanFold && (bothVisible || bothHidden)
+        && TextBlockUserData::isFolded(block) && !TextBlockUserData::canFold(block)
+        && TextBlockUserData::isFoldStartedAtBrace(block)) {
+        TextBlockUserData::setFolded(block, false);
+        TextBlockUserData::setFolded(previous, true);
+        preIsFolded = true;
+    }
 
     if (preIsFolded && !preCanFold)
         TextBlockUserData::setFolded(previous, false);
@@ -1094,6 +1159,17 @@ void TextDocumentLayout::FoldValidator::process(QTextBlock block)
         block.setLineCount(block.isVisible() ? qMax(1, block.layout()->lineCount()) : 0);
         m_requestDocUpdate = true;
     }
+}
+
+/*!
+    Tells the validator whether the blocks it processes replace folding indents
+    that came from another source, such as a language server, which may start
+    a fold one block later. Folds then move to the block the new indents start
+    them at.
+*/
+void TextDocumentLayout::FoldValidator::setIndentsFromOtherSource(bool otherSource)
+{
+    m_indentsFromOtherSource = otherSource;
 }
 
 void TextDocumentLayout::FoldValidator::finalize()

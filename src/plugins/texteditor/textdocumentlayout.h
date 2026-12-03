@@ -16,6 +16,8 @@
 #include <QPlainTextDocumentLayout>
 #include <QTextBlockUserData>
 
+#include <functional>
+
 namespace KSyntaxHighlighting { class State; }
 
 namespace TextEditor {
@@ -97,6 +99,9 @@ public:
     static void doFoldOrUnfold(const QTextBlock &block, bool unfold, bool recursive = false);
     static bool isFolded(const QTextBlock &block);
     static void setFolded(const QTextBlock &block, bool folded);
+    static void keepFoldsWhileChangingIndents(QTextDocument *document,
+                                              const std::function<void()> &changeIndents);
+    static bool isFoldStartedAtBrace(const QTextBlock &block);
     static void setExpectedRawStringSuffix(const QTextBlock &block, const QByteArray &suffix);
     static QByteArray expectedRawStringSuffix(const QTextBlock &block);
     static TextSuggestion *suggestion(const QTextBlock &block);
@@ -193,10 +198,12 @@ public:
         void reset(const QTextBlock &firstBlock = {});
         void process(QTextBlock block);
         void finalize();
+        void setIndentsFromOtherSource(bool otherSource);
 
     private:
         TextDocumentLayout *m_layout = nullptr;
         bool m_requestDocUpdate = false;
+        bool m_indentsFromOtherSource = false;
         int m_insideFold = 0;
     };
 

@@ -184,7 +184,14 @@ private slots:
     void testValidReplacementCharacterIsNotDecodingError();
     void testDecodingErrorCleanupSurvivesSplitReload_data();
     void testDecodingErrorCleanupSurvivesSplitReload();
+    void testFoldsSurviveChangedIndents();
+    void testFoldsSurviveReopeningWithOtherIndents();
     void testFoldsSurviveRehighlightingInsideNestedBlock();
+    void testFoldsSurviveHighlighterTakingOverIndents();
+    void testNestedFoldsSurviveHighlighterTakingOverIndents();
+    void testFoldsSurviveTypingAnOpeningBrace();
+    void testFoldsOnlyMoveToBraces_data();
+    void testFoldsOnlyMoveToBraces();
     void testIndentationGuides_data();
     void testIndentationGuides();
     void testExpandSnippetWithTab_data();
@@ -1122,6 +1129,39 @@ void TextEditorTest::testDecodingErrorCleanupSurvivesSplitReload()
     QVERIFY(!document->infoBar()->containsInfo(Constants::SELECT_ENCODING));
 }
 
+// Folding indents as the C++ highlighter computes them, which start a class at its name,
+// and as clangd's folding ranges set them, which start it at the brace.
+using FoldingLine = std::tuple<QString, int, int>;
+static const QList<FoldingLine> highlighterAndServerIndents = {
+    {"class A", 0, 0},
+    {"{", 1, 0},
+    {"    int a;", 1, 1},
+    {"};", 1, 0},
+    {"class B", 0, 0},
+    {"{", 1, 0},
+    {"    int b;", 1, 1},
+    {"};", 1, 0},
+    {"", 0, 0},
+};
+
+static void setFoldingText(QTextDocument *doc)
+{
+    doc->setPlainText(Utils::transform<QStringList>(highlighterAndServerIndents,
+                                                    [](const FoldingLine &line) {
+                                                        return std::get<0>(line);
+                                                    })
+                          .join('\n'));
+}
+
+static void setFoldingIndents(QTextDocument *doc, bool server)
+{
+    QTextBlock block = doc->firstBlock();
+    for (const FoldingLine &line : highlighterAndServerIndents) {
+        TextBlockUserData::setFoldingIndent(block, server ? std::get<2>(line) : std::get<1>(line));
+        block = block.next();
+    }
+}
+
 static QList<int> foldedBlocks(const QTextDocument *doc)
 {
     QList<int> result;
@@ -1140,6 +1180,50 @@ static QList<int> hiddenBlocks(const QTextDocument *doc)
             result << block.blockNumber();
     }
     return result;
+}
+
+void TextEditorTest::testFoldsSurviveChangedIndents()
+{
+    TextDocument document;
+    QTextDocument *doc = document.document();
+    setFoldingText(doc);
+    setFoldingIndents(doc, false);
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(0), false);
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(4), false);
+
+    TextBlockUserData::keepFoldsWhileChangingIndents(doc, [doc] {
+        setFoldingIndents(doc, true);
+    });
+
+    QCOMPARE(foldedBlocks(doc), QList<int>({1, 5}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({2, 6}));
+}
+
+// A file whose folds were saved where clangd starts them opens with the highlighter's
+// indents, which start them a block earlier.
+void TextEditorTest::testFoldsSurviveReopeningWithOtherIndents()
+{
+    QByteArray state;
+    {
+        TextEditorWidget widget;
+        widget.setTextDocument(TextDocumentPtr(new TextDocument));
+        setFoldingText(widget.document());
+        setFoldingIndents(widget.document(), true);
+        TextBlockUserData::doFoldOrUnfold(widget.document()->findBlockByNumber(1), false);
+        TextBlockUserData::doFoldOrUnfold(widget.document()->findBlockByNumber(5), false);
+        QCOMPARE(foldedBlocks(widget.document()), QList<int>({1, 5}));
+        state = widget.saveState();
+    }
+
+    TextEditorWidget widget;
+    widget.setTextDocument(TextDocumentPtr(new TextDocument));
+    QVERIFY(!widget.textDocument()->syntaxHighlighter());
+    setFoldingText(widget.document());
+    setFoldingIndents(widget.document(), false);
+    widget.restoreState(state);
+
+    QCOMPARE(foldedBlocks(widget.document()), QList<int>({0, 4}));
+    QCOMPARE(hiddenBlocks(widget.document()), QList<int>({1, 2, 3, 5, 6, 7}));
 }
 
 // A highlighter that continues in a later slice can start in a block that a block
@@ -1179,6 +1263,201 @@ void TextEditorTest::testFoldsSurviveRehighlightingInsideNestedBlock()
 
     QCOMPARE(foldedBlocks(doc), QList<int>({0}));
     QCOMPARE(hiddenBlocks(doc), QList<int>({1, 2, 3, 4, 5, 6}));
+}
+
+// When a language server stops providing the folding ranges, the highlighter
+// recomputes the indents block by block, and starts a class a block earlier.
+void TextEditorTest::testFoldsSurviveHighlighterTakingOverIndents()
+{
+    TextDocument document;
+    QTextDocument *doc = document.document();
+    setFoldingText(doc);
+    setFoldingIndents(doc, true);
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(1), false);
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(5), false);
+
+    TextDocumentLayout::FoldValidator validator;
+    validator.setup(qobject_cast<TextDocumentLayout *>(doc->documentLayout()));
+    validator.setIndentsFromOtherSource(true);
+    validator.reset(doc->firstBlock());
+    QTextBlock block = doc->firstBlock();
+    for (const FoldingLine &line : highlighterAndServerIndents) {
+        TextBlockUserData::setFoldingIndent(block, std::get<1>(line));
+        validator.process(block);
+        block = block.next();
+    }
+    validator.finalize();
+
+    QCOMPARE(foldedBlocks(doc), QList<int>({0, 4}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({1, 2, 3, 5, 6, 7}));
+}
+
+// A fold inside a fold is hidden when the highlighter takes over, and moves along as well.
+void TextEditorTest::testNestedFoldsSurviveHighlighterTakingOverIndents()
+{
+    const QList<FoldingLine> lines = {
+        {"class A", 0, 0},
+        {"{", 1, 0},
+        {"    void f()", 1, 1},
+        {"    {", 2, 1},
+        {"        x;", 2, 2},
+        {"    }", 2, 1},
+        {"};", 1, 0},
+        {"", 0, 0},
+    };
+    TextDocument document;
+    QTextDocument *doc = document.document();
+    doc->setPlainText(Utils::transform<QStringList>(lines, [](const FoldingLine &line) {
+                          return std::get<0>(line);
+                      }).join('\n'));
+    QTextBlock block = doc->firstBlock();
+    for (const FoldingLine &line : lines) {
+        TextBlockUserData::setFoldingIndent(block, std::get<2>(line));
+        block = block.next();
+    }
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(3), false);
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(1), false);
+    QCOMPARE(foldedBlocks(doc), QList<int>({1, 3}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({2, 3, 4, 5}));
+
+    TextDocumentLayout::FoldValidator validator;
+    validator.setup(qobject_cast<TextDocumentLayout *>(doc->documentLayout()));
+    validator.setIndentsFromOtherSource(true);
+    validator.reset(doc->firstBlock());
+    block = doc->firstBlock();
+    for (const FoldingLine &line : lines) {
+        TextBlockUserData::setFoldingIndent(block, std::get<1>(line));
+        validator.process(block);
+        block = block.next();
+    }
+    validator.finalize();
+
+    QCOMPARE(foldedBlocks(doc), QList<int>({0, 2}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({1, 2, 3, 4, 5, 6}));
+
+    TextBlockUserData::doFoldOrUnfold(doc->firstBlock(), true);
+    QCOMPARE(foldedBlocks(doc), QList<int>({2}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({3, 4, 5}));
+}
+
+// An opening brace typed above a fold raises the indents of all following blocks. The
+// highlighter sets them block by block, so a block is processed while the next one still
+// has its old indent.
+void TextEditorTest::testFoldsSurviveTypingAnOpeningBrace()
+{
+    const QList<std::pair<QString, int>> lines = {
+        {"Item {", 0},
+        {"    Rectangle {", 1},
+        {"        width: 10", 2},
+        {"    }", 2},
+        {"}", 1},
+        {"", 0},
+    };
+    TextDocument document;
+    QTextDocument *doc = document.document();
+    doc->setPlainText(Utils::transform<QStringList>(lines, [](const auto &line) {
+                          return line.first;
+                      }).join('\n'));
+    QTextBlock block = doc->firstBlock();
+    for (const auto &line : lines) {
+        TextBlockUserData::setFoldingIndent(block, line.second);
+        block = block.next();
+    }
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(1), false);
+    QCOMPARE(hiddenBlocks(doc), QList<int>({2, 3}));
+
+    TextDocumentLayout::FoldValidator validator;
+    validator.setup(qobject_cast<TextDocumentLayout *>(doc->documentLayout()));
+    validator.reset(doc->firstBlock());
+    block = doc->firstBlock();
+    for (const auto &line : lines) {
+        TextBlockUserData::setFoldingIndent(block, line.second + 1);
+        validator.process(block);
+        block = block.next();
+    }
+    validator.finalize();
+
+    QCOMPARE(foldedBlocks(doc), QList<int>({1}));
+    QCOMPARE(hiddenBlocks(doc), QList<int>({2, 3}));
+}
+
+// Only a fold at a brace that starts its line moves to the line in front of it, or back.
+// The others, here a comment block and an argument list, are dropped where the other indents
+// cannot fold them.
+void TextEditorTest::testFoldsOnlyMoveToBraces_data()
+{
+    QTest::addColumn<QStringList>("lines");
+    QTest::addColumn<QList<int>>("oldIndents");
+    QTest::addColumn<QList<int>>("newIndents");
+    QTest::addColumn<int>("folded");
+
+    const QStringList comment
+        = {"if (x) {", "    // explain", "    // more", "    doIt();", "}", ""};
+    const QStringList call = {"if (x) {", "    call(a,", "         b);", "}", ""};
+    QTest::newRow("restored") << comment << QList<int>{0, 1, 2, 1, 0, 0}
+                              << QList<int>{0, 1, 1, 1, 1, 0} << 1;
+    QTest::newRow("indents changed") << call << QList<int>{0, 1, 1, 1, 0}
+                                     << QList<int>{0, 0, 1, 0, 0} << 0;
+    QTest::newRow("highlighter took over") << call << QList<int>{0, 0, 1, 0, 0}
+                                           << QList<int>{0, 1, 1, 1, 0} << 1;
+}
+
+void TextEditorTest::testFoldsOnlyMoveToBraces()
+{
+    QFETCH(QStringList, lines);
+    QFETCH(QList<int>, oldIndents);
+    QFETCH(QList<int>, newIndents);
+    QFETCH(int, folded);
+
+    const auto setIndents = [](QTextDocument *doc, const QList<int> &indents) {
+        QTextBlock block = doc->firstBlock();
+        for (int indent : indents) {
+            TextBlockUserData::setFoldingIndent(block, indent);
+            block = block.next();
+        }
+    };
+
+    TextEditorWidget widget;
+    widget.setTextDocument(TextDocumentPtr(new TextDocument));
+    QTextDocument *doc = widget.document();
+    doc->setPlainText(lines.join('\n'));
+    setIndents(doc, oldIndents);
+    TextBlockUserData::doFoldOrUnfold(doc->findBlockByNumber(folded), false);
+    QCOMPARE(foldedBlocks(doc), QList<int>({folded}));
+
+    if (QByteArray(QTest::currentDataTag()) == "restored") {
+        const QByteArray state = widget.saveState();
+        TextEditorWidget reopened;
+        reopened.setTextDocument(TextDocumentPtr(new TextDocument));
+        QVERIFY(!reopened.textDocument()->syntaxHighlighter());
+        doc = reopened.document();
+        doc->setPlainText(lines.join('\n'));
+        setIndents(doc, newIndents);
+        reopened.restoreState(state);
+        QCOMPARE(foldedBlocks(doc), QList<int>());
+        QCOMPARE(hiddenBlocks(doc), QList<int>());
+        return;
+    }
+
+    if (QByteArray(QTest::currentDataTag()) == "indents changed") {
+        TextBlockUserData::keepFoldsWhileChangingIndents(doc, [doc, &newIndents, &setIndents] {
+            setIndents(doc, newIndents);
+        });
+    } else {
+        TextDocumentLayout::FoldValidator validator;
+        validator.setup(qobject_cast<TextDocumentLayout *>(doc->documentLayout()));
+        validator.setIndentsFromOtherSource(true);
+        validator.reset(doc->firstBlock());
+        QTextBlock block = doc->firstBlock();
+        for (int indent : std::as_const(newIndents)) {
+            TextBlockUserData::setFoldingIndent(block, indent);
+            validator.process(block);
+            block = block.next();
+        }
+        validator.finalize();
+    }
+    QCOMPARE(foldedBlocks(doc), QList<int>());
+    QCOMPARE(hiddenBlocks(doc), QList<int>());
 }
 
 void TextEditorTest::testIndentationGuides_data()

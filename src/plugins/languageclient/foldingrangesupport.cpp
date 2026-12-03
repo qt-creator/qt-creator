@@ -157,8 +157,6 @@ private:
             return;
         }
 
-        doc->setFoldingIndentExternallyProvided(true);
-
         const Utils::FilePath filePath = doc->filePath();
         FoldingRangeParams params;
         params.textDocument(TextDocumentIdentifier().uri(m_client->uriFor(filePath)));
@@ -195,22 +193,25 @@ private:
         const auto ranges = std::get_if<QList<FoldingRange>>(&result);
         const auto newRanges = ranges ? *ranges : QList<FoldingRange>();
         m_savedRanges.first = documentVersion;
-        if (newRanges == m_savedRanges.second)
+        if (doc->isFoldingIndentExternallyProvided() && newRanges == m_savedRanges.second)
             return;
         m_savedRanges.second = newRanges;
+        doc->setFoldingIndentExternallyProvided(true);
 
         QTextDocument * const docdoc = doc->document();
-        for (QTextBlock b = docdoc->begin(); b != docdoc->end(); b = b.next()) {
-            TextBlockUserData::setFoldingIndent(b, 0);
-            TextBlockUserData::setFoldingStartIncluded(b, false);
-            TextBlockUserData::setFoldingEndIncluded(b, false);
-        }
-        for (const FoldingRange &range : newRanges) {
-            const QTextBlock start = docdoc->findBlockByNumber(range.startLine() + 1);
-            const QTextBlock end = docdoc->findBlockByNumber(range.endLine() + 1);
-            for (QTextBlock b = start; b != end; b = b.next())
-                TextBlockUserData::changeFoldingIndent(b, 1);
-        }
+        TextBlockUserData::keepFoldsWhileChangingIndents(docdoc, [docdoc, &newRanges] {
+            for (QTextBlock b = docdoc->begin(); b != docdoc->end(); b = b.next()) {
+                TextBlockUserData::setFoldingIndent(b, 0);
+                TextBlockUserData::setFoldingStartIncluded(b, false);
+                TextBlockUserData::setFoldingEndIncluded(b, false);
+            }
+            for (const FoldingRange &range : newRanges) {
+                const QTextBlock start = docdoc->findBlockByNumber(range.startLine() + 1);
+                const QTextBlock end = docdoc->findBlockByNumber(range.endLine() + 1);
+                for (QTextBlock b = start; b != end; b = b.next())
+                    TextBlockUserData::changeFoldingIndent(b, 1);
+            }
+        });
     }
 
     Client * const m_client;
