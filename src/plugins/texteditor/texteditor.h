@@ -789,6 +789,7 @@ signals:
 
 protected:
     virtual void slotCursorPositionChanged(); // Used in VcsBase
+    bool singleShotAfterHighlightingDone(std::function<void()> &&f);
 
 private:
     std::unique_ptr<Internal::TextEditorWidgetPrivate> d;
@@ -798,7 +799,6 @@ private:
     friend class Internal::TextEditorOverlay;
     friend class RefactorOverlay;
 
-    bool singleShotAfterHighlightingDone(std::function<void()> &&f);
     void updateVisualWrapColumn();
 };
 

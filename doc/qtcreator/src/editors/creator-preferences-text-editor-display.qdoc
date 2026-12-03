@@ -84,10 +84,6 @@
         \li \uicontrol {Center cursor on scroll}
         \li Keep the cursor vertically centered while scrolling.
     \row
-        \li \uicontrol {Auto-fold first comment}
-        \li Automatically fold the first comment block in a file, such as a
-            license header.
-    \row
         \li \uicontrol {Highlight search results on the scrollbar}
         \li Mark the locations of search results on the scrollbar.
     \row
@@ -136,6 +132,34 @@
         \li Show a miniature, zoomed-out overview of the file next to the
             scrollbar.
     \endtable
+
+    \section1 Folding code when opening files
+
+    In the \uicontrol {Fold When Opening a File} group, select which blocks
+    of code to fold when you open a file for the first time. Files that you
+    opened before keep the folding they had when you closed them.
+
+    The following table describes the folding preferences you can set.
+
+    \table
+    \header
+        \li Preference
+        \li Description
+    \row
+        \li \uicontrol {First comment}
+        \li Fold the first comment block in a file, such as a license header.
+            Applies to files in all languages.
+    \row
+        \li \uicontrol {Function bodies}
+        \li Fold the bodies of functions. Applies only to supported file
+            types.
+    \row
+        \li \uicontrol {Class, struct and enum bodies}
+        \li Fold the bodies of classes, structs, unions, and enums. Applies
+            only to supported file types.
+    \endtable
+
+    Currently, C and C++ files are supported. Namespaces are never folded.
 
     \section1 Showing line annotations
 

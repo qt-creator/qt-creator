@@ -314,6 +314,8 @@ QtcPlugin {
         files: [
             "compileroptionsbuilder_test.cpp",
             "compileroptionsbuilder_test.h",
+            "cppbodyfolding_test.cpp",
+            "cppbodyfolding_test.h",
             "cppcodegen_test.cpp",
             "cppcodegen_test.h",
             "cppcompletion_test.cpp",

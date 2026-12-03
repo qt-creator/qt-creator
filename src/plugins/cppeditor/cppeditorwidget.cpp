@@ -43,6 +43,7 @@
 #include <texteditor/codeassist/iassistproposal.h>
 #include <texteditor/commentssettings.h>
 #include <texteditor/completionsettings.h>
+#include <texteditor/displaysettings.h>
 #include <texteditor/fontsettings.h>
 #include <texteditor/refactoroverlay.h>
 #include <texteditor/syntaxhighlighter.h>
@@ -622,6 +623,8 @@ struct Nesting
         return *this;
     }
 
+    void add(const Tokens &tokens, qsizetype i);
+
     int parentheses = 0;
     int brackets = 0;
     int angles = 0;
@@ -629,50 +632,53 @@ struct Nesting
 
 } // namespace
 
-// Only a '<' after "template", or right between a name and an argument, opens a template
-// argument list, and only a '>' right after an argument closes one; "a < b" and "a > b"
-// compare.
+// Counts the token at "i" in "tokens". Only a '<' after "template", or right between a
+// name and an argument, opens a template argument list, and only a '>' right after an
+// argument closes one; "a < b" and "a > b" compare.
+void Nesting::add(const Tokens &tokens, qsizetype i)
+{
+    const Token &token = tokens.at(i);
+    const bool afterPrevious = i > 0
+                               && tokens.at(i - 1).utf16charsEnd() == token.utf16charsBegin();
+    const bool beforeNext = i + 1 == tokens.size()
+                            || tokens.at(i + 1).utf16charsBegin() == token.utf16charsEnd();
+    switch (token.kind()) {
+    case T_LPAREN:
+        ++parentheses;
+        break;
+    case T_RPAREN:
+        --parentheses;
+        break;
+    case T_LBRACKET:
+        ++brackets;
+        break;
+    case T_RBRACKET:
+        --brackets;
+        break;
+    case T_LESS:
+        if ((i > 0 && tokens.at(i - 1).is(T_TEMPLATE))
+            || (afterPrevious && tokens.at(i - 1).is(T_IDENTIFIER) && beforeNext)) {
+            ++angles;
+        }
+        break;
+    case T_GREATER:
+        if (afterPrevious)
+            --angles;
+        break;
+    case T_GREATER_GREATER:
+        if (afterPrevious)
+            angles -= 2;
+        break;
+    default:
+        break;
+    }
+}
+
 static Nesting nesting(const CodeLine &line)
 {
     Nesting result;
-    const Tokens &tokens = line.tokens;
-    for (int i = 0; i < tokens.size(); ++i) {
-        const Token &token = tokens.at(i);
-        const bool afterPrevious = i > 0
-                                   && tokens.at(i - 1).utf16charsEnd() == token.utf16charsBegin();
-        const bool beforeNext = i + 1 == tokens.size()
-                                || tokens.at(i + 1).utf16charsBegin() == token.utf16charsEnd();
-        switch (token.kind()) {
-        case T_LPAREN:
-            ++result.parentheses;
-            break;
-        case T_RPAREN:
-            --result.parentheses;
-            break;
-        case T_LBRACKET:
-            ++result.brackets;
-            break;
-        case T_RBRACKET:
-            --result.brackets;
-            break;
-        case T_LESS:
-            if ((i > 0 && tokens.at(i - 1).is(T_TEMPLATE))
-                || (afterPrevious && tokens.at(i - 1).is(T_IDENTIFIER) && beforeNext)) {
-                ++result.angles;
-            }
-            break;
-        case T_GREATER:
-            if (afterPrevious)
-                --result.angles;
-            break;
-        case T_GREATER_GREATER:
-            if (afterPrevious)
-                result.angles -= 2;
-            break;
-        default:
-            break;
-        }
-    }
+    for (qsizetype i = 0; i < line.tokens.size(); ++i)
+        result.add(line.tokens, i);
     return result;
 }
 
@@ -685,10 +691,21 @@ static QString withoutClosingBraces(QString text)
     return text.trimmed();
 }
 
+namespace {
+
+// The code that makes up the header of a scope, and the label that names it.
+struct ScopeHeader
+{
+    QList<CodeLine> lines; // The first line comes first.
+    QString label;
+};
+
+} // namespace
+
 // The code in front of the brace at "position" in "block", or the previous line of code
 // if the brace starts its line, joined with the lines of a parameter list, condition,
 // capture list or template argument list that continues over several lines.
-static QString headerLabel(const QTextBlock &block, int position)
+static ScopeHeader headerLines(const QTextBlock &block, int position)
 {
     static const int maximumHeaderLines = 8;
 
@@ -697,36 +714,41 @@ static QString headerLabel(const QTextBlock &block, int position)
         line.tokens.removeFirst();
     while (line.tokens.isEmpty() && line.block.previous().isValid())
         line = codeLine(line.block.previous());
-    QString label = withoutClosingBraces(line.text);
+    QList<CodeLine> lines{line};
     Nesting labelNesting = nesting(line);
 
     // Lines that end with a comma are only part of the header once they turn out to be in
     // an open call, capture or template argument list, as siblings in a list end with one,
     // too. The label itself does not tell, as it can open a call of its own.
-    QString pending;
+    QList<CodeLine> pending;
     Nesting pendingNesting;
     QTextBlock previousBlock = line.block;
     for (int i = 0; i < maximumHeaderLines && (previousBlock = previousBlock.previous()).isValid();
          ++i) {
         const CodeLine previous = codeLine(previousBlock);
-        const QString lines = previous.code() + ' ' + pending;
         Nesting linesNesting = nesting(previous);
         linesNesting += pendingNesting;
+        pending.prepend(previous);
         if (labelNesting.closes() || previous.endsWith(T_LPAREN)
             || previous.endsWith(T_AMPER_AMPER) || previous.endsWith(T_PIPE_PIPE)
             || (previous.endsWith(T_COMMA) && linesNesting.opens())) {
-            label = lines + label;
+            lines = pending + lines;
             labelNesting += linesNesting;
             pending.clear();
             pendingNesting = {};
         } else if (previous.endsWith(T_COMMA)) {
-            pending = lines;
             pendingNesting = linesNesting;
         } else {
             break;
         }
     }
-    return withoutClosingBraces(label).simplified();
+
+    // The label keeps a comment in front of the brace.
+    QString label;
+    for (qsizetype i = 0; i + 1 < lines.size(); ++i)
+        label += lines.at(i).code() + ' ';
+    label += withoutClosingBraces(lines.last().text);
+    return {lines, withoutClosingBraces(label).simplified()};
 }
 
 // Whether "line" ends with a function body, as in "Foo() : a(0) {}", rather than with
@@ -812,7 +834,7 @@ struct DeclarationColon
     Kind kind = None;
     QTextBlock block;
     int position = 0;
-    QString classHead; // The declaration up to the brace, for a base list.
+    ScopeHeader classHead; // The declaration up to the brace, for a base list.
 };
 
 } // namespace
@@ -861,11 +883,11 @@ static DeclarationColon declarationColon(QTextBlock block, int position)
                     return {DeclarationColon::InitializerList, line.block,
                             token.utf16charsBegin(), {}};
                 if (startsClassHead(declaration)) {
-                    QString head;
+                    QString label;
                     for (const CodeLine &headLine : std::as_const(lines))
-                        head += headLine.code() + ' ';
+                        label += headLine.code() + ' ';
                     return {DeclarationColon::BaseList, line.block, token.utf16charsBegin(),
-                            head.simplified()};
+                            {lines, label.simplified()}};
                 }
                 break;
             default:
@@ -879,18 +901,196 @@ static DeclarationColon declarationColon(QTextBlock block, int position)
 
 // The declaration a constructor's member initializer list belongs to, not the list itself,
 // and all of a class head whose base list continues over several lines.
-QString CppEditorWidget::scopeLabelText(const QTextBlock &openBlock, int openBracePosition) const
+static ScopeHeader scopeHeader(const QTextBlock &openBlock, int openBracePosition)
 {
     const DeclarationColon colon = declarationColon(openBlock, openBracePosition);
     switch (colon.kind) {
     case DeclarationColon::InitializerList:
-        return headerLabel(colon.block, colon.position);
+        return headerLines(colon.block, colon.position);
     case DeclarationColon::BaseList:
         return colon.classHead;
     case DeclarationColon::None:
         break;
     }
-    return headerLabel(openBlock, openBracePosition);
+    return headerLines(openBlock, openBracePosition);
+}
+
+QString CppEditorWidget::scopeLabelText(const QTextBlock &openBlock, int openBracePosition) const
+{
+    return scopeHeader(openBlock, openBracePosition).label;
+}
+
+namespace {
+
+enum class BodyKind { Other, Type, Function };
+
+} // namespace
+
+// Whether the parentheses that "tokens" open at "open" hold attributes, a constraint or the
+// arguments of a macro in front of a class name rather than parameters, as in "alignas(16)",
+// "__declspec(dllexport)", "requires (N > 0)" or "class EXPORT_MACRO(lib) Name".
+static bool opensAttribute(const QList<std::pair<const CodeLine *, Token>> &tokens,
+                           qsizetype open, bool afterClassKey)
+{
+    if (open == 0)
+        return false;
+    switch (tokens.at(open - 1).second.kind()) {
+    case T_ALIGNAS:
+    case T___ATTRIBUTE__:
+    case T___DECLSPEC:
+    case T_DECLTYPE:
+    case T_REQUIRES:
+        return true;
+    case T_IDENTIFIER:
+        break;
+    default:
+        return false;
+    }
+    if (!afterClassKey)
+        return false;
+    int depth = 0;
+    for (qsizetype i = open; i < tokens.size(); ++i) {
+        if (tokens.at(i).second.is(T_LPAREN)) {
+            ++depth;
+        } else if (tokens.at(i).second.is(T_RPAREN) && --depth == 0) {
+            if (i + 1 == tokens.size())
+                return false;
+            const auto &[line, name] = tokens.at(i + 1);
+            return name.is(T_IDENTIFIER) && line->spell(name) != u"override"
+                   && line->spell(name) != u"final";
+        }
+    }
+    return false;
+}
+
+// Whether "header" opens the body of a class, struct, union or enum, the body of a
+// function, or something else, such as a namespace, an initializer or a statement.
+static BodyKind bodyKind(const ScopeHeader &header)
+{
+    if (header.lines.isEmpty())
+        return BodyKind::Other;
+    const Tokens &firstTokens = header.lines.first().tokens;
+    const auto first = std::find_if(firstTokens.cbegin(), firstTokens.cend(),
+                                    [](const Token &token) { return token.isNot(T_RBRACE); });
+    if (first == firstTokens.cend())
+        return BodyKind::Other;
+    switch (first->kind()) {
+    case T_POUND:
+    case T_IF:
+    case T_ELSE:
+    case T_FOR:
+    case T_Q_FOREACH:
+    case T_WHILE:
+    case T_DO:
+    case T_SWITCH:
+    case T_TRY:
+    case T_CATCH:
+        return BodyKind::Other;
+    default:
+        break;
+    }
+
+    QList<std::pair<const CodeLine *, Token>> tokens;
+    for (const CodeLine &line : header.lines) {
+        for (const Token &token : line.tokens)
+            tokens.append({&line, token});
+    }
+
+    Nesting nesting;
+    bool classKey = false;
+    bool parameters = false;
+    qsizetype index = 0;
+    for (const CodeLine &line : header.lines) {
+        for (qsizetype i = 0; i < line.tokens.size(); ++i, ++index) {
+            const bool outside = !nesting.opens();
+            nesting.add(line.tokens, i);
+            if (!outside)
+                continue;
+            switch (line.tokens.at(i).kind()) {
+            case T_LPAREN:
+                if (!opensAttribute(tokens, index, classKey))
+                    parameters = true;
+                break;
+            case T_EQUAL:
+                if (i == 0 || line.tokens.at(i - 1).isNot(T_OPERATOR))
+                    return BodyKind::Other;
+                break;
+            case T_CLASS:
+            case T_STRUCT:
+            case T_UNION:
+            case T_ENUM:
+                classKey = true;
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    // A call that a lambda's body continues, for instance.
+    if (nesting.opens())
+        return BodyKind::Other;
+    if (parameters)
+        return BodyKind::Function;
+    return classKey ? BodyKind::Type : BodyKind::Other;
+}
+
+void CppEditorWidget::restoreState(const QByteArray &state)
+{
+    TextEditorWidget::restoreState(state);
+    if (!state.isEmpty())
+        return;
+    if (!singleShotAfterHighlightingDone([this] { foldBodies(); }))
+        foldBodies();
+}
+
+// Folds the bodies of functions and types that the display settings ask for, but not
+// the ones in a body that is folded already.
+void CppEditorWidget::foldBodies()
+{
+    const bool foldFunctions = displaySettings().m_autoFoldFunctions;
+    const bool foldTypes = displaySettings().m_autoFoldClasses;
+    if (!foldFunctions && !foldTypes)
+        return;
+
+    const int cursorBlock = textCursor().blockNumber();
+    for (QTextBlock block = document()->firstBlock(); block.isValid(); block = block.next()) {
+        if (!block.isVisible() || !TextBlockUserData::canFold(block))
+            continue;
+        // A fold starts on the line in front of a brace that starts its line. Other braces
+        // on the line, as in a default argument "= {}", do not open the body.
+        CodeLine line = codeLine(block);
+        auto brace = line.tokens.crend();
+        if (line.endsWith(T_LBRACE)) {
+            brace = line.tokens.crbegin();
+        } else if (const CodeLine next = codeLine(block.next()); next.startsWith(T_LBRACE)) {
+            line = next;
+            brace = std::prev(line.tokens.crend());
+        } else {
+            brace = std::find_if(line.tokens.crbegin(), line.tokens.crend(),
+                                 [](const Token &token) { return token.is(T_LBRACE); });
+            if (brace == line.tokens.crend())
+                continue;
+        }
+        const BodyKind kind = bodyKind(scopeHeader(line.block, brace->utf16charsBegin()));
+        if ((kind == BodyKind::Function && !foldFunctions)
+            || (kind == BodyKind::Type && !foldTypes) || kind == BodyKind::Other) {
+            continue;
+        }
+        const int indent = TextBlockUserData::foldingIndent(block);
+        QTextBlock last = block;
+        while (last.next().isValid() && TextBlockUserData::foldingIndent(last.next()) > indent)
+            last = last.next();
+        // The file can be opened at a line in the body.
+        if (cursorBlock > block.blockNumber() && cursorBlock <= last.blockNumber())
+            continue;
+        TextBlockUserData::doFoldOrUnfold(block, false);
+        block = last;
+    }
+
+    if (auto layout = qobject_cast<TextDocumentLayout *>(document()->documentLayout())) {
+        layout->requestUpdate();
+        layout->emitDocumentSizeChanged();
+    }
 }
 
 enum class Directive { None, If, Endif };

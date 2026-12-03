@@ -141,6 +141,7 @@ extend_qtc_plugin(CppEditor
   CONDITION WITH_TESTS
   SOURCES
     compileroptionsbuilder_test.cpp compileroptionsbuilder_test.h
+    cppbodyfolding_test.cpp cppbodyfolding_test.h
     cppcodegen_test.cpp cppcodegen_test.h
     cppcompletion_test.cpp cppcompletion_test.h
     cppdoxygen_test.cpp cppdoxygen_test.h

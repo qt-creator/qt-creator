@@ -53,6 +53,7 @@ public:
             TextEditor::AssistReason reason) const override;
 
     void encourageApply() override;
+    void restoreState(const QByteArray &state) override;
 
     void paste() override;
     void cut() override;
@@ -131,6 +132,7 @@ private:
     void updatePreprocessorButtonTooltip();
 
     void processKeyNormally(QKeyEvent *e);
+    void foldBodies();
 
     void finalizeInitialization() override;
     void finalizeInitializationAfterDuplication(TextEditorWidget *other) override;

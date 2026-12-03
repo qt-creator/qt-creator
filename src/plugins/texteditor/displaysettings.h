@@ -54,6 +54,8 @@ public:
     bool m_highlightMatchingParentheses = true;
     bool m_markTextChanges = true ;
     bool m_autoFoldFirstComment = true;
+    bool m_autoFoldFunctions = false;
+    bool m_autoFoldClasses = false;
     bool m_centerCursorOnScroll = false;
     bool m_openLinksInNextSplit = false;
     bool m_forceOpenLinksInNextSplit = false;
@@ -98,6 +100,8 @@ public:
     Utils::BoolAspect highlightMatchingParentheses{this};
     Utils::BoolAspect markTextChanges{this};
     Utils::BoolAspect autoFoldFirstComment{this};
+    Utils::BoolAspect autoFoldFunctions{this};
+    Utils::BoolAspect autoFoldClasses{this};
     Utils::BoolAspect centerCursorOnScroll{this};
     Utils::BoolAspect openLinksInNextSplit{this};
     Utils::BoolAspect forceOpenLinksInNextSplit{this};

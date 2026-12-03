@@ -119,7 +119,27 @@ DisplaySettings::DisplaySettings()
 
     autoFoldFirstComment.setSettingsKey("AutoFoldFirstComment");
     autoFoldFirstComment.setDefaultValue(true);
-    autoFoldFirstComment.setLabelText(Tr::tr("Auto-fold first &comment"));
+    autoFoldFirstComment.setLabelText(Tr::tr("First &comment"));
+    autoFoldFirstComment.setToolTip(
+        Tr::tr("Folds the first comment of a file, such as a license header, when the file is "
+               "opened for the first time. Applies to all languages. Files that were opened "
+               "before keep their previous folding."));
+
+    autoFoldFunctions.setSettingsKey("AutoFoldFunctions");
+    autoFoldFunctions.setDefaultValue(false);
+    autoFoldFunctions.setLabelText(Tr::tr("F&unction bodies"));
+    autoFoldFunctions.setToolTip(
+        Tr::tr("Folds the bodies of functions when a file is opened for the first time. "
+               "Applies only to supported file types. Files that were opened before keep "
+               "their previous folding."));
+
+    autoFoldClasses.setSettingsKey("AutoFoldClasses");
+    autoFoldClasses.setDefaultValue(false);
+    autoFoldClasses.setLabelText(Tr::tr("Class, st&ruct and enum bodies"));
+    autoFoldClasses.setToolTip(
+        Tr::tr("Folds the bodies of classes, structs, unions and enums when a file is opened "
+               "for the first time. Applies only to supported file types. Files that were "
+               "opened before keep their previous folding."));
 
     centerCursorOnScroll.setSettingsKey("CenterCursorOnScroll");
     centerCursorOnScroll.setDefaultValue(false);
@@ -301,7 +321,6 @@ public:
                             s.visualizeWhitespace,
                             s.highlightTrailingWhitespace,
                             s.centerCursorOnScroll,
-                            s.autoFoldFirstComment,
                             s.scrollBarHighlights,
                             s.animateNavigationWithinFile,
                             s.highlightSelection,
@@ -320,6 +339,14 @@ public:
                             s.markDiffChangeSigns,
                             s.displayInlayHints,
                         }
+                    }
+                },
+                Group {
+                    title(Tr::tr("Fold When Opening a File")),
+                    Column {
+                        s.autoFoldFirstComment,
+                        s.autoFoldFunctions,
+                        s.autoFoldClasses
                     }
                 },
                 Group {
@@ -384,6 +411,8 @@ DisplaySettingsData DisplaySettings::data() const
     d.m_highlightMatchingParentheses = highlightMatchingParentheses();
     d.m_markTextChanges = markTextChanges();
     d.m_autoFoldFirstComment = autoFoldFirstComment();
+    d.m_autoFoldFunctions = autoFoldFunctions();
+    d.m_autoFoldClasses = autoFoldClasses();
     d.m_centerCursorOnScroll = centerCursorOnScroll();
     d.m_openLinksInNextSplit = openLinksInNextSplit();
     d.m_displayFileEncoding = displayFileEncoding();

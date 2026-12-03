@@ -26,6 +26,7 @@
 
 #ifdef WITH_TESTS
 #include "compileroptionsbuilder_test.h"
+#include "cppbodyfolding_test.h"
 #include "cppcodegen_test.h"
 #include "cppcompletion_test.h"
 #include "cppdoxygen_test.h"
@@ -658,6 +659,7 @@ void CppEditorPlugin::registerTests()
     addTestCreator(createFindParentImplTest);
     addTest<FunctionUtilsTest>();
     addTest<HeaderPathFilterTest>();
+    addTestCreator(createCppBodyFoldingTest);
     addTestCreator(createCppHeaderSourceTest);
     addTestCreator(createCppScopeEndTest);
     addTestCreator(createIncludeGroupsTest);
