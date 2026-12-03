@@ -712,6 +712,7 @@ void LldbImpl::execute(const ExecutionRequest &request)
             emit interruptTerminalRequested();
             break;
         }
+        m_interruptRequested = true;
         if (!m_inferiorRunning || m_resumeAfterAttachPending) {
             m_interruptOnceRunning = true;
             break;
@@ -1434,11 +1435,21 @@ void LldbImpl::handleTracepointHit(const GdbMi &item)
 void LldbImpl::interruptInferior()
 {
     runCommand({"interruptInferior", [this](const DebuggerResponse &response) {
+        if (response.data["alreadystopped"].toInt()) {
+            if (m_inferiorRunning) {
+                m_interruptOnceRunning = true;
+            } else {
+                m_onStopWantContinue = false;
+                serveTemporaryStop();
+            }
+            return;
+        }
         if (response.data["success"].toInt())
             return;
         // A refusal has to be heard: nothing else reports this stop as failed.
         emit message("LldbImpl: cannot interrupt the inferior: "
                      + response.data["error"]["status"].data(), LogError);
+        m_interruptRequested = false;
         failTemporaryStopQueue();
         emit inferiorEvent(InferiorEvent::StopFailed);
     }});
@@ -1521,6 +1532,7 @@ void LldbImpl::handleStateReport(const GdbMi &item)
     } else if (state == "stopped") {
         m_resumeAfterAttachPending = false;
         if (std::exchange(m_interruptOnceRunning, false)) {
+            m_interruptRequested = false;
             m_inferiorRunning = false;
             fetchLocationAfterStop(InferiorEvent::StopOk);
             runCommand({"reportBreakpointHit"});
@@ -1530,16 +1542,22 @@ void LldbImpl::handleStateReport(const GdbMi &item)
             runCommand({"continueInferior", DebuggerCommand::RunRequest});
             return;
         }
+        m_interruptRequested = false;
         m_inferiorRunning = false;
         fetchLocationAfterStop(InferiorEvent::SpontaneousStop);
         runCommand({"reportBreakpointHit"});
     } else if (state == "inferiorstopok") {
-        if (serveTemporaryStop())
+        m_continueAtNextSpontaneousStop = false;
+        const bool requested = std::exchange(m_interruptRequested, false);
+        if (requested)
+            m_onStopWantContinue = false;
+        if (serveTemporaryStop() && !requested)
             return;
         m_inferiorRunning = false;
         fetchLocationAfterStop(InferiorEvent::StopOk);
         runCommand({"reportBreakpointHit"});
     } else if (state == "inferiorstopfailed") {
+        m_interruptRequested = false;
         failTemporaryStopQueue();
         emit inferiorEvent(InferiorEvent::StopFailed);
     } else if (state == "inferiorill")

@@ -58,6 +58,11 @@ def symbolStateLetter(symbol):
 
 
 class Dumper(DumperBase):
+    lldbInterruptTimeout = 20
+    lldbInterruptResendInterval = 0.5
+    goneStates = (lldb.eStateInvalid, lldb.eStateUnloaded, lldb.eStateDetached,
+                  lldb.eStateExited)
+
     def __init__(self, debugger=None):
         DumperBase.__init__(self)
         lldb.theDumper = self
@@ -134,6 +139,11 @@ class Dumper(DumperBase):
         self.isShuttingDown_ = False
         self.killedProcess_ = None
         self.isInterrupting_ = False
+        self.resendInterrupt_ = False
+        self.interruptSent_ = 0
+        self.interruptDeadline_ = 0
+        self.stopReported_ = False
+        self.interruptLock_ = threading.Lock()
         self.releasedApplication_ = False
         self.releasedHost_ = False
         self.arkReleasePort_ = None
@@ -1685,8 +1695,7 @@ class Dumper(DumperBase):
         if self.arkDetached_:
             return 'running'
         state = self.process.GetState()
-        gone = (lldb.eStateInvalid, lldb.eStateUnloaded, lldb.eStateDetached, lldb.eStateExited)
-        if self.isShuttingDown_ or state in gone:
+        if self.isShuttingDown_ or state in self.goneStates:
             return 'gone'
         return 'running' if state in (lldb.eStateRunning, lldb.eStateStepping) else 'stopped'
 
@@ -1717,6 +1726,8 @@ class Dumper(DumperBase):
         while True:
             if listener.WaitForEvent(1, event):
                 self.handleEvent(event)
+            if self.resendInterrupt_:
+                self.followUpInterrupt()
 
     def describeError(self, error):
         desc = lldb.SBStream()
@@ -2313,15 +2324,62 @@ class Dumper(DumperBase):
             sys.stdout.flush()
 
     def reportState(self, state):
+        if state in ('stopped', 'inferiorstopok', 'enginerunandinferiorstopok'):
+            self.stopReported_ = True
+        elif state == 'running':
+            self.stopReported_ = False
         self.report('state="%s"' % state)
 
     def interruptInferior(self, args):
         if self.process is None:
             self.reportResult('status="No process to interrupt",success="0"', args)
+        elif self.platform_ == 'remote-ohos':
+            self.sendInterrupt(args)
         else:
             self.isInterrupting_ = True
             error = self.process.Stop()
             self.reportResult(self.describeError(error), args)
+
+    def sendInterrupt(self, args):
+        error = lldb.SBError()
+        extra = ''
+        with self.interruptLock_:
+            state = self.process.GetState()
+            if self.stopReported_:
+                self.endInterrupt()
+                extra = ',alreadystopped="1"'
+            elif state in self.goneStates:
+                error.SetErrorString('The process is %s.' % self.stateName(state))
+            else:
+                self.isInterrupting_ = self.resendInterrupt_ = True
+                self.interruptSent_ = time.monotonic()
+                self.interruptDeadline_ = self.interruptSent_ + self.lldbInterruptTimeout
+                self.process.SendAsyncInterrupt()
+        self.reportResult(self.describeError(error) + extra, args)
+
+    # lldb drops an interrupt that meets a stop it is making itself.
+    def followUpInterrupt(self):
+        with self.interruptLock_:
+            if not self.resendInterrupt_:
+                return
+            now = time.monotonic()
+            state = self.process.GetState()
+            if state in self.goneStates:
+                self.endInterrupt()
+            elif now > self.interruptDeadline_:
+                self.endInterrupt()
+                self.reportState('inferiorstopfailed')
+            elif (state in (lldb.eStateRunning, lldb.eStateStepping)
+                    and now - self.interruptSent_ >= self.lldbInterruptResendInterval):
+                self.interruptSent_ = now
+                self.process.SendAsyncInterrupt()
+
+    def endInterrupt(self):
+        self.isInterrupting_ = self.resendInterrupt_ = False
+
+    def stopResendingInterrupt(self):
+        with self.interruptLock_:
+            self.resendInterrupt_ = False
 
     def markPendingInterrupt(self, args):
         self.isInterrupting_ = True
@@ -2470,8 +2528,12 @@ class Dumper(DumperBase):
             self.reportResult('status="No process to continue."', args)
         else:
             self.takeBackInterpreterStep()
+            stopReported = self.stopReported_
+            self.stopReported_ = False
             # Can fail when attaching to GDBserver.
             error = self.process.Continue()
+            if not error.Success():
+                self.stopReported_ = stopReported
             self.reportResult(self.describeError(error), args)
 
     def resetInferior(self, args):
@@ -2729,21 +2791,22 @@ class Dumper(DumperBase):
                 if self.interpreterStepArmed:
                     self.disarmInterpreterStep()
                 self.reportGoneBreakpoints()
-                if self.isInterrupting_:
-                    self.isInterrupting_ = False
-                    self.reportState("inferiorstopok")
-                else:
-                    if stoppedThread is not None:
-                        self.reportSignalStop(stoppedThread)
-                        self.reportStopReason(stoppedThread)
-                    self.reportState("stopped")
-                    if self.firstStop_:
-                        self.firstStop_ = False
-                        if self.useTerminal_ or self.platform_ == "remote-macosx":
-                            # When using a terminal or remote debugging macosx apps,
-                            # the process will be interrupted on startup.
-                            # We therefore need to continue it here.
-                            self.process.Continue()
+                with self.interruptLock_:
+                    if self.isInterrupting_:
+                        self.endInterrupt()
+                        self.reportState("inferiorstopok")
+                    else:
+                        if stoppedThread is not None:
+                            self.reportSignalStop(stoppedThread)
+                            self.reportStopReason(stoppedThread)
+                        self.reportState("stopped")
+                        if self.firstStop_:
+                            self.firstStop_ = False
+                            if self.useTerminal_ or self.platform_ == "remote-macosx":
+                                # When using a terminal or remote debugging macosx apps,
+                                # the process will be interrupted on startup.
+                                # We therefore need to continue it here.
+                                self.process.Continue()
             else:
                 self.reportState(self.stateName(state))
 
@@ -3433,9 +3496,7 @@ class Dumper(DumperBase):
         # - Stop() does not come back there either - so it runs in a daemon thread.
         # That bounds this call, not the kill: two seconds are plenty for one that
         # works, one that does not stays stuck in lldb.
-        if self.process is None or self.process.GetState() in (
-                lldb.eStateInvalid, lldb.eStateUnloaded, lldb.eStateDetached,
-                lldb.eStateExited):
+        if self.process is None or self.process.GetState() in self.goneStates:
             return 'success="1"'
         result = []
         killer = threading.Thread(target=lambda: result.append(self.process.Kill()))
@@ -3448,11 +3509,13 @@ class Dumper(DumperBase):
 
     def shutdownInferior(self, args):
         self.isShuttingDown_ = True
+        self.stopResendingInterrupt()
         status = self.killInferior()
         self.reportState('inferiorshutdownfinished')
         self.reportResult(status, args)
 
     def quit(self, args):
+        self.stopResendingInterrupt()
         self.reportState('engineshutdownfinished')
         self.killInferior()
         self.reportResult('', args)

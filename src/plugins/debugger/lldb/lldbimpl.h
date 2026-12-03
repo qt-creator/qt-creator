@@ -171,6 +171,7 @@ private:
     bool m_shuttingDown = false;
     bool m_inferiorRunning = false;
     bool m_interruptOnceRunning = false;
+    bool m_interruptRequested = false;
     bool m_resumeAfterAttachPending = false;
 
     // Commands that only run with the inferior stopped, and whether it was
