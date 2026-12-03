@@ -1319,6 +1319,8 @@ class Dumper(DumperBase):
                                     % (self.attachPid_, error.GetCString()))
                         self.reportState('enginerunfailed')
                         return
+                    if self.breakOnMain_:
+                        self.createBreakpointAtMain()
                     for command in args.get('commandsafterconnect', []):
                         command = self.hexdecode(command)
                         if command.strip():
