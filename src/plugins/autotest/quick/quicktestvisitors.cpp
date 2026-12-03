@@ -3,6 +3,7 @@
 
 #include "quicktestvisitors.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Overview.h>
 #include <qmljs/qmljsmodelmanagerinterface.h>
 #include <qmljs/parser/qmljsast_p.h>
@@ -168,17 +169,13 @@ void TestQmlVisitor::throwRecursionDepthError()
 
 /************************************** QuickTestAstVisitor *************************************/
 
-QuickTestAstVisitor::QuickTestAstVisitor(CPlusPlus::Document::Ptr doc)
+QuickTestAstVisitor::QuickTestAstVisitor(const CPlusPlus::DocumentPtr &doc)
     : ASTVisitor(doc->translationUnit())
-    , m_currentDoc(doc)
 {
 }
 
 bool QuickTestAstVisitor::visit(CPlusPlus::CallAST *ast)
 {
-    if (m_currentDoc.isNull())
-        return false;
-
     if (const auto expressionAST = ast->base_expression) {
         if (const auto idExpressionAST = expressionAST->asIdExpression()) {
             if (const auto simpleNameAST = idExpressionAST->name->asSimpleName()) {
