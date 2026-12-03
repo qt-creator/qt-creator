@@ -70,6 +70,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <optional>
 #include <sstream>
 
@@ -509,6 +510,8 @@ public:
 
     void copyItemValueToClipboard(const WatchItem *item);
     bool completeValueCopy(const WatchItem *item);
+    QStringList rowINames(const QModelIndexList &rows) const;
+    void copyRowsToClipboard(const QStringList &inames);
 
     QString removeNamespaces(QString str) const;
 
@@ -1326,6 +1329,11 @@ bool WatchModel::setData(const QModelIndex &idx, const QVariant &value, int role
         }
 
         if (auto kev = ev.as<QKeyEvent>(QEvent::KeyPress)) {
+            if (kev->matches(QKeySequence::Copy)) {
+                copyRowsToClipboard(rowINames(ev.currentOrSelectedRows()));
+                return true;
+            }
+
             if (item && (kev->key() == Qt::Key_Delete || kev->key() == Qt::Key_Backspace)
                 && item->isWatcher()) {
                 const QModelIndexList selectedRows = ev.selectedRows();
@@ -1987,9 +1995,9 @@ bool WatchModel::contextMenuEvent(const ItemViewEvent &ev)
                       copyItemValueToClipboard(item);
               });
 
-    //    addAction(menu, Tr::tr("Copy Selected Rows to Clipboard"),
-    //              selectionModel()->hasSelection(),
-    //              [this] { setClipboardAndSelection(editorContents(selectionModel()->selectedRows())); });
+    const QStringList rows = rowINames(mil);
+    addAction(this, menu, Tr::tr("Copy Selected Rows to Clipboard"), !rows.isEmpty(),
+              [this, rows] { copyRowsToClipboard(rows); });
 
     addAction(this, menu, Tr::tr("Open View Contents in Editor"),
               m_engine->debuggerActionsEnabled(),
@@ -2798,6 +2806,48 @@ bool WatchModel::completeValueCopy(const WatchItem *item)
     return true;
 }
 
+QStringList WatchModel::rowINames(const QModelIndexList &rows) const
+{
+    QStringList inames;
+    for (const QModelIndex &index : rows) {
+        const WatchItem *item = nonRootItemForIndex(index);
+        if (item && !item->isLoadMore())
+            inames.append(item->iname);
+    }
+    return inames;
+}
+
+// The rows are copied with the children that are loaded, whether the rows are
+// expanded or not.
+void WatchModel::copyRowsToClipboard(const QStringList &inames)
+{
+    if (inames.isEmpty())
+        return;
+
+    const QSet<QString> rows(inames.cbegin(), inames.cend());
+    // The level of the outermost copied row that the item is or descends from, or -1.
+    const auto copyBase = [&rows](const WatchItem *item) {
+        int base = -1;
+        for (; item && !item->iname.isEmpty(); item = item->parent()) {
+            if (rows.contains(item->iname))
+                base = item->level();
+        }
+        return base;
+    };
+
+    QString contents;
+    forAllItems([&](const WatchItem *item) {
+        if (item->isLoadMore())
+            return;
+        const int base = copyBase(item);
+        if (base >= 0) {
+            contents += QString(item->level() - base, '\t') + item->name + '\t'
+                        + displayValue(item) + '\t' + item->type + '\n';
+        }
+    });
+    setClipboardAndSelection(contents);
+}
+
 void WatchModel::showEditValue(const WatchItem *item)
 {
     const QString &format = item->editformat;
@@ -3229,6 +3279,11 @@ bool WatchHandler::isExpandedIName(const QString &iname) const
 QSet<QString> WatchHandler::expandedINames() const
 {
     return m_model->m_expandedINames;
+}
+
+void WatchHandler::copyRowsToClipboard(const QStringList &inames)
+{
+    m_model->copyRowsToClipboard(inames);
 }
 
 void WatchHandler::collapseAllChildren(const QString &iname)

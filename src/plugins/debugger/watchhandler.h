@@ -60,6 +60,7 @@ public:
     bool isExpandedIName(const QString &iname) const;
     QSet<QString> expandedINames() const;
     void collapseAllChildren(const QString &iname);
+    void copyRowsToClipboard(const QStringList &inames);
     int maxArrayCount(const QString &iname) const;
 
     static QStringList watchedExpressions();

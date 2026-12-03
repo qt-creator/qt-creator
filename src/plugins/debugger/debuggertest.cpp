@@ -106,6 +106,7 @@
 #include <QAbstractItemDelegate>
 #include <QAbstractProxyModel>
 #include <QApplication>
+#include <QClipboard>
 #include <QIdentityProxyModel>
 #include <QComboBox>
 #include <QElapsedTimer>
@@ -388,6 +389,7 @@ private slots:
     void testAFailedRunRestoresOnlyAPendingReset();
     void testAResumedAttachStopLeavesTheViewsAlone();
     void testTogglingDebuggingHelpersRereadsTheLocals();
+    void testCopiedRowsTakeTheirLoadedChildren();
     void testReloadsAreFollowedByWhatTheStopShows();
     void testDisassemblyFollowsTheFlavorSetting();
     void testACoreSessionReadsModulesAndSources();
@@ -10742,6 +10744,73 @@ void DebuggerUnitTests::testTogglingDebuggingHelpersRereadsTheLocals()
                  qPrintable("the locals ignored the toggle of "
                             + Utils::stringFromKey(aspect->settingsKey())));
     }
+}
+
+static GdbMi localsRefreshData(const QString &items)
+{
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    GdbMi data;
+    data.fromString("{data=[" + items + "]}", decoder);
+    return data;
+}
+
+// An engine that only shows the locals it is given.
+class StaticLocalsEngine final : public DebuggerEngine
+{
+public:
+    void stopInferior() { setState(InferiorStopOk, true); }
+    void showLocals(const GdbMi &data) { updateLocalsView(data); }
+    int localsRequests = 0;
+
+private:
+    void doUpdateLocals(const UpdateParameters &) final { ++localsRequests; }
+    bool hasCapability(unsigned) const final { return false; }
+    bool acceptsBreakpoint(const BreakpointParameters &) const final { return false; }
+    void insertBreakpoint(const Breakpoint &) final {}
+    void removeBreakpoint(const Breakpoint &) final {}
+    void updateBreakpoint(const Breakpoint &) final {}
+    void selectThread(const Thread &) final {}
+    void setupEngine() final {}
+    void shutdownInferior() final {}
+    void shutdownEngine() final {}
+};
+
+// The rows are copied with the children that are loaded, and the debugger is
+// not asked for more.
+void DebuggerUnitTests::testCopiedRowsTakeTheirLoadedChildren()
+{
+    auto engine = new StaticLocalsEngine;
+    const QScopeGuard deleteEngine([engine] { delete engine; });
+    engine->stopInferior();
+    engine->showLocals(localsRefreshData(
+        R"({iname="local.i",name="i",value="1",type="int",numchild="0"},)"
+        R"({iname="local.p",name="p",value="",type="Point",numchild="2",children=[)"
+        R"({iname="local.p.x",name="x",value="3",type="int",numchild="0"},)"
+        R"({iname="local.p.y",name="y",value="4",type="int",numchild="0"}]},)"
+        R"({iname="local.q",name="q",value="",type="Point",numchild="2"})"));
+    WatchHandler *handler = engine->watchHandler();
+    QVERIFY(handler->findItem("local.p.x"));
+    QVERIFY(!handler->isExpandedIName("local.p"));
+    const int requests = engine->localsRequests;
+
+    QApplication::clipboard()->clear();
+    handler->copyRowsToClipboard({"local.p", "local.i"});
+    QCOMPARE(QApplication::clipboard()->text(),
+             "i\t1\tint\np\t\tPoint\n\tx\t3\tint\n\ty\t4\tint\n");
+
+    handler->copyRowsToClipboard({"local.p.y"});
+    QCOMPARE(QApplication::clipboard()->text(), "y\t4\tint\n");
+
+    handler->copyRowsToClipboard({"local.q"});
+    QCOMPARE(QApplication::clipboard()->text(), "q\t\tPoint\n");
+
+    handler->copyRowsToClipboard({"local.p.y", "local.i"});
+    QCOMPARE(QApplication::clipboard()->text(), "i\t1\tint\ny\t4\tint\n");
+
+    handler->copyRowsToClipboard({"local.p.y", "local.q"});
+    QCOMPARE(QApplication::clipboard()->text(), "y\t4\tint\nq\t\tPoint\n");
+
+    QCOMPARE(engine->localsRequests, requests);
 }
 
 static QList<int> refreshKinds(const QList<RefreshKind> &kinds)
