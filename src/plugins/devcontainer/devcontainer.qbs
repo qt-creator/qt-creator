@@ -32,6 +32,8 @@ QtcPlugin {
         ]
         cpp.defines: outer.concat('TESTDATA="' + FileInfo.joinPaths(qbs.installRoot,
             qbs.installPrefix, qtc.ide_data_path, "devcontainer_testdata") + '"')
+        cpp.optimization: "none"
+        cpp.useCxxPrecompiledHeader: false
     }
 
     Group {

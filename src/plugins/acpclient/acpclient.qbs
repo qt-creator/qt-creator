@@ -99,6 +99,8 @@ Project {
                                                            sourceDirectory),
                                      "testserver") + '"'
             ])
+            cpp.optimization: "none"
+            cpp.useCxxPrecompiledHeader: false
         }
 
         Group {

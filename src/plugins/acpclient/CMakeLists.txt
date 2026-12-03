@@ -75,6 +75,10 @@ extend_qtc_plugin(AcpClient
   DEFINES "ACP_TESTSERVER_DIR=\"${CMAKE_CURRENT_BINARY_DIR}/testserver\""
   SOURCES
     acpclienttest.cpp acpclienttest.h
+  # Optimizing takes minutes, and the optimized PCH would be rejected.
+  SOURCES_PROPERTIES
+    COMPILE_OPTIONS ${QTC_NO_OPTIMIZATION_FLAG}
+    SKIP_PRECOMPILE_HEADERS ON
 )
 
 if(WITH_TESTS)

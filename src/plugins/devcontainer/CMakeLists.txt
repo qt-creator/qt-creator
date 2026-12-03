@@ -28,6 +28,10 @@ extend_qtc_plugin(DevContainerPlugin
   SOURCES
     devcontainer_test.cpp
     devcontainer_test.h
+  # Optimizing takes minutes, and the optimized PCH would be rejected.
+  SOURCES_PROPERTIES
+    COMPILE_OPTIONS ${QTC_NO_OPTIMIZATION_FLAG}
+    SKIP_PRECOMPILE_HEADERS ON
 )
 
 qtc_copy_to_builddir(copy_devcontainerplugin_testdata
