@@ -770,6 +770,15 @@ public:
     }
 };
 
+Group forceStopTask(const HdcCommand &command, const QString &bundle)
+{
+    const auto onSetup = [command, bundle](Process &process) {
+        process.setCommand(command({"shell", "aa", "force-stop", bundle}));
+        Sdk::setupHdcProcess(process);
+    };
+    return ProcessTask(onSetup) || successItem;
+}
+
 Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebugging> &debugging)
 {
     const FilePath hdc = Sdk::hdcCommand(settings().sdkLocation());
@@ -973,13 +982,6 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
         };
     };
 
-    const auto forceStopTask = [command, bundle] {
-        const auto onSetup = [command, bundle](Process &process) {
-            process.setCommand(command({"shell", "aa", "force-stop", bundle}));
-        };
-        return ProcessTask(onSetup) || successItem;
-    };
-
     // What the application has to be started with. The platform plugin turns this
     // Want parameter into the arguments main() gets, so a HAP needs no launch
     // script and the project's own build is what says which ones it needs.
@@ -1015,6 +1017,7 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
 
     const auto onPidSetup = [command, bundle](Process &process) {
         process.setCommand(command({"shell", "pidof", "-s", bundle}));
+        Sdk::setupHdcProcess(process);
     };
     const auto onPidDone = [pidStorage](const Process &process) {
         *pidStorage = process.cleanedStdOut().trimmed();
@@ -1027,6 +1030,7 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
 
     const auto onGoneSetup = [command, bundle](Process &process) {
         process.setCommand(command({"shell", "pidof", "-s", bundle}));
+        Sdk::setupHdcProcess(process);
     };
     const auto onGoneDone = [runControl, bundle, viaChannel](const Process &process) {
         // Succeeding ends the polling loop, and with it the run.
@@ -1063,26 +1067,28 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
         pidStorage,
         channelStorage,
         channelGroup(),
-        forceStopTask(),
+        forceStopTask(command, bundle),
         stageGroup(),
+        // However the run ends, Stop included, the application ends with it.
         Group {
-            ProcessTask(onStartSetup),
-            ProcessTask(onPidSetup, onPidDone),
-            heldGroup(),
+            continueOnError,
             Group {
-                parallel,
-                stopOnSuccessOrError,
-                debugging ? Group { logTask } : runControl->processRecipe(logTask),
-                Forever {
-                    stopOnSuccess,
-                    ProcessTask(onGoneSetup, onGoneDone),
-                    timeoutTask(1s)
+                ProcessTask(onStartSetup),
+                ProcessTask(onPidSetup, onPidDone),
+                heldGroup(),
+                Group {
+                    parallel,
+                    stopOnSuccessOrError,
+                    debugging ? Group { logTask } : runControl->processRecipe(logTask),
+                    Forever {
+                        stopOnSuccess,
+                        ProcessTask(onGoneSetup, onGoneDone),
+                        timeoutTask(1s)
+                    }
                 }
-            }
-        }.withCancel([runControl] {
-            return makeObjectSignal(runControl, &RunControl::canceled);
-        }),
-        forceStopTask(),
+            }.withCancel(runControl->canceler()),
+            forceStopTask(command, bundle)
+        },
         onGroupDone([command, channelPort, channelStorage] {
             if (*channelStorage) {
                 Process::startDetached(command(

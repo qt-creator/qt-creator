@@ -276,13 +276,6 @@ public:
                 }
             };
 
-            // An application that still runs is brought to the front rather than started
-            // again, and the debugger would attach to one that passed main() long ago.
-            const auto onStopSetup = [command, bundle](Process &process) {
-                process.setCommand(command({"shell", "aa", "force-stop", bundle}));
-                Sdk::setupHdcProcess(process);
-            };
-
             const auto onStartSetup = [command, bundle](Process &process) {
                 const QString spec = QString("%1:%2").arg(Constants::HARMONYOS_DEBUG_PLUGIN)
                                          .arg(Constants::HARMONYOS_DEBUG_PORT);
@@ -354,7 +347,9 @@ public:
                     ProcessTask(onGateDropSetup),
                     ProcessTask(onGateForwardSetup, onGateForwardDone)
                 },
-                ProcessTask(onStopSetup, [](const Process &) { return DoneResult::Success; }),
+                // An application that still runs is brought to the front rather than started
+                // again, and the debugger would attach to one that passed main() long ago.
+                forceStopTask(command, bundle),
                 ProcessTask(onStartSetup),
                 Forever {
                     stopOnSuccess,

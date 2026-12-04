@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <utils/commandline.h>
 #include <utils/filepath.h>
 
 #include <QtTaskTree/qbarriertask.h>
@@ -10,6 +11,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
 #include <optional>
 
 namespace ProjectExplorer { class RunControl; }
@@ -114,6 +116,12 @@ public:
 
 QtTaskTree::Group deviceRunRecipe(ProjectExplorer::RunControl *runControl,
                                   const std::optional<RunnerDebugging> &debugging = {});
+
+// Makes the hdc command line for the run device.
+using HdcCommand = std::function<Utils::CommandLine(const QStringList &)>;
+
+// Ends the application on the device, if it runs.
+QtTaskTree::Group forceStopTask(const HdcCommand &command, const QString &bundle);
 
 // A run of what the device built, through the runner of an installed package. Nothing when
 // there is no module for the runner to map.
