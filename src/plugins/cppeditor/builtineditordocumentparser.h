@@ -3,11 +3,10 @@
 
 #pragma once
 
+#include <cplusplus/cppfwd.h>
+
 #include "baseeditordocumentparser.h"
 #include "cppeditor_global.h"
-
-#include <cplusplus/CppDocument.h>
-#include <cplusplus/Token.h>
 
 namespace CppEditor {
 
@@ -16,49 +15,29 @@ class CPPEDITOR_EXPORT BuiltinEditorDocumentParser : public BaseEditorDocumentPa
     Q_OBJECT
 
 public:
+    using Ptr = QSharedPointer<BuiltinEditorDocumentParser>;
+    static Ptr get(const Utils::FilePath &filePath);
+
     BuiltinEditorDocumentParser(const Utils::FilePath &filePath, int fileSizeLimitInMb = -1);
+    ~BuiltinEditorDocumentParser();
 
     bool releaseSourceAndAST() const;
     void setReleaseSourceAndAST(bool release);
 
-    CPlusPlus::Document::Ptr document() const;
+    CPlusPlus::DocumentPtr document() const;
     CPlusPlus::Snapshot snapshot() const;
     ProjectExplorer::HeaderPaths headerPaths() const;
 
     void releaseResources();
 
 signals:
-    void finished(CPlusPlus::Document::Ptr document, CPlusPlus::Snapshot snapshot);
-
-public:
-    using Ptr = QSharedPointer<BuiltinEditorDocumentParser>;
-    static Ptr get(const Utils::FilePath &filePath);
+    void finished(const CPlusPlus::DocumentPtr &document, const CPlusPlus::Snapshot &snapshot);
 
 private:
     void updateImpl(const QPromise<void> &promise, const UpdateParams &updateParams) override;
-    void addFileAndDependencies(CPlusPlus::Snapshot *snapshot,
-                                QSet<Utils::FilePath> *toRemove,
-                                const Utils::FilePath &fileName) const;
 
-    struct ExtraState {
-        QByteArray configFile;
-
-        ProjectExplorer::HeaderPaths headerPaths;
-        Utils::FilePath projectConfigFile;
-        Utils::FilePaths includedFiles;
-        Utils::FilePaths precompiledHeaders;
-
-        CPlusPlus::Snapshot snapshot;
-        bool forceSnapshotInvalidation = false;
-    };
-    ExtraState extraState() const;
-    void setExtraState(const ExtraState &extraState);
-
-    const CPlusPlus::LanguageFeatures m_defaultFeatures;
-    bool m_releaseSourceAndAST = true;
-    ExtraState m_extraState;
-
-    const int m_fileSizeLimitInMb = -1;
+    class Private;
+    Private * const d;
 };
 
-} // CppEditor
+} // namespace CppEditor

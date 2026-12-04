@@ -1005,6 +1005,7 @@ CppModelManager::CppModelManager()
     setupFallbackProjectPart();
 
     qRegisterMetaType<CPlusPlus::Document::Ptr>("CPlusPlus::Document::Ptr");
+    qRegisterMetaType<CPlusPlus::DocumentPtr>("CPlusPlus::DocumentPtr");
     qRegisterMetaType<QList<DiagnosticMessage>>("QList<CPlusPlus::DiagnosticMessage>");
 
     initCppTools();
