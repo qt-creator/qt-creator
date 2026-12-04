@@ -16502,16 +16502,37 @@ void tst_backends::fetchesQmlLocals()
     engine->refresh(qmlStackRequest);
     QTRY_VERIFY_WITH_TIMEOUT(responses.contains(int(RefreshKind::FullStack)), s_timeout);
 
-    QString context;
+    // A stack alone does not tell which thread stopped where.
+    const auto explain = [&] {
+        RefreshRequest threadsRequest;
+        threadsRequest.kind = RefreshKind::Threads;
+        threadsRequest.requestId = 22;
+        engine->refresh(threadsRequest);
+        QTest::qWaitFor([&] { return responses.contains(int(RefreshKind::Threads)); },
+                        s_timeout);
+        return "stack: " + responses.value(int(RefreshKind::FullStack)).toString()
+               + "\nthreads: " + responses.value(int(RefreshKind::Threads)).toString()
+               + "\ntriggered on thread: "
+               + debuggerBackend->triggeredThread(debuggerBackend->breakpointResponseId())
+               + '\n' + debuggerBackend->lastMessages(40);
+    };
+
     const GdbMi frames = responses.value(int(RefreshKind::FullStack))["stack"]["frames"];
+    const bool stoppedInProcess = Utils::anyOf(frames, [](const GdbMi &frame) {
+        return frame["function"].data().contains("QmlEntryPoint::process");
+    });
+    if (!stoppedInProcess)
+        QFAIL(qPrintable("Not stopped in QmlEntryPoint::process.\n" + explain()));
+
+    QString context;
     for (const GdbMi &frame : frames) {
         if (frame["function"].data().contains("compute") && !frame["context"].data().isEmpty()) {
             context = frame["context"].data();
             break;
         }
     }
-    QVERIFY2(!context.isEmpty(),
-             qPrintable("stack: " + responses.value(int(RefreshKind::FullStack)).toString()));
+    if (context.isEmpty())
+        QFAIL(qPrintable(explain()));
 
     RefreshRequest localsRequest;
     localsRequest.kind = RefreshKind::Locals;
