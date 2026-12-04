@@ -6425,12 +6425,8 @@ void tst_Dumpers::dumper_data()
                            {"a.b", "43", "int"}})   // CDB, old GDB
                + CheckSet({{"a.#1.i", "42", "int"},
                            {"a.i", "42", "int"}})
-               // QTCREATORBUG-32455: LLDB bridge gets confused when there are multiple
-               // unnamed structs around. Here it is somewhat stubborn and says
-               // that `a.#2` is the same as the currently active `a.#1`
-               // and so there is no `a.#2.f`, only `a.#2.b` and `a.#2.i`
-               + CheckSet({Check{"a.#2.f", ff, "float"} % NoLldbEngine,
-                           Check{"a.f", ff, "float"} % NoLldbEngine});
+               + CheckSet({{"a.#2.f", ff, "float"},
+                           {"a.f", ff, "float"}});
 
 
     QTest::newRow("Chars")
@@ -8422,14 +8418,45 @@ void tst_Dumpers::dumper_data()
                            {"v.a", "2", "int"}})
                //+ Check("v.b", "3", "int") % GdbVersion(0, 70699)
                //+ Check("v.1.b", "3", "int") % GdbVersion(70700)
-               // QTCREATORBUG-32455: LLDB bridge gets confused when there are multiple
-               // unnamed structs around. Here it thinks that `v.#1` and `v.#2` are the same type
-               // and so there is no `v.#2.b`, only `v.#2.a`
-               + CheckSet({Check{"v.#2.b", "3", "int"} % NoLldbEngine,
-                           Check{"v.b", "3", "int"} % NoLldbEngine})
+               + CheckSet({{"v.#2.b", "3", "int"},
+                           {"v.b", "3", "int"}})
                + Check("v.x", "1", "int")
                + Check("n.x", "10", "int")
                + Check("n.y", "20", "int");
+
+
+    QTest::newRow("UnnamedStructMembers")
+            << Data("",
+
+                    "struct Base {\n"
+                    "    struct { int i; } inner1;\n"
+                    "    struct { float f; } inner2;\n"
+                    "    union { int j; } inner3;\n"
+                    "    union { float g; } inner4;\n"
+                    "} s = {{1}, {2.0f}, {3}, {4.0f}};\n",
+
+                    "&s")
+
+               + Check("s.inner1.i", "1", "int")
+               + Check("s.inner2.f", FloatValue("2"), "float")
+               + Check("s.inner3.j", "3", "int")
+               + Check("s.inner4.g", FloatValue("4"), "float");
+
+
+    QTest::newRow("UnnamedClassAndUnionMembers")
+            << Data("",
+
+                    "struct Outer {\n"
+                    "    class { public: int a; int b; } c;\n"
+                    "    union { int a; int b; } u;\n"
+                    "} s = {{1, 2}, {3}};\n",
+
+                    "&s")
+
+               + Check("s.c.a", "1", "int")
+               + Check("s.c.b", "2", "int")
+               + Check("s.u.a", "3", "int")
+               + Check("s.u.b", "3", "int");
 
 
     QTest::newRow("StdInt")

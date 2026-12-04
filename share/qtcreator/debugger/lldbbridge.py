@@ -661,6 +661,8 @@ class Dumper(DumperBase):
         #return targs
         return None
 
+    unnamed_type_name = re.compile(r'\((anonymous|unnamed) (struct|union|class)\)$')
+
     def native_type_key(self, nativeType):
         code = nativeType.GetTypeClass()
         if nativeType and code == lldb.eTypeClassTypedef:
@@ -673,8 +675,9 @@ class Dumper(DumperBase):
         name = nativeType.GetName()
         if not name:
             c = '0'
-        elif name == '(anonymous struct)':
-            c = 's' if code == lldb.eTypeClassStruct else 'u'
+        elif self.unnamed_type_name.search(name):
+            # LLDB gives all such types the same name, so tell them apart by their fields.
+            c = 'u' if code == lldb.eTypeClassUnion else 's'
         else:
             return name
         fields = nativeType.get_fields_array()
