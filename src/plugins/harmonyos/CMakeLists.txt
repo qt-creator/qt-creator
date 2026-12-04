@@ -21,4 +21,5 @@ extend_qtc_plugin(HarmonyOS
   DEPENDS CmdBridgeClient
   SOURCES
     harmonyosdevice_test.cpp harmonyosdevice_test.h
+    harmonyosrunconfiguration_test.cpp harmonyosrunconfiguration_test.h
 )

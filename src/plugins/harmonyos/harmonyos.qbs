@@ -46,6 +46,8 @@ QtcPlugin {
         files: [
             "harmonyosdevice_test.cpp",
             "harmonyosdevice_test.h",
+            "harmonyosrunconfiguration_test.cpp",
+            "harmonyosrunconfiguration_test.h",
         ]
     }
 }

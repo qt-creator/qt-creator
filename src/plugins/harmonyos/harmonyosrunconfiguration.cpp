@@ -781,6 +781,109 @@ Group forceStopTask(const HdcCommand &command, const QString &bundle)
     return ProcessTask(onSetup) || successItem;
 }
 
+// The pid in what "pidof" printed: empty when there is no process, nothing when hdc failed,
+// which it reports on stdout as well.
+static std::optional<QString> pidFromAnswer(const QString &output)
+{
+    const QString answer = output.trimmed();
+    bool isNumber = false;
+    answer.toLongLong(&isNumber);
+    if (isNumber || answer.isEmpty())
+        return answer;
+    return {};
+}
+
+static ProcessTask pidOfProcessTask(
+    const HdcCommand &command,
+    const QString &bundle,
+    const std::function<bool(const QString &output)> &onOutput)
+{
+    const auto onSetup = [command, bundle](Process &process) {
+        process.setCommand(command({"shell", "pidof", "-s", bundle}));
+        Sdk::setupHdcProcess(process);
+    };
+    const auto onDone = [onOutput](const Process &process) {
+        return onOutput(process.cleanedStdOut());
+    };
+    return ProcessTask(onSetup, onDone);
+}
+
+ExecutableItem pidOfTask(
+    const HdcCommand &command,
+    const QString &bundle,
+    const std::function<bool(const QString &pid)> &onPid)
+{
+    return pidOfProcessTask(command, bundle, [onPid](const QString &output) {
+        return onPid(pidFromAnswer(output).value_or(QString()));
+    });
+}
+
+ApplicationState applicationState(const QString &pidofOutput, const QString &pid)
+{
+    const std::optional<QString> now = pidFromAnswer(pidofOutput);
+    if (!now)
+        return ApplicationState::Unknown;
+    return *now == pid ? ApplicationState::Running : ApplicationState::Ended;
+}
+
+bool ApplicationPoll::takeAnswer(const QString &pidofOutput, const QString &pid)
+{
+    switch (applicationState(pidofOutput, pid)) {
+    case ApplicationState::Running:
+        unanswered = 0;
+        seenRunning = true;
+        return false;
+    case ApplicationState::Ended:
+        return true;
+    case ApplicationState::Unknown:
+        break;
+    }
+    // A passing hdc failure, such as a server restart, must not end the run.
+    deviceLost = ++unanswered >= 5;
+    return deviceLost;
+}
+
+ExecutableItem untilApplicationGone(
+    RunControl *runControl,
+    const HdcCommand &command,
+    const QString &bundle,
+    const Storage<QString> &pid,
+    const std::function<void()> &onRunning)
+{
+    const Storage<ApplicationPoll> poll;
+    const auto onOutput = [pid, poll, onRunning](const QString &output) {
+        const bool wasSeen = poll->seenRunning;
+        const bool isDone = poll->takeAnswer(output, *pid);
+        if (onRunning && !wasSeen && poll->seenRunning)
+            onRunning();
+        return isDone;
+    };
+    const auto onGone = [runControl, poll] {
+        if (!poll->deviceLost)
+            return true;
+        runControl->postMessage(
+            Tr::tr("The device does not answer. The application may still be running."),
+            ErrorMessageFormat);
+        return false;
+    };
+    return Group {
+        poll,
+        Forever {
+            stopOnSuccess,
+            pidOfProcessTask(command, bundle, onOutput),
+            timeoutTask(1s)
+        },
+        QSyncTask(onGone)
+    };
+}
+
+void reportApplicationEnded(RunControl *runControl, const QString &bundle)
+{
+    runControl->postMessage(
+        Tr::tr("The application \"%1\" ended. Its exit code is not known.").arg(bundle),
+        NormalMessageFormat);
+}
+
 Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebugging> &debugging)
 {
     const FilePath hdc = Sdk::hdcCommand(settings().sdkLocation());
@@ -1017,33 +1120,13 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
     // waiting once the process is gone.
     const Storage<QString> pidStorage;
 
-    const auto onPidSetup = [command, bundle](Process &process) {
-        process.setCommand(command({"shell", "pidof", "-s", bundle}));
-        Sdk::setupHdcProcess(process);
-    };
-    const auto onPidDone = [pidStorage](const Process &process) {
-        *pidStorage = process.cleanedStdOut().trimmed();
-        return !pidStorage->isEmpty();
+    const auto storePid = [pidStorage](const QString &pid) {
+        *pidStorage = pid;
+        return !pid.isEmpty();
     };
 
     const auto onLogSetup = [command, pidStorage](Process &process) {
         process.setCommand(command({"shell", "hilog", "-P", *pidStorage}));
-    };
-
-    const auto onGoneSetup = [command, bundle](Process &process) {
-        process.setCommand(command({"shell", "pidof", "-s", bundle}));
-        Sdk::setupHdcProcess(process);
-    };
-    const auto onGoneDone = [runControl, bundle, viaChannel](const Process &process) {
-        // Succeeding ends the polling loop, and with it the run.
-        const bool gone = process.cleanedStdOut().trimmed().isEmpty();
-        // Through the channel, the runner reports how the application ended.
-        if (gone && !viaChannel) {
-            runControl->postMessage(Tr::tr("The application \"%1\" ended. Its exit code is "
-                                           "not known.").arg(bundle),
-                                    NormalMessageFormat);
-        }
-        return toDoneResult(gone);
     };
 
     // Under the debugger the runner holds the application once it is mapped, and the
@@ -1076,16 +1159,18 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
             continueOnError,
             Group {
                 ProcessTask(onStartSetup),
-                ProcessTask(onPidSetup, onPidDone),
+                pidOfTask(command, bundle, storePid),
                 heldGroup(),
                 Group {
                     parallel,
                     stopOnSuccessOrError,
                     debugging ? Group { logTask } : runControl->processRecipe(logTask),
-                    Forever {
-                        stopOnSuccess,
-                        ProcessTask(onGoneSetup, onGoneDone),
-                        timeoutTask(1s)
+                    Group {
+                        untilApplicationGone(runControl, command, bundle, pidStorage),
+                        // Through the channel, the runner reports how the application ended.
+                        viaChannel ? nullItem : QSyncTask([runControl, bundle] {
+                            reportApplicationEnded(runControl, bundle);
+                        })
                     }
                 }
             }.withCancel(runControl->canceler()),

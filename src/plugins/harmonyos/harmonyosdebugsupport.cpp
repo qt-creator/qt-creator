@@ -24,6 +24,7 @@
 #include <utils/qtcprocess.h>
 
 #include <QtTaskTree/qbarriertask.h>
+#include <QtTaskTree/qconditional.h>
 
 #include <QHostAddress>
 #include <QRegularExpression>
@@ -83,6 +84,12 @@ static QString placeModuleCommand(const FilePath &file, const QString &slide)
     return QString("script lldb.theDumper.placeModule(\"%1\", %2)").arg(path, slide);
 }
 
+static void reportApplicationKeepsRunning(RunControl *runControl)
+{
+    runControl->postMessage(Tr::tr("The application keeps running. Stop ends it."),
+                            NormalMessageFormat);
+}
+
 // Once released, the application outlives a Detach: this never finishes, so only the run
 // ends the group. A debugger that ends before the release or with the application ends
 // the run.
@@ -91,8 +98,7 @@ static ExecutableItem runOnAfterRelease(RunControl *runControl, const Storage<Ru
     return QBarrierTask([runControl, hold](QBarrier &) {
         if (!hold->released || hold->ended)
             return SetupResult::StopWithError;
-        runControl->postMessage(Tr::tr("The application keeps running. Stop ends it."),
-                                NormalMessageFormat);
+        reportApplicationKeepsRunning(runControl);
         return SetupResult::Continue;
     });
 }
@@ -307,13 +313,19 @@ public:
                 Sdk::setupHdcProcess(process);
             };
 
-            const auto onPidSetup = [command, bundle](Process &process) {
-                process.setCommand(command({"shell", "pidof", "-s", bundle}));
-                Sdk::setupHdcProcess(process);
+            const auto storePid = [pidStorage](const QString &pid) {
+                *pidStorage = pid;
+                return !pid.isEmpty();
             };
-            const auto onPidDone = [pidStorage](const Process &process) {
-                *pidStorage = process.cleanedStdOut().trimmed();
-                return toDoneResult(!pidStorage->isEmpty());
+            const Storage<bool> keptRunning;
+            const auto onRunning = [runControl, keptRunning] {
+                *keptRunning = true;
+                reportApplicationKeepsRunning(runControl);
+            };
+            // One that ended under the debugger had its end reported by the debugger.
+            const auto onGone = [runControl, bundle, keptRunning] {
+                if (*keptRunning)
+                    reportApplicationEnded(runControl, bundle);
             };
 
             // The application starts the platform a little after its own process appears, and
@@ -357,47 +369,55 @@ public:
                 pidStorage,
                 gateStorage,
                 Group {
-                    finishAllAndSuccess,
-                    staleStorage,
-                    QSyncTask(openGate),
-                    ProcessTask(onGateListSetup, onGateListDone),
-                    ProcessTask(onGateDropSetup),
-                    ProcessTask(onGateForwardSetup, onGateForwardDone)
-                },
-                // An application that still runs is brought to the front rather than started
-                // again, and the debugger would attach to one that passed main() long ago.
-                forceStopTask(command, bundle),
-                ProcessTask(onStartSetup),
-                Forever {
-                    stopOnSuccess,
-                    ProcessTask(onPidSetup, onPidDone),
-                    timeoutTask(500ms)
-                }.withTimeout(10s),
-                Group {
+                    Group {
+                        finishAllAndSuccess,
+                        staleStorage,
+                        QSyncTask(openGate),
+                        ProcessTask(onGateListSetup, onGateListDone),
+                        ProcessTask(onGateDropSetup),
+                        ProcessTask(onGateForwardSetup, onGateForwardDone)
+                    },
+                    // An application that still runs is brought to the front rather than started
+                    // again, and the debugger would attach to one that passed main() long ago.
+                    forceStopTask(command, bundle),
+                    ProcessTask(onStartSetup),
                     Forever {
                         stopOnSuccess,
-                        ProcessTask(onListeningSetup, onListeningDone),
+                        pidOfTask(command, bundle, storePid),
                         timeoutTask(500ms)
-                    }.withTimeout(30s),
-                    onGroupDone([runControl](DoneWith result) {
-                        if (result != DoneWith::Success) {
-                            runControl->postMessage(
-                                Tr::tr("The application did not start a debug server on port %1.")
-                                    .arg(Constants::HARMONYOS_DEBUG_PORT),
-                                ErrorMessageFormat);
+                    }.withTimeout(10s),
+                    Group {
+                        Forever {
+                            stopOnSuccess,
+                            ProcessTask(onListeningSetup, onListeningDone),
+                            timeoutTask(500ms)
+                        }.withTimeout(30s),
+                        onGroupDone([runControl](DoneWith result) {
+                            if (result != DoneWith::Success) {
+                                runControl->postMessage(
+                                    Tr::tr("The application did not start a debug server on "
+                                           "port %1.").arg(Constants::HARMONYOS_DEBUG_PORT),
+                                    ErrorMessageFormat);
+                            }
+                        })
+                    },
+                    ProcessTask(onForwardSetup, onForwardDone),
+                    debuggerRecipe(runControl, debuggerRunParameters(runControl), setAttachPid),
+                    onGroupDone([command, forward, gate, gateStorage] {
+                        Process::startDetached(command({"fport", "rm", forward, forward}));
+                        if (*gateStorage) {
+                            Process::startDetached(command(
+                                {"fport", "rm", gate,
+                                 QString("tcp:%1").arg((*gateStorage)->serverPort())}));
                         }
                     })
-                },
-                ProcessTask(onForwardSetup, onForwardDone),
-                debuggerRecipe(runControl, debuggerRunParameters(runControl), setAttachPid),
-                onGroupDone([command, forward, gate, gateStorage] {
-                    Process::startDetached(command({"fport", "rm", forward, forward}));
-                    if (*gateStorage) {
-                        Process::startDetached(command(
-                            {"fport", "rm", gate,
-                             QString("tcp:%1").arg((*gateStorage)->serverPort())}));
-                    }
-                })
+                } || (forceStopTask(command, bundle) && DoneResult::Error),
+                // A detached application keeps running, as on the desktop.
+                Group {
+                    keptRunning,
+                    untilApplicationGone(runControl, command, bundle, pidStorage, onRunning),
+                    QSyncTask(onGone)
+                }.withCancel(runControl->canceler(), {forceStopTask(command, bundle)})
             };
         });
         addSupportedRunMode(ProjectExplorer::Constants::DEBUG_RUN_MODE);

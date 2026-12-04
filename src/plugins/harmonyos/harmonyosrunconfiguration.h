@@ -123,6 +123,37 @@ using HdcCommand = std::function<Utils::CommandLine(const QStringList &)>;
 
 // Ends the application on the device, if it runs.
 QtTaskTree::Group forceStopTask(const HdcCommand &command, const QString &bundle);
+// Asks the device for the application's pid and hands it to onPid, which decides the result.
+// The pid is empty when the application has no process, and when hdc failed, which it
+// reports on stdout as well.
+QtTaskTree::ExecutableItem pidOfTask(
+    const HdcCommand &command,
+    const QString &bundle,
+    const std::function<bool(const QString &pid)> &onPid);
+enum class ApplicationState { Running, Ended, Unknown };
+// What "pidof" printed tells about the process with the given pid.
+ApplicationState applicationState(const QString &pidofOutput, const QString &pid);
+// Follows the "pidof" answers for a process until it is gone or the device stops answering.
+class ApplicationPoll
+{
+public:
+    // Whether the polling is done after this answer.
+    bool takeAnswer(const QString &pidofOutput, const QString &pid);
+
+    int unanswered = 0;
+    bool seenRunning = false;
+    bool deviceLost = false;
+};
+
+// Ends once the process with the given pid is gone. Ends with an error, and says so, when the
+// device no longer answers. Calls onRunning when it first sees the process.
+QtTaskTree::ExecutableItem untilApplicationGone(
+    ProjectExplorer::RunControl *runControl,
+    const HdcCommand &command,
+    const QString &bundle,
+    const QtTaskTree::Storage<QString> &pid,
+    const std::function<void()> &onRunning = {});
+void reportApplicationEnded(ProjectExplorer::RunControl *runControl, const QString &bundle);
 
 // A run of what the device built, through the runner of an installed package. Nothing when
 // there is no module for the runner to map.

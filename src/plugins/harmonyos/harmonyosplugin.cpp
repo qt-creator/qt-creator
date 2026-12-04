@@ -15,6 +15,7 @@
 
 #ifdef WITH_TESTS
 #include "harmonyosdevice_test.h"
+#include "harmonyosrunconfiguration_test.h"
 #endif
 
 #include <coreplugin/documentmanager.h>
@@ -77,6 +78,7 @@ class HarmonyOsPlugin final : public ExtensionSystem::IPlugin
 #ifdef WITH_TESTS
         addTestCreator(createHarmonyOsDeviceTest);
         addTestCreator(createHarmonyOsManifestTest);
+        addTestCreator(createHarmonyOsRunConfigurationTest);
         addTestCreator(Sdk::createHarmonyOsSdkTest);
         addTestCreator(createHarmonyOsSettingsTest);
 #endif
