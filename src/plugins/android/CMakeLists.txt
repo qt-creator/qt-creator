@@ -122,6 +122,18 @@ if (ANDROID_EMULATOR_VIEW)
     PROTO_FILES emulator/emulator_controller.proto
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/emulator"
   )
+  # On Windows and for static libraries, qt_add_protobuf puts the type
+  # registration into an object library and passes it on to the users of
+  # Android. That object library is in no export set, and nothing links to
+  # the plugin, so build the registration into the plugin itself.
+  if (TARGET Android_qtprotoreg)
+    get_target_property(interface_libs Android INTERFACE_LINK_LIBRARIES)
+    list(FILTER interface_libs EXCLUDE REGEX "Android_qtprotoreg")
+    set_property(TARGET Android PROPERTY INTERFACE_LINK_LIBRARIES "${interface_libs}")
+    target_compile_definitions(Android_qtprotoreg PRIVATE
+      "$<GENEX_EVAL:$<TARGET_PROPERTY:Android,COMPILE_DEFINITIONS>>")
+    target_sources(Android PRIVATE $<TARGET_OBJECTS:Android_qtprotoreg>)
+  endif()
 endif()
 
 qtc_add_resources(Android "emulatorskin_testdata"
