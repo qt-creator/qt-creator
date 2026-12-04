@@ -30,6 +30,7 @@
 #include "sourceutils.h"
 #include "stackframe.h"
 #include "unstartedappwatcherdialog.h"
+#include "watchhandler.h"
 
 #include <coreplugin/actionmanager/actioncontainer.h>
 #include <coreplugin/actionmanager/actionmanager.h>
@@ -2190,6 +2191,7 @@ Result<> DebuggerPlugin::initialize(const QStringList &arguments)
     addTestCreator(createDebuggerTest);
     addTestCreator(createPeripheralRegisterTest);
     addTestCreator(createSourcePathMapAspectTest);
+    addTestCreator(createWatchHandlerTest);
 #endif
 
     return ResultOk;

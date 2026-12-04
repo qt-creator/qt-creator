@@ -2207,7 +2207,8 @@ def qdump__QStringView(d, value):
     mem = d.readMemory(idata, shown * 2)
     d.putValue(mem, 'utf16', length=length)
     if d.currentItemFormat() == DisplayFormat.Separate:
-        d.putDisplay('utf16:separate', mem)
+        separateShown = d.computeLimit(length, d.separateStringLimit())
+        d.putDisplay('utf16:separate', d.readMemory(idata, separateShown * 2))
     d.putExpandable()
     if d.isExpanded():
         d.putArrayData(idata, length, d.createType('char16_t'))
@@ -2321,12 +2322,15 @@ def qdump__QUrl(d, value):
     url += hostEnc
     if port >= 0:
         url += '3a00' + ''.join(['%02x00' % ord(c) for c in str(port)])
-    url += pathEnc
-    d.putValue(url, 'utf16', length=length)
+    prefixLength = len(url) // 4
+    fullUrl = url + pathEnc
+    shown = d.computeLimit(prefixLength + length, d.displayStringLimit)
+    d.putValue(fullUrl[:4 * shown], 'utf16', length=prefixLength + length)
 
     displayFormat = d.currentItemFormat()
     if displayFormat == DisplayFormat.Separate:
-        d.putDisplay('utf16:separate', url)
+        _, separatePath = d.encodeStringHelper(path, d.separateStringLimit())
+        d.putDisplay('utf16:separate', url + separatePath)
 
     d.putExpandable()
     if d.isExpanded():

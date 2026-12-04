@@ -116,6 +116,10 @@ private:
     WatchModel *m_model; // Owned.
 };
 
+#ifdef WITH_TESTS
+QObject *createWatchHandlerTest();
+#endif
+
 } // Debugger::Internal
 
 Q_DECLARE_METATYPE(Debugger::Internal::DisplayFormat)

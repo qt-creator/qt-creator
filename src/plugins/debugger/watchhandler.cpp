@@ -65,6 +65,9 @@
 #include <QTextEdit>
 #include <QTimer>
 #include <QToolTip>
+#ifdef WITH_TESTS
+#include <QTest>
+#endif
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -817,6 +820,18 @@ static QString decodeStringEditValue(const WatchItem *item)
     if (format == DisplayUcs4String)
         return QString::fromUcs4(reinterpret_cast<const char32_t *>(ba.constData()), ba.size() / 4);
     return {};
+}
+
+// Whether the string data in an item's editvalue stops short of the string's length.
+static bool isStringEditValueCut(const WatchItem *item)
+{
+    if (item->valuelen < 0)
+        return true;
+    const QString &format = item->editformat;
+    const qsizetype charSize = format == DisplayUtf16String ? 2
+                             : format == DisplayUcs4String  ? 4
+                                                            : 1;
+    return item->editvalue.size() / 2 / charSize < item->valuelen;
 }
 
 static QString formattedValue(const WatchItem *item)
@@ -2908,7 +2923,17 @@ void WatchModel::showEditValue(const WatchItem *item)
             || format == DisplayUtf16String
             || format == DisplayUcs4String) {
          // String data.
-        m_separatedView->prepareObject<TextEdit>(item)->setPlainText(decodeStringEditValue(item));
+        QString text = decodeStringEditValue(item);
+        if (isStringEditValueCut(item)) {
+            text += "\n\n";
+            if (item->valuelen < 0) {
+                text += Tr::tr("[The string is cut off here.]");
+            } else {
+                text += Tr::tr("[The string is cut off here. Raise \"Maximum string length\" in "
+                               "Preferences > Debugger > Locals & Expressions to see more.]");
+            }
+        }
+        m_separatedView->prepareObject<TextEdit>(item)->setPlainText(text);
     } else if (format == DisplayPlotData) {
         // Plots
         std::vector<double> data;
@@ -3433,6 +3458,63 @@ static QVariant createItemDelegate()
 {
     return QVariant::fromValue(static_cast<QAbstractItemDelegate *>(new WatchDelegate));
 }
+
+#ifdef WITH_TESTS
+
+class WatchHandlerTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testCutStringEditValue_data();
+    void testCutStringEditValue();
+};
+
+void WatchHandlerTest::testCutStringEditValue_data()
+{
+    QTest::addColumn<QString>("format");
+    QTest::addColumn<QString>("value");
+    QTest::addColumn<int>("valuelen");
+    QTest::addColumn<bool>("cut");
+
+    const QString abc = "abc";
+    const QString utf16 = QString::fromLatin1(
+        QByteArray(reinterpret_cast<const char *>(abc.utf16()), 6).toHex());
+    const QString ucs4 = QString::fromLatin1(QByteArray("a\0\0\0b\0\0\0", 8).toHex());
+
+    const QString latin1 = DisplayLatin1String;
+    const QString utf8 = DisplayUtf8String;
+    const QString abc8 = "616263";
+    QTest::newRow("latin1 complete") << latin1 << abc8 << 3 << false;
+    QTest::newRow("latin1 cut") << latin1 << abc8 << 4 << true;
+    QTest::newRow("utf8 complete") << utf8 << abc8 << 3 << false;
+    QTest::newRow("utf16 complete") << QString(DisplayUtf16String) << utf16 << 3 << false;
+    QTest::newRow("utf16 cut") << QString(DisplayUtf16String) << utf16 << 30000 << true;
+    QTest::newRow("ucs4 complete") << QString(DisplayUcs4String) << ucs4 << 2 << false;
+    QTest::newRow("ucs4 cut") << QString(DisplayUcs4String) << ucs4 << 3 << true;
+    QTest::newRow("unknown size") << utf8 << abc8 << -1 << true;
+}
+
+void WatchHandlerTest::testCutStringEditValue()
+{
+    QFETCH(QString, format);
+    QFETCH(QString, value);
+    QFETCH(int, valuelen);
+    QFETCH(bool, cut);
+
+    WatchItem item;
+    item.editformat = format;
+    item.editvalue = value;
+    item.valuelen = valuelen;
+    QCOMPARE(isStringEditValueCut(&item), cut);
+}
+
+QObject *createWatchHandlerTest()
+{
+    return new WatchHandlerTest;
+}
+
+#endif // WITH_TESTS
 
 } // namespace Debugger::Internal
 

@@ -490,6 +490,13 @@ struct FormatType
     QString type;
 };
 
+// Expected length of the "editvalue" field, the data sent to a separate window.
+struct EditValueLength
+{
+    explicit EditValueLength(int length) : length(length) {}
+    int length;
+};
+
 struct RequiredMessage
 {
     RequiredMessage() {}
@@ -636,10 +643,17 @@ struct Check
         return *this;
     }
 
+    Check &operator%(const EditValueLength &evl)
+    {
+        expectedEditValueLength = evl.length;
+        return *this;
+    }
+
     QString iname;
     Name expectedName;
     Value expectedValue;
     Type expectedType;
+    int expectedEditValueLength = -1;
     mutable Type expectedFormatType;
     mutable bool checkFormatType = false;
 
@@ -2187,6 +2201,15 @@ void tst_Dumpers::dumper()
                 qCDebug(lcDumpers) << "INAME              : " << iname;
                 qCDebug(lcDumpers) << "FORMATTYPE ACTUAL  : " << item->formatType;
                 qCDebug(lcDumpers) << "FORMATTYPE EXPECTED: " << check.expectedFormatType.type;
+            }
+            return false;
+        }
+        if (check.expectedEditValueLength >= 0
+                && item->editvalue.size() != check.expectedEditValueLength) {
+            if (single) {
+                qCDebug(lcDumpers) << "INAME                 : " << iname;
+                qCDebug(lcDumpers) << "EDITVALUE LEN ACTUAL  : " << item->editvalue.size();
+                qCDebug(lcDumpers) << "EDITVALUE LEN EXPECTED: " << check.expectedEditValueLength;
             }
             return false;
         }
@@ -4154,6 +4177,20 @@ void tst_Dumpers::dumper_data()
                + Check("tz1", "\"UTC+05:00\"", "@QTimeZone");
 
 
+    // Host and path are each below the limit, together they are not.
+    QTest::newRow("QUrlCutOff")
+            << Data("#include <QUrl>",
+
+                    "QUrl url = QUrl::fromEncoded(\"http://foo@qt-project.org:10/have_fun\");",
+
+                    "&url")
+
+               + CoreProfile()
+               + DumperOptions("'displaystringlimit':30")
+
+               + Check("url", UnsubstitutedValue("\"http://foo@qt-project.org:10/h\""), "@QUrl");
+
+
     QTest::newRow("QUrl")
             << Data("#include <QUrl>",
 
@@ -4336,6 +4373,23 @@ void tst_Dumpers::dumper_data()
 
                + Check("sv", "\"Hi\"", "@QStringView")
                + Check("empty", "(null)", "@QStringView");
+
+
+    QTest::newRow("QStringViewSeparate")
+            << Data("#include <QString>\n",
+
+                    "QString s = \"0123456789012345678901234567890123456789\";\n"
+                    "QStringView sv(s);\n",
+
+                    "&s, &sv")
+
+               + CoreProfile()
+               + QtVersion(0x50a00)
+               + NoLldbEngine // FIXME: DumperOptions not handled yet.
+               + DumperOptions("'stringcutoff':30,'formats':{'local.sv':4},"
+                               "'formattypes':{'local.sv':'QStringView'}")
+
+               + (Check("sv", AnyValue, "@QStringView") % EditValueLength(30 * 4));
 
 
     QTest::newRow("QAnyStringView")
