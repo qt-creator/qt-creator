@@ -14,13 +14,6 @@
 
 #include <projectexplorer/projectmanager.h>
 
-#include <texteditor/texteditor.h>
-
-#include <utils/algorithm.h>
-
-#include <QTextBlock>
-#include <QWidget>
-
 namespace ClangCodeModel::Internal {
 
 ClangEditorDocumentProcessor::ClangEditorDocumentProcessor(TextEditor::TextDocument *document)
@@ -40,11 +33,6 @@ ClangEditorDocumentProcessor::ClangEditorDocumentProcessor(TextEditor::TextDocum
 
 void ClangEditorDocumentProcessor::semanticRehighlight()
 {
-    const auto matchesEditor = [this](const Core::IEditor *editor) {
-        return editor->document()->filePath() == m_document.filePath();
-    };
-    if (!Utils::contains(Core::EditorManager::visibleEditors(), matchesEditor))
-        return;
     if (ClangModelManagerSupport::clientForFile(m_document.filePath()))
         return;
     BuiltinEditorDocumentProcessor::semanticRehighlight();
