@@ -8,9 +8,11 @@
 #include <utils/result.h>
 
 #include <QImage>
+#include <QVariantAnimation>
 #include <QWidget>
 
 #include <memory>
+#include <optional>
 
 namespace Ios::Internal {
 
@@ -42,10 +44,15 @@ private:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void focusOutEvent(QFocusEvent *event) override;
 
+    void followRotation();
+    qreal turn() const;
+
     QPointF toCanvas(const QPointF &pos) const;
 
     std::shared_ptr<SimulatorDevice> m_device;
     ChromeCache m_chromeCache;
+    std::optional<qreal> m_shownRotation;
+    QVariantAnimation m_turnAnimation;
     QImage m_image;
     bool m_showDeviceFrame = true;
     bool m_blockShortcuts = false;

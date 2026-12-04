@@ -130,6 +130,7 @@ private slots:
     void testOrientationFromInterface();
     void testDisplayToNative_data();
     void testDisplayToNative();
+    void testTurningKeepsTheDeviceInBounds();
 
     void testChromeLayout();
     void testChromeAcceptsTwoPointEdges();
@@ -310,6 +311,27 @@ void SimulatorTest::testDisplayToNative()
     const QTransform transform = displayTransformFor(QSize(100, 200), orientation);
     QCOMPARE(transform.mapRect(QRect(0, 0, 100, 200)).size(), displaySize);
     QCOMPARE(transform.inverted().map(display), native);
+}
+
+// A device that turns from landscape to portrait starts at its landscape size, ends at
+// its portrait size, and stays within the bounds on the way.
+void SimulatorTest::testTurningKeepsTheDeviceInBounds()
+{
+    const QSizeF bounds(300, 400);
+    const QSizeF portrait(200, 400);
+    QCOMPARE(turningScale(portrait, bounds, 0), 1.0);
+    QCOMPARE(turningScale(portrait, bounds, 90), 0.75);
+    QCOMPARE(turningScale(portrait, bounds, -90), 0.75);
+    for (qreal degrees = -180; degrees <= 180; degrees += 15) {
+        const qreal scale = turningScale(portrait, bounds, degrees);
+        const QRectF turned = QTransform().rotate(degrees).scale(scale, scale)
+                                  .mapRect(QRectF(QPointF(), portrait));
+        QVERIFY2(turned.width() <= bounds.width() + 1e-9
+                     && turned.height() <= bounds.height() + 1e-9,
+                 qPrintable(QString::number(degrees)));
+        QVERIFY(qFuzzyCompare(turned.width(), bounds.width())
+                || qFuzzyCompare(turned.height(), bounds.height()));
+    }
 }
 
 void SimulatorTest::testChromeLayout()

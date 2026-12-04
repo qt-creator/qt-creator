@@ -31,6 +31,8 @@ DeviceOrientation deviceOrientationForInterface(unsigned interfaceOrientation);
 qreal rotationForOrientation(DeviceOrientation orientation);
 // Maps a screen's native pixels to the pixels shown when the device is held so.
 QTransform displayTransformFor(const QSize &screenPixels, DeviceOrientation orientation);
+// The scale that keeps a device drawn at deviceSize within bounds while it is turned.
+qreal turningScale(const QSizeF &deviceSize, const QSizeF &bounds, qreal degrees);
 
 // Hinge angles of the postures a foldable device is put into.
 inline constexpr qreal foldedHingeAngle = 0;
@@ -63,6 +65,7 @@ public:
     QImage renderDevice(qreal pixelsPerPoint) const;
 
     QTransform canvasTransform(const QRectF &bounds, bool withChrome) const;
+    QRectF deviceRect(const QRectF &bounds, bool withChrome) const;
     void paint(QPainter &painter, const QRectF &bounds, qreal devicePixelRatio, bool withChrome,
                ChromeCache &cache) const;
     bool isOnScreen(const QPointF &canvasPos, bool withChrome) const;

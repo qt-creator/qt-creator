@@ -237,6 +237,17 @@ QTransform displayTransformFor(const QSize &screenPixels, DeviceOrientation orie
                               screenPixels.width(), screenPixels.height());
 }
 
+qreal turningScale(const QSizeF &deviceSize, const QSizeF &bounds, qreal degrees)
+{
+    const qreal cos = std::abs(std::cos(qDegreesToRadians(degrees)));
+    const qreal sin = std::abs(std::sin(qDegreesToRadians(degrees)));
+    const QSizeF turned(deviceSize.width() * cos + deviceSize.height() * sin,
+                        deviceSize.width() * sin + deviceSize.height() * cos);
+    if (turned.isEmpty())
+        return 1;
+    return qMin(bounds.width() / turned.width(), bounds.height() / turned.height());
+}
+
 class DtuhidConnection
 {
 public:
@@ -939,6 +950,15 @@ QTransform SimulatorDevice::canvasTransform(const QRectF &bounds, bool withChrom
     transform.scale(scale, scale);
     transform.translate(-canvas.width() / 2, -canvas.height() / 2);
     return transform;
+}
+
+/*!
+    Returns the rectangle in \a bounds that the device covers.
+*/
+QRectF SimulatorDevice::deviceRect(const QRectF &bounds, bool withChrome) const
+{
+    return canvasTransform(bounds, withChrome)
+        .mapRect(QRectF(QPointF(), d->canvasSize(withChrome)));
 }
 
 void SimulatorDevice::paint(QPainter &painter, const QRectF &bounds, qreal devicePixelRatio,

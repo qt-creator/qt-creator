@@ -11,15 +11,22 @@
 #include <QMouseEvent>
 #include <QPainter>
 
+#include <cmath>
+
 using namespace Utils;
 
 namespace Ios::Internal {
+
+const int turnMs = 300;
 
 SimulatorScreen::SimulatorScreen(QWidget *parent)
     : QWidget(parent)
 {
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setFocusPolicy(Qt::ClickFocus);
+    m_turnAnimation.setDuration(turnMs);
+    m_turnAnimation.setEasingCurve(QEasingCurve::InOutCubic);
+    connect(&m_turnAnimation, &QVariantAnimation::valueChanged, this, qOverload<>(&QWidget::update));
 }
 
 SimulatorScreen::~SimulatorScreen() = default;
@@ -33,7 +40,11 @@ Result<> SimulatorScreen::attach(const QString &udid)
     m_device = *device;
     m_image = {};
     connect(m_device.get(), &SimulatorDevice::frameChanged, this, qOverload<>(&QWidget::update));
-    connect(m_device.get(), &SimulatorDevice::layoutChanged, this, qOverload<>(&QWidget::update));
+    m_shownRotation = rotationForOrientation(m_device->orientation());
+    connect(m_device.get(), &SimulatorDevice::layoutChanged, this, [this] {
+        followRotation();
+        update();
+    });
     update();
     return ResultOk;
 }
@@ -50,6 +61,8 @@ void SimulatorScreen::detach()
     }
     m_device.reset();
     m_chromeCache = {};
+    m_shownRotation.reset();
+    m_turnAnimation.stop();
     m_heldButton = -1;
     m_homeButtonPressed = false;
     m_touching = false;
@@ -115,6 +128,28 @@ void SimulatorScreen::setHingeAngle(qreal degrees)
         qCDebug(iosLog) << set.error();
 }
 
+// When the device turns, it is drawn in its new orientation at once, turned back by
+// what is still left of the turn.
+void SimulatorScreen::followRotation()
+{
+    const qreal rotation = rotationForOrientation(m_device->orientation());
+    if (m_shownRotation && !qFuzzyCompare(*m_shownRotation, rotation)) {
+        const qreal left = std::remainder(turn() + *m_shownRotation - rotation, 360);
+        m_turnAnimation.stop();
+        m_turnAnimation.setStartValue(left);
+        m_turnAnimation.setEndValue(0.0);
+        m_turnAnimation.start();
+    }
+    m_shownRotation = rotation;
+}
+
+qreal SimulatorScreen::turn() const
+{
+    return m_turnAnimation.state() == QAbstractAnimation::Running
+               ? m_turnAnimation.currentValue().toReal()
+               : 0;
+}
+
 QPointF SimulatorScreen::toCanvas(const QPointF &pos) const
 {
     return m_device->canvasTransform(QRectF(rect()), m_showDeviceFrame).inverted().map(pos);
@@ -145,6 +180,17 @@ void SimulatorScreen::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     if (m_device && m_device->hasFrame()) {
+        // While it turns, the device is scaled to fit, from its size in the old
+        // orientation to the one in the new orientation.
+        if (const qreal degrees = turn(); !qFuzzyIsNull(degrees)) {
+            const QRectF bounds(rect());
+            const qreal scale = turningScale(
+                m_device->deviceRect(bounds, m_showDeviceFrame).size(), bounds.size(), degrees);
+            painter.translate(bounds.center());
+            painter.rotate(degrees);
+            painter.scale(scale, scale);
+            painter.translate(-bounds.center());
+        }
         m_device->paint(painter, QRectF(rect()), devicePixelRatio(), m_showDeviceFrame,
                         m_chromeCache);
         return;
