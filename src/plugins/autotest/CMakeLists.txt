@@ -61,13 +61,11 @@ add_qtc_plugin(AutoTest
     quick/quicktestvisitors.cpp quick/quicktestvisitors.h
     testcodeparser.cpp testcodeparser.h
     testconfiguration.cpp testconfiguration.h
-    testeditormark.cpp testeditormark.h
     testframeworkmanager.cpp testframeworkmanager.h
     testnavigationwidget.cpp testnavigationwidget.h
     testoutputreader.cpp testoutputreader.h
     testprojectsettings.cpp testprojectsettings.h
     testresult.cpp testresult.h
-    testresultdelegate.cpp testresultdelegate.h
     testresultmodel.cpp testresultmodel.h
     testresultspane.cpp testresultspane.h
     testresultsmanager.cpp testresultsmanager.h
@@ -75,9 +73,7 @@ add_qtc_plugin(AutoTest
     testrunner.cpp testrunner.h
     testsettings.cpp testsettings.h
     testtreeitem.cpp testtreeitem.h
-    testtreeitemdelegate.cpp testtreeitemdelegate.h
     testtreemodel.cpp testtreemodel.h
-    testtreeview.cpp testtreeview.h
 )
 
 extend_qtc_plugin(AutoTest

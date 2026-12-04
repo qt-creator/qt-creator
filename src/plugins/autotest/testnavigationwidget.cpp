@@ -13,13 +13,12 @@
 #include "testrunner.h"
 #include "testsettings.h"
 #include "testtreeitem.h"
-#include "testtreeitemdelegate.h"
 #include "testtreemodel.h"
-#include "testtreeview.h"
 
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/find/itemviewfind.h>
+#include <coreplugin/icontext.h>
 #include <coreplugin/inavigationwidgetfactory.h>
 
 #include <projectexplorer/buildmanager.h>
@@ -28,13 +27,17 @@
 
 #include <utils/algorithm.h>
 #include <utils/link.h>
+#include <utils/navigationtreeview.h>
 #include <utils/progressindicator.h>
 #include <utils/stylehelper.h>
+#include <utils/theme/theme.h>
 #include <utils/utilsicons.h>
 
 #include <QAction>
 #include <QLabel>
 #include <QMenu>
+#include <QPainter>
+#include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -43,6 +46,100 @@ using namespace Core;
 using namespace Utils;
 
 namespace Autotest::Internal {
+
+class TestTreeItemDelegate : public QStyledItemDelegate
+{
+    Q_OBJECT
+public:
+    explicit TestTreeItemDelegate(QObject *parent = nullptr);
+
+public:
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+};
+
+TestTreeItemDelegate::TestTreeItemDelegate(QObject *parent)
+    : QStyledItemDelegate(parent)
+{
+}
+
+void TestTreeItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    QStyleOptionViewItem opt = option;
+    initStyleOption(&opt, index);
+
+    bool italic = index.data(ItalicRole).toBool();
+    if (italic) {
+        QFont font(option.font);
+        font.setItalic(true);
+        opt.font = font;
+
+        // correct margin of items without a checkbox (except for root items)
+        QStyleOptionButton styleOpt;
+        styleOpt.initFrom(opt.widget);
+        const QSize sz; // no text, no icon - we just need the size of the check box
+        QSize cbSize = opt.widget->style()->sizeFromContents(QStyle::CT_CheckBox, &styleOpt, sz);
+        // the 6 results from hard coded margins of the checkbox itself (2x2) and the item (1x2)
+        opt.rect.setLeft(opt.rect.left() + cbSize.width() + 6);
+
+        // HACK make sure the pixels that have been moved right are painted for selections
+        if (opt.state & QStyle::State_Selected) {
+            QPalette::ColorGroup cg = opt.state & QStyle::State_Enabled
+                    ? QPalette::Normal : QPalette::Disabled;
+            if (cg == QPalette::Normal && !(opt.state & QStyle::State_Active))
+                cg = QPalette::Inactive;
+            painter->fillRect(option.rect, opt.palette.brush(cg, QPalette::Highlight));
+        }
+    }
+
+    const bool showFailed = !TestTreeModel::instance()->failedMarksHidden();
+    if (showFailed && index.data(FailedRole).toBool()) {
+        opt.palette.setColor(QPalette::Text,
+                             Utils::creatorColor(Utils::Theme::Token_Notification_Danger_Default));
+    } else if (showFailed && index.data(FailedChildRole).toBool()) {
+        opt.palette.setColor(QPalette::Text,
+                             Utils::creatorColor(Utils::Theme::OutputPanes_TestFailTextColor));
+    }
+
+    // paint disabled items in gray
+    if (!index.data(EnabledRole).toBool())
+        opt.palette.setColor(QPalette::Text, QColor(0xa0, 0xa0, 0xa0));
+
+    QStyledItemDelegate::paint(painter, opt, index);
+}
+
+class TestTreeView : public Utils::NavigationTreeView
+{
+    Q_OBJECT
+
+public:
+    explicit TestTreeView(QWidget *parent = nullptr);
+
+    void selectAll() override;
+    void deselectAll();
+};
+
+TestTreeView::TestTreeView(QWidget *parent)
+    : NavigationTreeView(parent)
+{
+    Core::IContext::attach(this, Core::Context(Constants::AUTOTEST_CONTEXT));
+}
+
+static void changeCheckStateAll(const Qt::CheckState checkState)
+{
+    TestTreeModel *model = TestTreeModel::instance();
+    for (int row = 0, count = model->rowCount(); row < count; ++row)
+        model->setData(model->index(row, 0), checkState, Qt::CheckStateRole);
+}
+
+void TestTreeView::selectAll()
+{
+    changeCheckStateAll(Qt::Checked);
+}
+
+void TestTreeView::deselectAll()
+{
+    changeCheckStateAll(Qt::Unchecked);
+}
 
 class TestNavigationWidget final : public QWidget
 {
@@ -424,3 +521,5 @@ void setupTestNavigationWidgetFactory()
 }
 
 } // Autotest::Internal
+
+#include "testnavigationwidget.moc"
