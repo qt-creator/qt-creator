@@ -119,7 +119,7 @@ extend_qtc_plugin(Debugger
   SOURCES debuggertest.cpp debuggertest.h
   # Optimizing takes minutes, and the optimized PCH would be rejected.
   SOURCES_PROPERTIES
-    COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/Od,-O0>"
+    COMPILE_OPTIONS ${QTC_NO_OPTIMIZATION_FLAG}
     SKIP_PRECOMPILE_HEADERS ON
 )
 

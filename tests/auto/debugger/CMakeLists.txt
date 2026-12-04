@@ -164,7 +164,7 @@ endif()
 qt_add_executable(qtstring_inferior qtstring_inferior.cpp)
 target_link_libraries(qtstring_inferior PRIVATE Qt::Core)
 # The locals have to survive for the debugger to assign to them.
-target_compile_options(qtstring_inferior PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/Od,-O0>)
+target_compile_options(qtstring_inferior PRIVATE ${QTC_NO_OPTIMIZATION_FLAG})
 list(APPEND BACKENDS_TEST_DEFINES
   "QTSTRING_INFERIOR_EXECUTABLE=\"$<TARGET_FILE_DIR:qtstring_inferior>\"")
 
@@ -173,7 +173,7 @@ add_qtc_test(tst_debugger_backends
   DEPENDS Qt::Network Utils Debugger
   DEFINES ${BACKENDS_TEST_DEFINES}
   # Optimizing takes minutes.
-  PRIVATE_COMPILE_OPTIONS $<IF:$<BOOL:${MSVC}>,/Od,-O0>
+  PRIVATE_COMPILE_OPTIONS ${QTC_NO_OPTIMIZATION_FLAG}
   SOURCES
     tst_backends.cpp
 )

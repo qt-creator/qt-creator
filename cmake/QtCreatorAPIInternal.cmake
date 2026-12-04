@@ -41,6 +41,17 @@ if (WIN32)
 endif()
 
 #
+# Compile option that turns optimization off, e.g. for sources that take
+# minutes to optimize
+#
+
+if (MSVC)
+  set(QTC_NO_OPTIMIZATION_FLAG /Od)
+else()
+  set(QTC_NO_OPTIMIZATION_FLAG -O0)
+endif()
+
+#
 # Setup path handling
 #
 
