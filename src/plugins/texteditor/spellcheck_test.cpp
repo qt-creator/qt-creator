@@ -103,6 +103,21 @@ private slots:
         QCOMPARE(underlinedTexts(), QStringList{"mispelled"});
     }
 
+    // An editor hands the highlighter the position of its cursor from a slot connected to
+    // QTextDocument::contentsChange, which QTextDocument::clear() also emits. A highlighter
+    // that outlives its document, as the one of a TextDocument does, must not crash then.
+    void testDocumentClearedWhileCursorPositionIsSetOutlivesDocument()
+    {
+        auto document = std::make_unique<QTextDocument>("Some text");
+        SyntaxHighlighter highlighter;
+        highlighter.setDocument(document.get());
+        connect(document.get(), &QTextDocument::contentsChange, &highlighter, [&highlighter] {
+            highlighter.setSpellCheckSuppressionCursorPosition(0);
+        });
+        document->clear();
+        document.reset();
+    }
+
     void testOnlyProseIsMarked()
     {
         REQUIRE_SPELL_CHECKING();

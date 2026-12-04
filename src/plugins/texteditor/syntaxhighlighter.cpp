@@ -422,6 +422,7 @@ void SyntaxHighlighter::setDocument(QTextDocument *doc)
 
     if (d->doc) {
         disconnect(d->doc, &QTextDocument::contentsChange, this, &SyntaxHighlighter::reformatBlocks);
+        disconnect(d->doc, &QObject::destroyed, this, nullptr);
 
         QTextCursor cursor(d->doc);
         cursor.beginEditBlock();
@@ -440,6 +441,11 @@ void SyntaxHighlighter::setDocument(QTextDocument *doc)
     documentChanged(oldDoc, d->doc);
     if (d->doc) {
         connect(d->doc, &QTextDocument::contentsChange, this, &SyntaxHighlighter::reformatBlocks);
+        // Work around QTBUG-65865: a cursor created from a slot that QTextDocument::clear()
+        // triggers is not detached from the document when that is destroyed.
+        connect(d->doc, &QObject::destroyed, this, [this] {
+            d->spellCheckSuppressionCursor = QTextCursor();
+        });
         scheduleRehighlight();
         d->foldValidator.setup(qobject_cast<TextDocumentLayout *>(doc->documentLayout()));
     }
