@@ -465,6 +465,8 @@ private:
     void reportEnd()
     {
         read();
+        if (m_hold && !m_staged)
+            m_hold->ended = true;
         if (!m_text.isEmpty()) {
             m_runControl->postMessage(QString::fromUtf8(m_text), StdOutFormat);
             m_text.clear();

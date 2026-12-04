@@ -83,6 +83,20 @@ static QString placeModuleCommand(const FilePath &file, const QString &slide)
     return QString("script lldb.theDumper.placeModule(\"%1\", %2)").arg(path, slide);
 }
 
+// Once released, the application outlives a Detach: this never finishes, so only the run
+// ends the group. A debugger that ends before the release or with the application ends
+// the run.
+static ExecutableItem runOnAfterRelease(RunControl *runControl, const Storage<RunnerHold> &hold)
+{
+    return QBarrierTask([runControl, hold](QBarrier &) {
+        if (!hold->released || hold->ended)
+            return SetupResult::StopWithError;
+        runControl->postMessage(Tr::tr("The application keeps running. Stop ends it."),
+                                NormalMessageFormat);
+        return SetupResult::Continue;
+    });
+}
+
 // Running without installing, the process is the runner's, and the application and its Qt
 // are mapped into anonymous memory, where the debugger cannot see them. The runner reports
 // where it put them and holds before anything of the application runs.
@@ -140,26 +154,29 @@ static Group runnerDebugRecipe(RunControl *runControl,
         hold,
         When (kicker, WorkflowPolicy::StopOnSuccessOrError) >> Do {
             Group {
-                Forever {
-                    stopOnSuccess,
-                    ProcessTask(onListeningSetup, onListeningDone),
-                    timeoutTask(500ms)
-                }.withTimeout(30s),
-                onGroupDone([runControl](DoneWith result) {
-                    if (result != DoneWith::Success) {
-                        runControl->postMessage(
-                            Tr::tr("The runner did not start a debug server on port %1.")
-                                .arg(Constants::HARMONYOS_DEBUG_PORT),
-                            ErrorMessageFormat);
-                    }
+                Group {
+                    Forever {
+                        stopOnSuccess,
+                        ProcessTask(onListeningSetup, onListeningDone),
+                        timeoutTask(500ms)
+                    }.withTimeout(30s),
+                    onGroupDone([runControl](DoneWith result) {
+                        if (result != DoneWith::Success) {
+                            runControl->postMessage(
+                                Tr::tr("The runner did not start a debug server on port %1.")
+                                    .arg(Constants::HARMONYOS_DEBUG_PORT),
+                                ErrorMessageFormat);
+                        }
+                    })
+                },
+                ProcessTask(onForwardSetup, onForwardDone),
+                debuggerRecipe(runControl, rp, modifier),
+                onGroupDone([command, forward] {
+                    Process::startDetached(command({"fport", "rm", forward, forward}));
                 })
             },
-            ProcessTask(onForwardSetup, onForwardDone),
-            debuggerRecipe(runControl, rp, modifier)
-        },
-        onGroupDone([command, forward] {
-            Process::startDetached(command({"fport", "rm", forward, forward}));
-        })
+            runOnAfterRelease(runControl, hold)
+        }
     };
 }
 
@@ -541,21 +558,12 @@ static std::optional<Group> buildDeviceRunnerDebugRecipe(RunControl *runControl)
     const auto kicker = [runControl, hold](const QStoredBarrier &held) {
         return *buildDeviceRunRecipe(runControl, RunnerDebugging{hold, held});
     };
-    // Once released, the application outlives a Detach: this never finishes, so only the run
-    // ends the group. A debugger that ends before the release ends the run.
-    const auto runOnAfterRelease = [runControl, hold](QBarrier &) {
-        if (!hold->released)
-            return SetupResult::StopWithError;
-        runControl->postMessage(Tr::tr("The application keeps running. Stop ends it."),
-                                NormalMessageFormat);
-        return SetupResult::Continue;
-    };
 
     return Group {
         hold,
         When (kicker, WorkflowPolicy::StopOnSuccessOrError) >> Do {
             debuggerRecipe(runControl, rp, modifier),
-            QBarrierTask(runOnAfterRelease)
+            runOnAfterRelease(runControl, hold)
         }
     };
 }
