@@ -66,6 +66,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QHash>
 #include <QMenu>
@@ -73,6 +74,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSignalBlocker>
+#include <QTime>
 #include <QTimer>
 #include <QToolBar>
 #include <QWidgetAction>
@@ -1741,32 +1743,54 @@ static IEditor *openInternalMergeEditor(const FilePath &topLevel, const FilePath
     input.markResolved = [topLevel, relativeFile](
                              const QByteArray &contents,
                              const DiffEditor::MergeInput::MarkResolvedCallback &callback) {
+        QElapsedTimer timer;
+        timer.start();
+        const auto finish = [topLevel, relativeFile, callback, timer](
+                                bool success, const QString &detail = {}) {
+            if (success) {
+                VcsOutputWindow::appendMessage(
+                    topLevel,
+                    Tr::tr("%1 Marked \"%2\" as resolved. [%3 ms]")
+                        .arg(QTime::currentTime().toString("HH:mm:ss"), relativeFile)
+                        .arg(timer.elapsed()));
+            } else {
+                QString message = Tr::tr("Could not mark \"%1\" as resolved.").arg(relativeFile);
+                if (!detail.isEmpty())
+                    message += '\n' + detail;
+                VcsOutputWindow::appendError(topLevel, message);
+            }
+            callback(success);
+        };
+        const auto failureDetail = [](const CommandResult &result) {
+            const QString error = result.cleanedStdErr().trimmed();
+            return error.isEmpty() ? result.exitMessage() : error;
+        };
         auto &client = gitClient();
         client.enqueueCommand(
             {topLevel,
              {"hash-object", "-w", "--path=" + relativeFile, "--stdin"},
-             RunFlag::ShowStdOut,
+             RunFlag::NoOutput,
              {},
              {},
-             [topLevel, relativeFile, callback](const CommandResult &hashResult) {
+             [topLevel, relativeFile, finish, failureDetail](const CommandResult &hashResult) {
                  if (hashResult.result() != ProcessResult::FinishedWithSuccess) {
-                     callback(false);
+                     finish(false, failureDetail(hashResult));
                      return;
                  }
                  const QString object = hashResult.cleanedStdOut().trimmed();
                  if (object.isEmpty()) {
-                     callback(false);
+                     finish(false, Tr::tr("Git did not return a blob ID."));
                      return;
                  }
                  gitClient().enqueueCommand(
                      {topLevel,
                       {"--literal-pathspecs", "ls-files", "--stage", "--", relativeFile},
-                      RunFlag::ShowStdOut,
+                      RunFlag::NoOutput,
                       {},
                       {},
-                      [topLevel, relativeFile, object, callback](const CommandResult &indexResult) {
+                      [topLevel, relativeFile, object, finish, failureDetail](const CommandResult &indexResult) {
                           if (indexResult.result() != ProcessResult::FinishedWithSuccess) {
-                              callback(false);
+                              finish(false, failureDetail(indexResult));
                               return;
                           }
                           QString modes[4];
@@ -1791,19 +1815,23 @@ static IEditor *openInternalMergeEditor(const FilePath &topLevel, const FilePath
                               mode = modes[0];
                           }
                           if (mode != "100644" && mode != "100755" && mode != "120000") {
-                              callback(false);
+                              finish(false, mode.isEmpty()
+                                                ? Tr::tr("Could not determine a file mode from the merge stages.")
+                                                : Tr::tr("Unsupported file mode %1.").arg(mode));
                               return;
                           }
                           gitClient().enqueueCommand(
                               {topLevel,
                                {"update-index", "--add", "--cacheinfo",
                                 mode + "," + object + "," + relativeFile},
-                               RunFlag::None,
+                               RunFlag::NoOutput,
                                {},
                                {},
-                               [callback](const CommandResult &stageResult) {
-                                   callback(stageResult.result()
-                                            == ProcessResult::FinishedWithSuccess);
+                               [finish, failureDetail](const CommandResult &stageResult) {
+                                   if (stageResult.result() == ProcessResult::FinishedWithSuccess)
+                                       finish(true, {});
+                                   else
+                                       finish(false, failureDetail(stageResult));
                                }});
                       }});
              },
