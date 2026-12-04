@@ -1095,10 +1095,12 @@ void MarkdownBrowser::postProcessDocument(bool firstTime)
     };
     document()->setDefaultFont(scaledFont(contentFont));
 
-    postProcessTables(document()->rootFrame());
-
+    // Every format change outside an edit block lays out the whole document again,
+    // which makes formatting a table's cells quadratic in its size.
     QTextCursor updateBlocker(document());
     updateBlocker.beginEditBlock();
+
+    postProcessTables(document()->rootFrame());
 
     for (QTextBlock block = document()->begin(); block != document()->end(); block = block.next()) {
         if (firstTime) {
