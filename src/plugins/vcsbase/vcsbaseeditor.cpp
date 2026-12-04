@@ -1808,7 +1808,7 @@ QString VcsBaseEditor::editorTag(EditorContentType t, const FilePath &workingDir
         rc += revision;
         rc += colon;
     }
-    rc += workingDirectory.path();
+    rc += workingDirectory.toUrlishString();
     if (!files.isEmpty()) {
         rc += colon;
         rc += files.join(colon);
