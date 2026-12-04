@@ -9,8 +9,8 @@
 //
 // Where the image landed is only known here, and the debugger cannot see a mapping the
 // platform did not make, so it is reported over the IDE's gate on the device's loopback.
-// The same connection holds main() back until the IDE says the debugger is in place; a gate
-// nothing listens on means an ordinary run.
+// The same connection holds main() back until the IDE says the debugger is in place; port 0
+// or a gate nothing listens on means an ordinary run.
 //
 // Installed under the name of one of Qt's build tools (moc, rcc, uic, ...) it stands in for
 // that tool instead: the Qt a project on the device builds against has its tools in its own
@@ -170,11 +170,8 @@ int main(int argc, char **argv)
     }
 
     const uintptr_t slide = uintptr_t(image.base) - uintptr_t(image.lowest);
-    const int gate = connectToGate(port);
-    if (gate < 0) {
-        std::printf("qtchost: nothing waits on port %d, running %s at slide 0x%" PRIxPTR "\n",
-                    port, path, slide);
-    } else {
+    const int gate = port > 0 ? connectToGate(port) : -1;
+    if (gate >= 0) {
         ::dprintf(gate, "pid %d slide 0x%" PRIxPTR "\n", int(::getpid()), slide);
         char released = 0;
         ::read(gate, &released, 1);
@@ -185,6 +182,9 @@ int main(int argc, char **argv)
             qtcHostWaiting();
             ::usleep(100 * 1000);
         }
+    } else if (port > 0) {
+        std::printf("qtchost: nothing waits on port %d, running %s at slide 0x%" PRIxPTR "\n",
+                    port, path, slide);
     }
     // Only now, with the breakpoints in place: the platform lets nobody write text that
     // the jit prctl has made executable.

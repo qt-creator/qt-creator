@@ -136,11 +136,16 @@ thing.
   configures and builds with that kit. So does the Qt Quick application the
   new project wizard creates, unchanged, and it runs: its window showed, and
   the dark mode button switched it.
-- **Running.** A run goes through the same runner as "Running without
-  installing" above, which has to be installed on the device. There is no
-  `hdc` on the device, so the first run of a Qt receives it over the channel
-  (512 MB in about 1 second), ends, and is started again. The application's
-  `main()` was reached under a second after that, and its window shown.
+- **Running.** A run of a Qt application goes through the same runner as
+  "Running without installing" above, which has to be installed on the device.
+  There is no `hdc` on the device, so the first run of a Qt receives it over
+  the channel (512 MB in about 1 second), ends, and is started again. The
+  application's `main()` was reached under a second after that, and its window
+  shown.
+  A plain executable, which the runner does not load, runs in `qtchost`
+  instead, because the device refuses to execute what it built. Watched with
+  executables with and without QtCore: output, exit code, a crash and Stop
+  showed as in a desktop run.
 - **Debugging.** Qt Creator may not execute a file it wrote, so `qtchost` in
   its package maps the binary, reports where, and waits in `qtcHostWaiting`
   until the debugger has placed it and lets it go. Watched stopping at a

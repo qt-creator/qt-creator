@@ -2476,6 +2476,16 @@ private slots:
                  QString(Constants::HARMONYOS_NATIVE_PACKAGE_BIN) + "/lldb-server");
     }
 
+    void testHostCommandLine()
+    {
+        const CommandLine inferior{FilePath::fromString("/data/my app/hello"),
+                                   "-x \"two words\" end", CommandLine::Raw};
+        const CommandLine host = hostedCommandLine(inferior, 8124);
+        QCOMPARE(host.executable(), FilePath::fromString(Constants::HARMONYOS_HOST_PATH));
+        QCOMPARE(host.splitArguments(),
+                 QStringList({"8124", "/data/my app/hello", "-x", "two words", "end"}));
+    }
+
     void testStageNativePackageFiles()
     {
         QTemporaryDir dir;

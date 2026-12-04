@@ -15,6 +15,7 @@
 #include <optional>
 
 namespace ProjectExplorer { class RunControl; }
+namespace Utils { class CommandLine; class Process; }
 
 namespace HarmonyOs::Internal {
 
@@ -159,6 +160,13 @@ void reportApplicationEnded(ProjectExplorer::RunControl *runControl, const QStri
 // there is no module for the runner to map.
 std::optional<QtTaskTree::Group> buildDeviceRunRecipe(
     ProjectExplorer::RunControl *runControl, const std::optional<RunnerDebugging> &debugging);
+
+// The device does not execute what it built, so a plain executable, which the runner
+// does not load, runs in qtchost.
+Utils::Result<> checkQtcHostAvailable();
+Utils::CommandLine hostedCommandLine(const Utils::CommandLine &inferior, int gatePort);
+void setupHostedProcess(
+    Utils::Process &process, ProjectExplorer::RunControl *runControl, int gatePort);
 
 void setupHarmonyOsRunSupport();
 

@@ -744,6 +744,39 @@ std::optional<Group> buildDeviceRunRecipe(RunControl *runControl,
     return {};
 }
 
+Result<> checkQtcHostAvailable()
+{
+    const FilePath host = FilePath::fromString(Constants::HARMONYOS_HOST_PATH);
+    if (host.isExecutableFile())
+        return ResultOk;
+    return ResultError(
+        Tr::tr("Running or debugging an application that was built on the device requires "
+               "\"%1\", which is only available in a Qt Creator installation on the device.")
+            .arg(host.toUserOutput()));
+}
+
+CommandLine hostedCommandLine(const CommandLine &inferior, int gatePort)
+{
+    CommandLine cmd{FilePath::fromString(Constants::HARMONYOS_HOST_PATH),
+                    {QString::number(gatePort), inferior.executable().path()}};
+    cmd.addArgs(inferior.arguments(), CommandLine::Raw);
+    return cmd;
+}
+
+void setupHostedProcess(Process &process, RunControl *runControl, int gatePort)
+{
+    process.setCommand(hostedCommandLine(runControl->commandLine(), gatePort));
+    // The Qt the binary was built against is where its runpath says, but that Qt needs
+    // the third-party libraries the application package would bring.
+    Environment env = runControl->environment();
+    if (const FilePath packages = settings().additionalPackages(); !packages.isEmpty())
+        env.set("QTC_QT_HOST_LIBS", packages.pathAppended("lib").path());
+    else
+        env.unset("QTC_QT_HOST_LIBS");
+    process.setEnvironment(env);
+    process.setWorkingDirectory(FilePath::fromString(runControl->workingDirectory().path()));
+}
+
 class HarmonyOsBuildDeviceRunWorkerFactory final : public RunWorkerFactory
 {
 public:
@@ -753,7 +786,16 @@ public:
         setRecipeProducer([](RunControl *runControl) -> Group {
             if (const std::optional<Group> recipe = buildDeviceRunRecipe(runControl, {}))
                 return *recipe;
-            return runControl->processRecipe(runControl->processTask());
+            // Only the device Qt Creator runs on refuses to execute what it built.
+            const CommandLine command = runControl->commandLine();
+            if (!HostOsInfo::isHarmonyHost() || command.isEmpty()
+                || !command.executable().isLocal()) {
+                return runControl->processRecipe(runControl->processTask());
+            }
+            if (const Result<> host = checkQtcHostAvailable(); !host)
+                return runControl->errorTask(host.error());
+            return runControl->processRecipe(
+                [runControl](Process &process) { setupHostedProcess(process, runControl, 0); });
         });
         addSupportedRunMode(ProjectExplorer::Constants::NORMAL_RUN_MODE);
         addSupportedRunConfig(Constants::HARMONYOS_BUILD_RUNCONFIG_ID);

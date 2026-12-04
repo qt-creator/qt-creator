@@ -289,6 +289,16 @@ rather than a device path, because the debugger runs where the build does and
 not where the process is. A gate nothing listens on means an ordinary run, and
 `qtchost` says so and runs the binary unheld.
 
+A plain executable, which the runner does not load, goes the same way in a
+normal run, because the device would refuse to execute it:
+`HarmonyOsBuildDeviceRunWorkerFactory` starts `qtchost` with port 0, which
+connects to nothing, says nothing and runs the binary unheld. Its output, input
+and exit code are the program's. Being hosted shows in three places:
+Application Output starts with `Starting .../qtchost 0 <program> ...` and names
+`qtchost` again in the line about how the run ended, the program sees `qtchost`
+as its executable (`/proc/self/exe`, the prefix of `err()` and `warn()`), and
+a stripped executable reports that it has no `main()`.
+
 ## The loader
 
 `qtcload.cpp` is what both the runner and `qtchost` rest on, and it exists

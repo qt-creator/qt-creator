@@ -866,21 +866,7 @@ static Group hostRecipe(const QStoredBarrier &barrier, RunControl *runControl,
     };
 
     const auto onHostSetup = [runControl, gateStorage](Process &process) {
-        const CommandLine inferior = runControl->commandLine();
-        CommandLine cmd{FilePath::fromString(Constants::HARMONYOS_HOST_PATH),
-                        {QString::number(gateStorage->server->serverPort()),
-                         inferior.executable().path()}};
-        cmd.addArgs(inferior.arguments(), CommandLine::Raw);
-        process.setCommand(cmd);
-        // The Qt the binary was built against is where its runpath says, but that Qt needs
-        // the third-party libraries the application package would bring.
-        Environment env = runControl->environment();
-        if (const FilePath packages = settings().additionalPackages(); !packages.isEmpty())
-            env.set("QTC_QT_HOST_LIBS", packages.pathAppended("lib").path());
-        else
-            env.unset("QTC_QT_HOST_LIBS");
-        process.setEnvironment(env);
-        process.setWorkingDirectory(FilePath::fromString(runControl->workingDirectory().path()));
+        setupHostedProcess(process, runControl, gateStorage->server->serverPort());
     };
 
     return Group {
@@ -958,13 +944,8 @@ public:
             if (const std::optional<Group> recipe = buildDeviceRunnerDebugRecipe(runControl))
                 return *recipe;
 
-            const FilePath host = FilePath::fromString(Constants::HARMONYOS_HOST_PATH);
-            if (!host.isExecutableFile()) {
-                return runControl->errorTask(
-                    Tr::tr("Debugging an application that was built on the device requires \"%1\", "
-                           "which is only available in a Qt Creator installation on the "
-                           "device.").arg(host.toUserOutput()));
-            }
+            if (const Result<> host = checkQtcHostAvailable(); !host)
+                return runControl->errorTask(host.error());
 
             const Storage<HostGate> gateStorage;
             const auto kicker = [runControl, gateStorage](const QStoredBarrier &barrier) {
