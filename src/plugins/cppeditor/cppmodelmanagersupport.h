@@ -23,8 +23,8 @@ class TextDocument;
 
 namespace CppEditor {
 
-class BaseEditorDocumentProcessor;
 class CppCompletionAssistProvider;
+class EditorDocumentProcessor;
 class ProjectPart;
 class RefactoringEngineInterface;
 
@@ -33,7 +33,7 @@ class CPPEDITOR_EXPORT ModelManagerSupport
 public:
     virtual ~ModelManagerSupport() = 0;
 
-    virtual BaseEditorDocumentProcessor *createEditorDocumentProcessor(
+    virtual EditorDocumentProcessor *createEditorDocumentProcessor(
                 TextEditor::TextDocument *baseTextDocument) = 0;
     virtual std::optional<QVersionNumber> usesClangd(const TextEditor::TextDocument *) const
     {

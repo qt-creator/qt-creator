@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "baseeditordocumentparser.h"
-#include "baseeditordocumentprocessor.h"
 
 #include "cppmodelmanager.h"
 #include "cppprojectpartchooser.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor_p.h"
 
 #include <QPromise>
 
@@ -93,8 +93,8 @@ ProjectPartInfo BaseEditorDocumentParser::projectPartInfo() const
 BaseEditorDocumentParser::Ptr BaseEditorDocumentParser::get(const FilePath &filePath)
 {
     if (CppEditorDocumentHandle *cppEditorDocument = CppModelManager::cppEditorDocument(filePath)) {
-        if (BaseEditorDocumentProcessor *processor = cppEditorDocument->processor())
-            return processor->parser();
+        if (EditorDocumentProcessor *processor = cppEditorDocument->processor())
+            return Internal::EditorDocumentProcessorPrivate::get(processor)->parser();
     }
     return BaseEditorDocumentParser::Ptr();
 }

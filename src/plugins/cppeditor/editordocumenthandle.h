@@ -9,7 +9,7 @@ namespace Utils { class FilePath; }
 
 namespace CppEditor {
 
-class BaseEditorDocumentProcessor;
+class EditorDocumentProcessor;
 
 class CPPEDITOR_EXPORT CppEditorDocumentHandle
 {
@@ -30,7 +30,7 @@ public:
     virtual unsigned revision() const = 0;
 
     // For updating if new project info is set
-    virtual BaseEditorDocumentProcessor *processor() const = 0;
+    virtual EditorDocumentProcessor *processor() const = 0;
 
     virtual void resetProcessor() = 0;
 

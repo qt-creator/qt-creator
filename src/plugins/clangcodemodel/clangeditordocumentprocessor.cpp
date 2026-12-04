@@ -6,46 +6,19 @@
 #include "clangdclient.h"
 #include "clangmodelmanagersupport.h"
 
-#include <cppeditor/builtineditordocumentparser.h>
 #include <cppeditor/cppmodelmanager.h>
-#include <cppeditor/editordocumenthandle.h>
 
 #include <languageclient/languageclientmanager.h>
 
 #include <projectexplorer/projectmanager.h>
 
+#include <texteditor/textdocument.h>
+
 namespace ClangCodeModel::Internal {
 
-ClangEditorDocumentProcessor::ClangEditorDocumentProcessor(TextEditor::TextDocument *document)
-    : BuiltinEditorDocumentProcessor(document), m_document(*document)
+bool ClangEditorDocumentProcessor::isSemanticHighlightingEnabled() const
 {
-    connect(static_cast<CppEditor::BuiltinEditorDocumentParser *>(parser().data()),
-            &CppEditor::BuiltinEditorDocumentParser::finished,
-            this, [this] {
-        emit parserConfigChanged(filePath(), parserConfig());
-    });
-    setSemanticHighlightingChecker([this] {
-        return !ClangModelManagerSupport::clientForFile(m_document.filePath());
-    });
-}
-
-void ClangEditorDocumentProcessor::semanticRehighlight()
-{
-    if (ClangModelManagerSupport::clientForFile(m_document.filePath()))
-        return;
-    BuiltinEditorDocumentProcessor::semanticRehighlight();
-}
-
-void ClangEditorDocumentProcessor::setParserConfig(
-        const CppEditor::BaseEditorDocumentParser::Configuration &config)
-{
-    CppEditor::BuiltinEditorDocumentProcessor::setParserConfig(config);
-    emit parserConfigChanged(filePath(), config);
-}
-
-CppEditor::BaseEditorDocumentParser::Configuration ClangEditorDocumentProcessor::parserConfig()
-{
-    return parser()->configuration();
+    return !ClangModelManagerSupport::clientForFile(filePath());
 }
 
 ClangEditorDocumentProcessor *ClangEditorDocumentProcessor::get(const Utils::FilePath &filePath)

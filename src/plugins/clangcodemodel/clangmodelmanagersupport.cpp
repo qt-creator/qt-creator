@@ -472,7 +472,7 @@ std::optional<QVersionNumber> ClangModelManagerSupport::usesClangd(
     return {};
 }
 
-BaseEditorDocumentProcessor *ClangModelManagerSupport::createEditorDocumentProcessor(
+EditorDocumentProcessor *ClangModelManagerSupport::createEditorDocumentProcessor(
         TextEditor::TextDocument *baseTextDocument)
 {
     const auto processor = new ClangEditorDocumentProcessor(baseTextDocument);

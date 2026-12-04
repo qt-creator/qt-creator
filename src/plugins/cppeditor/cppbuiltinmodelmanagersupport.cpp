@@ -3,14 +3,15 @@
 
 #include "cppbuiltinmodelmanagersupport.h"
 
-#include "builtineditordocumentprocessor.h"
 #include "cppcanonicalsymbol.h"
 #include "cppcompletionassist.h"
 #include "cppeditortr.h"
 #include "cppeditorwidget.h"
 #include "cppelementevaluator.h"
 #include "cppfollowsymbolundercursor.h"
+#include "cppsemanticinfo.h"
 #include "cpptoolsreuse.h"
+#include "editordocumentprocessor.h"
 #include "symbolfinder.h"
 
 #include <coreplugin/messagemanager.h>
@@ -87,10 +88,10 @@ BuiltinModelManagerSupport::BuiltinModelManagerSupport()
 
 BuiltinModelManagerSupport::~BuiltinModelManagerSupport() = default;
 
-BaseEditorDocumentProcessor *BuiltinModelManagerSupport::createEditorDocumentProcessor(
+EditorDocumentProcessor *BuiltinModelManagerSupport::createEditorDocumentProcessor(
         TextEditor::TextDocument *baseTextDocument)
 {
-    return new BuiltinEditorDocumentProcessor(baseTextDocument);
+    return new EditorDocumentProcessor(baseTextDocument);
 }
 
 CppCompletionAssistProvider *BuiltinModelManagerSupport::completionAssistProvider()

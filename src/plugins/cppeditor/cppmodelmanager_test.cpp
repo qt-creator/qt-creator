@@ -3,7 +3,6 @@
 
 #include "cppmodelmanager_test.h"
 
-#include "baseeditordocumentprocessor.h"
 #include "builtineditordocumentparser.h"
 #include "cppcodemodelsettings.h"
 #include "cppeditorconstants.h"
@@ -13,6 +12,7 @@
 #include "cppsourceprocessor.h"
 #include "cpptoolstestcase.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor_p.h"
 #include "modelmanagertesthelper.h"
 #include "projectinfo.h"
 #include "symbolfinder.h"
@@ -30,6 +30,8 @@
 #include <projectexplorer/projectmanager.h>
 #include <projectexplorer/projectnodes.h>
 #include <projectexplorer/target.h>
+
+#include <texteditor/texteditor.h>
 
 #include <utils/async.h>
 #include <utils/hostosinfo.h>
@@ -162,7 +164,8 @@ static ProjectPart::ConstPtr projectPartOfEditorDocument(const FilePath &filePat
 {
     auto *editorDocument = CppModelManager::cppEditorDocument(filePath);
     QTC_ASSERT(editorDocument, return ProjectPart::ConstPtr());
-    return editorDocument->processor()->parser()->projectPartInfo().projectPart;
+    return EditorDocumentProcessorPrivate::get(editorDocument->processor())
+        ->parser()->projectPartInfo().projectPart;
 }
 
 /// Check: The preprocessor cleans include and framework paths.

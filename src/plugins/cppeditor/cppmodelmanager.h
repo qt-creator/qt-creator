@@ -45,10 +45,10 @@ class TextDocument;
 namespace CppEditor {
 
 class GeneratedFileSupport;
-class BaseEditorDocumentProcessor;
 class CppCompletionAssistProvider;
 class CppEditorDocumentHandle;
 class CppLocatorData;
+class EditorDocumentProcessor;
 class FollowSymbolUnderCursor;
 class ModelManagerSupportProvider;
 class ModelManagerSupport;
@@ -146,7 +146,7 @@ public:
 
     static const QList<CppEditorDocumentHandle *> cppEditorDocuments();
     static CppEditorDocumentHandle *cppEditorDocument(const Utils::FilePath &filePath);
-    static BaseEditorDocumentProcessor *cppEditorDocumentProcessor(const Utils::FilePath &filePath);
+    static EditorDocumentProcessor *cppEditorDocumentProcessor(const Utils::FilePath &filePath);
     static void registerCppEditorDocument(CppEditorDocumentHandle *cppEditorDocument);
     static void unregisterCppEditorDocument(const Utils::FilePath &filePath);
 
@@ -172,7 +172,7 @@ public:
 
     static void activateClangCodeModel(std::unique_ptr<ModelManagerSupport> &&modelManagerSupport);
     static CppCompletionAssistProvider *completionAssistProvider();
-    static BaseEditorDocumentProcessor *createEditorDocumentProcessor(
+    static EditorDocumentProcessor *createEditorDocumentProcessor(
                     TextEditor::TextDocument *baseTextDocument);
     static TextEditor::BaseHoverHandler &cppHoverHandler();
     static FollowSymbolUnderCursor &builtinFollowSymbol();

@@ -22,7 +22,7 @@ public:
     CppCompletionAssistProvider *completionAssistProvider();
     TextEditor::BaseHoverHandler &cppHoverHandler();
 
-    BaseEditorDocumentProcessor *createEditorDocumentProcessor(
+    EditorDocumentProcessor *createEditorDocumentProcessor(
             TextEditor::TextDocument *baseTextDocument) final;
 
     FollowSymbolUnderCursor &followSymbolInterface() { return *m_followSymbol; }

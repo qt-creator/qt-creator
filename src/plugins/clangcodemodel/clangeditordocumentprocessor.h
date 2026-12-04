@@ -3,32 +3,22 @@
 
 #pragma once
 
-#include <cppeditor/builtineditordocumentprocessor.h>
+#include <cppeditor/editordocumentprocessor.h>
 
 namespace ClangCodeModel::Internal {
 
-class ClangEditorDocumentProcessor : public CppEditor::BuiltinEditorDocumentProcessor
+class ClangEditorDocumentProcessor : public CppEditor::EditorDocumentProcessor
 {
     Q_OBJECT
 
 public:
-    ClangEditorDocumentProcessor(TextEditor::TextDocument *document);
-
-    void semanticRehighlight() override;
-
-    void setParserConfig(const CppEditor::BaseEditorDocumentParser::Configuration &config) override;
-    CppEditor::BaseEditorDocumentParser::Configuration parserConfig();
+    using EditorDocumentProcessor::EditorDocumentProcessor;
 
     static ClangEditorDocumentProcessor *get(const Utils::FilePath &filePath);
 
-signals:
-    void parserConfigChanged(const Utils::FilePath &filePath,
-                             const CppEditor::BaseEditorDocumentParser::Configuration &config);
-
 private:
-    void forceUpdate(TextEditor::TextDocument *doc) override;
-
-    TextEditor::TextDocument &m_document;
+    bool isSemanticHighlightingEnabled() const override;
+    void forceUpdate(TextEditor::TextDocument *document) override;
 };
 
 } // namespace ClangCodeModel::Internal

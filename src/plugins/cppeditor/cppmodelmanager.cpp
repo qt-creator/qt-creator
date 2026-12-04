@@ -3,7 +3,6 @@
 
 #include "cppmodelmanager.h"
 
-#include "baseeditordocumentprocessor.h"
 #include "compileroptionsbuilder.h"
 #include "cppbuiltinmodelmanagersupport.h"
 #include "cppcanonicalsymbol.h"
@@ -23,6 +22,7 @@
 #include "cpptoolsjsextension.h"
 #include "cpptoolsreuse.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor_p.h"
 #include "generatedcodemodelsupport.h"
 #include "symbolfinder.h"
 #include "symbolsfindfilter.h"
@@ -1254,7 +1254,7 @@ CppEditorDocumentHandle *CppModelManager::cppEditorDocument(const FilePath &file
     return d->m_cppEditorDocuments.value(filePath, 0);
 }
 
-BaseEditorDocumentProcessor *CppModelManager::cppEditorDocumentProcessor(const FilePath &filePath)
+EditorDocumentProcessor *CppModelManager::cppEditorDocumentProcessor(const FilePath &filePath)
 {
     const auto document = cppEditorDocument(filePath);
     return document ? document->processor() : nullptr;
@@ -1637,7 +1637,8 @@ void CppModelManager::updateCppEditorDocuments(bool projectsUpdated)
             const FilePath filePath = document->filePath();
             if (CppEditorDocumentHandle *theCppEditorDocument = cppEditorDocument(filePath)) {
                 visibleCppEditorDocuments.insert(document);
-                theCppEditorDocument->processor()->run(projectsUpdated);
+                EditorDocumentProcessorPrivate::get(theCppEditorDocument->processor())
+                    ->run(projectsUpdated);
             }
         }
     }
@@ -1975,7 +1976,8 @@ void CppModelManager::onCurrentEditorChanged(IEditor *editor)
         if (refreshReason != CppEditorDocumentHandle::None) {
             const bool projectsChanged = refreshReason == CppEditorDocumentHandle::ProjectUpdate;
             theCppEditorDocument->setRefreshReason(CppEditorDocumentHandle::None);
-            theCppEditorDocument->processor()->run(projectsChanged);
+            EditorDocumentProcessorPrivate::get(theCppEditorDocument->processor())
+                ->run(projectsChanged);
         }
     }
 }
@@ -2386,7 +2388,7 @@ void CppModelManager::switchDeclDef(const CursorInEditor &data,
     modelManagerSupport(backend)->switchDeclDef(data, processLinkCallback);
 }
 
-BaseEditorDocumentProcessor *CppModelManager::createEditorDocumentProcessor(
+EditorDocumentProcessor *CppModelManager::createEditorDocumentProcessor(
     TextEditor::TextDocument *baseTextDocument)
 {
     return d->m_activeModelManagerSupport->createEditorDocumentProcessor(baseTextDocument);

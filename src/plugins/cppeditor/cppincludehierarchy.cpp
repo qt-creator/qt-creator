@@ -3,12 +3,12 @@
 
 #include "cppincludehierarchy.h"
 
-#include "baseeditordocumentprocessor.h"
 #include "cppeditorconstants.h"
 #include "cppeditordocument.h"
 #include "cppeditortr.h"
 #include "cppindexqueries.h"
 #include "cppmodelmanager.h"
+#include "editordocumentprocessor_p.h"
 
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/editormanager/editormanager.h>
@@ -194,7 +194,8 @@ void CppIncludeHierarchyItem::fetchMore()
         // the global one so this also works when the inspected file - e.g. a
         // header reached via a #include - is not open in an editor.
         auto processor = CppModelManager::cppEditorDocumentProcessor(editorFilePath);
-        const Snapshot snapshot = processor ? processor->snapshot() : globalSnapshot();
+        const Snapshot snapshot = processor
+            ? EditorDocumentProcessorPrivate::get(processor)->snapshot() : globalSnapshot();
         const FileAndLines includes = findIncludes(filePath(), snapshot);
         for (const FileAndLine &include : includes) {
             const FileAndLines subIncludes = findIncludes(include.file, snapshot);

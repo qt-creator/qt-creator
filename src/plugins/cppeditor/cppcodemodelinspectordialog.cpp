@@ -3,7 +3,6 @@
 
 #include "cppcodemodelinspectordialog.h"
 
-#include "baseeditordocumentprocessor.h"
 #include "cppcodemodelinspectordumper.h"
 #include "cppeditortr.h"
 #include "cppeditorwidget.h"
@@ -11,6 +10,7 @@
 #include "cpptoolsreuse.h"
 #include "cppworkingcopy.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor_p.h"
 
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/icore.h>
@@ -1664,7 +1664,8 @@ void CppCodeModelInspectorDialog::refresh()
         const FilePath editorFilePath = editor->document()->filePath();
         cppEditorDocument = CppModelManager::cppEditorDocument(editorFilePath);
         if (auto documentProcessor = CppModelManager::cppEditorDocumentProcessor(editorFilePath)) {
-            const Snapshot editorSnapshot = documentProcessor->snapshot();
+            const Snapshot editorSnapshot
+                = EditorDocumentProcessorPrivate::get(documentProcessor)->snapshot();
             m_snapshotInfos.append(SnapshotInfo(editorSnapshot, SnapshotInfo::EditorSnapshot));
             const QString editorSnapshotTitle
                 = QString::fromLatin1("Current Editor's Snapshot (%1 Documents)")
@@ -1714,7 +1715,8 @@ void CppCodeModelInspectorDialog::refresh()
 
     // Project Parts
     const ProjectPart::ConstPtr editorsProjectPart = cppEditorDocument
-        ? cppEditorDocument->processor()->parser()->projectPartInfo().projectPart
+        ? EditorDocumentProcessorPrivate::get(cppEditorDocument->processor())
+              ->parser()->projectPartInfo().projectPart
         : ProjectPart::ConstPtr();
 
     const QList<ProjectInfo::ConstPtr> projectInfos = CppModelManager::projectInfos();

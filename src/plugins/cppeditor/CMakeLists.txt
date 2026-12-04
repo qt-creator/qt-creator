@@ -6,10 +6,8 @@ add_qtc_plugin(CppEditor
   SOURCES
     abstracteditorsupport.cpp abstracteditorsupport.h
     baseeditordocumentparser.cpp baseeditordocumentparser.h
-    baseeditordocumentprocessor.cpp baseeditordocumentprocessor.h
     builtincursorinfo.cpp builtincursorinfo.h
     builtineditordocumentparser.cpp builtineditordocumentparser.h
-    builtineditordocumentprocessor.cpp builtineditordocumentprocessor.h
     clangdiagnosticconfig.cpp clangdiagnosticconfig.h
     clangdiagnosticconfigidaspect.cpp clangdiagnosticconfigidaspect.h
     clangdiagnosticconfigsmodel.cpp clangdiagnosticconfigsmodel.h
@@ -86,6 +84,7 @@ add_qtc_plugin(CppEditor
     cursorineditor.h
     doxygengenerator.cpp doxygengenerator.h
     editordocumenthandle.cpp editordocumenthandle.h
+    editordocumentprocessor.cpp editordocumentprocessor.h editordocumentprocessor_p.h
     functionutils.cpp functionutils.h
     generatedcodemodelsupport.cpp generatedcodemodelsupport.h
     headerpathfilter.cpp headerpathfilter.h

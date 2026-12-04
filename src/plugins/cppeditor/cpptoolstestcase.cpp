@@ -4,11 +4,11 @@
 #include "cpptoolstestcase.h"
 
 #include "baseeditordocumentparser.h"
-#include "baseeditordocumentprocessor.h"
 #include "cppeditorwidget.h"
 #include "cppmodelmanager.h"
 #include "cppworkingcopy.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor_p.h"
 #include "modelmanagertesthelper.h"
 #include "projectinfo.h"
 
@@ -33,6 +33,7 @@
 #include <texteditor/storagesettings.h>
 #include <texteditor/syntaxhighlighter.h>
 #include <texteditor/tabsettings.h>
+#include <texteditor/textdocument.h>
 #include <texteditor/texteditor.h>
 #include <texteditor/codestylepool.h>
 
@@ -288,8 +289,10 @@ static bool waitForProcessedEditorDocument_internal(CppEditorDocumentHandle *edi
     timer.start();
 
     forever {
-        if (!editorDocument->processor()->isParserRunning())
+        if (!Internal::EditorDocumentProcessorPrivate::get(editorDocument->processor())
+                 ->isParserRunning()) {
             return true;
+        }
         if (timer.elapsed() > timeOutInMs)
             return false;
 

@@ -36,7 +36,7 @@ public:
     ClangModelManagerSupport();
     ~ClangModelManagerSupport() override;
 
-    CppEditor::BaseEditorDocumentProcessor *createEditorDocumentProcessor(
+    CppEditor::EditorDocumentProcessor *createEditorDocumentProcessor(
                 TextEditor::TextDocument *baseTextDocument) override;
     std::optional<QVersionNumber> usesClangd(const TextEditor::TextDocument *document) const override;
 

@@ -3,12 +3,12 @@
 
 #include "cppsourceprocessor_test.h"
 
-#include "baseeditordocumentprocessor.h"
 #include "cppmodelmanager.h"
 #include "cppsourceprocessertesthelper.h"
 #include "cppsourceprocessor.h"
 #include "cpptoolstestcase.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor_p.h"
 
 #include <texteditor/texteditor.h>
 
@@ -105,7 +105,7 @@ void SourceProcessorTest::testIncludesCyclic()
     auto processor = CppModelManager::cppEditorDocumentProcessor(filePath);
     QVERIFY(processor);
     QVERIFY(TestCase::waitForProcessedEditorDocument(filePath));
-    Snapshot snapshot = processor->snapshot();
+    Snapshot snapshot = EditorDocumentProcessorPrivate::get(processor)->snapshot();
     QCOMPARE(snapshot.size(), 3); // Configuration file included
 
     // Check includes

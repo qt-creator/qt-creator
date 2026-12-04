@@ -3,12 +3,12 @@
 
 #include "cppfollowsymbolundercursor.h"
 
-#include "baseeditordocumentprocessor.h"
 #include "cppeditordocument.h"
 #include "cppeditorwidget.h"
 #include "cppmodelmanager.h"
 #include "cpptoolsreuse.h"
 #include "cppvirtualfunctionassistprovider.h"
+#include "editordocumentprocessor_p.h"
 #include "functionutils.h"
 #include "symbolfinder.h"
 
@@ -1042,12 +1042,12 @@ class Derived4 : public Derived3 { void @3foo(int) override; }
         QVERIFY(testCase.openCppEditor(doc->filePath(), &doc->m_editor, &doc->m_editorWidget));
         testCase.closeEditorAtEndOfTestCase(doc->m_editor);
         TextDocument * const textDoc = doc->m_editorWidget->cppEditorDocument();
-        BaseEditorDocumentProcessor * const processor = CppModelManager::cppEditorDocumentProcessor(
+        EditorDocumentProcessor * const processor = CppModelManager::cppEditorDocumentProcessor(
             doc->filePath());
         QVERIFY(processor);
         QVERIFY(TestCase::waitForProcessedEditorDocument(doc->filePath()));
         TestCase::waitForRehighlightedSemanticDocument(doc->m_editorWidget);
-        Snapshot snapshot = processor->snapshot();
+        Snapshot snapshot = EditorDocumentProcessorPrivate::get(processor)->snapshot();
         QCOMPARE(snapshot.size(), 2); // Configuration file included
 
         Link expectedTarget;

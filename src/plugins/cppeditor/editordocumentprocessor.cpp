@@ -1,20 +1,23 @@
 // Copyright (C) 2016 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
-#include "builtineditordocumentprocessor.h"
+#include "editordocumentprocessor.h"
 
 #include "builtincursorinfo.h"
 #include "cppchecksymbols.h"
-#include "cppcodemodelsettings.h"
 #include "cppeditordocument.h"
 #include "cppmodelmanager.h"
 #include "cpptoolsreuse.h"
 #include "cppworkingcopy.h"
+#include "editordocumentprocessor_p.h"
+#include "semantichighlighter.h"
 
 #include <coreplugin/editormanager/documentmodel.h>
 
+#include <projectexplorer/projectmanager.h>
+
 #include <texteditor/fontsettings.h>
-#include <texteditor/refactoroverlay.h>
+#include <texteditor/textdocument.h>
 
 #include <cplusplus/CppDocument.h>
 #include <cplusplus/SimpleLexer.h>
@@ -24,9 +27,12 @@
 #include <utils/textutils.h>
 
 #include <QLoggingCategory>
+#include <QPromise>
 #include <QTextBlock>
 
 static Q_LOGGING_CATEGORY(log, "qtc.cppeditor.builtineditordocumentprocessor", QtWarningMsg)
+
+using namespace Utils;
 
 namespace CppEditor {
 namespace {
@@ -140,71 +146,148 @@ QList<TextEditor::BlockRange> toTextEditorBlocks(
 
 } // anonymous namespace
 
-BuiltinEditorDocumentProcessor::BuiltinEditorDocumentProcessor(TextEditor::TextDocument *document)
-    : BaseEditorDocumentProcessor(document->document(), document->filePath())
-    , m_parser(new BuiltinEditorDocumentParser(document->filePath(),
-                                               settings().effectiveIndexerFileSizeLimitInMb()))
-    , m_codeWarningsUpdated(false)
+static void runParser(QPromise<void> &promise,
+                      BaseEditorDocumentParser::Ptr parser,
+                      BaseEditorDocumentParser::UpdateParams updateParams)
+{
+    promise.setProgressRange(0, 1);
+    if (promise.isCanceled()) {
+        promise.setProgressValue(1);
+        return;
+    }
+
+    parser->update(promise, updateParams);
+    CppModelManager::finishedRefreshingSourceFiles({parser->filePath()});
+
+    promise.setProgressValue(1);
+}
+
+/*!
+    \class CppEditor::EditorDocumentProcessor
+
+    \brief The EditorDocumentProcessor class controls and executes all
+           document relevant actions (reparsing, semantic highlighting, additional
+           semantic calculations) after a text document has changed.
+*/
+
+EditorDocumentProcessor::EditorDocumentProcessor(TextEditor::TextDocument *document)
+    : d(new Internal::EditorDocumentProcessorPrivate(this, document))
+{
+}
+
+EditorDocumentProcessor::~EditorDocumentProcessor()
+{
+    delete d;
+}
+
+const FilePath &EditorDocumentProcessor::filePath() const
+{
+    return d->filePath();
+}
+
+BaseEditorDocumentParser::Configuration EditorDocumentProcessor::parserConfig() const
+{
+    return d->parser()->configuration();
+}
+
+bool EditorDocumentProcessor::isSemanticHighlightingEnabled() const
+{
+    return true;
+}
+
+void EditorDocumentProcessor::forceUpdate(TextEditor::TextDocument *) {}
+
+namespace Internal {
+
+EditorDocumentProcessorPrivate::EditorDocumentProcessorPrivate(EditorDocumentProcessor *q,
+                                                               TextEditor::TextDocument *document)
+    : q(q)
+    , m_filePath(document->filePath())
+    , m_textDocument(document->document())
+    , m_settings(CppCodeModelSettings::settingsForFile(m_filePath))
+    , m_parser(new BuiltinEditorDocumentParser(m_filePath,
+                                               m_settings.effectiveIndexerFileSizeLimitInMb()))
     , m_semanticHighlighter(new SemanticHighlighter(document))
 {
-    using namespace Internal;
-
     BaseEditorDocumentParser::Configuration config = m_parser->configuration();
-    config.setUsePrecompiledHeaders(settings().pchUsage != PchUsage::PchUse_None);
+    config.setUsePrecompiledHeaders(m_settings.pchUsage != PchUsage::PchUse_None);
     m_parser->setConfiguration(config);
 
     m_semanticHighlighter->setHighlightingRunner(
                 [this]() -> QFuture<TextEditor::HighlightingResult> {
                     const SemanticInfo semanticInfo = m_semanticInfoUpdater.semanticInfo();
                     CheckSymbols *checkSymbols = createHighlighter(semanticInfo.doc, semanticInfo.snapshot,
-                    textDocument());
+                    m_textDocument);
                     QTC_ASSERT(checkSymbols, return QFuture<TextEditor::HighlightingResult>());
                     connect(checkSymbols, &CheckSymbols::codeWarningsUpdated,
-                    this, &BuiltinEditorDocumentProcessor::onCodeWarningsUpdated);
+                    this, &EditorDocumentProcessorPrivate::onCodeWarningsUpdated);
                     return checkSymbols->start();
                 });
 
     connect(m_parser.data(), &BuiltinEditorDocumentParser::projectPartInfoUpdated,
-            this, &BaseEditorDocumentProcessor::projectPartInfoUpdated);
+            this, &EditorDocumentProcessorPrivate::projectPartInfoUpdated);
     connect(m_parser.data(), &BuiltinEditorDocumentParser::finished,
-            this, &BuiltinEditorDocumentProcessor::onParserFinished);
+            this, &EditorDocumentProcessorPrivate::onParserFinished);
+    connect(m_parser.data(), &BuiltinEditorDocumentParser::finished, this, [this] {
+        emit this->q->parserConfigChanged(m_filePath, m_parser->configuration());
+    });
     connect(&m_semanticInfoUpdater, &SemanticInfoUpdater::updated,
-            this, &BuiltinEditorDocumentProcessor::onSemanticInfoUpdated);
+            this, &EditorDocumentProcessorPrivate::onSemanticInfoUpdated);
 }
 
-BuiltinEditorDocumentProcessor::~BuiltinEditorDocumentProcessor()
+EditorDocumentProcessorPrivate::~EditorDocumentProcessorPrivate()
 {
     m_parserFuture.cancel();
 }
 
-void BuiltinEditorDocumentProcessor::runImpl(
-        const BaseEditorDocumentParser::UpdateParams &updateParams)
+EditorDocumentProcessorPrivate *EditorDocumentProcessorPrivate::get(
+    EditorDocumentProcessor *processor)
 {
+    QTC_ASSERT(processor, return nullptr);
+    return processor->d;
+}
+
+void EditorDocumentProcessorPrivate::run(bool projectsUpdated)
+{
+    if (projectsUpdated)
+        m_settings = CppCodeModelSettings::settingsForFile(m_filePath);
+
+    const Language languagePreference
+        = m_settings.interpretAmbiguousHeadersAsC ? Language::C : Language::Cxx;
+
+    const BaseEditorDocumentParser::UpdateParams updateParams{
+        CppModelManager::workingCopy(),
+        ProjectExplorer::ProjectManager::startupProject(),
+        languagePreference,
+        projectsUpdated};
     m_parserFuture = Utils::asyncRun(CppModelManager::sharedThreadPool(),
                                      runParser, parser(), updateParams);
 }
 
-BaseEditorDocumentParser::Ptr BuiltinEditorDocumentProcessor::parser()
+BaseEditorDocumentParser::Ptr EditorDocumentProcessorPrivate::parser()
 {
     return m_parser;
 }
 
-CPlusPlus::Snapshot BuiltinEditorDocumentProcessor::snapshot()
+CPlusPlus::Snapshot EditorDocumentProcessorPrivate::snapshot()
 {
     return m_parser->snapshot();
 }
 
-void BuiltinEditorDocumentProcessor::recalculateSemanticInfoDetached(bool force)
+void EditorDocumentProcessorPrivate::recalculateSemanticInfoDetached(bool force)
 {
     const auto source = createSemanticInfoSource(force);
     m_semanticInfoUpdater.updateDetached(source);
 }
 
-void BuiltinEditorDocumentProcessor::semanticRehighlight()
+void EditorDocumentProcessorPrivate::semanticRehighlight()
 {
+    if (!q->isSemanticHighlightingEnabled())
+        return;
+
     if (m_semanticInfoUpdater.semanticInfo().doc) {
-        if (const CPlusPlus::Document::Ptr document = m_documentSnapshot.document(filePath())) {
-            m_codeWarnings = toTextEditorSelections(document->diagnosticMessages(), textDocument());
+        if (const CPlusPlus::Document::Ptr document = m_documentSnapshot.document(m_filePath)) {
+            m_codeWarnings = toTextEditorSelections(document->diagnosticMessages(), m_textDocument);
             m_codeWarningsUpdated = false;
         }
 
@@ -213,36 +296,37 @@ void BuiltinEditorDocumentProcessor::semanticRehighlight()
     }
 }
 
-SemanticInfo BuiltinEditorDocumentProcessor::recalculateSemanticInfo()
+SemanticInfo EditorDocumentProcessorPrivate::recalculateSemanticInfo()
 {
     const auto source = createSemanticInfoSource(false);
     return m_semanticInfoUpdater.update(source);
 }
 
-bool BuiltinEditorDocumentProcessor::isParserRunning() const
+bool EditorDocumentProcessorPrivate::isParserRunning() const
 {
     return m_parserFuture.isRunning();
 }
 
+void EditorDocumentProcessorPrivate::setParserConfig(
+        const BaseEditorDocumentParser::Configuration &config)
+{
+    m_parser->setConfiguration(config);
+    emit q->parserConfigChanged(m_filePath, config);
+}
+
 QFuture<CursorInfo>
-BuiltinEditorDocumentProcessor::cursorInfo(const CursorInfoParams &params)
+EditorDocumentProcessorPrivate::cursorInfo(const CursorInfoParams &params)
 {
     return BuiltinCursorInfo::run(params);
 }
 
-void BuiltinEditorDocumentProcessor::setSemanticHighlightingChecker(
-            const SemanticHighlightingChecker &checker)
-{
-    m_semanticHighlightingChecker = checker;
-}
-
-void BuiltinEditorDocumentProcessor::onParserFinished(CPlusPlus::Document::Ptr document,
+void EditorDocumentProcessorPrivate::onParserFinished(CPlusPlus::Document::Ptr document,
                                                       CPlusPlus::Snapshot snapshot)
 {
     if (document.isNull())
         return;
 
-    if (document->filePath() != filePath())
+    if (document->filePath() != m_filePath)
         return; // some other document got updated
 
     if (document->editorRevision() != revision())
@@ -251,13 +335,13 @@ void BuiltinEditorDocumentProcessor::onParserFinished(CPlusPlus::Document::Ptr d
     qCDebug(log) << "document parsed" << document->filePath() << document->editorRevision();
 
     // Emit ifdefed out blocks
-    if (!m_semanticHighlightingChecker || m_semanticHighlightingChecker()) {
+    if (q->isSemanticHighlightingEnabled()) {
         const auto ifdefoutBlocks = toTextEditorBlocks(document->skippedBlocks());
         emit ifdefedOutBlocksUpdated(revision(), ifdefoutBlocks);
     }
 
     // Store parser warnings
-    m_codeWarnings = toTextEditorSelections(document->diagnosticMessages(), textDocument());
+    m_codeWarnings = toTextEditorSelections(document->diagnosticMessages(), m_textDocument);
     m_codeWarningsUpdated = false;
 
     emit cppDocumentUpdated(document);
@@ -281,29 +365,29 @@ void BuiltinEditorDocumentProcessor::onParserFinished(CPlusPlus::Document::Ptr d
         if (!cppDoc->includedFiles().contains(document->filePath()))
             continue;
         cppEditorDoc->scheduleProcessDocument();
-        forceUpdate(cppEditorDoc);
+        q->forceUpdate(cppEditorDoc);
     }
 }
 
-void BuiltinEditorDocumentProcessor::onSemanticInfoUpdated(const SemanticInfo semanticInfo)
+void EditorDocumentProcessorPrivate::onSemanticInfoUpdated(const SemanticInfo semanticInfo)
 {
     qCDebug(log) << "semantic info updated"
                  << semanticInfo.doc->filePath() << semanticInfo.revision << semanticInfo.complete;
 
     emit semanticInfoUpdated(semanticInfo);
 
-    if (!m_semanticHighlightingChecker || m_semanticHighlightingChecker())
+    if (q->isSemanticHighlightingEnabled())
         m_semanticHighlighter->run();
 }
 
-void BuiltinEditorDocumentProcessor::onCodeWarningsUpdated(
+void EditorDocumentProcessorPrivate::onCodeWarningsUpdated(
     CPlusPlus::Document::Ptr document,
     const QList<CPlusPlus::DiagnosticMessage> &codeWarnings)
 {
     if (document.isNull())
         return;
 
-    if (document->filePath() != filePath())
+    if (document->filePath() != m_filePath)
         return; // some other document got updated
 
     if (document->editorRevision() != revision())
@@ -312,22 +396,23 @@ void BuiltinEditorDocumentProcessor::onCodeWarningsUpdated(
     if (m_codeWarningsUpdated)
         return; // code warnings already updated
 
-    m_codeWarnings += toTextEditorSelections(codeWarnings, textDocument());
+    m_codeWarnings += toTextEditorSelections(codeWarnings, m_textDocument);
     m_codeWarningsUpdated = true;
     emit codeWarningsUpdated(revision(),
                              m_codeWarnings,
                              TextEditor::RefactorMarkers());
 }
 
-SemanticInfo::Source BuiltinEditorDocumentProcessor::createSemanticInfoSource(bool force) const
+SemanticInfo::Source EditorDocumentProcessorPrivate::createSemanticInfoSource(bool force) const
 {
     QByteArray source;
     int revision = 0;
-    if (const auto entry = CppModelManager::workingCopy().get(filePath())) {
+    if (const auto entry = CppModelManager::workingCopy().get(m_filePath)) {
         source = entry->first;
         revision = entry->second;
     }
-    return SemanticInfo::Source(filePath(), source, revision, m_documentSnapshot, force);
+    return SemanticInfo::Source(m_filePath, source, revision, m_documentSnapshot, force);
 }
 
+} // namespace Internal
 } // namespace CppEditor

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include "baseeditordocumentparser.h"
-#include "baseeditordocumentprocessor.h"
 #include "cppcodeformatter.h"
 #include "cppcompletionassistprovider.h"
 #include "cppeditorconstants.h"
@@ -17,6 +16,8 @@
 #include "cppparsecontext.h"
 #include "cppqtstyleindenter.h"
 #include "editordocumenthandle.h"
+#include "editordocumentprocessor.h"
+#include "editordocumentprocessor_p.h"
 #include "quickfixes/cppquickfixassistant.h"
 
 #include <coreplugin/editormanager/editormanager.h>
@@ -133,7 +134,8 @@ public:
     QByteArray contentsText() const;
     unsigned contentsRevision() const;
 
-    BaseEditorDocumentProcessor *processor();
+    EditorDocumentProcessor *processor();
+    EditorDocumentProcessorPrivate *processorPrivate();
     void resetProcessor();
     void applyPreferredParseContextFromSettings();
     void applyExtraPreprocessorDirectivesFromSettings();
@@ -157,7 +159,7 @@ public:
 
     unsigned m_processorRevision = 0;
     QTimer m_processorTimer;
-    QScopedPointer<BaseEditorDocumentProcessor> m_processor;
+    QScopedPointer<EditorDocumentProcessor> m_processor;
 
     CppCompletionAssistProvider *m_completionAssistProvider = nullptr;
 
@@ -191,7 +193,7 @@ public:
     QByteArray contents() const override { return m_cppEditorDocumentPrivate->contentsText(); }
     unsigned revision() const override { return m_cppEditorDocumentPrivate->contentsRevision(); }
 
-    BaseEditorDocumentProcessor *processor() const override
+    EditorDocumentProcessor *processor() const override
     { return m_cppEditorDocumentPrivate->processor(); }
 
     void resetProcessor() override
@@ -303,14 +305,14 @@ TextEditor::IAssistProvider *CppEditorDocument::quickFixAssistProvider() const
 
 void CppEditorDocument::recalculateSemanticInfoDetached()
 {
-    BaseEditorDocumentProcessor *p = d->processor();
+    EditorDocumentProcessorPrivate *p = d->processorPrivate();
     QTC_ASSERT(p, return);
     p->recalculateSemanticInfoDetached(true);
 }
 
 SemanticInfo CppEditorDocument::recalculateSemanticInfo()
 {
-    BaseEditorDocumentProcessor *p = d->processor();
+    EditorDocumentProcessorPrivate *p = d->processorPrivate();
     QTC_ASSERT(p, return SemanticInfo());
     return p->recalculateSemanticInfo();
 }
@@ -334,7 +336,7 @@ void CppEditorDocument::applyFontSettings()
         highlighter->clearAllExtraFormats(); // Clear all additional formats since they may have changed
     TextDocument::applyFontSettings(); // rehighlights and updates additional formats
     if (d->m_processor)
-        d->m_processor->semanticRehighlight();
+        EditorDocumentProcessorPrivate::get(d->m_processor.data())->semanticRehighlight();
 }
 
 void CppEditorDocument::slotCodeStyleSettingsChanged()
@@ -462,7 +464,7 @@ void CppEditorDocument::scheduleProcessDocument()
 
 void CppEditorDocument::Private::processDocument()
 {
-    if (processor()->isParserRunning() || m_processorRevision != contentsRevision()) {
+    if (processorPrivate()->isParserRunning() || m_processorRevision != contentsRevision()) {
         m_processorTimer.start();
         return;
     }
@@ -471,7 +473,7 @@ void CppEditorDocument::Private::processDocument()
     if (m_fileIsBeingReloaded || filePath().isEmpty())
         return;
 
-    processor()->run();
+    processorPrivate()->run(false);
 }
 
 void CppEditorDocument::Private::resetProcessor()
@@ -504,12 +506,12 @@ void CppEditorDocument::Private::applyExtraPreprocessorDirectivesFromSettings()
 
 void CppEditorDocument::setExtraPreprocessorDirectives(const QByteArray &directives)
 {
-    const auto parser = d->processor()->parser();
+    const auto parser = d->processorPrivate()->parser();
     QTC_ASSERT(parser, return);
 
     BaseEditorDocumentParser::Configuration config = parser->configuration();
     if (config.setEditorDefines(directives)) {
-        d->processor()->setParserConfig(config);
+        d->processorPrivate()->setParserConfig(config);
         emit preprocessorSettingsChanged(!directives.trimmed().isEmpty());
     }
 }
@@ -581,12 +583,12 @@ void CppEditorDocument::Private::applyIfdefedOutBlocks()
 
 void CppEditorDocument::setPreferredParseContext(const QString &parseContextId)
 {
-    const BaseEditorDocumentParser::Ptr parser = d->processor()->parser();
+    const BaseEditorDocumentParser::Ptr parser = d->processorPrivate()->parser();
     QTC_ASSERT(parser, return);
 
     BaseEditorDocumentParser::Configuration config = parser->configuration();
     if (config.setPreferredProjectPartId(parseContextId))
-        d->processor()->setParserConfig(config);
+        d->processorPrivate()->setParserConfig(config);
 }
 
 void CppEditorDocument::updateSoftPreferredParseContext(const Node *currentNode)
@@ -594,7 +596,7 @@ void CppEditorDocument::updateSoftPreferredParseContext(const Node *currentNode)
     if (!currentNode || filePath().isEmpty() || filePath() != currentNode->filePath())
         return;
 
-    const BaseEditorDocumentParser::Ptr parser = d->processor()->parser();
+    const BaseEditorDocumentParser::Ptr parser = d->processorPrivate()->parser();
     QTC_ASSERT(parser, return);
 
     const ProjectPartInfo projectPartInfo = parser->projectPartInfo();
@@ -609,7 +611,7 @@ void CppEditorDocument::updateSoftPreferredParseContext(const Node *currentNode)
         if (!pp->buildSystemTarget.isEmpty() && pp->buildSystemTarget == productNode->buildKey()) {
             BaseEditorDocumentParser::Configuration config = parser->configuration();
             if (config.setSoftPreferredProjectPartId(pp->id()))
-                d->processor()->setParserConfig(config);
+                d->processorPrivate()->setParserConfig(config);
             break;
         }
     }
@@ -623,7 +625,7 @@ unsigned CppEditorDocument::Private::contentsRevision() const
 void CppEditorDocument::Private::releaseResources()
 {
     if (m_processor)
-        disconnect(m_processor.data(), nullptr, q, nullptr);
+        disconnect(EditorDocumentProcessorPrivate::get(m_processor.data()), nullptr, q, nullptr);
     m_processor.reset();
 }
 
@@ -673,14 +675,16 @@ void CppEditorDocument::updateOutline()
 
 QFuture<CursorInfo> CppEditorDocument::cursorInfo(const CursorInfoParams &params)
 {
-    return d->processor()->cursorInfo(params);
+    return d->processorPrivate()->cursorInfo(params);
 }
 
-BaseEditorDocumentProcessor *CppEditorDocument::Private::processor()
+EditorDocumentProcessor *CppEditorDocument::Private::processor()
 {
     if (!m_processor) {
         m_processor.reset(CppModelManager::createEditorDocumentProcessor(q));
-        connect(m_processor.data(), &BaseEditorDocumentProcessor::projectPartInfoUpdated, q,
+        const EditorDocumentProcessorPrivate * const processorPrivate
+            = EditorDocumentProcessorPrivate::get(m_processor.data());
+        connect(processorPrivate, &EditorDocumentProcessorPrivate::projectPartInfoUpdated, q,
                 [this](const ProjectPartInfo &info) {
                     m_hasProjectPart = !(info.hints & ProjectPartInfo::IsFallbackMatch);
                     updateNoProjectInfoBar();
@@ -689,21 +693,21 @@ BaseEditorDocumentProcessor *CppEditorDocument::Private::processor()
                     const bool isProjectFile = info.hints & ProjectPartInfo::IsFromProjectMatch;
                     showHideInfoBarAboutMultipleParseContexts(isAmbiguous && isProjectFile);
                 });
-        connect(m_processor.data(), &BaseEditorDocumentProcessor::codeWarningsUpdated, q,
+        connect(processorPrivate, &EditorDocumentProcessorPrivate::codeWarningsUpdated, q,
                 [this](unsigned revision,
                        const QList<QTextEdit::ExtraSelection> selections,
                        const TextEditor::RefactorMarkers &refactorMarkers) {
             emit q->codeWarningsUpdated(revision, selections, refactorMarkers);
         });
         connect(
-            m_processor.data(),
-            &BaseEditorDocumentProcessor::ifdefedOutBlocksUpdated,
+            processorPrivate,
+            &EditorDocumentProcessorPrivate::ifdefedOutBlocksUpdated,
             q,
             [this](unsigned revision, const QList<TextEditor::BlockRange> &ifdefedOutBlocks) {
                 if (int(revision) == document()->revision())
                     q->setIfdefedOutBlocks(ifdefedOutBlocks);
             });
-        connect(m_processor.data(), &BaseEditorDocumentProcessor::cppDocumentUpdated, q,
+        connect(processorPrivate, &EditorDocumentProcessorPrivate::cppDocumentUpdated, q,
                 [this](const CPlusPlus::Document::Ptr document) {
                     // Update syntax highlighter
                     if (SyntaxHighlighter *highlighter = q->syntaxHighlighter())
@@ -715,11 +719,16 @@ BaseEditorDocumentProcessor *CppEditorDocument::Private::processor()
                     emit q->cppDocumentUpdated(document);
 
         });
-        connect(m_processor.data(), &BaseEditorDocumentProcessor::semanticInfoUpdated,
+        connect(processorPrivate, &EditorDocumentProcessorPrivate::semanticInfoUpdated,
                 q, &CppEditorDocument::semanticInfoUpdated);
     }
 
     return m_processor.data();
+}
+
+EditorDocumentProcessorPrivate *CppEditorDocument::Private::processorPrivate()
+{
+    return EditorDocumentProcessorPrivate::get(processor());
 }
 
 TextEditor::TabSettingsData CppEditorDocument::tabSettings() const
