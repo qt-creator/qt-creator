@@ -3207,7 +3207,11 @@ void GitTest::testLargeLogOutput()
 
     widget->setPlainText(input);
     QVERIFY(widget->document()->toPlainText().size() < expected.size());
-    QTRY_VERIFY(widget->document()->toPlainText() == expected);
+    while (widget->m_logTimer.isActive()) {
+        widget->m_logTimer.stop();
+        widget->appendLogText();
+    }
+    QCOMPARE(widget->document()->toPlainText(), expected);
 
     QTextCursor cursor(widget->document());
     cursor.setPosition(prefix.size() + 1);
