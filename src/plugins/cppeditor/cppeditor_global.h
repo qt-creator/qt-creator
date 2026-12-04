@@ -12,3 +12,9 @@
 #else
 #  define CPPEDITOR_EXPORT Q_DECL_IMPORT
 #endif
+
+#ifdef WITH_TESTS
+#define CPPEDITOR_TEST_EXPORT CPPEDITOR_EXPORT
+#else
+#define CPPEDITOR_TEST_EXPORT
+#endif

@@ -11,23 +11,10 @@
 #include <QObject>
 #include <QTextCursor>
 
-namespace CppEditor {
+namespace CppEditor::Internal {
+class ASTNodePositions;
 
-class ASTNodePositions {
-public:
-    ASTNodePositions() = default;
-    explicit ASTNodePositions(CPlusPlus::AST *_ast) : ast(_ast) {}
-    operator bool() const { return ast; }
-
-    CPlusPlus::AST *ast = nullptr;
-    unsigned firstTokenIndex = 0;
-    unsigned lastTokenIndex = 0;
-    unsigned secondToLastTokenIndex = 0;
-    int astPosStart = -1;
-    int astPosEnd = -1;
-};
-
-class CPPEDITOR_EXPORT CppSelectionChanger : public QObject
+class CPPEDITOR_TEST_EXPORT CppSelectionChanger : public QObject
 {
     Q_OBJECT
 public:
@@ -99,4 +86,4 @@ private:
     bool m_inChangeSelection = false;
 };
 
-} // namespace CppEditor
+} // namespace CppEditor::Internal

@@ -18,6 +18,8 @@ using namespace CPlusPlus;
 using namespace CppEditor;
 using namespace Utils;
 
+using CppEditor::Internal::CppSelectionChanger;
+
 //TESTED_COMPONENT=src/plugins/cppeditor
 
 enum {

@@ -20,13 +20,23 @@ enum {
     debug = false
 };
 
-namespace CppEditor {
-
-namespace Internal {
+namespace CppEditor::Internal {
 const int kChangeSelectionNodeIndexNotSet = -1;
 const int kChangeSelectionNodeIndexWholeDocoument = -2;
-} // namespace Internal
-using namespace Internal;
+
+class ASTNodePositions {
+public:
+    ASTNodePositions() = default;
+    explicit ASTNodePositions(CPlusPlus::AST *_ast) : ast(_ast) {}
+    operator bool() const { return ast; }
+
+    CPlusPlus::AST *ast = nullptr;
+    unsigned firstTokenIndex = 0;
+    unsigned lastTokenIndex = 0;
+    unsigned secondToLastTokenIndex = 0;
+    int astPosStart = -1;
+    int astPosEnd = -1;
+};
 
 CppSelectionChanger::CppSelectionChanger(QObject *parent)
     : QObject(parent)
@@ -1076,4 +1086,4 @@ int CppSelectionChanger::currentASTStep() const
     return m_nodeCurrentStep;
 }
 
-} // namespace CppEditor
+} // namespace CppEditor::Internal
