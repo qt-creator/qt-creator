@@ -5,6 +5,9 @@ src/tools/qtprofiler/qt-patches/**/*.patch -text
 # even when Qt Creator was built on Windows.
 src/plugins/terminal/shellintegrations/* text eol=lf
 
+# Read by the tools in a Linux container, also from a checkout on Windows.
+scripts/harmonyos/** text eol=lf
+
 .tag                    export-subst
 .gitattributes          export-ignore
 .gitignore              export-ignore

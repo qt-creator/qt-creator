@@ -21,6 +21,15 @@ host tools only and is built locally. The inputs are mounted read-only:
   keystore unless it is given one of its own,
 - this checkout, as the Qt Creator sources and the scripts.
 
+The image is for x86-64, because so are the command-line tools for Linux, and
+Docker emulates it on other hosts. For the same reason, Qt has to come from a
+Linux installation and the command-line tools have to be the ones for Linux,
+also on macOS and Windows.
+
+The work trees of the stages have paths that differ only in case. A --path on
+a file system that ignores case, as macOS and Windows have by default, keeps
+only the packages, and everything else lives in a Docker volume.
+
 The stages, each a script beside this one, and what they leave in --path:
 
     packages    install_third_party.py      packages/arm64-ohos
@@ -42,10 +51,12 @@ builds through the runner.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shlex
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import build_device_toolchain
@@ -57,6 +68,7 @@ IMAGE = "qtc-harmonyos"
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1]
 STAGES = ["packages", "tools", "creator", "toolchain", "hap", "runner"]
+PLATFORM = "linux/amd64"
 
 
 def absolute(path: str) -> Path:
@@ -77,6 +89,72 @@ def device_api_level(args, stages: list[str]) -> int | None:
     if (toolchain / "oh-uni-package.json").is_file():
         return build_device_toolchain.native_api_level(toolchain)
     return None
+
+
+def is_linux_x64(head: bytes) -> bool:
+    """Whether head is the start of an ELF file for x86-64."""
+    return head[:4] == b"\x7fELF" and head[18:20] == b"\x3e\x00"
+
+
+def head_of(path: Path) -> bytes:
+    with path.open("rb") as file:
+        return file.read(20)
+
+
+def check_linux_qt(qt: Path) -> None:
+    qmake = qt.parent / "gcc_64" / "bin" / "qmake"
+    if not qmake.is_file() or not is_linux_x64(head_of(qmake)):
+        raise SystemExit("No desktop Qt for Linux at {}. Everything builds in a Linux "
+                         "container, so Qt has to come from a Linux installation, also on "
+                         "other hosts".format(qmake.parents[1]))
+
+
+def check_linux_sdk(sdk: Path) -> None:
+    """Refuse command-line tools for another host than Linux on x86-64."""
+    tool = "openharmony/native/llvm/bin/llvm-nm"
+    head = b""
+    if sdk.is_dir():
+        candidates = [sdk / "sdk/default" / tool, sdk / "default" / tool, sdk / tool,
+                      sdk / tool.split("/", 1)[1]]
+        found = [candidate for candidate in candidates if candidate.is_file()]
+        if found:
+            head = head_of(found[0])
+            # Unpacked on a file system that ignores case, the sysroot lost headers.
+            netfilter = found[0].parents[2] / "sysroot/usr/include/linux/netfilter"
+            if not (netfilter / "xt_mark.h").is_file() or not (netfilter / "xt_MARK.h").is_file():
+                raise SystemExit("The sysroot in {} lacks headers that differ only in case "
+                                 "from others. Pass the zip instead".format(sdk))
+    elif zipfile.is_zipfile(sdk):
+        with zipfile.ZipFile(sdk) as archive:
+            names = [name for name in archive.namelist() if name.endswith("/" + tool)]
+            if names:
+                with archive.open(names[0]) as member:
+                    head = member.read(20)
+    if not is_linux_x64(head):
+        raise SystemExit("{} are not the command-line tools for Linux on x86-64. Everything "
+                         "builds in a Linux container, so it needs those, also on other "
+                         "hosts".format(sdk))
+
+
+def is_case_sensitive(directory: Path) -> bool:
+    probe = directory / ".Case-Probe"
+    probe.touch()
+    try:
+        return not (directory / ".case-probe").exists()
+    finally:
+        probe.unlink()
+
+
+def mount(kind: str, source, target: str, read_only: bool = False) -> list[str]:
+    """--mount rather than -v, which splits a Windows path at the colon of the drive."""
+    def field(text: str) -> str:
+        # The fields are CSV.
+        if "," in text or '"' in text:
+            return '"{}"'.format(text.replace('"', '""'))
+        return text
+
+    fields = ["type=" + kind, field("source={}".format(source)), field("target=" + target)]
+    return ["--mount", ",".join(fields + (["readonly"] if read_only else []))]
 
 
 def main() -> int:
@@ -127,6 +205,10 @@ def main() -> int:
                         help="file with the token the MCP server requires. Without it, "
                              "the token beside the package is used, or a new one is "
                              "written there")
+    parser.add_argument("--work-volume",
+                        help="Docker volume for the work trees, with only the packages put "
+                             "into --path. One named after --path if that ignores case, none "
+                             "otherwise")
     parser.add_argument("--docker", default="docker", help="docker executable")
     args = parser.parse_args()
 
@@ -136,6 +218,10 @@ def main() -> int:
         raise SystemExit("Unknown stages: {}".format(", ".join(sorted(unknown))))
     if not (args.qt.parent / "sha1s.txt").is_file():
         raise SystemExit("No sha1s.txt beside {}".format(args.qt))
+    check_linux_qt(args.qt)
+    if not args.sdk.exists():
+        raise SystemExit("No command-line tools at {}".format(args.sdk))
+    check_linux_sdk(args.sdk)
     # Before the hours the stages ahead of the tools take.
     if "tools" in stages:
         build_qt_tools.check_version(args.qt)
@@ -153,6 +239,9 @@ def main() -> int:
                                 args.runner_bundle or build_runner_hap.BUNDLE,
                                 with_mcp_options=False)
     args.path.mkdir(parents=True, exist_ok=True)
+    volume = args.work_volume
+    if not volume and not is_case_sensitive(args.path):
+        volume = "qtc-harmonyos-" + hashlib.sha256(str(args.path).encode()).hexdigest()[:12]
 
     mounts = {"/scripts": HERE, "/qt": args.qt.parent, "/source": args.source}
     qt = "/qt/" + args.qt.name
@@ -193,8 +282,6 @@ def main() -> int:
             else args.device_sdk.parent
         commands["toolchain"] += ["--device-sdk", "/device-sdk" if args.device_sdk.is_dir()
                                   else "/device-sdk/" + args.device_sdk.name]
-    if "toolchain" in stages or (args.path / "toolchain" / "bin").is_dir():
-        commands["hap"] += ["--toolchain", "/out/toolchain"]
 
     # Each file on its own, so that nothing else beside it becomes visible, and under
     # its own name, because the signing tool goes by the extension.
@@ -228,21 +315,48 @@ def main() -> int:
         commands["hap"] += ["--bundle", args.bundle]
     if args.mcp_port is not None:
         commands["hap"] += ["--mcp-port", str(args.mcp_port)]
-    commands["hap"] += ["--output", "/out/qtcreator.hap" if args.keystore
-                        else "/out/qtcreator-unsigned.hap"]
-    commands["runner"] += ["--output", "/out/qtcrunner.hap" if args.runner_profile
-                           else "/out/qtcrunner-unsigned.hap"]
+    outputs = {"hap": "/out/qtcreator.hap" if args.keystore else "/out/qtcreator-unsigned.hap",
+               "runner": "/out/qtcrunner.hap" if args.runner_profile
+               else "/out/qtcrunner-unsigned.hap"}
+    for stage, output in outputs.items():
+        commands[stage] += ["--output", output]
 
-    run([args.docker, "build", "-t", IMAGE, HERE / "docker"])
+    run([args.docker, "build", "--platform", PLATFORM, "-t", IMAGE, HERE / "docker"])
 
-    script = " && ".join(shlex.join(commands[stage]) for stage in STAGES if stage in stages)
-    script = unpack + script
-    command = [args.docker, "run", "--rm",
-               "--user", "{}:{}".format(os.getuid(), os.getgid()),
-               "-e", "HOME=/out", "-v", "{}:/out".format(args.path)]
+    # Through the interpreter, since a checkout on Windows has no executable bits.
+    lines = []
+    for stage in [stage for stage in STAGES if stage in stages]:
+        line = shlex.join(["python3"] + commands[stage])
+        # A toolchain from an earlier run, which may be inside the volume.
+        if stage == "hap" and "--toolchain" not in commands["hap"]:
+            line += " $(test -d /out/toolchain/bin && echo --toolchain /out/toolchain)"
+        lines.append(line)
+    script = unpack + " && ".join(lines)
+
+    # Windows has no user IDs, and Docker Desktop maps the files of the mounts itself.
+    user = ["--user", "{}:{}".format(os.getuid(), os.getgid())] if hasattr(os, "getuid") \
+        else []
+    command = [args.docker, "run", "--rm", "--platform", PLATFORM, "-e", "HOME=/out"]
+    if volume:
+        run([args.docker, "volume", "create", volume])
+        if user:
+            run([args.docker, "run", "--rm", "--platform", PLATFORM]
+                + mount("volume", volume, "/out")
+                + [IMAGE, "chown", user[1], "/out"])
+        command += mount("volume", volume, "/out") + mount("bind", args.path, "/results")
+        results = [output for stage, output in outputs.items() if stage in stages]
+        if "hap" in stages:
+            results.append(Path(outputs["hap"]).with_suffix(".mcp-token").as_posix())
+        if results:
+            script += " && for file in {}; do test ! -e $file || cp $file /results/; " \
+                      "done".format(" ".join(results))
+    else:
+        command += mount("bind", args.path, "/out")
     for inside, outside in mounts.items():
-        command += ["-v", "{}:{}:ro".format(outside, inside)]
-    run(command + [IMAGE, "sh", "-c", script])
+        command += mount("bind", outside, inside, read_only=True)
+    run(command + user + [IMAGE, "sh", "-c", script])
+    if volume:
+        print("The work trees are in the Docker volume {}".format(volume))
     return 0
 
 
