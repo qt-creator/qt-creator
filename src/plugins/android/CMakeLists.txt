@@ -72,9 +72,33 @@ qtc_add_resources(Android "images"
 
 find_package(Qt6 OPTIONAL_COMPONENTS Protobuf ProtobufWellKnownTypes Grpc QUIET)
 
-if (TARGET Android AND TARGET Qt6::Grpc AND TARGET Qt6::ProtobufWellKnownTypes
-    AND TARGET WrapProtoc::WrapProtoc AND Qt6_VERSION VERSION_GREATER_EQUAL 6.10.0)
-  set(ANDROID_EMULATOR_VIEW ON)
+if (TARGET Android)
+  set(feature_text "")
+  if (TARGET Qt6::Grpc AND TARGET Qt6::ProtobufWellKnownTypes
+      AND TARGET WrapProtoc::WrapProtoc AND Qt6_VERSION VERSION_GREATER_EQUAL 6.10.0)
+    set(ANDROID_EMULATOR_VIEW ON)
+  else()
+    # Without protoc the installed Qt Protobuf and Qt gRPC packages fail to
+    # load, so only a package that is not installed counts as missing.
+    set(missing "")
+    if (Qt6_VERSION VERSION_LESS 6.10.0)
+      list(APPEND missing "Qt 6.10 or newer")
+    endif()
+    if (NOT Qt6Grpc_DIR)
+      list(APPEND missing "Qt gRPC")
+    endif()
+    if (NOT Qt6ProtobufWellKnownTypes_DIR)
+      list(APPEND missing "Qt Protobuf")
+    endif()
+    if (NOT TARGET WrapProtoc::WrapProtoc)
+      list(APPEND missing "protoc")
+    endif()
+    if (missing)
+      list(JOIN missing ", " missing)
+      set(feature_text "needs ${missing}")
+    endif()
+  endif()
+  add_feature_info("Android emulator view" ANDROID_EMULATOR_VIEW "${feature_text}")
 endif()
 
 extend_qtc_plugin(Android

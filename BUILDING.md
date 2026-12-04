@@ -21,6 +21,8 @@ Prerequisites:
 * Ninja (recommended)
 * [Go compiler](#installing-the-go-compiler), required for the CmdBridge
   (BUILD_EXECUTABLE_CMDBRIDGE) for fast container and remote device support.
+* Qt 6.10 or later with Qt gRPC and Qt Protobuf, and `protoc` (optional, see
+  [Android Emulator View](#android-emulator-view))
 
 The used toolchain has to be compatible with the one Qt was compiled with.
 
@@ -269,6 +271,43 @@ functions requires the ELF and DWARF development packages of elfutils. Either
 install `libdw-dev` on Debian-style systems, or download a prebuilt package
 from <https://download.qt.io/development_releases/prebuilt/elfutils/> and add
 its directory to `CMAKE_PREFIX_PATH`.
+
+## Android Emulator View
+
+The Android plugin's view of the Android emulator talks to the emulator over
+gRPC. It is built only if CMake finds all of the following, otherwise
+"Android emulator view" is listed under the disabled features at the end of
+the CMake output, together with what is missing:
+
+* Qt 6.10 or later
+* The Qt gRPC and Qt Protobuf modules. In the Qt Online Installer, select
+  "Qt Protobuf and Qt gRPC" under "Additional Libraries".
+* The Protocol Buffers compiler `protoc`. Qt does not ship it.
+
+On macOS, run
+
+```sh
+brew install protobuf
+```
+
+On Linux with apt, run
+
+```sh
+sudo apt install protobuf-compiler
+```
+
+On Windows, download a prebuilt `protoc` from
+<https://github.com/protocolbuffers/protobuf/releases>, or install it with
+vcpkg (`vcpkg install protobuf`).
+
+CMake looks for `protoc` in the `PATH` and in the `bin` directory of the
+prefixes in `CMAKE_PREFIX_PATH` and of the `Protobuf_ROOT` environment variable.
+If it is somewhere else, as in a vcpkg installation, add the directory that
+contains it with
+
+```text
+-DCMAKE_PROGRAM_PATH=/path/to/directory/of/protoc
+```
 
 ## Build with AddressSanitizer
 
