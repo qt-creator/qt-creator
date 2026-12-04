@@ -4,11 +4,15 @@
 #include "quicktestparser.h"
 
 #include "quicktesttreeitem.h"
-#include "quicktestvisitors.h"
-#include "quicktest_utils.h"
+#include "../itestframework.h"
 #include "../testcodeparser.h"
+#include "../testtreeitem.h"
 #include "../testtreemodel.h"
 #include "../qtest/qttestframework.h"
+
+#include <cplusplus/ASTVisitor.h>
+#include <cplusplus/CppDocument.h>
+#include <cplusplus/Overview.h>
 
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/projectpart.h>
@@ -18,19 +22,302 @@
 #include <projectexplorer/target.h>
 
 #include <qmljs/parser/qmljsast_p.h>
+#include <qmljs/parser/qmljsastvisitor_p.h>
+#include <qmljs/qmljsbind.h>
 #include <qmljs/qmljsdialect.h>
+#include <qmljs/qmljsdocument.h>
+#include <qmljs/qmljslink.h>
+#include <qmljs/qmljsmodelmanagerinterface.h>
 #include <qmljstools/qmljsmodelmanager.h>
 
 #include <utils/hostosinfo.h>
 #include <utils/algorithm.h>
 #include <utils/qtcassert.h>
 
+#include <QByteArrayList>
 #include <QPromise>
+#include <QStack>
 
 using namespace QmlJS;
 using namespace Utils;
 
 namespace Autotest::Internal {
+
+static bool isQuickTestMacro(const QByteArray &macro)
+{
+    static const QByteArrayList valid = {"QUICK_TEST_MAIN", "QUICK_TEST_OPENGL_MAIN",
+                                         "QUICK_TEST_MAIN_WITH_SETUP"};
+    return valid.contains(macro);
+}
+
+static QHash<FilePath, FilePath> proFilesForQmlFiles(ITestFramework *framework,
+                                                     const QSet<FilePath> &files)
+{
+    QHash<FilePath, FilePath> result;
+    TestTreeItem *rootNode = framework->rootNode();
+    QTC_ASSERT(rootNode, return result);
+
+    if (files.isEmpty())
+        return result;
+
+    rootNode->forFirstLevelChildItems([&result, &files](TestTreeItem *child) {
+        const FilePath &file = child->filePath();
+        if (!file.isEmpty() && files.contains(file)) {
+            const FilePath &proFile = child->proFile();
+            if (!proFile.isEmpty())
+                result.insert(file, proFile);
+        }
+        child->forFirstLevelChildItems([&result, &files](TestTreeItem *grandChild) {
+            const FilePath &file = grandChild->filePath();
+            if (!file.isEmpty() && files.contains(file)) {
+                const FilePath &proFile = grandChild->proFile();
+                if (!proFile.isEmpty())
+                    result.insert(file, proFile);
+            }
+        });
+    });
+    return result;
+}
+
+class QuickTestCaseSpec
+{
+public:
+    QString m_caseName;
+    TestCodeLocationAndType m_locationAndType;
+    TestCodeLocationList m_functions;
+};
+
+class TestQmlVisitor : public QmlJS::AST::Visitor
+{
+public:
+    TestQmlVisitor(QmlJS::Document::Ptr doc,
+                   const QmlJS::Snapshot &snapshot,
+                   bool checkForDerivedTest);
+
+    bool visit(QmlJS::AST::UiObjectDefinition *ast) override;
+    void endVisit(QmlJS::AST::UiObjectDefinition *ast) override;
+    bool visit(QmlJS::AST::ExpressionStatement *ast) override;
+    bool visit(QmlJS::AST::UiScriptBinding *ast) override;
+    void endVisit(QmlJS::AST::UiScriptBinding *ast) override;
+    bool visit(QmlJS::AST::FunctionDeclaration *ast) override;
+    bool visit(QmlJS::AST::StringLiteral *ast) override;
+
+    void throwRecursionDepthError() override;
+
+    QList<QuickTestCaseSpec> testCases() const { return m_testCases; }
+    bool isValid() const { return !m_testCases.isEmpty(); }
+
+private:
+    QmlJS::Document::Ptr m_currentDoc;
+    const QmlJS::Snapshot &m_snapshot;
+    QStack<QuickTestCaseSpec> m_caseParseStack;
+    QList<QuickTestCaseSpec> m_testCases;
+    QStack<bool> m_objectIsTestStack;
+    bool m_expectTestCaseName = false;
+    bool m_checkForDerivedTest = false;
+};
+
+class QuickTestAstVisitor : public CPlusPlus::ASTVisitor
+{
+public:
+    QuickTestAstVisitor(const CPlusPlus::DocumentPtr &doc);
+
+    bool visit(CPlusPlus::CallAST *ast) override;
+
+    QString testBaseName() const { return m_testBaseName; }
+private:
+    QString m_testBaseName;
+};
+
+static QStringList specialFunctions({"initTestCase", "cleanupTestCase", "init", "cleanup"});
+
+TestQmlVisitor::TestQmlVisitor(QmlJS::Document::Ptr doc,
+                               const QmlJS::Snapshot &snapshot,
+                               bool checkForDerivedTest)
+    : m_currentDoc(doc)
+    , m_snapshot(snapshot)
+    , m_checkForDerivedTest(checkForDerivedTest)
+{
+}
+
+static bool documentImportsQtTest(const QmlJS::Document *doc)
+{
+    if (const QmlJS::Bind *bind = doc->bind()) {
+        return Utils::anyOf(bind->imports(), [](const QmlJS::ImportInfo &info) {
+            return info.isValid() && info.name() == "QtTest";
+        });
+    }
+    return false;
+}
+
+static bool isDerivedFromTestCase(QmlJS::AST::UiQualifiedId *id, const QmlJS::Document::Ptr &doc,
+                                  const QmlJS::Snapshot &snapshot)
+{
+    if (!id)
+        return false;
+    QmlJS::ModelManagerInterface *mm = QmlJS::ModelManagerInterface::instance();
+    QmlJS::Link link(snapshot,
+                     mm->defaultVContext(doc->language(), doc),
+                     mm->builtins(doc));
+    const QmlJS::ContextPtr context = link();
+
+    const QmlJS::ObjectValue *value = context->lookupType(doc.data(), id);
+    if (!value)
+        return false;
+
+    QmlJS::PrototypeIterator protoIterator(value, context);
+    const QList<const QmlJS::ObjectValue *> prototypes = protoIterator.all();
+    for (const QmlJS::ObjectValue *val : prototypes) {
+        if (auto prototype = val->prototype()) {
+            if (auto qmlPrototypeRef = prototype->asQmlPrototypeReference()) {
+                if (auto qmlTypeName = qmlPrototypeRef->qmlTypeName()) {
+                    if (qmlTypeName->name == QLatin1String("TestCase")) {
+                        if (auto astObjVal = val->asAstObjectValue())
+                            return documentImportsQtTest(astObjVal->document());
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool TestQmlVisitor::visit(QmlJS::AST::UiObjectDefinition *ast)
+{
+    const QStringView name = ast->qualifiedTypeNameId->name;
+    m_objectIsTestStack.push(false);
+    if (name != QLatin1String("TestCase")) {
+        if (!m_checkForDerivedTest
+            || !isDerivedFromTestCase(ast->qualifiedTypeNameId, m_currentDoc, m_snapshot)) {
+            return true;
+        }
+    } else if (!documentImportsQtTest(m_currentDoc.data())) {
+        return true; // find nested TestCase items as well
+    }
+
+    m_objectIsTestStack.top() = true;
+    const auto sourceLocation = ast->firstSourceLocation();
+    QuickTestCaseSpec currentSpec;
+    currentSpec.m_locationAndType.m_filePath = m_currentDoc->fileName();
+    currentSpec.m_locationAndType.m_line = sourceLocation.startLine;
+    currentSpec.m_locationAndType.m_column = sourceLocation.startColumn - 1;
+    currentSpec.m_locationAndType.m_type = TestTreeItem::TestCase;
+    m_caseParseStack.push(currentSpec);
+    return true;
+}
+
+void TestQmlVisitor::endVisit(QmlJS::AST::UiObjectDefinition *)
+{
+    if (!m_objectIsTestStack.isEmpty() && m_objectIsTestStack.pop() && !m_caseParseStack.isEmpty())
+        m_testCases << m_caseParseStack.pop();
+}
+
+bool TestQmlVisitor::visit(QmlJS::AST::ExpressionStatement *ast)
+{
+    const QmlJS::AST::ExpressionNode *expr = ast->expression;
+    return expr->kind == QmlJS::AST::Node::Kind_StringLiteral;
+}
+
+bool TestQmlVisitor::visit(QmlJS::AST::UiScriptBinding *ast)
+{
+    if (m_objectIsTestStack.top())
+        m_expectTestCaseName = ast->qualifiedId->name == QLatin1String("name");
+    return m_expectTestCaseName;
+}
+
+void TestQmlVisitor::endVisit(QmlJS::AST::UiScriptBinding *)
+{
+    if (m_expectTestCaseName)
+        m_expectTestCaseName = false;
+}
+
+bool TestQmlVisitor::visit(QmlJS::AST::FunctionDeclaration *ast)
+{
+    if (m_caseParseStack.isEmpty())
+        return false;
+
+    const QString name = ast->name.toString();
+    if (name.startsWith("test_") || name.startsWith("benchmark_") || name.endsWith("_data")
+            || specialFunctions.contains(name)) {
+        const auto sourceLocation = ast->firstSourceLocation();
+        TestCodeLocationAndType locationAndType;
+        locationAndType.m_name = name;
+        locationAndType.m_filePath = m_currentDoc->fileName();
+        locationAndType.m_line = sourceLocation.startLine;
+        locationAndType.m_column = sourceLocation.startColumn - 1;
+        if (specialFunctions.contains(name))
+            locationAndType.m_type = TestTreeItem::TestSpecialFunction;
+        else if (name.endsWith("_data"))
+            locationAndType.m_type = TestTreeItem::TestDataFunction;
+        else
+            locationAndType.m_type = TestTreeItem::TestFunction;
+
+        // identical test functions inside the same file are not working - will fail at runtime
+        if (!Utils::anyOf(m_caseParseStack.top().m_functions,
+                          [locationAndType](const TestCodeLocationAndType &func) {
+                          return func.m_type == locationAndType.m_type
+                          && func.m_name == locationAndType.m_name
+                          && func.m_filePath == locationAndType.m_filePath;
+        })) {
+            m_caseParseStack.top().m_functions.append(locationAndType);
+        }
+    }
+    return false;
+}
+
+bool TestQmlVisitor::visit(QmlJS::AST::StringLiteral *ast)
+{
+    if (m_expectTestCaseName) {
+        QTC_ASSERT(!m_caseParseStack.isEmpty(), return false);
+        m_caseParseStack.top().m_caseName = ast->value.toString();
+        m_expectTestCaseName = false;
+    }
+    return false;
+}
+
+void TestQmlVisitor::throwRecursionDepthError()
+{
+    qWarning("Warning: Hit maximum recursion depth while visiting AST in TestQmlVisitor");
+}
+
+/************************************** QuickTestAstVisitor *************************************/
+
+QuickTestAstVisitor::QuickTestAstVisitor(const CPlusPlus::DocumentPtr &doc)
+    : ASTVisitor(doc->translationUnit())
+{
+}
+
+bool QuickTestAstVisitor::visit(CPlusPlus::CallAST *ast)
+{
+    if (const auto expressionAST = ast->base_expression) {
+        if (const auto idExpressionAST = expressionAST->asIdExpression()) {
+            if (const auto simpleNameAST = idExpressionAST->name->asSimpleName()) {
+                const CPlusPlus::Overview o;
+                const QString prettyName = o.prettyName(simpleNameAST->name);
+                if (prettyName == "quick_test_main" || prettyName == "quick_test_main_with_setup") {
+                    if (auto expressionListAST = ast->expression_list) {
+                        // third argument is the one we need, so skip current and next
+                        expressionListAST = expressionListAST->next; // argv
+                        expressionListAST = expressionListAST ? expressionListAST->next : nullptr; // testcase literal
+
+                        if (expressionListAST && expressionListAST->value) {
+                            const auto *stringLitAST = expressionListAST->value->asStringLiteral();
+                            if (!stringLitAST)
+                                return false;
+                            const auto *string
+                                    = translationUnit()->stringLiteral(stringLitAST->literal_token);
+                            if (string) {
+                                m_testBaseName = QString::fromUtf8(string->chars(),
+                                                                   int(string->size()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
 
 TestTreeItem *QuickTestParseResult::createTestTreeItem() const
 {
@@ -129,7 +416,7 @@ QString QuickTestParser::quickTestName(const QuickTestParseContext &context,
         if (!macro.isFunctionLike() || macro.arguments().isEmpty())
             continue;
         const QByteArray name = macro.macro().name();
-        if (QuickTestUtils::isQuickTestMacro(name)) {
+        if (isQuickTestMacro(name)) {
             CPlusPlus::Document::Block arg = macro.arguments().at(0);
             return QLatin1String(getFileContent(context, filePath)
                                  .mid(int(arg.bytesBegin()), int(arg.bytesEnd() - arg.bytesBegin())));
@@ -367,7 +654,7 @@ DocumentProcessor QuickTestParser::init(const QSet<FilePath> &filesToParse, bool
     if (!fullParse) {
         // in a full parse we get the correct entry points by the respective main
         context->proFilesForQmlFiles
-            = QuickTestUtils::proFilesForQmlFiles(framework(), filesToParse);
+            = proFilesForQmlFiles(framework(), filesToParse);
         // get rid of cached main cpp files that are going to get processed anyhow
         for (const FilePath &file : filesToParse) {
             if (m_mainCppFiles.remove(file) == 1) {

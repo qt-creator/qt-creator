@@ -9,18 +9,14 @@ add_qtc_plugin(AutoTest
     autotestconstants.h
     autotesticons.h
     autotestplugin.cpp autotestplugin.h
-    boost/boostcodeparser.cpp boost/boostcodeparser.h
     boost/boosttestconfiguration.cpp boost/boosttestconfiguration.h
     boost/boosttestconstants.h
     boost/boosttestframework.cpp boost/boosttestframework.h
     boost/boosttestoutputreader.cpp boost/boosttestoutputreader.h
     boost/boosttestparser.cpp boost/boosttestparser.h
-    boost/boosttestresult.cpp boost/boosttestresult.h
     boost/boosttesttreeitem.cpp boost/boosttesttreeitem.h
-    catch/catchcodeparser.cpp catch/catchcodeparser.h
     catch/catchconfiguration.cpp catch/catchconfiguration.h
     catch/catchoutputreader.cpp catch/catchoutputreader.h
-    catch/catchresult.h catch/catchresult.cpp
     catch/catchtestframework.cpp catch/catchtestframework.h
     catch/catchtestparser.cpp catch/catchtestparser.h
     catch/catchtreeitem.h catch/catchtreeitem.cpp
@@ -37,7 +33,6 @@ add_qtc_plugin(AutoTest
     gtest/gtestparser.cpp gtest/gtestparser.h
     gtest/gtestresult.cpp gtest/gtestresult.h
     gtest/gtesttreeitem.cpp gtest/gtesttreeitem.h
-    gtest/gtestvisitors.cpp gtest/gtestvisitors.h
     itemdatacache.h
     itestframework.cpp itestframework.h
     itestparser.cpp itestparser.h
@@ -52,13 +47,10 @@ add_qtc_plugin(AutoTest
     qtest/qttestparser.cpp qtest/qttestparser.h
     qtest/qttestresult.cpp qtest/qttestresult.h
     qtest/qttesttreeitem.cpp qtest/qttesttreeitem.h
-    qtest/qttestvisitors.cpp qtest/qttestvisitors.h
-    quick/quicktest_utils.cpp quick/quicktest_utils.h
     quick/quicktestconfiguration.cpp quick/quicktestconfiguration.h
     quick/quicktestframework.cpp quick/quicktestframework.h
     quick/quicktestparser.cpp quick/quicktestparser.h
     quick/quicktesttreeitem.cpp quick/quicktesttreeitem.h
-    quick/quicktestvisitors.cpp quick/quicktestvisitors.h
     testcodeparser.cpp testcodeparser.h
     testconfiguration.cpp testconfiguration.h
     testframeworkmanager.cpp testframeworkmanager.h

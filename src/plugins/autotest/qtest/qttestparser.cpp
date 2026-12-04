@@ -3,19 +3,365 @@
 
 #include "qttestparser.h"
 
-#include "qttestvisitors.h"
+#include "qttest_utils.h"
+#include "qttesttreeitem.h"
 
+#include <cplusplus/ASTVisitor.h>
+#include <cplusplus/CppDocument.h>
+#include <cplusplus/FullySpecifiedType.h>
+#include <cplusplus/LookupContext.h>
+#include <cplusplus/Overview.h>
+#include <cplusplus/Scope.h>
+#include <cplusplus/SymbolVisitor.h>
+#include <cplusplus/Symbols.h>
+#include <cplusplus/TypeOfExpression.h>
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/projectpart.h>
-#include <cplusplus/TypeOfExpression.h>
+#include <cppeditor/symbolfinder.h>
 #include <utils/algorithm.h>
+#include <utils/qtcassert.h>
 
+#include <QMap>
 #include <QPromise>
 #include <QRegularExpressionMatchIterator>
+#include <QSet>
 
+using namespace CPlusPlus;
 using namespace Utils;
 
 namespace Autotest::Internal {
+
+class TestVisitor : public CPlusPlus::SymbolVisitor
+{
+public:
+    explicit TestVisitor(const QString &fullQualifiedClassName, const CPlusPlus::Snapshot &snapshot);
+
+    void setInheritedMode(bool inherited) { m_inherited = inherited; }
+    QMap<QString, QtTestCodeLocationAndType> privateSlots() const { return m_privSlots; }
+    QSet<QString> baseClasses() const { return m_baseClasses; }
+    bool resultValid() const { return m_valid; }
+
+    bool visit(CPlusPlus::Class *symbol) override;
+
+private:
+    CppEditor::SymbolFinder m_symbolFinder;
+    QString m_className;
+    CPlusPlus::Snapshot m_snapshot;
+    QMap<QString, QtTestCodeLocationAndType> m_privSlots;
+    bool m_valid = false;
+    bool m_inherited = false;
+    QSet<QString> m_baseClasses;
+};
+
+class TestAstVisitor : public CPlusPlus::ASTVisitor
+{
+public:
+    explicit TestAstVisitor(CPlusPlus::Document::Ptr doc, const CPlusPlus::Snapshot &snapshot);
+
+    bool visit(CPlusPlus::CallAST *ast) override;
+    bool visit(CPlusPlus::CompoundStatementAST *ast) override;
+
+    TestCases testCases() const;
+
+private:
+    QStringList m_classNames;
+    CPlusPlus::Scope *m_currentScope = nullptr;
+    CPlusPlus::Document::Ptr m_currentDoc;
+    const CPlusPlus::Snapshot &m_snapshot;
+};
+
+class TestDataFunctionVisitor : public CPlusPlus::ASTVisitor
+{
+public:
+    explicit TestDataFunctionVisitor(CPlusPlus::Document::Ptr doc);
+
+    bool visit(CPlusPlus::UsingDirectiveAST *ast) override;
+    bool visit(CPlusPlus::FunctionDefinitionAST *ast) override;
+    bool visit(CPlusPlus::CallAST *ast) override;
+    bool preVisit(CPlusPlus::AST *ast) override;
+    void postVisit(CPlusPlus::AST *ast) override;
+    QHash<QString, QtTestCodeLocationList> dataTags() const { return m_dataTags; }
+
+private:
+    QString extractNameFromAST(CPlusPlus::StringLiteralAST *ast, bool *ok) const;
+    bool newRowCallFound(CPlusPlus::CallAST *ast, unsigned *firstToken) const;
+
+    CPlusPlus::Document::Ptr m_currentDoc;
+    CPlusPlus::Overview m_overview;
+    QString m_currentFunction;
+    QHash<QString, QtTestCodeLocationList> m_dataTags;
+    QtTestCodeLocationList m_currentTags;
+    unsigned m_currentAstDepth = 0;
+    unsigned m_insideUsingQTestDepth = 0;
+    bool m_insideUsingQTest = false;
+};
+
+static QStringList specialFunctions({"initTestCase", "cleanupTestCase", "init", "cleanup"});
+
+/************************** Cpp Test Symbol Visitor ***************************/
+
+TestVisitor::TestVisitor(const QString &fullQualifiedClassName, const Snapshot &snapshot)
+    : m_className(fullQualifiedClassName),
+      m_snapshot(snapshot)
+{
+}
+
+bool TestVisitor::visit(Class *symbol)
+{
+    const Overview o;
+    LookupContext lc;
+
+    int count = symbol->memberCount();
+    for (int i = 0; i < count; ++i) {
+        Symbol *member = symbol->memberAt(i);
+        Type *type = member->type().type();
+
+        const QString className = o.prettyName(LookupContext::fullyQualifiedName(
+                                                   member->enclosingClass()));
+        if (className != m_className)
+            continue;
+
+        m_valid = true;
+
+        if (const auto func = type->asFunctionType()) {
+            if (func->isSlot() && member->isPrivate()) {
+                const QString name = o.prettyName(func->name());
+                QtTestCodeLocationAndType locationAndType;
+
+                if (name.endsWith("_data")) {
+                    // costly.. but we need at least the correct entry for finding data tags
+                    Function *functionDefinition = m_symbolFinder.findMatchingDefinition(
+                                func, m_snapshot, true);
+                    if (functionDefinition && functionDefinition->fileId())
+                        member = functionDefinition;
+                }
+                locationAndType.m_filePath = FilePath::fromUtf8(member->fileName());
+                locationAndType.m_line = member->line();
+                locationAndType.m_column = member->column() - 1;
+                if (specialFunctions.contains(name))
+                    locationAndType.m_type = TestTreeItem::TestSpecialFunction;
+                else if (name.endsWith("_data"))
+                    locationAndType.m_type = TestTreeItem::TestDataFunction;
+                else
+                    locationAndType.m_type = TestTreeItem::TestFunction;
+                locationAndType.m_inherited = m_inherited;
+                locationAndType.m_name = className + "::" + name;
+                m_privSlots.insert(locationAndType.m_name, locationAndType);
+            }
+        }
+        for (int counter = 0, end = symbol->baseClassCount(); counter < end; ++counter) {
+            if (BaseClass *base = symbol->baseClassAt(counter)) {
+                const QString &baseClassName = o.prettyName(LookupContext::fullyQualifiedName(base));
+                if (baseClassName != "QObject")
+                    m_baseClasses.insert(baseClassName);
+            }
+        }
+    }
+    return true;
+}
+
+/**************************** Cpp Test AST Visitor ****************************/
+
+TestAstVisitor::TestAstVisitor(Document::Ptr doc, const Snapshot &snapshot)
+    : ASTVisitor(doc->translationUnit()),
+      m_currentDoc(doc),
+      m_snapshot(snapshot)
+{
+}
+
+bool TestAstVisitor::visit(CallAST *ast)
+{
+    if (!m_currentScope || m_currentDoc.isNull())
+        return false;
+
+    if (const auto expressionAST = ast->base_expression) {
+        if (const auto idExpressionAST = expressionAST->asIdExpression()) {
+            if (const auto qualifiedNameAST = idExpressionAST->name->asQualifiedName()) {
+                const Overview o;
+                const QString prettyName = o.prettyName(qualifiedNameAST->name);
+                if (prettyName == "QTest::qExec") {
+                    if (const auto expressionListAST = ast->expression_list) {
+                        // first argument is the one we need
+                        if (const auto argumentExpressionAST = expressionListAST->value) {
+                            TypeOfExpression toe;
+                            toe.init(m_currentDoc, m_snapshot);
+                            QList<LookupItem> toeItems
+                                    = toe(argumentExpressionAST, m_currentDoc, m_currentScope);
+
+                            if (!toeItems.isEmpty()) {
+                                if (const auto pointerType = toeItems.first().type()->asPointerType())
+                                    m_classNames.append(o.prettyType(pointerType->elementType()));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+bool TestAstVisitor::visit(CompoundStatementAST *ast)
+{
+    if (!ast || !ast->symbol) {
+        m_currentScope = nullptr;
+        return false;
+    }
+    m_currentScope = ast->symbol->asScope();
+    return true;
+}
+
+TestCases TestAstVisitor::testCases() const
+{
+    const bool multi = m_classNames.size() > 1;
+    return Utils::transform(m_classNames, [multi](const QString &className) {
+        return TestCase{className, multi};
+    });
+}
+
+/********************** Test Data Function AST Visitor ************************/
+
+TestDataFunctionVisitor::TestDataFunctionVisitor(Document::Ptr doc)
+    : ASTVisitor(doc->translationUnit()),
+      m_currentDoc(doc)
+{
+}
+
+bool TestDataFunctionVisitor::visit(UsingDirectiveAST *ast)
+{
+    if (auto nameAST = ast->name) {
+        if (m_overview.prettyName(nameAST->name) == "QTest") {
+            m_insideUsingQTest = true;
+            // we need the surrounding AST depth as using directive is an AST itself
+            m_insideUsingQTestDepth = m_currentAstDepth - 1;
+        }
+    }
+    return true;
+}
+
+bool TestDataFunctionVisitor::visit(FunctionDefinitionAST *ast)
+{
+    if (ast->declarator) {
+        DeclaratorIdAST *id = ast->declarator->core_declarator->asDeclaratorId();
+        if (!id || !ast->symbol || ast->symbol->argumentCount() != 0)
+            return false;
+
+        LookupContext lc;
+        const QString prettyName =
+                m_overview.prettyName(LookupContext::fullyQualifiedName(ast->symbol));
+        // do not handle functions that aren't real test data functions
+        if (!prettyName.endsWith("_data"))
+            return false;
+
+        m_currentFunction = prettyName.left(prettyName.size() - 5);
+        m_currentTags.clear();
+        return true;
+    }
+
+    return false;
+}
+
+QString TestDataFunctionVisitor::extractNameFromAST(StringLiteralAST *ast, bool *ok) const
+{
+    auto token = m_currentDoc->translationUnit()->tokenAt(ast->literal_token);
+    if (!token.isStringLiteral()) {
+        *ok = false;
+        return {};
+    }
+    *ok = true;
+    QString name = QString::fromUtf8(token.spell());
+    if (ast->next) {
+        StringLiteralAST *current = ast;
+        do {
+            auto nextToken = m_currentDoc->translationUnit()->tokenAt(current->next->literal_token);
+            name.append(QString::fromUtf8(nextToken.spell()));
+            current = current->next;
+        } while (current->next);
+    }
+    return name;
+}
+
+bool TestDataFunctionVisitor::visit(CallAST *ast)
+{
+    if (m_currentFunction.isEmpty())
+        return true;
+
+    unsigned firstToken;
+    if (newRowCallFound(ast, &firstToken)) {
+        if (const auto expressionListAST = ast->expression_list) {
+            // first argument is the one we need
+            if (const auto argumentExpressionAST = expressionListAST->value) {
+                if (const auto stringLiteral = argumentExpressionAST->asStringLiteral()) {
+                    bool ok = false;
+                    QString name = extractNameFromAST(stringLiteral, &ok);
+                    if (ok) {
+                        // if it's a format string we skip as we cannot assure correct tag name
+                        if (name.contains('%') && expressionListAST->next != nullptr)
+                            return true;
+                        int line = 0;
+                        int column = 0;
+                        m_currentDoc->translationUnit()->getTokenPosition(
+                                    firstToken, &line, &column);
+                        QtTestCodeLocationAndType locationAndType;
+                        locationAndType.m_name = name;
+                        locationAndType.m_column = column - 1;
+                        locationAndType.m_line = line;
+                        locationAndType.m_type = TestTreeItem::TestDataTag;
+                        m_currentTags.append(locationAndType);
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+
+bool TestDataFunctionVisitor::preVisit(AST *)
+{
+    ++m_currentAstDepth;
+    return true;
+}
+
+void TestDataFunctionVisitor::postVisit(AST *ast)
+{
+    --m_currentAstDepth;
+    m_insideUsingQTest &= m_currentAstDepth >= m_insideUsingQTestDepth;
+
+    if (!ast->asFunctionDefinition())
+        return;
+
+    if (!m_currentFunction.isEmpty() && !m_currentTags.isEmpty())
+        m_dataTags.insert(m_currentFunction, m_currentTags);
+
+    m_currentFunction.clear();
+    m_currentTags.clear();
+}
+
+bool TestDataFunctionVisitor::newRowCallFound(CallAST *ast, unsigned *firstToken) const
+{
+    QTC_ASSERT(firstToken, return false);
+
+    if (!ast->base_expression)
+        return false;
+
+    bool found = false;
+
+    if (const IdExpressionAST *exp = ast->base_expression->asIdExpression()) {
+        if (!exp->name)
+            return false;
+
+        if (const auto qualifiedNameAST = exp->name->asQualifiedName()) {
+            const QString name = m_overview.prettyName(qualifiedNameAST->name);
+            found = (name == "QTest::newRow" || name == "QTest::addRow");
+            *firstToken = qualifiedNameAST->firstToken();
+        } else if (m_insideUsingQTest) {
+            const QString name = m_overview.prettyName(exp->name->name);
+            found = (name == "newRow" || name == "addRow");
+            *firstToken = exp->name->firstToken();
+        }
+    }
+    return found;
+}
 
 TestTreeItem *QtTestParseResult::createTestTreeItem() const
 {
