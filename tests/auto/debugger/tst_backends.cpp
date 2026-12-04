@@ -2238,6 +2238,8 @@ private slots:
     void stepsBackIntoAFunctionWhileRecording();
     void stepsBackOutOfAFunctionWhileRecording_data() { addBackendRows(); }
     void stepsBackOutOfAFunctionWhileRecording();
+    void showsTheValueAStepOutReturned_data() { addBackendRows(); }
+    void showsTheValueAStepOutReturned();
     void testRunCommandDeferralCapability_data() { addBackendRows(); }
     void testRunCommandDeferralCapability();
     void testRunToLineCapability_data() { addBackendRows(); }
@@ -7107,6 +7109,58 @@ void tst_backends::stepsBackOutOfAFunctionWhileRecording()
     if (QTest::currentTestFailed())
         return;
     QCOMPARE(depth(), 0);
+}
+
+void tst_backends::showsTheValueAStepOutReturned()
+{
+    QFETCH(Backend, backend);
+
+    if (backend != Backend::Gdb && backend != Backend::Lldb)
+        QSKIP("only the gdb and lldb bridges report the value a step out returned");
+
+    const InferiorTestData testData = inferiorTestData(backend);
+    if (testData.deepRecursionBreakpointLine == 0)
+        QSKIP("inferior has no recursion chain to step out of");
+
+    std::unique_ptr<DebuggerBackend> debuggerBackend
+        = launchAndStopAtBreakpoint(backend, {}, testData.deepRecursionBreakpointLine);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    GdbMi localsData;
+    bool localsReceived = false;
+    connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+            [&localsData, &localsReceived](quint64, RefreshKind kind, const GdbMi &data) {
+        if (kind == RefreshKind::Locals) {
+            localsData = data;
+            localsReceived = true;
+        }
+    });
+
+    // The innermost call returns 0, the one around it 1. The second step out
+    // is the one that tells a reported value from a default.
+    for (int i = 0; i < 2; ++i) {
+        debuggerBackend->clearEvents();
+        debuggerBackend->execute({ExecutionCommand::StepOut});
+        QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::SpontaneousStop),
+                                 s_timeout);
+    }
+
+    RefreshRequest request;
+    request.kind = RefreshKind::Locals;
+    request.requestId = 670;
+    engine->refresh(request);
+    QTRY_VERIFY_WITH_TIMEOUT(localsReceived, s_timeout);
+
+    QStringList inames;
+    for (const GdbMi &item : localsData["data"]) {
+        inames.append(item["iname"].data());
+        if (item["iname"].data().startsWith("return.")) {
+            QCOMPARE(item["value"].data(), QString("1"));
+            return;
+        }
+    }
+    QFAIL(qPrintable("no returned value among " + inames.join(", ")));
 }
 
 void tst_backends::testRunCommandDeferralCapability()

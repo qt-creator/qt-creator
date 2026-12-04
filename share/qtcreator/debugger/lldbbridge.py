@@ -2093,6 +2093,16 @@ class Dumper(DumperBase):
                 value.lIsInScope = False
             variables.append(value)
 
+        # The value the function just stepped out of returned.
+        if not isPartial or self.partialVariable.startswith('return.'):
+            returned = self.currentThread().GetStopReturnValue()
+            if returned.IsValid():
+                returned.SetPreferSyntheticValue(False)
+                value = self.fromNativeValue(returned)
+                value.name = '$ret'
+                value.iname = 'return.$ret'
+                variables.append(value)
+
         self.handleLocals(variables)
         self.handleWatches(args)
 
