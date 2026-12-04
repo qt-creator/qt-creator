@@ -3,7 +3,6 @@
 
 #include "cppquickfix.h"
 
-#include "../baseeditordocumentprocessor.h"
 #include "../cppeditortr.h"
 #include "../cppeditorwidget.h"
 #include "../cppfunctiondecldeflink.h"
@@ -69,19 +68,6 @@ private:
     std::shared_ptr<FunctionDeclDefLink> m_link;
 };
 
-class ExtraRefactoringOperations : public CppQuickFixFactory
-{
-public:
-    void doMatch(const CppQuickFixInterface &interface, QuickFixOperations &result) override
-    {
-        const auto processor = CppModelManager::cppEditorDocumentProcessor(interface.filePath());
-        if (processor) {
-            const auto clangFixItOperations = processor->extraRefactoringOperations(interface);
-            result.append(clangFixItOperations);
-        }
-    }
-};
-
 //! Applies function signature changes
 class ApplyDeclDefLinkChanges: public CppQuickFixFactory
 {
@@ -113,7 +99,6 @@ CppQuickFixOperation::~CppQuickFixOperation() = default;
 void createCppQuickFixFactories()
 {
     new ApplyDeclDefLinkChanges;
-    new ExtraRefactoringOperations;
 
     registerAssignToLocalVariableQuickfix();
     registerAddModuleFromIncludeQuickfix();

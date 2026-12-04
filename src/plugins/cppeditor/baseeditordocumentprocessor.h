@@ -10,18 +10,13 @@
 #include "cppsemanticinfo.h"
 #include "cpptoolsreuse.h"
 
-#include <coreplugin/helpitem.h>
-
 #include <texteditor/blockrange.h>
-#include <texteditor/codeassist/assistinterface.h>
-#include <texteditor/quickfix.h>
 #include <texteditor/texteditor.h>
 #include <texteditor/textdocument.h>
 
 #include <cplusplus/cppfwd.h>
 
 #include <QTextEdit>
-#include <QVariant>
 
 QT_BEGIN_NAMESPACE
 template <typename T>
@@ -31,20 +26,6 @@ QT_END_NAMESPACE
 namespace TextEditor { class TextDocument; }
 
 namespace CppEditor {
-
-// For clang code model only, move?
-struct CPPEDITOR_EXPORT ToolTipInfo
-{
-    QString text;
-    QString briefComment;
-
-    QStringList qDocIdCandidates;
-    QString qDocMark;
-    Core::HelpItem::Category qDocCategory;
-    QVariant value;
-
-    QString sizeInBytes;
-};
 
 class CPPEDITOR_EXPORT BaseEditorDocumentProcessor : public QObject
 {
@@ -61,11 +42,6 @@ public:
     virtual CPlusPlus::Snapshot snapshot() = 0;
     virtual BaseEditorDocumentParser::Ptr parser() = 0;
     virtual bool isParserRunning() const = 0;
-
-    virtual TextEditor::QuickFixOperations
-    extraRefactoringOperations(const TextEditor::AssistInterface &assistInterface);
-
-    virtual void invalidateDiagnostics();
 
     virtual void setParserConfig(const BaseEditorDocumentParser::Configuration &config);
 

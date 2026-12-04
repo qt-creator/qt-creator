@@ -19,8 +19,6 @@ namespace ClangCodeModel::Internal {
 ClangEditorDocumentProcessor::ClangEditorDocumentProcessor(TextEditor::TextDocument *document)
     : BuiltinEditorDocumentProcessor(document), m_document(*document)
 {
-    connect(parser().data(), &CppEditor::BaseEditorDocumentParser::projectPartInfoUpdated,
-            this, &BaseEditorDocumentProcessor::projectPartInfoUpdated);
     connect(static_cast<CppEditor::BuiltinEditorDocumentParser *>(parser().data()),
             &CppEditor::BuiltinEditorDocumentParser::finished,
             this, [this] {

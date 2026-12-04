@@ -52,9 +52,7 @@
 #include <QHash>
 #include <QLabel>
 #include <QLoggingCategory>
-#include <QMenu>
 #include <QPointer>
-#include <QTextBlock>
 #include <QTimer>
 #include <QtDebug>
 
@@ -502,15 +500,6 @@ void ClangModelManagerSupport::onCurrentEditorChanged(IEditor *editor)
     }
 }
 
-void ClangModelManagerSupport::connectToWidgetsMarkContextMenuRequested(QWidget *editorWidget)
-{
-    const auto widget = qobject_cast<TextEditor::TextEditorWidget *>(editorWidget);
-    if (widget) {
-        connect(widget, &TextEditor::TextEditorWidget::markContextMenuRequested,
-                this, &ClangModelManagerSupport::onTextMarkContextMenuRequested);
-    }
-}
-
 static FilePath getJsonDbDir(Project *project)
 {
     if (!project)
@@ -950,8 +939,6 @@ void ClangModelManagerSupport::onEditorOpened(IEditor *editor)
 
     if (textDocument && CppModelManager::isCppEditor(editor)
         && ClangdClient::supportedLanguage().isSupported(document)) {
-        connectToWidgetsMarkContextMenuRequested(editor->widget());
-
         Project * project = ProjectManager::projectForFile(document->filePath());
         const ClangdSettings::Data settings = clangdSettingsForProject(project);
         if (!settings.useGoodClangd(project ? project->activeKit() : nullptr))
@@ -996,45 +983,6 @@ void ClangModelManagerSupport::onGeneratedFileSupportRemoved(const FilePath &fil
         ClangdClient::handleUiHeaderChange(filePath.fileName());
     }
     m_potentialShadowDocuments.remove(filePath);
-}
-
-static void addFixItsActionsToMenu(QMenu *menu, const TextEditor::QuickFixOperations &fixItOperations)
-{
-    for (const TextEditor::QuickFixOperation::Ptr &fixItOperation : fixItOperations) {
-        QAction *action = menu->addAction(fixItOperation->description());
-        QObject::connect(action, &QAction::triggered, [fixItOperation] {
-            fixItOperation->perform();
-        });
-    }
-}
-
-static TextEditor::AssistInterface createAssistInterface(TextEditor::TextEditorWidget *widget,
-                                                         int lineNumber)
-{
-    QTextCursor cursor(widget->document()->findBlockByLineNumber(lineNumber));
-    if (!cursor.atStart())
-        cursor.movePosition(QTextCursor::PreviousCharacter);
-    return TextEditor::AssistInterface(cursor,
-                                       widget->textDocument()->filePath(),
-                                       TextEditor::IdleEditor);
-}
-
-void ClangModelManagerSupport::onTextMarkContextMenuRequested(TextEditor::TextEditorWidget *widget,
-                                                              int lineNumber,
-                                                              QMenu *menu)
-{
-    QTC_ASSERT(widget, return);
-    QTC_ASSERT(lineNumber >= 1, return);
-    QTC_ASSERT(menu, return);
-
-    const FilePath filePath = widget->textDocument()->filePath();
-    ClangEditorDocumentProcessor *processor = ClangEditorDocumentProcessor::get(filePath);
-    if (processor) {
-        const auto assistInterface = createAssistInterface(widget, lineNumber);
-        const auto fixItOperations = processor->extraRefactoringOperations(assistInterface);
-
-        addFixItsActionsToMenu(menu, fixItOperations);
-    }
 }
 
 void ClangModelManagerSupport::onClangdSettingsChanged()

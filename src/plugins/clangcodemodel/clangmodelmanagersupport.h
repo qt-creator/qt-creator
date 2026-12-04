@@ -15,15 +15,12 @@
 #include <QPointer>
 
 QT_BEGIN_NAMESPACE
-class QMenu;
 class QTimer;
-class QWidget;
 QT_END_NAMESPACE
 
 namespace Core { class IEditor; }
 namespace CppEditor { class RefactoringEngineInterface; }
 namespace LanguageClient { class Client; }
-namespace TextEditor { class TextEditorWidget; }
 
 namespace ClangCodeModel::Internal {
 
@@ -83,14 +80,9 @@ private:
                                         const QByteArray &content);
     void onGeneratedFileSupportRemoved(const Utils::FilePath &filePath);
 
-    void onTextMarkContextMenuRequested(TextEditor::TextEditorWidget *widget,
-                                        int lineNumber,
-                                        QMenu *menu);
-
     void onClangdSettingsChanged();
 
     void connectTextDocumentToTranslationUnit(TextEditor::TextDocument *textDocument);
-    void connectToWidgetsMarkContextMenuRequested(QWidget *editorWidget);
 
     void updateLanguageClient(ProjectExplorer::Project *project);
     void doUpdateLanguageClient(

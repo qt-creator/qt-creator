@@ -10,8 +10,6 @@
 
 #include <projectexplorer/projectmanager.h>
 
-#include <texteditor/quickfix.h>
-
 #include <QPromise>
 
 using namespace Utils;
@@ -48,16 +46,6 @@ void BaseEditorDocumentProcessor::run(bool projectsUpdated)
              ProjectExplorer::ProjectManager::startupProject(),
              languagePreference,
              projectsUpdated});
-}
-
-TextEditor::QuickFixOperations
-BaseEditorDocumentProcessor::extraRefactoringOperations(const TextEditor::AssistInterface &)
-{
-    return TextEditor::QuickFixOperations();
-}
-
-void BaseEditorDocumentProcessor::invalidateDiagnostics()
-{
 }
 
 void BaseEditorDocumentProcessor::setParserConfig(

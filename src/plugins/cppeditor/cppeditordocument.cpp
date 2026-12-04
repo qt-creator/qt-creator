@@ -399,8 +399,6 @@ void CppEditorDocument::Private::onAboutToReload()
 {
     QTC_CHECK(!m_fileIsBeingReloaded);
     m_fileIsBeingReloaded = true;
-
-    processor()->invalidateDiagnostics();
 }
 
 void CppEditorDocument::Private::onReloadFinished()
@@ -464,8 +462,6 @@ void CppEditorDocument::scheduleProcessDocument()
 
 void CppEditorDocument::Private::processDocument()
 {
-    processor()->invalidateDiagnostics();
-
     if (processor()->isParserRunning() || m_processorRevision != contentsRevision()) {
         m_processorTimer.start();
         return;
