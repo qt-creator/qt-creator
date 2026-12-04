@@ -1744,10 +1744,25 @@ public:
 
     // What a failed wait reports, as CI does not enable the engineLog category.
     // Each line starts with the milliseconds since the engine was created.
+    // QTest cuts a failure message at 1024 bytes, so long messages are elided
+    // and the oldest are dropped until the newest fit.
     QString lastMessages(qsizetype count = 15) const
     {
-        return "Last engine messages:\n" + m_messages.sliced(qMax(0, m_messages.size() - count))
-                                                   .join('\n');
+        const qsizetype budget = 700;
+        const qsizetype maxLineLength = 160;
+        const QString ellipsis = "...";
+        QStringList lines;
+        qsizetype used = 0;
+        for (qsizetype i = m_messages.size() - 1; i >= 0 && lines.size() < count; --i) {
+            QString line = m_messages.at(i);
+            if (line.size() > maxLineLength)
+                line = line.left(maxLineLength - ellipsis.size()) + ellipsis;
+            used += line.size() + 1;
+            if (used > budget)
+                break;
+            lines.prepend(line);
+        }
+        return "Last engine messages:\n" + lines.join('\n');
     }
 
     QStringList threadIds(ThreadEvent event) const
@@ -6583,13 +6598,16 @@ exec "$@"
                               startupTimeout(backend));
 
     // Interrupting has to take the same route, or the signal is refused.
+    // This is the inferior's first stop, so it waits for what a stop at a
+    // breakpoint during startup would: lldb loads the symbols of every library
+    // the inferior links before it reports where the inferior stopped.
     debuggerBackend->clearEvents();
     debuggerBackend->execute({ExecutionCommand::Interrupt});
     QTRY_VERIFY2_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::StopOk)
                                   || debuggerBackend->contains(InferiorEvent::StopFailed),
                               qPrintable("the inferior never stopped. "
                                          + debuggerBackend->lastMessages()),
-                              s_timeout);
+                              startupTimeout(backend));
     QVERIFY2(debuggerBackend->contains(InferiorEvent::StopOk),
              qPrintable("the interrupt was refused. " + debuggerBackend->lastMessages()));
     if (interruptsThroughAWrapper(backend)) {
