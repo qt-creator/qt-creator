@@ -55,13 +55,13 @@ class TcpSocketDataProvider : public IDataProvider
 {
 public:
     TcpSocketDataProvider(const DebuggerRunParameters &rp,
-                          const CommandLine &cmd,
+                          const ProcessRunData &runData,
                           const QString &hostName,
                           const quint16 port,
                           QObject *parent = nullptr)
         : IDataProvider(parent)
         , m_runParameters(rp)
-        , m_cmd(cmd)
+        , m_runData(runData)
         , m_hostName(hostName)
         , m_port(port)
     {
@@ -80,13 +80,14 @@ public:
     void start() override
     {
         Environment env = m_runParameters.debugger().environment;
-        const FilePath debugPyDir = packageDir(m_cmd.executable(), "debugpy");
-        if (QTC_GUARD(debugPyDir.isSameDevice(m_cmd.executable()))) {
+        const FilePath debugPyDir = packageDir(m_runData.command.executable(), "debugpy");
+        if (QTC_GUARD(debugPyDir.isSameDevice(m_runData.command.executable()))) {
             env.appendOrSet("PYTHONPATH", debugPyDir.path());
         }
 
         m_proc.setEnvironment(env);
-        m_proc.setCommand(m_cmd);
+        m_proc.setWorkingDirectory(m_runData.workingDirectory);
+        m_proc.setCommand(m_runData.command);
         // Workaround to have output for Python
         m_proc.setTerminalMode(TerminalMode::Run);
         m_proc.start();
@@ -142,7 +143,7 @@ public:
 private:
     Utils::Process m_proc;
     const DebuggerRunParameters m_runParameters;
-    const CommandLine m_cmd;
+    const ProcessRunData m_runData;
 
     QTcpSocket m_socket;
     const QString m_hostName;
@@ -230,6 +231,23 @@ static void installDebugPy(const FilePath &interpreter)
     process->start();
 }
 
+ProcessRunData debugpyRunData(const DebuggerRunParameters &rp)
+{
+    CommandLine cmd{rp.interpreter(),
+                    {"-Xfrozen_modules=off",
+                     "-m", "debugpy",
+                     "--listen", "127.0.0.1:5679"}};
+    if (rp.isLocalAttachEngine())
+        cmd.addArgs({"--pid", QString::number(rp.attachPid().pid())});
+    else
+        cmd.addArgs(QStringList{"--wait-for-client", rp.mainScript().path()} + rp.mainScriptArguments());
+
+    ProcessRunData data;
+    data.command = cmd;
+    data.workingDirectory = rp.inferior().workingDirectory;
+    return data;
+}
+
 void PyDapEngine::setupEngine()
 {
     QTC_ASSERT(state() == EngineSetupRequested, qDebug() << state());
@@ -262,21 +280,10 @@ void PyDapEngine::setupEngine()
         return;
     }
 
-    CommandLine cmd{interpreter,
-                    {"-Xfrozen_modules=off",
-                     "-m", "debugpy",
-                     "--listen", "127.0.0.1:5679"}};
-
-    if (runParameters().isLocalAttachEngine()) {
-        cmd.addArgs({"--pid", QString::number(runParameters().attachPid().pid())});
-    } else {
-        cmd.addArgs({"--wait-for-client",
-                     scriptFile.path(),
-                     runParameters().inferior().workingDirectory.path()});
-    }
+    const ProcessRunData debugpy = debugpyRunData(runParameters());
 
     IDataProvider *dataProvider
-        = new TcpSocketDataProvider(runParameters(), cmd, "127.0.0.1", 5679, this);
+        = new TcpSocketDataProvider(runParameters(), debugpy, "127.0.0.1", 5679, this);
     m_dapClient = new PythonDapClient(dataProvider, this);
 
     connectDataGeneratorSignals();

@@ -7,6 +7,10 @@
 
 namespace Debugger::Internal {
 
+// debugpy, started to wait for Qt Creator, with the main script and its arguments, or to attach;
+// in the run configuration's working directory
+Utils::ProcessRunData debugpyRunData(const DebuggerRunParameters &rp);
+
 class PyDapEngine : public DapEngine
 {
 public:

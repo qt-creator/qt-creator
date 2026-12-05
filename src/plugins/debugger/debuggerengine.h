@@ -299,6 +299,8 @@ public:
 
     void setMainScript(const Utils::FilePath &path) { m_mainScript = path; }
     Utils::FilePath mainScript() const { return m_mainScript; }
+    // The arguments the run configuration gives the main script: the inferior's, without -u and the script
+    QStringList mainScriptArguments() const;
 
     void setCrashParameter(const QString &event) { m_crashParameter = event; }
     QString crashParameter() const { return m_crashParameter; }

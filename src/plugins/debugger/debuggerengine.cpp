@@ -305,6 +305,16 @@ DebuggerRunParameters DebuggerRunParameters::fromRunControl(RunControl *runContr
     return params;
 }
 
+QStringList DebuggerRunParameters::mainScriptArguments() const
+{
+    QStringList arguments = m_inferior.command.splitArguments();
+    if (!arguments.isEmpty() && arguments.constFirst() == "-u")
+        arguments.removeFirst();
+    if (!arguments.isEmpty())
+        arguments.removeFirst();
+    return arguments;
+}
+
 // For a debugger the caller found itself, so what is wrong with the kit's does not matter.
 // QTC_DEBUGGER_PATH still wins, as it does over the kit's.
 void DebuggerRunParameters::overrideKitDebugger(const FilePath &command,

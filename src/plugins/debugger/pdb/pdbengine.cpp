@@ -24,12 +24,7 @@ namespace Debugger::Internal {
 DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp)
 {
     ProcessRunData scriptRunData = rp.inferior();
-    QStringList arguments = scriptRunData.command.splitArguments();
-    if (!arguments.isEmpty() && arguments.constFirst() == "-u")
-        arguments.removeFirst();
-    if (!arguments.isEmpty())
-        arguments.removeFirst();
-    scriptRunData.command = CommandLine(rp.mainScript(), arguments);
+    scriptRunData.command = CommandLine(rp.mainScript(), rp.mainScriptArguments());
 
     ProcessRunData debuggerRunData;
     debuggerRunData.command = CommandLine(rp.interpreter());

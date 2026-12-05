@@ -9,6 +9,7 @@
 #include "cdb/cdbengine.h"
 #include "cdb/cdbimpl.h"
 #include "cdb/cdbparsehelpers.h"
+#include "dap/pydapengine.h"
 #include "console/console.h"
 #include "console/consoleedit.h"
 #include "console/consoleitemdelegate.h"
@@ -257,6 +258,7 @@ private slots:
     void testCdbImplPipedDumperModules();
     void testCdbImplDeviceCdbGetsPipedDumpers();
     void testPipedDumperScripts();
+    void testPyDapScriptArguments();
     void testCdbImplBreakpointInsertCommand();
     void testCdbImplBreakpointModuleScope();
     void testCdbImplDisassemblyRange();
@@ -3749,6 +3751,27 @@ void DebuggerUnitTests::testCdbImplDeviceCdbGetsPipedDumpers()
     cdb.m_shuttingDown = true;
     cdb.m_cdbProc.kill();
     QVERIFY(cdb.m_cdbProc.waitForFinished());
+}
+
+// debugpy starts the main script with the run configuration's arguments, in the
+// run configuration's working directory: not with the directory as an argument.
+void DebuggerUnitTests::testPyDapScriptArguments()
+{
+    DebuggerRunParameters rp;
+    ProcessRunData inferior;
+    inferior.command = CommandLine("/usr/bin/python3", {"-u", "main.py", "--name", "two words"});
+    inferior.workingDirectory = FilePath("/work");
+    rp.setInferior(inferior);
+    rp.setInterpreter(FilePath("/usr/bin/python3"));
+    rp.setMainScript(FilePath("/src/main.py"));
+
+    const ProcessRunData debugpy = debugpyRunData(rp);
+
+    QCOMPARE(debugpy.workingDirectory, FilePath("/work"));
+    QCOMPARE(debugpy.command.executable(), FilePath("/usr/bin/python3"));
+    QCOMPARE(debugpy.command.splitArguments(),
+             QStringList({"-Xfrozen_modules=off", "-m", "debugpy", "--listen", "127.0.0.1:5679",
+                          "--wait-for-client", "/src/main.py", "--name", "two words"}));
 }
 
 void DebuggerUnitTests::testPipedDumperScripts()
