@@ -3054,7 +3054,7 @@ void CdbEngine::setupScripting(const DebuggerResponse &response)
                                    && runParameters().debugger().command.executable().isLocal();
     if (!cdbReadsHostFiles) {
         FilePath dumperPath = Core::ICore::resourcePath("debugger");
-        const FilePath loadOrderFile = dumperPath / "loadorder.txt";
+        const FilePath loadOrderFile = dumperPath / "loadorder_cdbbridge.txt";
         const Result<QByteArray> toLoad = loadOrderFile.fileContents();
         if (!toLoad) {
             Utils::AsynchronousMessageBox::critical(
