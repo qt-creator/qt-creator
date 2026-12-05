@@ -2571,7 +2571,7 @@ void CdbImpl::flushPendingBridgeWork()
 // addDumperModule() only takes the name down; loadDumpers() is what imports it.
 void CdbImpl::loadConfiguredDumpers()
 {
-    if (!isRemoteServer() && m_startData.extraDumperFile.isReadableFile()) {
+    if (cdbReadsHostFiles() && m_startData.extraDumperFile.isReadableFile()) {
         DebuggerCommand cmd("theDumper.addDumperModule", ScriptCommand);
         cmd.arg("path", m_startData.extraDumperFile.path());
         runCommand(cmd);
@@ -2588,7 +2588,7 @@ void CdbImpl::loadConfiguredDumpers()
     }});
 }
 
-// A cdb server on another machine cannot read the dumper scripts here, so they
+// A cdb on another machine cannot read the dumper scripts here, so they
 // travel as source. A reload runs the dumper modules again into the module
 // objects the bridge already holds, as importlib finds no files for them there.
 // Returns the dumper modules, quoted for a Python list.
@@ -2670,7 +2670,7 @@ void CdbImpl::setupScripting()
                          .arg(reportedVersion.trimmed()), LogMisc);
 
         QStringList typeModules;
-        if (isRemoteServer()) {
+        if (!cdbReadsHostFiles()) {
             const Result<QStringList> piped = pipeDumperModules(DumperPipe::Initial);
             if (!piped) {
                 emit message(QString("CdbImpl: cannot send the dumpers to the cdb server: %1")
@@ -2796,6 +2796,12 @@ bool CdbImpl::isCore() const
 bool CdbImpl::isRemoteServer() const
 {
     return std::holds_alternative<AttachToRemoteServerData>(m_startData.inferiorStartData);
+}
+
+// A cdb on a device or behind a cdb server cannot read Qt Creator's files on this host.
+bool CdbImpl::cdbReadsHostFiles() const
+{
+    return !isRemoteServer() && m_startData.debuggerRunData.command.executable().isLocal();
 }
 
 // A 32-bit inferior on a 64-bit host runs behind the wow64 layer, and until cdb
@@ -3391,7 +3397,7 @@ void CdbImpl::refresh(const RefreshRequest &request)
     if (request.kind == RefreshKind::DebuggingHelpers) {
         const quint64 requestId = request.requestId;
         QString reload = "theDumper.reloadDumpers(None)";
-        if (isRemoteServer()) {
+        if (!cdbReadsHostFiles()) {
             const Result<QStringList> piped = pipeDumperModules(DumperPipe::Reload);
             if (!piped) {
                 emit message("CdbImpl: cannot send the dumpers to the cdb server: "

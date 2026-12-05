@@ -286,6 +286,7 @@ private:
     bool isAttach() const;
     bool isCore() const;
     bool isRemoteServer() const;
+    bool cdbReadsHostFiles() const;
     QList<QPair<QString, QString>> sourcePathMap() const;
     enum class Wow64State { Unknown, None, Stack32Bit };
     void ensureStackBitness(const std::function<void()> &whenReady);

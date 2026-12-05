@@ -253,6 +253,7 @@ private slots:
     void testCdbImplDebuggeeOutput();
     void testCdbImplExtensionCommandLines();
     void testCdbImplPipedDumperModules();
+    void testCdbImplDeviceCdbGetsPipedDumpers();
     void testPipedDumperScripts();
     void testCdbImplBreakpointInsertCommand();
     void testCdbImplBreakpointModuleScope();
@@ -3719,6 +3720,31 @@ void DebuggerUnitTests::testCdbImplPipedDumperModules()
         QFAIL(qPrintable(partial.error()));
     QCOMPARE(Utils::transform(*partial, &PipedDumperModule::name),
              QStringList({"utils", "cdbbridge"}));
+}
+
+// A cdb on a device, such as a remote Windows device, reads no files on this host:
+// the dumpers travel as source, as to a cdb server.
+void DebuggerUnitTests::testCdbImplDeviceCdbGetsPipedDumpers()
+{
+    CdbImplStartData startData;
+    startData.debuggerRunData.command.setExecutable(
+        FilePath::fromString("ssh://windows/C:/Debuggers/x64/cdb.exe"));
+    startData.dumperScriptsDir = Core::ICore::resourcePath("debugger");
+    CdbImpl cdb(startData);
+    QStringList written;
+    QVERIFY(startCdbStandIn(cdb, &written));
+
+    cdb.setupScripting();
+    cdb.handleCdbOutputLine("<qtcreatorcdbext>|R|" + QString::number(cdb.m_nextCommandToken)
+                            + R"(|0|script|{msg=["3.12.4 (main) [MSC v.1940 64 bit (AMD64)]"]})");
+
+    const QString sent = written.join('\n');
+    QVERIFY(sent.contains("module = types.ModuleType("));
+    QVERIFY(!sent.contains("sys.path.insert"));
+
+    cdb.m_shuttingDown = true;
+    cdb.m_cdbProc.kill();
+    QVERIFY(cdb.m_cdbProc.waitForFinished());
 }
 
 void DebuggerUnitTests::testPipedDumperScripts()
