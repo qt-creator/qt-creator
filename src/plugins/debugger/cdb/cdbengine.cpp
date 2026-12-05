@@ -3049,7 +3049,10 @@ void CdbEngine::setupScripting(const DebuggerResponse &response)
     }
 
 
-    if (runParameters().startMode() == AttachToRemoteServer) {
+    // A cdb on a device or behind a cdb server cannot read the dumper scripts on this host.
+    const bool cdbReadsHostFiles = runParameters().startMode() != AttachToRemoteServer
+                                   && runParameters().debugger().command.executable().isLocal();
+    if (!cdbReadsHostFiles) {
         FilePath dumperPath = Core::ICore::resourcePath("debugger");
         const FilePath loadOrderFile = dumperPath / "loadorder.txt";
         const Result<QByteArray> toLoad = loadOrderFile.fileContents();
@@ -3104,7 +3107,7 @@ void CdbEngine::setupScripting(const DebuggerResponse &response)
     }
 
     const FilePath path = settings().extraDumperFile();
-    if (path.isReadableFile()) {
+    if (cdbReadsHostFiles && path.isReadableFile()) {
         const QString module = cdbPythonString(path.nativePath());
         runCommand({"theDumper.addDumperModule({'path': " + module + "})", ScriptCommand});
     }
