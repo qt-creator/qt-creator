@@ -179,6 +179,58 @@
     an earlier one left in the output directory, so after the first run, a
     stage takes little time unless its inputs changed.
 
+    \section2 Building on macOS
+
+    On macOS, the stages also run without Docker, directly on the host. This
+    has been tested on a Mac with Apple silicon. Instead of the Linux
+    versions, the build needs:
+
+    \list
+        \li The desktop Qt for macOS beside the Qt for HarmonyOS, for example
+            \c ~/Qt/6.12.1/macos. The scripts take it by default.
+        \li The command-line tools for macOS, unpacked. hvigor and the
+            signing tool run on the JRE that they bring, unless \c JAVA_HOME
+            names another one. That one must not be newer than Java 23, or
+            the scripts stop.
+        \li The Xcode command-line tools, for Python 3 and the host compiler.
+        \li The host tools from Homebrew:
+            \badcode
+            brew install git cmake ninja autoconf autoconf-archive automake libtool pkgconf go llvm@21 lld@21 patchelf
+            \endcode
+            \c build_creator.py builds with LLVM 21, as on Linux. It takes
+            Homebrew's \c llvm@21 by default, and \c ld.lld from \c lld@21
+            beside it. Go builds the CmdBridge of \QC.
+        \li No GNU \c ar ahead of the system one in \c PATH, such as the one
+            of Homebrew's \c binutils. Host libraries archived with it do not
+            link on macOS, so the scripts stop if they find one.
+    \endlist
+
+    Run the stage scripts in the order of the table, with the same output
+    directory:
+
+    \badcode
+    QT=~/Qt/6.12.1/harmonyos_arm64_v8a
+    SDK=<command-line tools directory>
+    OUT=<output directory>
+    scripts/harmonyos/install_third_party.py --sdk $SDK --path $OUT/packages
+    scripts/harmonyos/build_qt_tools.py --qt $QT --sdk $SDK \
+        --packages $OUT/packages/arm64-ohos --path $OUT/tools
+    scripts/harmonyos/build_creator.py --qt $QT --sdk $SDK \
+        --packages $OUT/packages/arm64-ohos --path $OUT/creator
+    scripts/harmonyos/build_device_toolchain.py --sdk $SDK --path $OUT/toolchain
+    scripts/harmonyos/build_hap.py --build $OUT/creator --qt $QT --sdk $SDK \
+        --packages $OUT/packages/arm64-ohos --toolchain $OUT/toolchain \
+        <signing options>
+    scripts/harmonyos/build_runner_hap.py --qt $QT --sdk $SDK \
+        --packages $OUT/packages/arm64-ohos --path $OUT/runner \
+        --bundle <bundle name> <signing options>
+    \endcode
+
+    The signing options are those of \c build_creator_for_harmonyos.py,
+    without the \c runner prefix for \c build_runner_hap.py. After a change
+    to \QC, run \c build_creator.py and \c build_hap.py again. They rebuild
+    only what changed.
+
     \section1 Installing the Packages
 
     To install the packages on a device that \c hdc is connected to, enter:

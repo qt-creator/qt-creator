@@ -60,6 +60,8 @@ import sys
 import tarfile
 from pathlib import Path
 
+from build_hap import check_host_archiver, desktop_qt
+
 QTBASE_URL = "https://code.qt.io/qt/qtbase.git"
 QTDECLARATIVE_URL = "https://code.qt.io/qt/qtdeclarative.git"
 QTLANGUAGESERVER_URL = "https://code.qt.io/qt/qtlanguageserver.git"
@@ -277,8 +279,8 @@ def main() -> int:
                         help="the installer's Qt for HarmonyOS, the directory holding its "
                              "lib and mkspecs, such as ~/Qt/6.12.1/harmonyos_arm64_v8a")
     parser.add_argument("--host-path", type=absolute,
-                        help="desktop Qt of the same version, \"gcc_64\" beside --qt by "
-                             "default")
+                        help="desktop Qt of the same version, \"gcc_64\" (\"macos\" on "
+                             "macOS) beside --qt by default")
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS SDK, either a command-line-tools directory or the "
                              "\"openharmony\" one inside it")
@@ -303,8 +305,9 @@ def main() -> int:
                         help="CMake to configure with, taken from PATH by default")
     parser.add_argument("--jobs", type=int, help="parallel build jobs")
     args = parser.parse_args()
+    check_host_archiver()
 
-    host_path = args.host_path or args.qt.parent / "gcc_64"
+    host_path = args.host_path or desktop_qt(args.qt)
     if not (host_path / "lib" / "cmake").is_dir():
         raise SystemExit("No desktop Qt at {}".format(host_path))
     check_version(args.qt)

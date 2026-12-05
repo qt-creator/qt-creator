@@ -38,8 +38,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-from build_hap import (absolute, check_profile_acls, check_profile_bundle, check_sdk,
-                       openharmony_path, run, sdk_version, sign, without_daemon)
+from build_hap import (absolute, check_profile_acls, check_profile_bundle, check_sdk, desktop_qt,
+                       java_home, openharmony_path, run, sdk_version, sign, without_daemon)
 
 APPLICATION = "runnerapp"
 BUNDLE = "org.qtproject.qtcrunner"
@@ -121,8 +121,8 @@ def main() -> int:
                         help="the installer's Qt for HarmonyOS, such as "
                              "~/Qt/6.12.1/harmonyos_arm64_v8a")
     parser.add_argument("--host-path", type=absolute,
-                        help="desktop Qt of the same version, \"gcc_64\" beside --qt by "
-                             "default")
+                        help="desktop Qt of the same version, \"gcc_64\" (\"macos\" on "
+                             "macOS) beside --qt by default")
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS command-line-tools directory")
     parser.add_argument("--packages", type=absolute,
@@ -154,13 +154,14 @@ def main() -> int:
     if args.profile:
         check_profile_bundle(args.profile, args.bundle)
     source = args.source or Path(__file__).resolve().parents[2]
-    host_path = args.host_path or args.qt.parent / "gcc_64"
+    host_path = args.host_path or desktop_qt(args.qt)
     openharmony = openharmony_path(args.sdk)
     native = openharmony / "native"
     hvigor = args.sdk / "bin/hvigorw"
     environment = {"PATH": "{}:{}".format(args.sdk / "bin", os.environ["PATH"])}
-    if os.environ.get("JAVA_HOME"):
-        environment["PATH"] = "{}/bin:{}".format(os.environ["JAVA_HOME"], environment["PATH"])
+    java = java_home(args.sdk)
+    if java:
+        environment["PATH"] = "{}/bin:{}".format(java, environment["PATH"])
 
     check_sdk(args.qt, args.sdk)
 

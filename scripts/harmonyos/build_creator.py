@@ -24,12 +24,13 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from build_hap import sdk_version
+from build_hap import desktop_qt, sdk_version
 
 CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
@@ -58,7 +59,7 @@ string(APPEND CMAKE_CXX_FLAGS
        " -nostdinc++ -isystem {libcxx} -resource-dir={resource_dir}")
 foreach(_kind EXE SHARED MODULE)
   string(APPEND CMAKE_${{_kind}}_LINKER_FLAGS
-         " -B{llvm}/bin -fuse-ld=lld -L{libs} -rtlib=compiler-rt -unwindlib=libunwind")
+         " -B{lld} -fuse-ld=lld -L{libs} -rtlib=compiler-rt -unwindlib=libunwind")
 endforeach()
 """
 
@@ -94,6 +95,28 @@ def only_directory(pattern: str, parent: Path) -> Path:
     return found[0]
 
 
+def default_llvm() -> Path:
+    """LLVM 21 as the host packages it: Debian's llvm-21, or Homebrew's llvm@21."""
+    if platform.system() == "Darwin":
+        homebrew = os.environ.get("HOMEBREW_PREFIX") or (
+            "/opt/homebrew" if platform.machine() == "arm64" else "/usr/local")
+        return Path(homebrew) / "opt" / "llvm@21"
+    return Path("/usr/lib/llvm-21")
+
+
+def lld_directory(llvm: Path) -> Path:
+    """Where ld.lld is: in the LLVM installation, or for Homebrew's llvm@21, which comes
+    without it, in lld@21 beside it."""
+    candidates = [llvm / "bin"]
+    if llvm.name.startswith("llvm"):
+        candidates.append(llvm.parent / ("lld" + llvm.name[len("llvm"):]) / "bin")
+    for directory in candidates:
+        if (directory / "ld.lld").is_file():
+            return directory
+    raise SystemExit("No ld.lld in {}\nOn macOS: brew install lld@21"
+                     .format(" or ".join(str(directory) for directory in candidates)))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -101,16 +124,17 @@ def main() -> int:
                         help="the installer's Qt for HarmonyOS, such as "
                              "~/Qt/6.12.1/harmonyos_arm64_v8a")
     parser.add_argument("--host-path", type=absolute,
-                        help="desktop Qt of the same version, \"gcc_64\" beside --qt by "
-                             "default")
+                        help="desktop Qt of the same version, \"gcc_64\" (\"macos\" on "
+                             "macOS) beside --qt by default")
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS SDK, either a command-line-tools directory or the "
                              "\"openharmony\" one inside it")
     parser.add_argument("--packages", type=absolute,
                         help="prefix that install_third_party.py installed into, for "
                              "packaging the libraries Qt needs at run time")
-    parser.add_argument("--llvm", type=absolute, default=Path("/usr/lib/llvm-21"),
-                        help="LLVM installation with clang and lld, %(default)s by default")
+    parser.add_argument("--llvm", type=absolute, default=default_llvm(),
+                        help="LLVM installation with clang, and lld in it or, as with "
+                             "Homebrew, beside it, %(default)s by default")
     parser.add_argument("--source", type=absolute,
                         help="Qt Creator sources, this checkout by default")
     parser.add_argument("--path", type=absolute, required=True,
@@ -123,11 +147,17 @@ def main() -> int:
     args = parser.parse_args()
 
     source = args.source or Path(__file__).resolve().parents[2]
-    host_path = args.host_path or args.qt.parent / "gcc_64"
+    host_path = args.host_path or desktop_qt(args.qt)
     if not (host_path / "lib" / "cmake").is_dir():
         raise SystemExit("No desktop Qt at {}".format(host_path))
     if not (args.llvm / "bin" / "clang++").is_file():
-        raise SystemExit("No clang++ in {}/bin".format(args.llvm))
+        raise SystemExit("No clang++ in {}/bin\nOn macOS: brew install llvm@21"
+                         .format(args.llvm))
+    lld = lld_directory(args.llvm)
+    # Rather than after the configure step, which takes a while.
+    if not shutil.which("go"):
+        raise SystemExit("No Go compiler in PATH, which the CmdBridge of Qt Creator needs\n"
+                         "On macOS: brew install go")
     openharmony = openharmony_path(args.sdk)
     native = openharmony / "native"
 
@@ -142,7 +172,8 @@ def main() -> int:
 
     toolchain = args.path / "ohos-upstream-clang.toolchain.cmake"
     toolchain.write_text(TOOLCHAIN.format(
-        openharmony=openharmony, llvm=args.llvm, resource_dir=resource_dir,
+        openharmony=openharmony, llvm=args.llvm, lld=lld,
+        resource_dir=resource_dir,
         libcxx=native / "llvm/include/libcxx-ohos/include/c++/v1",
         libs=native / "llvm/lib/aarch64-linux-ohos"))
 

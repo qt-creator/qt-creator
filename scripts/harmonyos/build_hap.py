@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import re
 import secrets
 import shlex
@@ -76,6 +77,49 @@ def openharmony_path(sdk: Path) -> Path:
         if (root / "native" / "sysroot").is_dir():
             return root
     raise SystemExit("No OpenHarmony SDK with a native/sysroot under {}".format(sdk))
+
+
+MAXIMUM_JAVA = 23
+
+
+def java_home(sdk: Path) -> Path | None:
+    """The Java for hvigor and the signing tool, which do not run on a Java newer than 23:
+    JAVA_HOME, or else the JRE that the command-line tools for macOS bring. Without
+    either, the first java in PATH."""
+    if os.environ.get("JAVA_HOME"):
+        home = Path(os.environ["JAVA_HOME"])
+        release = home / "release"
+        version = re.search(r'^JAVA_VERSION="(\d+)(?:\.(\d+))?', release.read_text(), re.M) \
+            if release.is_file() else None
+        if version:
+            # "1.8.0" is Java 8.
+            major = int(version.group(2) if version.group(1) == "1" else version.group(1))
+            if major > MAXIMUM_JAVA:
+                raise SystemExit("JAVA_HOME is Java {}, hvigor and the signing tool need {} or "
+                                 "older. Unset it to use the JRE of the command-line tools, or "
+                                 "set it to an older Java".format(major, MAXIMUM_JAVA))
+        return home
+    bundled = sdk / "tool/jre.app/Contents/Home"
+    return bundled if (bundled / "bin/java").is_file() else None
+
+
+def check_host_archiver() -> None:
+    """Stop if the ar in PATH is GNU ar on macOS, such as the one of Homebrew's binutils.
+    The host libraries it archives do not link there, which only shows deep into a build."""
+    if platform.system() != "Darwin":
+        return
+    ar = shutil.which("ar")
+    if not ar:
+        return
+    version = subprocess.run([ar, "--version"], capture_output=True, text=True).stdout
+    if "GNU" in version:
+        raise SystemExit("{} is GNU ar, whose host libraries do not link on macOS. Remove "
+                         "{} from PATH".format(ar, Path(ar).parent))
+
+
+def desktop_qt(qt: Path) -> Path:
+    """The desktop Qt that the installer puts beside the Qt for HarmonyOS."""
+    return qt.parent / ("macos" if platform.system() == "Darwin" else "gcc_64")
 
 
 def sdk_version(sdk: Path) -> str:
@@ -358,8 +402,9 @@ def main() -> int:
     project = args.build / "src/app/harmonyos-build"
     environment = {"PATH": "{}:{}".format(args.sdk / "bin", os.environ["PATH"])}
     # hvigor runs the first java in PATH.
-    if os.environ.get("JAVA_HOME"):
-        environment["PATH"] = "{}/bin:{}".format(os.environ["JAVA_HOME"], environment["PATH"])
+    java = java_home(args.sdk)
+    if java:
+        environment["PATH"] = "{}/bin:{}".format(java, environment["PATH"])
 
     check_sdk(args.qt, args.sdk)
 

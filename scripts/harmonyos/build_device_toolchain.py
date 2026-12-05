@@ -48,6 +48,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from build_hap import check_host_archiver
+
 HERE = Path(__file__).resolve().parent
 
 DEVICE_PREFIX = "/data/app/qtctools.org/qtctools_1.0"
@@ -392,14 +394,19 @@ def build_tablegen(work: Path, llvm: Path) -> Path:
     return build / "bin"
 
 
-def build_lldb(work: Path, llvm: Path, cc: Path, cxx: Path, tablegen: Path, swig: Path,
-               host_python: Path, python_prefix: Path) -> Path:
+def build_lldb(work: Path, llvm: Path, cc: Path, cxx: Path, llvm_bin: Path, tablegen: Path,
+               swig: Path, host_python: Path, python_prefix: Path) -> Path:
     build = work / "build-target-llvm"
     if (build / "bin" / "lldb").is_file():
         return build
     log = work / "target-lldb.log"
+    # The archiver CMake finds on a macOS host writes no symbol index for ELF objects,
+    # which leaves lld without the symbols of the static libraries.
     run(["cmake", "-S", llvm / "llvm", "-B", build, "-GNinja",
          "-DCMAKE_C_COMPILER={}".format(cc), "-DCMAKE_CXX_COMPILER={}".format(cxx),
+         "-DCMAKE_AR={}".format(llvm_bin / "llvm-ar"),
+         "-DCMAKE_RANLIB={}".format(llvm_bin / "llvm-ranlib"),
+         "-DCMAKE_NM={}".format(llvm_bin / "llvm-nm"),
          "-DLLVM_TABLEGEN={}".format(tablegen / "llvm-tblgen"),
          "-DCLANG_TABLEGEN={}".format(tablegen / "clang-tblgen"),
          "-DLLDB_TABLEGEN={}".format(tablegen / "lldb-tblgen"),
@@ -515,6 +522,7 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=os.cpu_count(),
                         help="parallel build jobs")
     args = parser.parse_args()
+    check_host_archiver()
 
     for tool in ["cmake", "ninja", "patchelf", "patch", "make", "cc", "c++"]:
         if not shutil.which(tool):
@@ -532,7 +540,8 @@ def main() -> int:
     python_prefix = build_target_python(work, cc, cxx, sdk_native, host_python, jobs)
     llvm = llvm_source(work)
     tablegen = build_tablegen(work, llvm)
-    lldb_build = build_lldb(work, llvm, cc, cxx, tablegen, swig, host_python, python_prefix)
+    lldb_build = build_lldb(work, llvm, cc, cxx, sdk_native / "llvm" / "bin", tablegen, swig,
+                            host_python, python_prefix)
 
     lay_out(args.path, native, sdk_native / "llvm" / "bin", bmake, lldb_build, python_prefix)
     print("\nLaid out the device toolchain in {}".format(args.path))

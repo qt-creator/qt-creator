@@ -38,6 +38,7 @@ import tempfile
 from pathlib import Path
 
 from build_device_toolchain import retrieve
+from build_hap import check_host_archiver
 
 # The fork of the vcpkg registry that carries the OpenHarmony triplets and
 # toolchain, and the fork of the vcpkg tool that knows "ohos" as a platform.
@@ -90,7 +91,21 @@ def run(command: list[str], **kwargs) -> None:
         raise SystemExit("{} failed".format(Path(str(command[0])).name))
 
 
+def use_unprefixed_libtool() -> None:
+    """Homebrew installs libtool's commands as glibtool and glibtoolize, and the
+    plain names only in a directory of their own, which the ports' autoreconf needs."""
+    if shutil.which("libtoolize"):
+        return
+    prefixed = shutil.which("glibtoolize")
+    if not prefixed:
+        return
+    gnubin = Path(prefixed).resolve().parent.parent / "libexec" / "gnubin"
+    if (gnubin / "libtoolize").is_file():
+        os.environ["PATH"] = "{}{}{}".format(gnubin, os.pathsep, os.environ.get("PATH", ""))
+
+
 def check_host_tools() -> None:
+    use_unprefixed_libtool()
     missing = [tool for tool in HOST_TOOLS if not shutil.which(tool)]
     if not missing:
         macros = subprocess.run(["aclocal", "--print-ac-dir"], capture_output=True, text=True)
@@ -98,7 +113,9 @@ def check_host_tools() -> None:
             missing.append("autoconf-archive")
     if missing:
         raise SystemExit("Missing on this host: {}\nOn Debian and Ubuntu: sudo apt install "
-                         "git cmake ninja-build autoconf autoconf-archive automake libtool"
+                         "git cmake ninja-build autoconf autoconf-archive automake libtool\n"
+                         "On macOS: brew install "
+                         "git cmake ninja autoconf autoconf-archive automake libtool"
                          .format(" ".join(missing)))
 
 
@@ -176,6 +193,7 @@ def main() -> int:
                         help="where to keep the vcpkg checkout and its build trees, "
                              "\"vcpkg\" beside --path by default. Reused by a later run")
     args = parser.parse_args()
+    check_host_archiver()
 
     check_host_tools()
 
