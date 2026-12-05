@@ -396,7 +396,7 @@ public:
     void fix(Kit *k) override
     {
         const QVariant id = k->value(DebuggerKitAspect::id());
-        const QList<DebuggerItem> debuggers = Internal::debuggersForBuildDevice(k);
+        const QList<DebuggerItem> debuggers = Internal::debuggersForKit(k);
         const DebuggerItem debugger = Utils::findOrDefault(
             debuggers, Utils::equal(&DebuggerItem::id, id));
         if (id.isValid() && !debugger.isValid())
@@ -424,7 +424,7 @@ public:
     QList<Candidate> candidateValues(const Kit *k) const override
     {
         QList<Candidate> result;
-        for (const DebuggerItem &item : Internal::debuggersForBuildDevice(k))
+        for (const DebuggerItem &item : Internal::debuggersForKit(k))
             result.append({item.id(), item.displayName()});
         return result;
     }

@@ -73,6 +73,7 @@
 #include <projectexplorer/abi.h>
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildmanager.h>
+#include <projectexplorer/devicesupport/devicekitaspects.h>
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/devicesupport/idevicefactory.h>
@@ -269,6 +270,7 @@ private slots:
     void testFindsASourceFileOnTheDebuggerDevice();
     void testCdbSourcePathMapping();
     void testMappedSourcePath();
+    void testKitKeepsDebuggerOfRunDevice();
     void testCdbBreakpointFileName();
     void testCdbEnvironmentScript();
     void testCdbEnvironmentScriptOnDevice();
@@ -4337,6 +4339,40 @@ static bool connectToDevice(const IDevicePtr &device)
         loop.exit(res ? 0 : 1);
     }));
     return loop.exec() == 0;
+}
+
+// A kit that builds on the host and runs on a Windows device keeps the cdb chosen
+// from that device: fixing the kit, as at each start, does not set it back.
+void DebuggerUnitTests::testKitKeepsDebuggerOfRunDevice()
+{
+    IDeviceFactory *factory
+        = Utils::findOrDefault(IDeviceFactory::allDeviceFactories(), [](IDeviceFactory *f) {
+              return f->deviceType() == Id("GenericWindowsOsType");
+          });
+    if (!factory)
+        QSKIP("Needs the Windows device: load the Remote plugin.");
+    const IDevicePtr device = factory->construct();
+    QVERIFY(device);
+    DeviceManager::addDevice(device);
+    const auto removeDevice = qScopeGuard([id = device->id()] { DeviceManager::removeDevice(id); });
+
+    DebuggerItem cdb;
+    cdb.createId();
+    cdb.setUnexpandedDisplayName("cdb on the device");
+    cdb.setEngineType(CdbEngineType);
+    cdb.setCommand(device->rootPath().withNewPath("C:/Debuggers/x64/cdb.exe"));
+    const QVariant cdbId = DebuggerItemManager::registerDebugger(cdb);
+    const auto deregister = qScopeGuard([cdbId] { DebuggerItemManager::deregisterDebugger(cdbId); });
+
+    Kit kit;
+    BuildDeviceKitAspect::setDevice(&kit, DeviceManager::defaultDesktopDevice());
+    RunDeviceTypeKitAspect::setDeviceTypeId(&kit, device->type());
+    RunDeviceKitAspect::setDevice(&kit, device);
+    DebuggerKitAspect::setDebugger(&kit, cdbId);
+
+    kit.fix();
+
+    QCOMPARE(DebuggerKitAspect::debugger(&kit).id(), cdbId);
 }
 
 void DebuggerUnitTests::testCdbBreakpointFileName()
