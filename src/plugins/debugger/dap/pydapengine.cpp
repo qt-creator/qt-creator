@@ -12,6 +12,7 @@
 
 #include <utils/infobar.h>
 #include <utils/mimeutils.h>
+#include <utils/qtcprocess.h>
 #include <utils/temporarydirectory.h>
 
 #include <projectexplorer/buildsystem.h>
@@ -209,6 +210,26 @@ void PyDapEngine::quitDebugger()
     DebuggerEngine::quitDebugger();
 }
 
+// The engine is gone by the time the info bar's button is clicked, as its setup failed
+// right after showing it: the installation depends on nothing of it.
+static void installDebugPy(const FilePath &interpreter)
+{
+    const FilePath target = packageDir(interpreter, "debugpy");
+    QTC_ASSERT(target.isSameDevice(interpreter), return);
+    auto process = new Process(Core::ICore::instance());
+    process->setCommand({interpreter,
+                         {"-m",
+                          "pip",
+                          "install",
+                          "-t",
+                          target.isLocal() ? target.toUserOutput() : target.path(),
+                          "debugpy",
+                          "--upgrade"}});
+    process->setTerminalMode(TerminalMode::Run);
+    QObject::connect(process, &Process::done, process, &QObject::deleteLater);
+    process->start();
+}
+
 void PyDapEngine::setupEngine()
 {
     QTC_ASSERT(state() == EngineSetupRequested, qDebug() << state());
@@ -232,22 +253,7 @@ void PyDapEngine::setupEngine()
         info.setInfoType(InfoLabelType::Warning);
         info.addCustomButton(
             Tr::tr("Install debugpy"),
-            [this] {
-                const FilePath target = packageDir(runParameters().interpreter(), "debugpy");
-                QTC_ASSERT(target.isSameDevice(runParameters().interpreter()), return);
-                m_installProcess.reset(new Process);
-                m_installProcess->setCommand(
-                    {runParameters().interpreter(),
-                     {"-m",
-                      "pip",
-                      "install",
-                      "-t",
-                      target.isLocal() ? target.toUserOutput() : target.path(),
-                      "debugpy",
-                      "--upgrade"}});
-                m_installProcess->setTerminalMode(TerminalMode::Run);
-                m_installProcess->start();
-            },
+            [interpreter] { installDebugPy(interpreter); },
             {},
             InfoBarEntry::ButtonAction::SuppressPersistently);
         Core::ICore::popupInfoBar()->addInfo(info);

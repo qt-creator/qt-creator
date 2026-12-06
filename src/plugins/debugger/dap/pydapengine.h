@@ -5,8 +5,6 @@
 
 #include "dapengine.h"
 
-#include <utils/qtcprocess.h>
-
 namespace Debugger::Internal {
 
 class PyDapEngine : public DapEngine
@@ -23,8 +21,6 @@ private:
     bool acceptsBreakpoint(const BreakpointParameters &bp) const override;
 
     const QLoggingCategory &logCategory() override;
-
-    std::unique_ptr<Utils::Process> m_installProcess;
 };
 
 } // Debugger::Internal
