@@ -3,7 +3,14 @@
 
 #include "cpplocatordata.h"
 
+#include "searchsymbols.h"
+
+#include <cplusplus/CppDocument.h>
+
 #include <utils/stringtable.h>
+
+#include <QHash>
+#include <QMutex>
 
 using namespace Utils;
 
@@ -13,13 +20,50 @@ using namespace Internal;
 
 enum { MaxPendingDocuments = 10 };
 
-CppLocatorData::CppLocatorData()
+class CppLocatorData::Private
 {
-    m_search.setSymbolsToSearchFor(SymbolType::Enums |
-                                   SymbolType::Classes |
-                                   SymbolType::Functions |
-                                   SymbolType::TypeAliases);
-    m_pendingDocuments.reserve(MaxPendingDocuments);
+public:
+    // Ensure to protect every call to this method with m_pendingDocumentsMutex
+    void flushPendingDocument(bool force);
+
+    SearchSymbols m_search;
+    QHash<FilePath, IndexItem::Ptr> m_infosByFile;
+
+    QMutex m_pendingDocumentsMutex;
+    QList<CPlusPlus::Document::Ptr> m_pendingDocuments;
+};
+
+CppLocatorData::CppLocatorData()
+    : d(new Private)
+{
+    d->m_search.setSymbolsToSearchFor(SymbolType::Enums |
+                                      SymbolType::Classes |
+                                      SymbolType::Functions |
+                                      SymbolType::TypeAliases);
+    d->m_pendingDocuments.reserve(MaxPendingDocuments);
+}
+
+CppLocatorData::~CppLocatorData()
+{
+    delete d;
+}
+
+void CppLocatorData::filterAllFiles(IndexItem::Visitor func) const
+{
+    filterFiles([](const FilePath &) { return true; }, func);
+}
+
+void CppLocatorData::filterFiles(const std::function<bool(const FilePath &)> &fileFilter,
+                                 IndexItem::Visitor func) const
+{
+    QMutexLocker locker(&d->m_pendingDocumentsMutex);
+    d->flushPendingDocument(true);
+    const QHash<FilePath, IndexItem::Ptr> infosByFile = d->m_infosByFile;
+    locker.unlock();
+    for (const auto &[file, entries] : infosByFile.asKeyValueRange()) {
+        if (fileFilter(file) && entries->visitAllChildren(func) == IndexItem::Break)
+            return;
+    }
 }
 
 QList<IndexItem::Ptr> CppLocatorData::findSymbols(IndexItem::ItemType type,
@@ -38,25 +82,25 @@ QList<IndexItem::Ptr> CppLocatorData::findSymbols(IndexItem::ItemType type,
     return matches;
 }
 
-void CppLocatorData::onDocumentUpdated(const CPlusPlus::Document::Ptr &document)
+void CppLocatorData::onDocumentUpdated(const CPlusPlus::DocumentPtr &document)
 {
-    QMutexLocker locker(&m_pendingDocumentsMutex);
+    QMutexLocker locker(&d->m_pendingDocumentsMutex);
 
     bool isPending = false;
-    for (int i = 0, ei = m_pendingDocuments.size(); i < ei; ++i) {
-        const CPlusPlus::Document::Ptr &doc = m_pendingDocuments.at(i);
+    for (int i = 0, ei = d->m_pendingDocuments.size(); i < ei; ++i) {
+        const CPlusPlus::Document::Ptr &doc = d->m_pendingDocuments.at(i);
         if (doc->filePath() == document->filePath()) {
             isPending = true;
             if (document->revision() >= doc->revision())
-                m_pendingDocuments[i] = document;
+                d->m_pendingDocuments[i] = document;
             break;
         }
     }
 
     if (!isPending && !document->filePath().hasSuffix(u"moc"))
-        m_pendingDocuments.append(document);
+        d->m_pendingDocuments.append(document);
 
-    flushPendingDocument(false);
+    d->flushPendingDocument(false);
 }
 
 void CppLocatorData::onAboutToRemoveFiles(const FilePaths &files)
@@ -64,24 +108,24 @@ void CppLocatorData::onAboutToRemoveFiles(const FilePaths &files)
     if (files.isEmpty())
         return;
 
-    QMutexLocker locker(&m_pendingDocumentsMutex);
+    QMutexLocker locker(&d->m_pendingDocumentsMutex);
 
     for (const FilePath &file : files) {
-        m_infosByFile.remove(file);
+        d->m_infosByFile.remove(file);
 
-        for (int i = 0; i < m_pendingDocuments.size(); ++i) {
-            if (m_pendingDocuments.at(i)->filePath() == file) {
-                m_pendingDocuments.remove(i);
+        for (int i = 0; i < d->m_pendingDocuments.size(); ++i) {
+            if (d->m_pendingDocuments.at(i)->filePath() == file) {
+                d->m_pendingDocuments.remove(i);
                 break;
             }
         }
     }
 
     StringTable::scheduleGC();
-    flushPendingDocument(false);
+    d->flushPendingDocument(false);
 }
 
-void CppLocatorData::flushPendingDocument(bool force) const
+void CppLocatorData::Private::flushPendingDocument(bool force)
 {
     // TODO: move this off the UI thread and into a future.
     if (!force && m_pendingDocuments.size() < MaxPendingDocuments)

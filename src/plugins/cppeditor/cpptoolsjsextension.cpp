@@ -5,6 +5,7 @@
 
 #include "cppfilesettingspage.h"
 #include "cpplocatordata.h"
+#include "cppmodelmanager.h"
 #include "cppworkingcopy.h"
 
 #include <coreplugin/jsbind.h>

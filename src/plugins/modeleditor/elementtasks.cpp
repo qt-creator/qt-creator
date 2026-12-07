@@ -31,6 +31,7 @@
 #include <coreplugin/editormanager/ieditorfactory.h>
 #include <coreplugin/icore.h>
 #include <cppeditor/cpplocatordata.h>
+#include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/indexitem.h>
 
 #include <QMenu>
