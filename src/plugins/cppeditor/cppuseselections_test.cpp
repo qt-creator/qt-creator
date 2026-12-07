@@ -3,11 +3,13 @@
 
 #include "cppuseselections_test.h"
 
+#include "cppeditordocument.h"
 #include "cppeditorwidget.h"
 #include "cppmodelmanager.h"
 #include "cpptoolstestcase.h"
 
 #include <QElapsedTimer>
+#include <QSignalSpy>
 #include <QTest>
 
 // Uses 1-based line and 0-based column.
@@ -306,6 +308,34 @@ void SelectionsTest::testSelectionFiltering()
         QCOMPARE(actualSelection.cursor.position(), expectedSelection.cursor.position());
         QCOMPARE(actualSelection.cursor.anchor(), expectedSelection.cursor.anchor());
     }
+}
+
+void SelectionsTest::testLocalUsesAfterSemanticInfoUpdate()
+{
+    CppEditor::Tests::TestCase testCase;
+    QVERIFY(testCase.succeededSoFar());
+
+    Tests::CppTestDocument testFile("file.cpp", "int f(int arg) { return @arg; }\n");
+    QVERIFY(testFile.hasCursorMarker());
+    testFile.m_source.remove(testFile.m_cursorPosition, 1);
+    CppEditor::Tests::TemporaryDir temporaryDir;
+    QVERIFY(temporaryDir.isValid());
+    testFile.setBaseDirectory(temporaryDir.path());
+    QVERIFY(testFile.writeToDisk());
+
+    CppEditorWidget *editorWidget = nullptr;
+    QVERIFY(CppEditor::Tests::TestCase::openCppEditor(testFile.filePath(), &testFile.m_editor,
+                                                      &editorWidget));
+    testCase.closeEditorAtEndOfTestCase(testFile.m_editor);
+    testFile.m_editor->setCursorPosition(testFile.m_cursorPosition);
+    QVERIFY(CppEditor::Tests::TestCase::waitForRehighlightedSemanticDocument(editorWidget));
+
+    // New semantic info for the same revision invalidates the local uses,
+    // even though the identifier under the cursor did not change.
+    QSignalSpy spy(editorWidget->cppEditorDocument(), &CppEditorDocument::semanticInfoUpdated);
+    editorWidget->cppEditorDocument()->recalculateSemanticInfoDetached();
+    QTRY_VERIFY(spy.count() > 0);
+    QVERIFY(CppEditor::Tests::TestCase::waitForRehighlightedSemanticDocument(editorWidget));
 }
 
 } // namespace CppEditor::Internal::Tests

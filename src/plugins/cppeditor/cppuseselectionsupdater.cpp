@@ -103,7 +103,8 @@ CppUseSelectionsUpdater::RunnerInfo CppUseSelectionsUpdater::update(CallType cal
 
 bool CppUseSelectionsUpdater::isSameIdentifierAsBefore(const QTextCursor &cursorAtWordStart) const
 {
-    return m_runnerRevision != -1
+    return m_editorWidget->isSemanticInfoValid()
+        && m_runnerRevision != -1
         && m_runnerRevision == m_editorWidget->document()->revision()
         && m_runnerWordStartPosition == cursorAtWordStart.position();
 }
