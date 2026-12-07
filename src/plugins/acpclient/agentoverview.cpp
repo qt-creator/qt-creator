@@ -4,6 +4,7 @@
 #include "agentoverview.h"
 #include "acpclienttr.h"
 
+#include <utils/algorithm.h>
 #include <utils/infolabel.h>
 #include <utils/progressindicator.h>
 #include <utils/qtdesignwidgets.h>
@@ -13,6 +14,7 @@
 
 #include <QApplication>
 #include <QButtonGroup>
+#include <QHash>
 #include <QKeyEvent>
 #include <QPainter>
 #include <QScrollArea>
@@ -418,6 +420,16 @@ public:
     }
     const SessionEntry &entry() const { return m_entry; }
 
+    // Below the header of its working directory, the row does not repeat the
+    // directory.
+    void setGrouped(bool grouped)
+    {
+        if (grouped == m_grouped)
+            return;
+        m_grouped = grouped;
+        update();
+    }
+
     void setRunningIcon(const QIcon &icon)
     {
         m_runningIcon = icon;
@@ -470,13 +482,53 @@ protected:
 
         const int right = m_closeButton->geometry().left() - GapHS;
         const QRect content(PaddingHS, 0, right - PaddingHS, height());
-        paintSessionSummary(p, content, m_entry, m_runningIcon, isEnabled());
+        SessionEntry shown = m_entry;
+        if (m_grouped)
+            shown.path.clear();
+        paintSessionSummary(p, content, shown, m_runningIcon, isEnabled());
     }
 
 private:
+    bool m_grouped = false;
     QtcIconButton *m_closeButton = nullptr;
     SessionEntry m_entry;
     QIcon m_runningIcon;
+};
+
+// Names the working directory of the chats listed below it.
+class GroupHeader final : public QWidget
+{
+public:
+    explicit GroupHeader(const QString &path)
+        : m_path(path)
+    {
+        setObjectName("chatGroupHeader");
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setToolTip(path);
+        setAccessibleName(path);
+    }
+
+    QSize sizeHint() const final
+    {
+        return {PaddingHS + PaddingHS, PaddingVS + detailFormat().lineHeight() + PaddingVXs};
+    }
+    QSize minimumSizeHint() const final { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent *) final
+    {
+        QPainter p(this);
+        const QFont font = detailFormat().font();
+        const QFontMetrics fm(font);
+        const QRect textRect = rect().adjusted(PaddingHS, PaddingVS, -PaddingHS, -PaddingVXs);
+        p.setFont(font);
+        p.setPen(creatorColor(isEnabled() ? detailFormat().themeColor : Theme::Token_Text_Subtle));
+        p.drawText(textRect, Qt::AlignLeft | Qt::AlignVCenter,
+                   fm.elidedText(m_path, Qt::ElideMiddle, textRect.width()));
+    }
+
+private:
+    const QString m_path;
 };
 
 /*!
@@ -487,6 +539,11 @@ private:
     per chat, in a rounded frame. Clicking a button, or the close button inside
     it, reports its index, which is the index of the chat it was created from in
     the list passed to setEntries(). Escape asks to dismiss the list.
+
+    When the chats work in at least two directories and at least two of them
+    share one, they are grouped below a header per directory, in the order in
+    which the directories first appear. Chats without a directory follow the
+    groups.
 */
 
 AgentOverview::AgentOverview(QWidget *parent)
@@ -554,20 +611,84 @@ void AgentOverview::setEntries(const QList<Entry> &entries)
             emit entryCloseRequested(m_buttons.indexOf(row));
         });
         m_buttonGroup->addButton(row, m_buttons.size());
-        // Before the trailing stretch.
-        m_buttonsLayout->insertWidget(m_buttons.size(), row);
         m_buttons.append(row);
     }
 
     for (int i = 0; i < entries.size(); ++i)
         static_cast<SessionRow *>(m_buttons.at(i))->setEntry(entries.at(i));
 
-    // The list grows with its entries up to the height it is given.
+    layoutEntries(entries);
+
+    // The list grows with its entries up to the height it is given, and shows
+    // at least the first one, below its header.
     const int rowHeight = m_buttons.isEmpty() ? 0 : m_buttons.first()->sizeHint().height();
-    m_scrollArea->setMinimumHeight(qMin<int>(entries.size(), 1) * rowHeight);
+    int minimumHeight = qMin<int>(entries.size(), 1) * rowHeight;
+    if (!m_headers.isEmpty())
+        minimumHeight += m_headers.first()->sizeHint().height() + m_buttonsLayout->spacing();
+    m_scrollArea->setMinimumHeight(minimumHeight);
     m_scrollArea->setVisible(!entries.isEmpty());
     m_emptyLabel->setVisible(entries.isEmpty());
     updateGeometry();
+}
+
+// Puts the rows into the layout, below the headers of their working
+// directories if the entries are grouped, and chains the focus in that order.
+void AgentOverview::layoutEntries(const QList<Entry> &entries)
+{
+    while (QLayoutItem *item = m_buttonsLayout->takeAt(0))
+        delete item;
+    qDeleteAll(m_headers);
+    m_headers.clear();
+
+    QStringList paths;
+    QHash<QString, QList<int>> indexesForPath;
+    QList<int> withoutPath;
+    for (int i = 0; i < entries.size(); ++i) {
+        const QString &path = entries.at(i).path;
+        if (path.isEmpty()) {
+            withoutPath.append(i);
+            continue;
+        }
+        if (!indexesForPath.contains(path))
+            paths.append(path);
+        indexesForPath[path].append(i);
+    }
+    const bool grouped = paths.size() >= 2
+                         && Utils::anyOf(paths, [&indexesForPath](const QString &path) {
+                                return indexesForPath.value(path).size() >= 2;
+                            });
+
+    QList<QWidget *> rows;
+    const auto addRow = [&](QBoxLayout *layout, int index, bool inGroup) {
+        auto *row = static_cast<SessionRow *>(m_buttons.at(index));
+        row->setGrouped(inGroup);
+        layout->addWidget(row);
+        rows.append(row);
+    };
+    if (grouped) {
+        for (const QString &path : std::as_const(paths)) {
+            auto *header = new GroupHeader(path);
+            m_buttonsLayout->addWidget(header);
+            m_headers.append(header);
+            // Indented by the layout, the indent is not part of the rows and
+            // does not react to the mouse.
+            auto *groupLayout = new QVBoxLayout;
+            groupLayout->setContentsMargins(PaddingHL, 0, 0, 0);
+            groupLayout->setSpacing(m_buttonsLayout->spacing());
+            m_buttonsLayout->addLayout(groupLayout);
+            for (int index : indexesForPath.value(path))
+                addRow(groupLayout, index, true);
+        }
+        for (int index : std::as_const(withoutPath))
+            addRow(m_buttonsLayout, index, false);
+    } else {
+        for (int i = 0; i < entries.size(); ++i)
+            addRow(m_buttonsLayout, i, false);
+    }
+    m_buttonsLayout->addStretch();
+
+    for (int i = 1; i < rows.size(); ++i)
+        QWidget::setTabOrder(rows.at(i - 1), rows.at(i));
 }
 
 // Tall enough for all entries. QScrollArea::sizeHint() cannot be used for this:

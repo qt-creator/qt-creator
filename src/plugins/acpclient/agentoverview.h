@@ -120,10 +120,13 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
 
 private:
+    void layoutEntries(const QList<Entry> &entries);
+
     QScrollArea *m_scrollArea = nullptr;
     QVBoxLayout *m_buttonsLayout = nullptr;
     QButtonGroup *m_buttonGroup = nullptr;
     QList<QAbstractButton *> m_buttons;
+    QList<QWidget *> m_headers;
     QIcon m_runningIcon;
     Utils::InfoLabel *m_emptyLabel = nullptr;
 };

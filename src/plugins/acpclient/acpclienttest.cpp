@@ -674,6 +674,7 @@ private slots:
     void testAgentOverviewServerIcon();
     void testAgentOverviewRunningIcon();
     void testAgentOverviewPath();
+    void testAgentOverviewGroups();
     void testAgentOverviewRowWidth();
     void testAgentOverviewSeparator();
     void testAgentOverviewRowFill();
@@ -4052,6 +4053,106 @@ void AcpClientTest::testAgentOverviewPath()
     QVERIFY2(closestToMuted < closestToLabel,
              qPrintable(QString("muted %1, label %2").arg(closestToMuted).arg(closestToLabel)));
 
+}
+
+// The order of the headers and rows in the list, with headers as their path and
+// rows as their index.
+static void appendLayoutOrder(const AgentOverview &overview, QLayout *layout, QStringList &order)
+{
+    for (int i = 0; i < layout->count(); ++i) {
+        QLayoutItem *item = layout->itemAt(i);
+        if (QLayout *nested = item->layout()) {
+            appendLayoutOrder(overview, nested, order);
+            continue;
+        }
+        QWidget *widget = item->widget();
+        if (!widget)
+            continue;
+        if (widget->objectName() == "chatGroupHeader")
+            order << widget->toolTip();
+        else
+            order << QString::number(overview.entryButtons().indexOf(widget));
+    }
+}
+
+static QStringList overviewLayoutOrder(const AgentOverview &overview)
+{
+    auto *scrollArea = overview.findChild<QScrollArea *>();
+    if (!scrollArea)
+        return {};
+    QStringList order;
+    appendLayoutOrder(overview, scrollArea->widget()->layout(), order);
+    return order;
+}
+
+// With chats in at least two working directories, and at least two chats in
+// one of them, the chats are grouped below a header per directory, which they
+// do not repeat.
+void AcpClientTest::testAgentOverviewGroups()
+{
+    AgentOverview overview;
+    const auto entry = [](const QString &name, const QString &path) {
+        return SessionEntry{name, path, SessionActivity::Idle};
+    };
+
+    // One directory, or one chat per directory: no groups.
+    overview.setEntries({entry("A", "/a"), entry("B", "/a")});
+    QCOMPARE(overviewLayoutOrder(overview), QStringList({"0", "1"}));
+    overview.setEntries({entry("A", "/a"), entry("B", "/b"), entry("C", {})});
+    QCOMPARE(overviewLayoutOrder(overview), QStringList({"0", "1", "2"}));
+
+    // Groups in the order in which their directories first appear, the chats
+    // without a directory after them.
+    overview.setEntries({entry("A", "/a"), entry("B", "/b"), entry("C", "/a"), entry("D", {})});
+    QCOMPARE(overviewLayoutOrder(overview), QStringList({"/a", "0", "2", "/b", "1", "3"}));
+
+    // At its smallest, the list shows the first header and the chat below it.
+    auto *scrollArea = overview.findChild<QScrollArea *>();
+    QVERIFY(scrollArea);
+    const QWidget *firstHeader = overview.findChild<QWidget *>("chatGroupHeader");
+    QVERIFY(firstHeader);
+    QVERIFY(scrollArea->minimumHeight() >= firstHeader->sizeHint().height()
+                                               + overview.entryButtons().first()->sizeHint().height());
+
+    // The index of an entry stays that of the list that was set.
+    QSignalSpy activated(&overview, &AgentOverview::entryActivated);
+    overview.entryButtons().at(2)->click();
+    QCOMPARE(activated.size(), 1);
+    QCOMPARE(activated.first().first().toInt(), 2);
+
+    // Without a group, the headers go away.
+    overview.setEntries({entry("A", "/a"), entry("B", "/b")});
+    QCOMPARE(overviewLayoutOrder(overview), QStringList({"0", "1"}));
+    QVERIFY(overview.findChildren<QWidget *>("chatGroupHeader").isEmpty());
+
+    // A grouped row does not show its directory: rows that differ only in it
+    // look the same.
+    const auto renderFirstRow = [&](const QString &path) {
+        AgentOverview list;
+        list.resize(400, 300);
+        list.setEntries({entry("A", path), entry("B", "/b"), entry("C", path)});
+        list.show();
+        if (!QTest::qWaitForWindowExposed(&list))
+            return QImage();
+        list.layout()->activate();
+        return list.entryButtons().first()->grab().toImage();
+    };
+    const QImage shortPath = renderFirstRow("/a");
+    QVERIFY(!shortPath.isNull());
+    QCOMPARE(renderFirstRow("/some/where/else/entirely"), shortPath);
+
+    // Ungrouped, the same rows differ in their directory.
+    const auto renderUngroupedRow = [&](const QString &path) {
+        AgentOverview list;
+        list.resize(400, 300);
+        list.setEntries({entry("A", path), entry("B", "/b")});
+        list.show();
+        if (!QTest::qWaitForWindowExposed(&list))
+            return QImage();
+        list.layout()->activate();
+        return list.entryButtons().first()->grab().toImage();
+    };
+    QVERIFY(renderUngroupedRow("/a") != renderUngroupedRow("/some/where/else/entirely"));
 }
 
 // The entries span the width of the list, also when they changed while it was
