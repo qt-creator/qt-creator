@@ -39,7 +39,8 @@ import zipfile
 from pathlib import Path
 
 from build_hap import (absolute, check_profile_acls, check_profile_bundle, check_sdk, desktop_qt,
-                       java_home, openharmony_path, run, sdk_version, sign, without_daemon)
+                       existing_project, java_home, openharmony_path, run, sdk_version, sign,
+                       without_daemon)
 
 APPLICATION = "runnerapp"
 BUNDLE = "org.qtproject.qtcrunner"
@@ -189,7 +190,7 @@ def main() -> int:
         env=dict(environment,
                  QT_HARMONYOS_HVIGOR=str(without_daemon(hvigor, args.path / "hvigor"))),
         log=args.path / "make-hap.log")
-    project = build / "harmonyos-build"
+    project = existing_project(build, APPLICATION)
     libraries = project / "entry/libs/arm64-v8a"
     for entry in list(libraries.iterdir()):
         if entry.is_dir():

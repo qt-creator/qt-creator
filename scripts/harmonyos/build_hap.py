@@ -44,6 +44,7 @@ ABILITY = "entry/src/main/ets/qability/QAbility.ets"
 ABILITY_STAGE = "entry/src/main/ets/qabilitystage/QAbilityStage.ets"
 DEVICE_PLUGINS = "/data/storage/el1/bundle/libs/arm64"
 DEVICE_RESOURCES = "/data/storage/el1/bundle/entry/resources/resfile/qtcreator"
+APPLICATION = "qtcreator"
 BUNDLE = "org.qtproject.qtcreator"
 
 
@@ -288,6 +289,31 @@ def add_native_package(hap: Path, build: Path, toolchain: Path | None, hnpcli: P
             print("   {} added to {}".format(package.name, hap.name))
 
 
+def generated_project(build: Path, target: str) -> Path:
+    """Where harmonydeployqt generates the HAP project of a target. Newer Qt versions name
+    the directory in the deployment settings, earlier ones use harmonyos-build."""
+    settings = build / "{}-harmony-deployment-settings.json".format(target)
+    project = build / "harmonyos-build"
+    if settings.is_file():
+        named = json.loads(settings.read_text()).get("harmonyos-build-directory")
+        if named:
+            project = Path(named)
+    # The caller may delete the project before harmonydeployqt generates it again.
+    if not project.is_absolute() or build.resolve() not in project.resolve().parents:
+        raise SystemExit("The HAP project {} is not below the build {}. A build that was "
+                         "configured elsewhere, such as in a container, is packaged "
+                         "there".format(project, build))
+    return project
+
+
+def existing_project(build: Path, target: str) -> Path:
+    """The HAP project of a target, once harmonydeployqt generated it."""
+    project = generated_project(build, target)
+    if not project.is_dir():
+        raise SystemExit("harmonydeployqt did not generate the HAP project {}".format(project))
+    return project
+
+
 def without_daemon(hvigor: Path, directory: Path) -> Path:
     """An hvigorw for harmonydeployqt, which has no option to run hvigor without its daemon.
     A daemon outlives the project it was started in, which a rerun replaces, and is not
@@ -393,13 +419,13 @@ def main() -> int:
                          "and --keystore-password-file")
     if args.profile:
         check_profile_bundle(args.profile, args.bundle)
-    output = args.output or args.build / ("src/app/qtcreator.hap" if args.keystore
-                                          else "src/app/qtcreator-unsigned.hap")
+    application_build = args.build / "src/app"
+    output = args.output or application_build / ("qtcreator.hap" if args.keystore
+                                                 else "qtcreator-unsigned.hap")
     openharmony = openharmony_path(args.sdk)
     toolchains = openharmony / "toolchains"
     readelf = openharmony / "native/llvm/bin/llvm-readelf"
     hvigor = args.sdk / "bin/hvigorw"
-    project = args.build / "src/app/harmonyos-build"
     environment = {"PATH": "{}:{}".format(args.sdk / "bin", os.environ["PATH"])}
     # hvigor runs the first java in PATH.
     java = java_home(args.sdk)
@@ -409,13 +435,16 @@ def main() -> int:
     check_sdk(args.qt, args.sdk)
 
     # What an earlier run adjusted would be taken over as it is.
-    shutil.rmtree(project, ignore_errors=True)
+    earlier_project = generated_project(application_build, APPLICATION)
+    if earlier_project.exists():
+        shutil.rmtree(earlier_project)
     # harmonydeployqt also runs hvigor. That package is thrown away, the project still
     # has to be adjusted.
-    run(["cmake", "--build", args.build, "--target", "qtcreator_make_hap"],
+    run(["cmake", "--build", args.build, "--target", APPLICATION + "_make_hap"],
         env=dict(environment,
                  QT_HARMONYOS_HVIGOR=str(without_daemon(hvigor, args.build / "hvigor"))),
         log=args.build / "make-hap.log")
+    project = existing_project(application_build, APPLICATION)
 
     resources = project / "entry/src/main/resources/resfile/qtcreator"
     shutil.rmtree(resources, ignore_errors=True)
