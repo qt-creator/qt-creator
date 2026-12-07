@@ -209,10 +209,22 @@ QuickFixOperationTest::QuickFixOperationTest(const QList<TestDocumentPtr> &testD
 
     QVERIFY(operationIndex < operations.size());
     const QuickFixOperation::Ptr operation = operations.at(operationIndex);
+    QHash<TestDocumentPtr, int> revisionsBefore;
+    for (const TestDocumentPtr &testDocument : std::as_const(m_testDocuments))
+        revisionsBefore.insert(testDocument, testDocument->m_editorWidget->document()->revision());
     operation->perform();
 
     // Compare all files
     for (const TestDocumentPtr &testDocument : std::as_const(m_testDocuments)) {
+        // Operations can apply their changes asynchronously, e.g. when they use clangd.
+        if (testDocument->m_expectedSource != testDocument->m_source) {
+            const QTextDocument * const doc = testDocument->m_editorWidget->document();
+            if (!QTest::qWaitFor(
+                    [&] { return doc->revision() != revisionsBefore.value(testDocument); })) {
+                qDebug("Timed out waiting for the operation to change the document.");
+            }
+        }
+
         // Check
         QString result = testDocument->m_editorWidget->document()->toPlainText();
         removeTrailingWhitespace(result);
