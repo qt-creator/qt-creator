@@ -287,16 +287,23 @@ static ExecutableItem emulatorNameRecipe(const QString &serialNumber,
     return ProcessTask(onSetup, onDone);
 }
 
+static FilePath androidUserHome()
+{
+    const QString userHome = Utils::qtcEnvironmentVariable("ANDROID_USER_HOME");
+    if (!userHome.isEmpty())
+        return FilePath::fromUserInput(userHome);
+    const QString sdkHome = Utils::qtcEnvironmentVariable("ANDROID_SDK_HOME");
+    const FilePath base = sdkHome.isEmpty() ? Utils::FileUtils::homePath()
+                                            : FilePath::fromUserInput(sdkHome);
+    return base / ".android";
+}
+
 static FilePath avdFilePath()
 {
-    QString avdEnvVar = qtcEnvironmentVariable("ANDROID_AVD_HOME");
-    if (avdEnvVar.isEmpty()) {
-        avdEnvVar = qtcEnvironmentVariable("ANDROID_SDK_HOME");
-        if (avdEnvVar.isEmpty())
-            avdEnvVar = qtcEnvironmentVariable("HOME");
-        avdEnvVar.append("/.android/avd");
-    }
-    return FilePath::fromUserInput(avdEnvVar);
+    const QString avdHome = Utils::qtcEnvironmentVariable("ANDROID_AVD_HOME");
+    if (!avdHome.isEmpty())
+        return FilePath::fromUserInput(avdHome);
+    return androidUserHome() / "avd";
 }
 
 static IDevice::Ptr createDeviceFromInfo(const CreateAvdInfo &info)
@@ -1315,6 +1322,10 @@ static void handleAvdListChange(const AndroidDeviceInfoList &avdList)
         QTC_ASSERT(androidDevice, continue);
         const QString serial = s_trackedAvdSerialIds.key(androidDevice->id());
         androidDevice->updateSerialNumber(serial);
+        // The path set when the AVD was created is only a guess, avdmanager
+        // reports the real one.
+        if (!item.avdPath.isEmpty() && androidDevice->avdPath() != item.avdPath)
+            androidDevice->setAvdPath(item.avdPath);
         // Device events own a running AVD's state. A stopped one is just connected.
         if (serial.isEmpty())
             DeviceManager::setDeviceState(dev->id(), IDevice::DeviceConnected);
