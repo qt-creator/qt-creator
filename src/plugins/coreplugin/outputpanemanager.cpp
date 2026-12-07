@@ -1076,8 +1076,11 @@ void OutputPaneManager::updateActions(IOutputPane *pane)
     m_minMaxAction->setEnabled(enabledForMode);
     m_prevAction->setEnabled(enabledForMode && pane && pane->canNavigate() && pane->canPrevious());
     m_nextAction->setEnabled(enabledForMode && pane && pane->canNavigate() && pane->canNext());
-    for (const OutputPaneData &d : std::as_const(g_outputPanes))
-        d.action->setEnabled(enabledForMode);
+    for (const OutputPaneData &d : std::as_const(g_outputPanes)) {
+        // A pane added after initialization gets its action only in the queued setupButtons().
+        if (d.action)
+            d.action->setEnabled(enabledForMode);
+    }
 }
 
 void OutputPaneManager::slotNext()
