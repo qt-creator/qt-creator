@@ -438,10 +438,8 @@ void AndroidSettingsWidget::showEvent(QShowEvent *event)
                 m_androidSummary->setInProgressText("Packages reloaded");
                 m_sdkLocationPathChooser->triggerChanged();
                 validateSdk();
-            }, Qt::QueuedConnection); // Hack: Let AndroidSdkModel::refreshData() be called first,
-                                      // otherwise the nested loop inside validateSdk() may trigger
-                                      // the repaint for the old data, containing pointers
-                                      // to the deleted packages. That's why we queue the signal.
+            }, Qt::QueuedConnection); // Let AndroidSdkModel::refreshData() be called first,
+                                      // until then it refers to the deleted packages.
         });
         validateOpenSsl();
         m_isInitialReloadDone = true;
@@ -575,14 +573,6 @@ void AndroidSettingsWidget::validateSdk()
     AndroidConfig::setSdkFullyConfigured(sdkToolsOk && componentsOk);
     if (sdkToolsOk && !componentsOk) {
         const QStringList notFoundEssentials = sdkManager().notFoundEssentialSdkPackages();
-        if (!notFoundEssentials.isEmpty()) {
-            QMessageBox::warning(Core::ICore::dialogParent(),
-                Tr::tr("Android SDK Changes"),
-                Tr::tr("%1 cannot find the following essential packages: \"%2\".\n"
-                       "Install them manually after the current operation is done.\n")
-                    .arg(QGuiApplication::applicationDisplayName(),
-                         notFoundEssentials.join("\", \"")));
-        }
         QStringList missingPkgs = sdkManager().missingEssentialSdkPackages();
         // Add the a system image with highest API level only if there are other
         // essentials needed, so it would practicaly be somewhat optional.
@@ -591,9 +581,29 @@ void AndroidSettingsWidget::validateSdk()
             if (!sysImage.isEmpty())
                 missingPkgs.append(sysImage);
         }
-        sdkManager().runInstallationChange({missingPkgs},
-            Tr::tr("Android SDK installation is missing necessary packages. "
-                   "Do you want to install the missing packages?"));
+        // The settings page may be deleted while the dialogs are open,
+        // so do not refer to this widget from their handlers.
+        const auto askToInstall = [missingPkgs] {
+            sdkManager().runInstallationChange({missingPkgs},
+                Tr::tr("Android SDK installation is missing necessary packages. "
+                       "Do you want to install the missing packages?"));
+        };
+        if (notFoundEssentials.isEmpty()) {
+            askToInstall();
+        } else {
+            auto warning = new QMessageBox(
+                QMessageBox::Warning,
+                Tr::tr("Android SDK Changes"),
+                Tr::tr("%1 cannot find the following essential packages: \"%2\".\n"
+                       "Install them manually after the current operation is done.\n")
+                    .arg(QGuiApplication::applicationDisplayName(),
+                         notFoundEssentials.join("\", \"")),
+                QMessageBox::Ok,
+                Core::ICore::dialogParent());
+            warning->setAttribute(Qt::WA_DeleteOnClose);
+            connect(warning, &QDialog::finished, &sdkManager(), askToInstall);
+            warning->open();
+        }
     }
 
     updateNdkList();
