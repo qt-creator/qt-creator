@@ -135,9 +135,11 @@ QDocSettings::QDocSettings()
         form.addItem(diagnosticsEnabled);
         form.addItem(br);
         form.addItem(suppressedByConfig);
+        form.addItem(st);
         form.addItem(br);
         for (const Rule &rule : ruleTable()) {
             form.addItem(m_ruleLevels.value(rule.id));
+            form.addItem(st);
             form.addItem(br);
         }
         return Column{form, st};
