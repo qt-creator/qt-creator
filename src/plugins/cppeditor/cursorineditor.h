@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include <cplusplus/CppDocument.h>
+#include <cplusplus/cppfwd.h>
 
 #include <utils/filepath.h>
 #include <utils/link.h>
@@ -26,7 +26,7 @@ public:
     CursorInEditor(const QTextCursor &cursor, const Utils::FilePath &filePath,
                    CppEditorWidget *editorWidget = nullptr,
                    TextEditor::TextDocument *textDocument = nullptr,
-                   const CPlusPlus::Document::Ptr &cppDocument = {})
+                   const CPlusPlus::DocumentPtr &cppDocument = {})
         : m_cursor(cursor)
         , m_filePath(filePath)
         , m_editorWidget(editorWidget)
@@ -35,7 +35,7 @@ public:
     {}
     CppEditorWidget *editorWidget() const { return m_editorWidget; }
     TextEditor::TextDocument *textDocument() const { return m_textDocument; }
-    CPlusPlus::Document::Ptr cppDocument() const { return m_cppDocument; }
+    CPlusPlus::DocumentPtr cppDocument() const { return m_cppDocument; }
     const QTextCursor &cursor() const { return m_cursor; }
     const Utils::FilePath &filePath() const { return m_filePath; }
 private:
@@ -43,7 +43,7 @@ private:
     Utils::FilePath m_filePath;
     CppEditorWidget *m_editorWidget = nullptr;
     TextEditor::TextDocument * const m_textDocument;
-    const CPlusPlus::Document::Ptr m_cppDocument;
+    const CPlusPlus::DocumentPtr m_cppDocument;
 };
 
 } // namespace CppEditor

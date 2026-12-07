@@ -7,6 +7,8 @@
 #include "cppmodelmanager.h"
 #include "cpptoolstestcase.h"
 
+#include <cplusplus/CppDocument.h>
+
 #include <utils/async.h>
 
 #include <QTest>

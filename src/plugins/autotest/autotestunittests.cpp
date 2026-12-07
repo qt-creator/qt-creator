@@ -28,6 +28,8 @@
 #include "quick/quicktestconfiguration.h"
 #include "quick/quicktestframework.h"
 
+#include <cplusplus/CppDocument.h>
+
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/cpptoolstestcase.h>
 #include <cppeditor/projectinfo.h>

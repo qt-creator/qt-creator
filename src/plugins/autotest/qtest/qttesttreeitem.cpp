@@ -8,7 +8,9 @@
 #include "../autotesttr.h"
 #include "../itestframework.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/Symbol.h>
+
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/symbolfinder.h>
 

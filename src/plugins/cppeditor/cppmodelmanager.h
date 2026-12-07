@@ -81,7 +81,7 @@ private:
     ~CppModelManager() override;
 
 public:
-    using Document = CPlusPlus::Document;
+    using DocumentPtr = CPlusPlus::DocumentPtr;
 
     static CppModelManager *instance();
 
@@ -127,11 +127,11 @@ public:
     static ProjectPart::ConstPtr fallbackProjectPart();
 
     static CPlusPlus::Snapshot snapshot();
-    static Document::Ptr document(const Utils::FilePath &filePath, DocumentLookup lookup);
+    static DocumentPtr document(const Utils::FilePath &filePath, DocumentLookup lookup);
     static QSet<Utils::FilePath> unannouncedDocuments();
-    static bool replaceDocument(Document::Ptr newDoc);
+    static bool replaceDocument(DocumentPtr newDoc);
 
-    static void emitDocumentUpdated(Document::Ptr doc);
+    static void emitDocumentUpdated(DocumentPtr doc);
     static void emitGeneratedFileContentsUpdated(const Utils::FilePath &filePath,
                                                  const Utils::FilePath &sourcePath,
                                                  const QByteArray &contents);
@@ -157,7 +157,7 @@ public:
     static void renameUsages(CPlusPlus::Symbol *symbol, const CPlusPlus::LookupContext &context,
                              const QString &replacement = QString(),
                              const std::function<void()> &callback = {});
-    static void renameUsages(const CPlusPlus::Document::Ptr &doc,
+    static void renameUsages(const DocumentPtr &doc,
                              const QTextCursor &cursor,
                              const CPlusPlus::Snapshot &snapshot,
                              const QString &replacement,
@@ -223,7 +223,7 @@ public:
 
     static QThreadPool *sharedThreadPool();
 
-    static QSet<Utils::FilePath> timeStampModifiedFiles(const QList<Document::Ptr> &documentsToCheck);
+    static QSet<Utils::FilePath> timeStampModifiedFiles(const QList<DocumentPtr> &documentsToCheck);
 
     static Internal::CppSourceProcessor *createSourceProcessor();
     static const Utils::FilePath &configurationFileName();
@@ -253,7 +253,7 @@ signals:
     /// Project data might be locked while this is emitted.
     void aboutToRemoveFiles(const Utils::FilePaths &files);
 
-    void documentUpdated(CPlusPlus::Document::Ptr doc);
+    void documentUpdated(const DocumentPtr &doc);
     void sourceFilesRefreshed(const QSet<Utils::FilePath> &files);
 
     void projectPartsUpdated(ProjectExplorer::Project *project);

@@ -9,6 +9,8 @@
 #include <cplusplus/SimpleLexer.h>
 #include <cplusplus/Token.h>
 
+#include <cplusplus/CppDocument.h>
+
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/projectpart.h>
 

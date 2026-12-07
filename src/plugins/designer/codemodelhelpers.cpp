@@ -4,6 +4,8 @@
 #include "codemodelhelpers.h"
 #include "designertr.h"
 
+#include <cplusplus/CppDocument.h>
+
 #include <cppeditor/cppmodelmanager.h>
 
 #include <projectexplorer/buildsystem.h>

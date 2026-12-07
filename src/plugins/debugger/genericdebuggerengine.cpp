@@ -28,6 +28,8 @@
 #include <coreplugin/helpmanager.h>
 #include <coreplugin/icore.h>
 
+#include <cplusplus/CppDocument.h>
+
 #include <cppeditor/cppmodelmanager.h>
 #include <qtsupport/qtversionmanager.h>
 #include <projectexplorer/taskhub.h>

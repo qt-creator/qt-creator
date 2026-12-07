@@ -3,6 +3,8 @@
 
 #include "classviewparser.h"
 
+#include <cplusplus/CppDocument.h>
+
 #include <cppeditor/cppmodelmanager.h>
 #include <cppeditor/cppprojectfile.h>
 

@@ -10,6 +10,8 @@
 
 #include <coreplugin/editormanager/documentmodel.h>
 
+#include <cplusplus/CppDocument.h>
+
 #include <projectexplorer/project.h>
 #include <projectexplorer/projectexplorer.h>
 #include <projectexplorer/projectmanager.h>

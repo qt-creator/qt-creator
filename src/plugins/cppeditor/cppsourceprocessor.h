@@ -6,6 +6,7 @@
 #include "cppmodelmanager.h"
 #include "cppworkingcopy.h"
 
+#include <cplusplus/CppDocument.h>
 #include <cplusplus/PreprocessorEnvironment.h>
 #include <cplusplus/pp-engine.h>
 
