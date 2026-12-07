@@ -21,9 +21,11 @@ namespace Designer::Internal {
 
 // ---------- EditorWidget
 
-EditorWidget::EditorWidget(Core::EditorToolBar *toolBar, QWidget *parent)
+EditorWidget::EditorWidget(QDesignerFormEditorInterface *designerCore,
+                           Core::EditorToolBar *toolBar,
+                           QWidget *parent)
     : Utils::FancyMainWindow(parent)
-    , m_stack(new FormEditorStack)
+    , m_stack(new FormEditorStack(designerCore))
     , m_toolBar(toolBar)
 {
     using namespace Layouting;

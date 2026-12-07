@@ -385,7 +385,7 @@ void FormEditorData::fullInit()
     toolBar->addCenterToolBar(editorToolBar);
 
     // Nest toolbar and editor widget
-    m_editorWidget = new EditorWidget(toolBar);
+    m_editorWidget = new EditorWidget(m_formeditor, toolBar);
     m_editorWidget->showCentralWidgetAction()->setVisible(false);
     QtcSettings *settings = ICore::settings();
     settings->beginGroup(settingsGroupC);

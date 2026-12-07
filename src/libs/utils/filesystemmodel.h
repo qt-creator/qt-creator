@@ -37,6 +37,8 @@ public:
         FileNameRole,
         FileFlagsRole,
         FileSortRole,
+        FileSizeRole,
+        LastModifiedRole,
     };
 
     explicit FileSystemModel(QObject *parent = nullptr);

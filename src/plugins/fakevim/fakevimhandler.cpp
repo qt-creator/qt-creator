@@ -2345,6 +2345,9 @@ void Inputs::parseFrom(const QString &str)
             } else {
                 append(Input(c));
             }
+        } else if (c < ' ' && c != '\t' && c != '\n' && c != '\r' && c.unicode() != 27) {
+            // A control character, as "\<C-g>" gives one, is that control key.
+            append(Input('@' + c.unicode(), Utils::HostOsInfo::controlModifier()));
         } else {
             append(Input(c));
         }
@@ -6097,6 +6100,10 @@ static QString unescapeInsertion(const QString &insertion)
     while (text.startsWith("<BS>") || text.startsWith("<DELETE>"))
         text.remove(0, text.startsWith("<BS>") ? 4 : 8);
     text.replace(QLatin1String("<C-v>\t"), QLatin1String("\t"));
+    for (char c = 0; c < ' '; ++c) {
+        if (c != '\t' && c != '\n')
+            text.replace(QLatin1String("<C-v>") + QLatin1Char(c), QString(QLatin1Char(c)));
+    }
     text.replace(QLatin1String("<SPACE>"), QLatin1String(" "));
     text.replace(QLatin1String("<LT>"), QLatin1String("<"));
     return text;
@@ -6137,6 +6144,9 @@ void FakeVimHandler::Private::commitInsertState()
             // instead of re-triggering the editor's Tab handling
             // (QTCREATORBUG-24094).
             lastInsertion.replace(i, 1, QLatin1String("<C-v>\t"));
+        } else if (c < ' ' && c != '\t' && c != '\n') {
+            // Replayed unescaped it would be that control key.
+            lastInsertion.insert(i, QLatin1String("<C-v>"));
         }
     }
 
@@ -10842,6 +10852,21 @@ void FakeVimHandler::Private::handleReplaceMode(const Input &input)
         return;
     }
 
+    if (g.submode == CtrlVSubMode) {
+        bool again = false;
+        const std::optional<QString> text = m_literalInput.take(input, &again);
+        if (!text) {
+            g.subsubmode = CtrlVUnicodeSubSubMode;
+            return;
+        }
+        g.submode = NoSubMode;
+        g.subsubmode = NoSubSubMode;
+        overwriteText(*text);
+        if (again)
+            handleReplaceMode(input);
+        return;
+    }
+
     if (m_ctrlBackslash) {
         m_ctrlBackslash = false;
         if (input.isControl('n') || input.isControl('g')) {
@@ -10868,10 +10893,7 @@ void FakeVimHandler::Private::handleReplaceMode(const Input &input)
         // the text every time. An "X" among cpoptions leaves that to the
         // first pass and has the repeats inserted (measured). Replace mode
         // reached any other way carries no count.
-        QString typed = m_replaceTyped;
-        typed.replace('<', QLatin1String("<LT>"));
-        typed.replace(QChar(4), QLatin1String("<C-D>"));
-        typed.replace(QChar(20), QLatin1String("<C-T>"));
+        const QString typed = m_replaceTyped;
         const int replaceCount = m_replaceCount;
         if (replaceCount > 1 && !typed.isEmpty()) {
             m_replaceCount = 1;
@@ -10970,6 +10992,11 @@ void FakeVimHandler::Private::handleReplaceMode(const Input &input)
         }
         setTargetColumn();
         endEditBlock();
+    } else if (input.isControl('v') || input.isControl('q')) {
+        g.submode = CtrlVSubMode;
+        g.subsubmode = NoSubSubMode;
+        m_literalInput.start();
+        updateMiniBuffer();
     } else if (input.isControl('k')) {
         g.submode = CtrlKSubMode;
         g.subsubmode = NoSubSubMode;
@@ -10996,7 +11023,8 @@ void FakeVimHandler::Private::handleReplaceMode(const Input &input)
         // goes on where the shifted line leaves the cursor. What a "0" or "^"
         // in front of CTRL-D takes back is an overwrite, so the character
         // that stood there comes back with it.
-        m_replaceTyped.append(input.literal());
+        m_replaceTyped.append(input.isControl('d') ? QLatin1String("<C-D>")
+                                                   : QLatin1String("<C-T>"));
         joinPreviousEditBlock();
         const bool allIndent = input.isControl('d')
                 && (m_lastInsertInput.is('0') || m_lastInsertInput.is('^'))
@@ -11041,7 +11069,16 @@ void FakeVimHandler::Private::overwriteText(const QString &text)
 {
     if (text.isEmpty())
         return;
-    m_replaceTyped.append(text);
+    // Recorded the way a replay reads it, so that a typed control character
+    // stays apart from the key that has the same code.
+    for (const QChar c : text) {
+        if (c == '<')
+            m_replaceTyped.append(QLatin1String("<LT>"));
+        else if (c < ' ' && c != '\t' && c != '\n')
+            m_replaceTyped.append(QLatin1String("<C-v>") + c);
+        else
+            m_replaceTyped.append(c);
+    }
     joinPreviousEditBlock();
     // 'virtualedit' "all": what is written behind the end of a line fills the
     // space in front of it with blanks, and writes over none of them.
@@ -12208,7 +12245,14 @@ bool FakeVimHandler::Private::executeRegister(int reg)
     // The ":" register holds the last command line alone, so the colon that
     // opens it and the return that sends it have to come back.
     if (reg == ':') {
-        Inputs inputs(':' + registerContents(reg), false, false);
+        // A control character in the line is typed in as itself, not as the key.
+        QString line;
+        for (const QChar c : registerContents(reg)) {
+            if (c < ' ' && c != '\t')
+                line.append(QLatin1String("<C-q>"));
+            line.append(c);
+        }
+        Inputs inputs(':' + line, false, false);
         inputs.append(Input(Key_Return, Qt::NoModifier));
         prependMapping(inputs, false, regChar);
         return true;
@@ -16866,6 +16910,8 @@ bool FakeVimHandler::Private::handleExBangCommand(const ExCommand &cmd) // :!
 
     bool replaceText = cmd.range.isValid();
     const QString command = QString(cmd.cmd.mid(1) + ' ' + cmd.args).trimmed();
+    if (replaceText && command.isEmpty())
+        return true; // No filter command, nothing happens.
     const QString input = replaceText ? selectText(cmd.range) : QString();
 
     // A range is a filter (measured), which real Vim runs by writing the
@@ -21248,7 +21294,7 @@ bool FakeVimHandler::Private::handleExGotoByteCommand(const ExCommand &cmd)
 bool FakeVimHandler::Private::handleExGotoCommand(const ExCommand &cmd)
 {
     // :{address}
-    if (!cmd.cmd.isEmpty() || !cmd.args.isEmpty())
+    if (!cmd.cmd.isEmpty() || !cmd.args.isEmpty() || cmd.hasBang)
         return false;
 
     const int beginLine = lineForPosition(cmd.range.endPos);
@@ -34148,6 +34194,11 @@ int FakeVimHandler::Private::triggerAutocmd(const QString &event,
     // the command line; other events match the file name.
     const QString target = !context.target.isEmpty() ? context.target
                            : fired == "filetype" ? m_fileType : m_currentFileName;
+    // An event the plugin fires from outside a key or a command finds the
+    // cursor still in the editor.
+    const bool entered = !m_inFakeVim;
+    if (entered)
+        enterFakeVim();
     // Copy: a fired command might register or clear autocommands.
     const QList<AutoCommand> commands = g.autoCommands;
     const EventContext outerEvent = g.event;
@@ -34181,6 +34232,8 @@ int FakeVimHandler::Private::triggerAutocmd(const QString &event,
     if (after)
         *after = g.event; // read what was written before it is put back
     g.event = outerEvent;
+    if (entered)
+        leaveFakeVim();
     return ran;
 }
 
@@ -39367,7 +39420,10 @@ bool FakeVimHandler::Private::handleInsertInEditor(const Input &input)
 
     joinPreviousEditBlock();
 
-    QKeyEvent event(QEvent::KeyPress, input.key(), input.modifiers(), input.text());
+    // A Return from a mapping's keys is the character itself, which the editor
+    // does not take for the key.
+    const int key = input.isReturn() && input.key() < ' ' ? int(Qt::Key_Return) : input.key();
+    QKeyEvent event(QEvent::KeyPress, key, input.modifiers(), input.text());
     setAnchor();
     if (!passEventToEditor(event, m_cursor))
         return !hasValidEditor(); // Mark event as handled if it has destroyed editor.

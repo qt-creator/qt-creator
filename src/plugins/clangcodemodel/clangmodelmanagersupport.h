@@ -9,7 +9,6 @@
 #include <QtTaskTree/QParallelTaskTreeRunner>
 
 #include <utils/filepath.h>
-#include <utils/futuresynchronizer.h>
 
 #include <QHash>
 #include <QObject>
@@ -107,7 +106,6 @@ private:
     QList<QPointer<ClangdClient>> m_clientsToRestart;
     QTimer * const m_clientRestartTimer;
     QHash<Utils::FilePath, QString> m_potentialShadowDocuments;
-    Utils::FutureSynchronizer m_generatorSynchronizer; // Sync after task tree.
     QtTaskTree::QParallelTaskTreeRunner m_taskTreeRunner;
 };
 

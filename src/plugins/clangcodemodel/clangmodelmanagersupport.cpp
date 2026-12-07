@@ -576,9 +576,8 @@ void ClangModelManagerSupport::updateLanguageClient(Project *project)
         return doUpdateLanguageClient(project, projectInfo, jsonDbDir);
 
     const FilePath includeDir = settings.clangdIncludePath(project ? project->activeKit() : nullptr);
-    const auto onSetup = [this, projectInfo, jsonDbDir, project, includeDir](
+    const auto onSetup = [projectInfo, jsonDbDir, project, includeDir](
                              Async<GenerateCompilationDbResult> &task) {
-        task.setFutureSynchronizer(&m_generatorSynchronizer);
         task.setConcurrentCallData(&Internal::generateCompilationDB, projectInfo,
                                    jsonDbDir, CompilationDbPurpose::CodeModel,
                                    warningsConfigForProject(project),

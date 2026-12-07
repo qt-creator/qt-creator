@@ -542,10 +542,10 @@ void FlatModel::addOrRebuildProjectModel(Project *project)
     if (container) {
         takeItem(container);
         container->removeChildren();
-        project->containerNode()->removeAllChildren();
     } else {
         container = new WrapperNode(project->containerNode());
     }
+    m_projectFileNodes.erase(project);
 
     QSet<Node *> seen;
 
@@ -569,9 +569,9 @@ void FlatModel::addOrRebuildProjectModel(Project *project)
     if (container->childCount() == 0) {
         auto projectFileNode = std::make_unique<FileNode>(project->projectFilePath(),
                                                           FileType::Project);
-        seen.insert(projectFileNode.get());
+        projectFileNode->setParentFolderNode(project->containerNode());
         container->appendChild(new WrapperNode(projectFileNode.get()));
-        project->containerNode()->addNestedNode(std::move(projectFileNode));
+        m_projectFileNodes[project] = std::move(projectFileNode);
     }
 
     disambiguateSiblingNames(container);
@@ -714,6 +714,8 @@ void FlatModel::handleProjectRemoved(Project *project)
 
     if (!project)
         return;
+
+    m_projectFileNodes.erase(project);
 
     const FilePath &rootPath = project->rootProjectDirectory();
     VcsManager::monitorDirectory(rootPath, false);
@@ -1209,6 +1211,8 @@ const QLoggingCategory &FlatModel::logger()
 
 #ifdef WITH_TESTS
 
+#include <QScopeGuard>
+#include <QTemporaryDir>
 #include <QTest>
 
 namespace ProjectExplorer::Internal {
@@ -1219,6 +1223,7 @@ class ProjectModelTest final : public QObject
 
 private slots:
     void testCompressFolderChain();
+    void testProjectFileNodePerModel();
 };
 
 void ProjectModelTest::testCompressFolderChain()
@@ -1248,6 +1253,52 @@ void ProjectModelTest::testCompressFolderChain()
     QCOMPARE(wrapper.displayName(), QDir::toNativeSeparators("a/b/c/d"));
     QCOMPARE(wrapper.childCount(), 1);
     QCOMPARE(wrapper.childAt(0)->node(), &file);
+}
+
+void ProjectModelTest::testProjectFileNodePerModel()
+{
+    class TreelessProject : public Project
+    {
+    public:
+        explicit TreelessProject(const FilePath &projectFile)
+            : Project("text/plain", projectFile)
+        {
+            setType("ProjectExplorer.Test.TreelessProject");
+            setDisplayName("TreelessProject");
+        }
+    };
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const FilePath projectFile = FilePath::fromString(tempDir.path()) / "project.txt";
+
+    FlatModel modelA(nullptr);
+    FlatModel modelB(nullptr);
+
+    auto project = new TreelessProject(projectFile);
+    ProjectManager::addProject(project);
+    const auto removeProject = qScopeGuard([project] { ProjectManager::removeProject(project); });
+    QVERIFY(!project->rootProjectNode());
+
+    const auto projectFileNode = [project](const FlatModel &model) -> Node * {
+        const WrapperNode *container = model.wrapperForNode(project->containerNode());
+        if (!container || container->childCount() != 1)
+            return nullptr;
+        return container->childAt(0)->node();
+    };
+
+    // Rebuilding one model must not take away the node the other model shows.
+    modelA.setHideSourceGroups(!modelA.hideSourceGroups());
+
+    QVERIFY(project->containerNode()->isEmpty());
+    Node * const nodeA = projectFileNode(modelA);
+    Node * const nodeB = projectFileNode(modelB);
+    QVERIFY(nodeA);
+    QVERIFY(nodeB);
+    QVERIFY(nodeA != nodeB);
+    QCOMPARE(nodeB->filePath(), projectFile);
+    QCOMPARE(ProjectTree::projectForNode(nodeA), project);
+    QCOMPARE(ProjectTree::projectForNode(nodeB), project);
 }
 
 QObject *createProjectModelTest()

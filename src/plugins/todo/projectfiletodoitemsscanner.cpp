@@ -61,6 +61,9 @@ void ProjectFileTodoItemsScanner::scanAllProjects()
 
 void ProjectFileTodoItemsScanner::scanProject(Project *project)
 {
+    if (project->isShuttingDown())
+        return;
+
     const FilePaths files = project->files(Project::SourceFiles);
     for (const FilePath &filePath : files) {
         if (isProjectFile(filePath))
