@@ -291,6 +291,19 @@ private slots:
         QCOMPARE(process.exitCode(), 3);
         QCOMPARE(process.result(), ProcessResult::FinishedWithError);
     }
+
+    void testDeviceGoesAway()
+    {
+        const IDevice::Ptr device = HarmonyOsDevice::create();
+        device->setupId(IDevice::ManuallyAdded, Id::fromString(QString("HarmonyOS.Test")));
+        static_cast<HarmonyOsDevice *>(device.get())->setSerialNumber("not-attached");
+        DeviceManager::addDevice(device);
+
+        device->setDeviceState(IDevice::DeviceReadyToUse);
+        device->setDeviceState(IDevice::DeviceDisconnected);
+
+        QVERIFY(!device->fileAccess());
+    }
 };
 
 QObject *createHarmonyOsDeviceTest()

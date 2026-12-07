@@ -211,8 +211,11 @@ void HarmonyOsDevice::updateFileAccess()
     d->accessData->write([&hdc](AccessData &data) { data.hdcCommand = hdc; });
 
     if (hdc.isEmpty() || serialNumber().isEmpty() || deviceState() != IDevice::DeviceReadyToUse) {
-        setFileAccess(nullptr);
-        d->fileAccess.reset();
+        // Setting the file access announces the device, which calls this again, so reset first.
+        if (d->fileAccess) {
+            d->fileAccess.reset();
+            setFileAccess(nullptr);
+        }
         return;
     }
     if (!d->fileAccess) {
