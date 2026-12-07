@@ -3,6 +3,7 @@
 
 #include "qtcolorbutton.h"
 
+#include "stylehelper.h"
 #include "theme/theme.h"
 
 #include <QApplication>
@@ -107,6 +108,7 @@ QtColorButton::QtColorButton(QWidget *parent)
     d_ptr->m_dialogOpen = false;
 
     setAcceptDrops(true);
+    setAttribute(Qt::WA_Hover);
 
     connect(this, &QtColorButton::clicked, d_ptr, &QtColorButtonPrivate::slotEditColor);
     setSizePolicy(QSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred));
@@ -184,8 +186,11 @@ void QtColorButton::paintEvent(QPaintEvent *event)
         p.setRenderHint(QPainter::Antialiasing);
         p.drawLine(QLineF(horPadding, height() - verPadding, width() - horPadding, verPadding));
         p.restore();
-    } else if (isEnabled()) {
-        QBrush br(color);
+    }
+
+    QBrush fill(Qt::NoBrush);
+    if (color.isValid() && isEnabled()) {
+        fill = QBrush(color);
         if (d_ptr->m_backgroundCheckered) {
             const int pixSize = 10;
             QPixmap pm(2 * pixSize, 2 * pixSize);
@@ -194,23 +199,15 @@ void QtColorButton::paintEvent(QPaintEvent *event)
             pmp.fillRect(0, pixSize, pixSize, pixSize, Qt::black);
             pmp.fillRect(pixSize, 0, pixSize, pixSize, Qt::black);
             pmp.fillRect(pm.rect(), color);
-            br = QBrush(pm);
+            fill = QBrush(pm);
             p.setBrushOrigin((width() - pixSize) / 2, (height() - pixSize) / 2);
         }
-        p.fillRect(rect(), br);
     }
 
-    if (hasFocus()) {
-        QPen pen;
-        pen.setBrush(Qt::white);
-        pen.setStyle(Qt::DotLine);
-        p.setPen(pen);
-        p.setCompositionMode(QPainter::CompositionMode_Difference);
-    } else {
-        p.setPen(creatorColor(overlayColor));
-        p.setOpacity(overlayOpacity);
-    }
-    p.drawRect(rect().adjusted(0, 0, -1, -1));
+    const Theme::Color outlineColor = isEnabled() ? Theme::Token_Stroke_Strong
+                                                  : Theme::Token_Stroke_Subtle;
+    const qreal outlineWidth = hasFocus() || underMouse() ? 2.0 : 1.0;
+    StyleHelper::drawCardBg(&p, rect(), fill, QPen(creatorColor(outlineColor), outlineWidth));
 }
 
 void QtColorButton::mousePressEvent(QMouseEvent *event)
