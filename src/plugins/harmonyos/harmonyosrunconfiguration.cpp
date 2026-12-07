@@ -609,8 +609,10 @@ static Group handoverRecipe(RunControl *runControl, const FilePath &library,
                            .arg(QString::fromLatin1(Constants::HARMONYOS_RUN_SCHEME)));
         if (QDesktopServices::openUrl(url))
             return true;
-        runControl->postMessage(Tr::tr("The device did not accept \"%1\".")
-                                    .arg(url.toString()), ErrorMessageFormat);
+        runControl->postMessage(
+            Tr::tr("The device did not accept \"%1\". Install the runner package, qtcrunner.hap.")
+                .arg(url.toString()),
+            ErrorMessageFormat);
         return false;
     };
 
@@ -686,10 +688,10 @@ static Group handoverRecipe(RunControl *runControl, const FilePath &library,
             onGroupDone([runControl](DoneWith result) {
                 if (result != DoneWith::Success) {
                     runControl->postMessage(
-                        Tr::tr("The runner did not ask for the application. A package that "
-                               "holds it has to be installed, and it must not already be "
-                               "running: a launch reaches a running instance instead of "
-                               "starting one."), ErrorMessageFormat);
+                        Tr::tr(
+                            "The runner did not ask for the application. It might already be "
+                            "running, or another installed package answers the same launch."),
+                        ErrorMessageFormat);
                 }
             })
         },

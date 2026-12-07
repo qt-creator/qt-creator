@@ -108,8 +108,9 @@ actually changes between runs.
 
 The package holds `libqtcrunner.so` in the application's place, and the
 application library is dropped from it, which is what keeps the package
-identical across edits so it is installed once instead of once per run. At
-every run:
+identical across edits so it is installed once instead of once per run. The
+package is started by its bundle name and declares no scheme, so it does not
+answer Qt Creator on the device. At every run:
 
 1. Qt Creator opens a `QTcpServer` on a free host port and `hdc rport`s the
    device's 8126 to it, after removing a stale reverse forward left by a run it
@@ -142,14 +143,19 @@ toolchains target.
 The channel is the same, and it is simpler: an application's loopback is the
 device's own loopback, so port 8126 is bound directly and no forward is needed.
 What is harder is starting the runner at all. `aa` is not reachable and only an
-implicit Want may be sent, so the package declares the `qtcrun` scheme and
-Creator sends `QDesktopServices::openUrl("qtcrun://run")`.
+implicit Want may be sent, so the runner package, `qtcrunner.hap`, declares
+the `qtcrun` scheme and Creator sends
+`QDesktopServices::openUrl("qtcrun://run")`.
 
-Two consequences worth knowing when this fails. The runner has 30 seconds to
-ask, and if it does not, the likely cause is that it is already running, since
-a launch reaches a running instance. And stopping it is not possible at all:
-force-stopping an ability is not something an application may do, so cancelling
-the run closes the channel and says so, and the application keeps running.
+Without a package that declares the scheme, the device refuses the URL at
+once. Two consequences worth knowing when this fails otherwise. The runner has
+30 seconds to ask, and if it does not, the likely cause is that it is already
+running, since a launch reaches a running instance. A second installed package
+that declares `qtcrun` has the same effect: the platform shows "Open with"
+instead of starting the runner, and the 30 seconds run out. And stopping it is
+not possible at all: force-stopping an ability is not something an application
+may do, so cancelling the run closes the channel and says so, and the
+application keeps running.
 
 ## Debugging an application on the device, from a host
 

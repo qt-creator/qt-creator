@@ -136,8 +136,8 @@ thing.
   configures and builds with that kit. So does the Qt Quick application the
   new project wizard creates, unchanged, and it runs: its window showed, and
   the dark mode button switched it.
-- **Running.** A run of a Qt application goes through the same runner as
-  "Running without installing" above, which has to be installed on the device.
+- **Running.** A run of a Qt application goes through the runner package,
+  `qtcrunner.hap`, which has to be installed on the device.
   There is no `hdc` on the device, so the first run of a Qt receives it over
   the channel (512 MB in about 1 second), ends, and is started again. The
   application's `main()` was reached under a second after that, and its window

@@ -51,9 +51,9 @@ inline constexpr char HARMONYOS_RUNNER_LIBRARY[] = "libqtcrunner.so";
 // The library that takes the place of Qt's platform plugin in that package, under the name
 // the template imports it by, so that the package carries no Qt.
 inline constexpr char HARMONYOS_SHIM_LIBRARY[] = "libqohos.so";
-// The scheme a package holding the runner declares. Qt Creator running on the device has no
-// other way to start it: the "aa" command is not reachable from an application sandbox, and
-// only an implicit want can be sent from one.
+// The scheme the runner package, qtcrunner.hap (scripts/harmonyos/build_runner_hap.py),
+// declares. Qt Creator running on the device has no other way to start it: the "aa" command
+// is not reachable from an application sandbox, and only an implicit want can be sent from one.
 inline constexpr char HARMONYOS_RUN_SCHEME[] = "qtcrun";
 
 inline const Utils::Id HARMONYOS_SERIAL_NUMBER = "HarmonyOS.SerialNumber";

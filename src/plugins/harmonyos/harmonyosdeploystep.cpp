@@ -343,10 +343,6 @@ static Result<> addPermission(const FilePath &moduleJson, const QString &name)
     return ResultOk;
 }
 
-// How the package is asked to run something by an application that may not start an
-// ability by name: an implicit want carrying a scheme of its own, which the ability the
-// launch has to reach is the one to declare. Qt Creator on the device sends it; a package
-// that does not hold the runner has no business answering it.
 static Result<> declareLaunchScheme(const FilePath &moduleJson, const QString &scheme)
 {
     const Result<QByteArray> contents = moduleJson.fileContents();
@@ -371,6 +367,13 @@ static Result<> declareLaunchScheme(const FilePath &moduleJson, const QString &s
     if (const Result<qint64> written = moduleJson.writeFileContents(text.toUtf8()); !written)
         return ResultError(written.error());
     return ResultOk;
+}
+
+// The channel is a socket on the device's own loopback. No run scheme: the host starts the
+// package by name, and two packages with the scheme make the device ask which one to open.
+static Result<> prepareHostRunnerManifest(const FilePath &moduleJson)
+{
+    return addPermission(moduleJson, "ohos.permission.INTERNET");
 }
 
 // A native package is only unpacked on the device when the module declares it.
@@ -1137,15 +1140,10 @@ private:
         if (name != library.fileName() && !name.isEmpty())
             libraries.pathAppended(name).removeFile();
 
-        // The channel is a socket on the device's own loopback.
-        const FilePath moduleJson = m_project.pathAppended("entry/src/main/module.json5");
-        if (const Result<> added = addPermission(moduleJson, "ohos.permission.INTERNET"); !added) {
-            emit addOutput(added.error(), OutputFormat::ErrorMessage);
-            return false;
-        }
-        if (const Result<> declared
-            = declareLaunchScheme(moduleJson, Constants::HARMONYOS_RUN_SCHEME); !declared) {
-            emit addOutput(declared.error(), OutputFormat::ErrorMessage);
+        const Result<> prepared = prepareHostRunnerManifest(
+            m_project.pathAppended("entry/src/main/module.json5"));
+        if (!prepared) {
+            emit addOutput(prepared.error(), OutputFormat::ErrorMessage);
             return false;
         }
         emit addOutput(Tr::tr("Packaging a runner: the application is handed over at every "
@@ -2129,6 +2127,21 @@ private slots:
         QVERIFY(!declareLaunchScheme(moduleJson, "qtcrun"));
     }
 
+    void testRunnerManifest()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath moduleJson = FilePath::fromString(dir.filePath("module.json5"));
+        QVERIFY(moduleJson.writeFileContents(abilityManifest()));
+        const FilePath expected = FilePath::fromString(dir.filePath("expected.json5"));
+        QVERIFY(expected.writeFileContents(abilityManifest()));
+        QVERIFY(addPermission(expected, "ohos.permission.INTERNET"));
+
+        QVERIFY(prepareHostRunnerManifest(moduleJson));
+        QVERIFY(!text(moduleJson).contains(Constants::HARMONYOS_RUN_SCHEME));
+        QCOMPARE(text(moduleJson), text(expected));
+    }
+
     void testSetLaunchArguments()
     {
         QTemporaryDir dir;
@@ -3101,6 +3114,11 @@ private:
           }
         ]
       }
+    ],
+    "requestPermissions": [
+        {
+            "name": "ohos.permission.STORE_PERSISTENT_DATA"
+        }
     ]
   }
 })";
