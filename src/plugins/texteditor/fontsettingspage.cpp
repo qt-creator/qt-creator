@@ -861,7 +861,7 @@ public:
     {
         setLayouter([this] {
             using namespace Layouting;
-            return Column { &m_aspect, noMargin };
+            return Column { &m_aspect };
         });
     }
 

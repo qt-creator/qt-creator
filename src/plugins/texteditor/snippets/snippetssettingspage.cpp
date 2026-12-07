@@ -631,7 +631,7 @@ public:
         setAutoApply(false);
         setLayouter([this] {
             using namespace Layouting;
-            return Column { &m_snippets, noMargin };
+            return Column { &m_snippets };
         });
     }
 
