@@ -779,6 +779,12 @@ QVariant FileSystemModel::data(const QModelIndex &index, int role) const
     case FileFlagsRole:
         return QVariant::fromValue(node->m_info.fileFlags);
 
+    case FileSizeRole:
+        return node->m_info.fileSize;
+
+    case LastModifiedRole:
+        return node->m_info.lastModified;
+
     case FileSortRole: {
         // Directories sort before files, then alphabetically case-insensitive.
         // Use the display name for root paths, whose fileName() is empty -

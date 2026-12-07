@@ -6765,7 +6765,8 @@ QTextBlock TextEditorWidgetPrivate::foldedBlockAt(const QPoint &pos, QRect *box)
 
     while (block.isValid() && top <= viewportHeight) {
         QTextBlock nextBlock = block.next();
-        if (block.isVisible() && bottom >= 0 && q->replacementVisible(block.blockNumber())) {
+        if (block.isVisible() && isBlockVisibleInEditor(block) && bottom >= 0
+            && q->replacementVisible(block.blockNumber())) {
             if (nextBlock.isValid() && !nextBlock.isVisible()) {
                 QTextLayout *layout = q->editorLayout()->blockLayout(block);
                 QTextLine line = layout->lineAt(layout->lineCount()-1);

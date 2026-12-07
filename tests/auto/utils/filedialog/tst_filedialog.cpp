@@ -4,13 +4,19 @@
 #include <utils/fancylineedit.h>
 #include <utils/filedialog.h>
 #include <utils/filepath.h>
+#include <utils/filesystemmodel.h>
 #include <utils/theme/theme.h>
 
 #include <QAbstractButton>
+#include <QDateTime>
+#include <QFile>
 #include <QMessageBox>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTranslator>
+#include <QTreeView>
+
+#include <tuple>
 
 using namespace Utils;
 
@@ -49,6 +55,8 @@ private slots:
     void confirmOverwrite_data();
     void confirmOverwrite();
     void overwritePromptUsesQtTranslation();
+    void sortByColumn_data();
+    void sortByColumn();
 
 private:
     QTemporaryDir m_tempDir;
@@ -155,6 +163,62 @@ void tst_filedialog::overwritePromptUsesQtTranslation()
     QCOMPARE(box->text(),
              "[QFileDialog] " + m_existing.fileName()
                  + " already exists.\nDo you want to replace it?");
+}
+
+void tst_filedialog::sortByColumn_data()
+{
+    QTest::addColumn<int>("column");
+    QTest::addColumn<QStringList>("expected");
+
+    // Sorted by name, the order would be "big", "small", "a.zip", "b.txt", "c.cpp".
+    QTest::newRow("size") << int(FileSystemModel::SizeColumn)
+                          << QStringList{"big", "small", "a.zip", "c.cpp", "b.txt"};
+    QTest::newRow("type") << int(FileSystemModel::TypeColumn)
+                          << QStringList{"c.cpp", "big", "small", "b.txt", "a.zip"};
+    QTest::newRow("date") << int(FileSystemModel::DateModifiedColumn)
+                          << QStringList{"c.cpp", "a.zip", "b.txt", "big", "small"};
+}
+
+void tst_filedialog::sortByColumn()
+{
+    QFETCH(int, column);
+    QFETCH(QStringList, expected);
+
+    QTemporaryDir tempDir;
+    QVERIFY(tempDir.isValid());
+    const FilePath dir = FilePath::fromString(tempDir.path());
+    // On APFS, a directory's own size grows with its entries, yet directories
+    // still sort by name in the Size column.
+    QVERIFY(dir.pathAppended("big").createDir());
+    QVERIFY(dir.pathAppended("big/entry").writeFileContents({}));
+    QVERIFY(dir.pathAppended("small").createDir());
+    // Name, size, age in days.
+    const std::tuple<QString, int, int> files[]
+        = {{"a.zip", 1, 2}, {"b.txt", 3, 1}, {"c.cpp", 2, 3}};
+    for (const auto &[name, size, age] : files) {
+        QFile file(dir.pathAppended(name).toFSPathString());
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        // Flush first, or closing the file writes the data and resets the time.
+        QVERIFY(file.write(QByteArray(size, 'x')) == size && file.flush());
+        QVERIFY(file.setFileTime(QDateTime::currentDateTime().addDays(-age),
+                                 QFileDevice::FileModificationTime));
+    }
+
+    FileDialog dialog;
+    dialog.setDirectory(dir);
+    dialog.show();
+
+    auto view = dialog.findChild<QTreeView *>();
+    QVERIFY(view);
+    QAbstractItemModel *model = view->model();
+    QTRY_COMPARE(model->rowCount(view->rootIndex()), 5);
+
+    view->sortByColumn(column, Qt::AscendingOrder);
+
+    QStringList actual;
+    for (int row = 0; row < model->rowCount(view->rootIndex()); ++row)
+        actual << model->index(row, 0, view->rootIndex()).data().toString();
+    QCOMPARE(actual, expected);
 }
 
 QTEST_MAIN(tst_filedialog)

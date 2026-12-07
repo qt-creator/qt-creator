@@ -727,6 +727,7 @@ private slots:
     void testInlineDiffCollapseKeepsDeclaration_data();
     void testInlineDiffCollapseKeepsDeclaration();
     void testInlineDiffFoldedRows();
+    void testInlineDiffFoldInCollapsedLines();
     void testInlineDiffPatience();
     void testInlineDiffHistogram();
     void testDiffAlgorithmSettings_data();
@@ -746,6 +747,7 @@ private slots:
     void testInlineDiffChunkActions();
     void testInlineDiffBaselineMargin();
     void testDiffFilesUndecodableText();
+    void testInlineDiffShrinkingBaseline();
 #endif // WITH_TESTS
 };
 
@@ -5021,6 +5023,93 @@ void DiffEditor::Internal::DiffEditorPlugin::testInlineDiffFoldedRows()
     QTRY_VERIFY(diffWidgetGuard.isNull());
 }
 
+// A folded region whose header line lies in a run of unchanged lines that the
+// inline diff collapsed: the header is visible in the document but hidden in
+// the diff view, so it has no laid out lines to put a fold replacement after.
+void DiffEditor::Internal::DiffEditorPlugin::testInlineDiffFoldInCollapsedLines()
+{
+    using namespace TextEditor;
+
+    const InlineDiffViewGuard inlineDiffViewGuard;
+
+    // the change is near the top, so the collapsed run below it starts far
+    // beyond the first screen, where nothing was laid out yet
+    QStringList baselineLines;
+    for (int i = 1; i <= 300; ++i)
+        baselineLines << QString("line %1").arg(i);
+    QStringList editorLines = baselineLines;
+    editorLines[19] = "line 20 changed"; // 1-based line 20
+    const QString baselineText = baselineLines.join('\n') + '\n';
+    const QString editorText = editorLines.join('\n') + '\n';
+
+    QTemporaryDir temporaryDir;
+    QVERIFY(temporaryDir.isValid());
+    const FilePath sourceFile
+        = FilePath::fromString(temporaryDir.path()) / "testInlineDiffFoldInCollapsedLines.txt";
+    QVERIFY(sourceFile.writeFileContents(editorText.toUtf8()));
+    IEditor *sourceEditor = EditorManager::openEditor(sourceFile);
+    QVERIFY(sourceEditor);
+    auto sourceTextEditor = qobject_cast<BaseTextEditor *>(sourceEditor);
+    QVERIFY(sourceTextEditor);
+    TextEditorWidget *sourceWidget = sourceTextEditor->editorWidget();
+    QVERIFY(sourceWidget);
+    const TextDocumentPtr sourceDocument = sourceWidget->textDocumentPtr();
+    QVERIFY(sourceDocument);
+
+    InlineDiffBaseline baseline;
+    baseline.id = "test";
+    baseline.displayName = "Test";
+    baseline.fetchText = [baselineText](const InlineDiffBaseline::TextCallback &callback) {
+        callback(baselineText);
+    };
+
+    IEditor *diffEditor = openInlineDiffEditor(sourceDocument, baseline,
+                                               "testInlineDiffFoldInCollapsedLines.txt");
+    QVERIFY(diffEditor);
+    setInlineDiffViewMode(diffEditor, InlineDiffViewMode::Inline);
+    TextEditorWidget *diffWidget
+        = Utils::findOrDefault(diffEditor->widget()->findChildren<TextEditorWidget *>(),
+                               [&sourceDocument](TextEditorWidget *widget) {
+        return widget->document() == sourceDocument->document();
+    });
+    QVERIFY(diffWidget);
+    diffEditor->widget()->resize(800, 600);
+    diffEditor->widget()->show();
+
+    QTextDocument *doc = diffWidget->document();
+    TextEditorLayout *layout = diffWidget->editorLayout();
+    const auto visibleInEditor = [&](int line1) {
+        return layout->isBlockVisibleInEditor(doc->findBlockByNumber(line1 - 1));
+    };
+    QTRY_VERIFY(!visibleInEditor(200));
+
+    // fold lines 201 to 203 below the header on line 200
+    for (int line = 200; line <= 204; ++line) {
+        TextBlockUserData::setFoldingIndent(doc->findBlockByNumber(line - 1),
+                                            line >= 201 && line <= 203 ? 1 : 0);
+    }
+    const QTextBlock header = doc->findBlockByNumber(199); // line 200
+    QVERIFY(TextBlockUserData::canFold(header));
+    TextBlockUserData::doFoldOrUnfold(header, /*unfold=*/false);
+    QVERIFY(header.isVisible());
+    QVERIFY(!header.next().isVisible());
+    QVERIFY(!visibleInEditor(200));
+    QVERIFY(!layout->existingBlockLayout(header)
+            || layout->existingBlockLayout(header)->lineCount() == 0);
+
+    // hovering looks for a fold replacement under the mouse, which must skip
+    // the header the diff view does not show
+    diffWidget->verticalScrollBar()->setValue(diffWidget->verticalScrollBar()->maximum());
+    const QPointF pos(diffWidget->viewport()->rect().center());
+    QMouseEvent move(QEvent::MouseMove, pos, diffWidget->viewport()->mapToGlobal(pos),
+                     Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(diffWidget->viewport(), &move);
+
+    const QPointer<QWidget> diffWidgetGuard = diffWidget;
+    QVERIFY(EditorManager::closeDocuments({sourceDocument.data()}, false));
+    QTRY_VERIFY(diffWidgetGuard.isNull());
+}
+
 // The "Patience" toggle: repeated lines leave more than one way to line the two
 // sides up, and patience anchors the alignment at the lines that occur only once
 // on each side. Which lines the ghost rows hold is the visible difference. See
@@ -6689,8 +6778,8 @@ void DiffEditor::Internal::DiffEditorPlugin::testInlineDiffBaselineMargin()
 
     QTemporaryDir temporaryDir;
     QVERIFY(temporaryDir.isValid());
-    const FilePath sourceFile
-        = FilePath::fromString(temporaryDir.path()) / "testInlineDiffBaselineMargin.txt";
+    const FilePath sourceFile = FilePath::fromString(temporaryDir.path())
+                                / "testInlineDiffBaselineMargin.txt";
     QVERIFY(sourceFile.writeFileContents(editorText.toUtf8()));
     IEditor *sourceEditor = EditorManager::openEditor(sourceFile);
     QVERIFY(sourceEditor);
@@ -6840,6 +6929,81 @@ void DiffEditor::Internal::DiffEditorPlugin::testDiffFilesUndecodableText()
     QVERIFY(!menu.actions().first()->isEnabled());
 
     EditorManager::closeAllEditors(false);
+}
+
+// Reloading a baseline replaces the text of the baseline view, which frees the
+// blocks of the old text and shrinks the document's block map. The change
+// highlights of the old blocks must not be touched afterwards.
+void DiffEditor::Internal::DiffEditorPlugin::testInlineDiffShrinkingBaseline()
+{
+    using namespace TextEditor;
+
+    const InlineDiffViewGuard inlineDiffViewGuard(/*hideUnchangedLines=*/false);
+
+    // a change far down, so its block lies far beyond the block map of a
+    // short text
+    const int lineCount = 50000;
+    QStringList editorLines;
+    for (int i = 1; i <= lineCount; ++i)
+        editorLines << QString("line %1").arg(i);
+    QStringList largeBaselineLines = editorLines;
+    largeBaselineLines.last() += " old";
+    const QString editorText = editorLines.join('\n') + '\n';
+    const QString largeBaselineText = largeBaselineLines.join('\n') + '\n';
+    const QString smallBaselineText = "line 1 old\n";
+
+    QTemporaryDir temporaryDir;
+    QVERIFY(temporaryDir.isValid());
+    const FilePath sourceFile = FilePath::fromString(temporaryDir.path())
+                                / "testInlineDiffShrinkingBaseline.txt";
+    QVERIFY(sourceFile.writeFileContents(editorText.toUtf8()));
+    IEditor *sourceEditor = EditorManager::openEditor(sourceFile);
+    QVERIFY(sourceEditor);
+    auto sourceTextEditor = qobject_cast<BaseTextEditor *>(sourceEditor);
+    QVERIFY(sourceTextEditor);
+    TextEditorWidget *sourceWidget = sourceTextEditor->editorWidget();
+    QVERIFY(sourceWidget);
+    const TextDocumentPtr sourceDocument = sourceWidget->textDocumentPtr();
+    QVERIFY(sourceDocument);
+
+    auto baselineText = std::make_shared<QString>(largeBaselineText);
+    InlineDiffBaseline baseline;
+    baseline.id = "test";
+    baseline.displayName = "Test";
+    baseline.fetchText = [baselineText](const InlineDiffBaseline::TextCallback &callback) {
+        callback(*baselineText);
+    };
+
+    IEditor *diffEditor
+        = openInlineDiffEditor(sourceDocument, baseline, "testInlineDiffShrinkingBaseline.txt");
+    QVERIFY(diffEditor);
+    TextEditorWidget *diffWidget = Utils::findOrDefault(
+        diffEditor->widget()->findChildren<TextEditorWidget *>(),
+        [&sourceDocument](TextEditorWidget *widget) {
+            return widget->document() == sourceDocument->document();
+        });
+    QVERIFY(diffWidget);
+
+    setInlineDiffViewMode(diffEditor, InlineDiffViewMode::SideBySide);
+    const QList<TextEditorWidget *> sideWidgets
+        = diffEditor->widget()->findChildren<TextEditorWidget *>();
+    QCOMPARE(sideWidgets.size(), 2);
+    TextEditorWidget *baselineWidget = sideWidgets.first() == diffWidget ? sideWidgets.last()
+                                                                         : sideWidgets.first();
+    QTRY_COMPARE(baselineWidget->document()->toPlainText(), largeBaselineText);
+    QTRY_COMPARE(inlineDiffChangedCharTexts(baselineWidget), QStringList({" old"}));
+
+    QAction *reloadAction = diffEditor->toolBar()->findChild<QAction *>("InlineDiffReloadAction");
+    QVERIFY(reloadAction);
+    *baselineText = smallBaselineText;
+    reloadAction->trigger();
+    QTRY_COMPARE(baselineWidget->document()->toPlainText(), smallBaselineText);
+    QTRY_COMPARE(inlineDiffChangedCharTexts(baselineWidget), QStringList({" old"}));
+    QCOMPARE(baselineWidget->document()->blockCount(), 2);
+
+    const QPointer<QWidget> diffWidgetGuard = diffWidget;
+    QVERIFY(EditorManager::closeDocuments({sourceDocument.data()}, false));
+    QTRY_VERIFY(diffWidgetGuard.isNull());
 }
 
 #endif // WITH_TESTS

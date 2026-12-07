@@ -13,6 +13,7 @@
 #include "qmljsquickfix_test.h"
 #include "qmljsquickfixassist.h"
 #include "qmljsscopeend_test.h"
+#include "qmljssemanticinfoupdater.h"
 #include "qmllsclientsettings.h"
 #include "qmllsclientsettings_test.h"
 #include "qmllsmovecomponent.h"
@@ -548,6 +549,12 @@ class QmlJSEditorPlugin final : public ExtensionSystem::IPlugin
         setupQmllsClient();
         setupQmllsDownloadInfoBar();
         return true;
+    }
+
+    ShutdownFlag aboutToShutdown() final
+    {
+        SemanticInfoUpdater::abortAndWaitForAll();
+        return SynchronousShutdown;
     }
 };
 

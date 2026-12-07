@@ -467,13 +467,30 @@ int TextEditorLayout::removeMainLayoutFormatsWithProperty(int propertyId)
     const auto hasProperty = [propertyId](const QTextLayout::FormatRange &range) {
         return range.format.boolProperty(propertyId);
     };
+    std::vector<bool> isLive(d->m_layoutData.size(), false);
+    for (QTextBlock block = document()->firstBlock(); block.isValid(); block = block.next()) {
+        const auto index = std::vector<bool>::size_type(block.fragmentIndex());
+        if (index < isLive.size())
+            isLive[index] = true;
+    }
     int removeCount = 0;
-    for (LayoutData &data : d->m_layoutData) {
+    for (std::vector<LayoutData>::size_type index = 0; index < d->m_layoutData.size(); ++index) {
+        LayoutData &data = d->m_layoutData[index];
         // keep the cached editor formats in sync with the main layout
         data.editorFormats.removeIf(hasProperty);
         QTextLayout *mainLayout = data.mainLayout();
         if (!mainLayout)
             continue;
+        if (!isLive[index]) {
+            // the layout still refers to its removed block, which setFormats()
+            // would access, so drop it - a block recycling the fragment index
+            // gets a fresh one
+            const FormatRanges formats = mainLayout->formats();
+            removeCount += int(std::count_if(formats.cbegin(), formats.cend(), hasProperty));
+            data.layoutItems->erase(data.mainLayoutIterator);
+            data.mainLayoutIterator = data.layoutItems->end();
+            continue;
+        }
         FormatRanges formats = mainLayout->formats();
         const auto removed = formats.removeIf(hasProperty);
         if (removed > 0) {

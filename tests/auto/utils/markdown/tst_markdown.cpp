@@ -3,6 +3,7 @@
 
 #include <utils/markdownbrowser.h>
 
+#include <QSignalSpy>
 #include <QTest>
 #include <QTextDocument>
 
@@ -18,6 +19,7 @@ private slots:
     void testEscapeMarkdownHtml_data();
     void testEscapeMarkdownHtml();
     void testRenderedTextKeepsAngleBrackets();
+    void testTableCellsChangeDocumentOnce();
 };
 
 void tst_Markdown::testEscapeMarkdownHtml_data()
@@ -106,6 +108,30 @@ void tst_Markdown::testRenderedTextKeepsAngleBrackets()
     const QString text = escaped.toPlainText();
     QVERIFY(text.contains("Type hierarchy of Mixin<A>"));
     QVERIFY(text.contains("The collectSubtypes(A) call never lists Mixin<A>."));
+}
+
+static QString markdownTable(int rows)
+{
+    QString markdown = "| a | b | c |\n|---|---|---|\n";
+    for (int row = 0; row < rows; ++row)
+        markdown += QString("| %1 | x | y |\n").arg(row);
+    return markdown;
+}
+
+static int contentsChangesWhileSetting(const QString &markdown)
+{
+    MarkdownBrowser browser;
+    QSignalSpy spy(browser.document(), &QTextDocument::contentsChange);
+    browser.setMarkdown(markdown);
+    return spy.count();
+}
+
+void tst_Markdown::testTableCellsChangeDocumentOnce()
+{
+    // Each change notification outside an edit block lays out the document
+    // again, so their number must not grow with the number of cells.
+    QCOMPARE(contentsChangesWhileSetting(markdownTable(20)),
+             contentsChangesWhileSetting(markdownTable(2)));
 }
 
 QTEST_MAIN(tst_Markdown)

@@ -256,6 +256,7 @@ private slots:
     void test_vim_plugin_close_split_in_visual_mode();
     void test_vim_plugin_switch_split_in_visual_mode();
     void test_vim_plugin_move_to_split_ignores_other_modes();
+    void test_vim_plugin_autocmd_on_entering_split_keeps_cursor();
     void test_vim_plugin_exit_events();
     void test_vim_visual_selection_focus_out();
     void test_vim_tagstack();
@@ -589,6 +590,7 @@ private slots:
     void test_vim_autocmd_cmdlineleavepre();
     void test_vim_autocmd_insertleavepre();
     void test_vim_autocmd_shell();
+    void test_vim_bang_without_command();
     void test_vim_autocmd_filter();
     void test_vim_autocmd_modechanged();
     void test_vim_autocmd_modechanged_order();
@@ -14038,6 +14040,33 @@ void FakeVimTester::test_vim_plugin_switch_split_in_visual_mode()
     trigger(Core::Constants::REMOVE_CURRENT_SPLIT);
 }
 
+void FakeVimTester::test_vim_plugin_autocmd_on_entering_split_keeps_cursor()
+{
+    FvBoolAspect &useFakeVim = FakeVim::Internal::settings().useFakeVim;
+    const bool savedUseFakeVim = useFakeVim.value();
+    useFakeVim.setValue(true);
+
+    TestData data;
+    setup(&data);
+    const QScopeGuard restore([&] {
+        data.doCommand("au!");
+        if (Core::Command *cmd = Core::ActionManager::command(Core::Constants::REMOVE_ALL_SPLITS))
+            cmd->action()->trigger();
+        useFakeVim.setValue(savedUseFakeVim);
+    });
+    data.setText("1" N "2" N "3" N "4" N "5" N "6");
+    data.doCommand("au BufEnter * echo");
+    data.doKeys("3j");
+
+    Core::EditorManager::splitSideBySide();
+    auto split = TextEditor::TextEditorWidget::fromEditor(Core::EditorManager::currentEditor());
+    QVERIFY(split);
+    QVERIFY(split != data.edit);
+    QCOMPARE(split->textCursor().blockNumber(), 3);
+    QTest::keyClick(split, Qt::Key_J);
+    QCOMPARE(split->textCursor().blockNumber(), 4);
+}
+
 class ModeWithEditorArea final : public Core::IMode
 {
 public:
@@ -15700,6 +15729,14 @@ void FakeVimTester::test_vim_script_expr_mapping()
     data.doCommand("let g:x = \"BB\"");
     data.setText("");
     KEYS("iqq<ESC>", "B" X "B");
+
+    // A "\<CR>" in the result breaks the line also where the editor gets the keys.
+    data.doCommand("set passkeys");
+    data.doCommand("inoremap <expr> <CR> \"\\<C-g>u\\<CR>\"");
+    data.setText("");
+    KEYS("ia<CR>b<ESC>", "a" N X "b");
+    data.doCommand("iunmap <CR>");
+    data.doCommand("set nopasskeys");
 }
 
 void FakeVimTester::test_vim_script_execute()
@@ -24426,6 +24463,17 @@ void FakeVimTester::test_vim_autocmd_modechanged_order()
     data.doCommand("unlet! g:d");
 }
 
+void FakeVimTester::test_vim_bang_without_command()
+{
+    TestData data;
+    setup(&data);
+    data.setText("abc" N "d" X "ef" N "ghi");
+    COMMAND("!", "abc" N "d" X "ef" N "ghi");
+    COMMAND("silent! !", "abc" N "d" X "ef" N "ghi");
+    COMMAND("2!", "abc" N "d" X "ef" N "ghi");
+    COMMAND("1,3!", "abc" N "d" X "ef" N "ghi");
+}
+
 void FakeVimTester::test_vim_autocmd_shell()
 {
     // ShellCmdPost and ShellFilterPost. Which of the two it is turns on whether
@@ -26339,6 +26387,10 @@ void FakeVimTester::test_vim_literal_insert()
     data.setText("abc");
     KEYS("i<C-v>0X<Esc>", QByteArray("|\0abc", 5));
 
+    // The recorded insertion of a NUL is unescaped for CTRL-A as well.
+    data.setText("abc");
+    KEYS("i<C-v>0<Esc>i<C-a><Esc>", QByteArray("|\0\0abc", 6));
+
     // Anything above 255 is clamped, the unicode forms excepted.
     data.setText("abc");
     KEYS("i<C-v>999Z<Esc>", "\xc3\xbf" "Zabc");
@@ -26357,6 +26409,22 @@ void FakeVimTester::test_vim_literal_insert()
 
     data.setText("abc");
     KEYS("A<C-v>9X<Esc>", "abc" X "\t");
+
+    // A control character in the insertion is replayed as itself, not as the key.
+    data.setText("abc");
+    KEYS("i<C-v><C-w>x<Esc>.", "\x17" "\x17" X "xxabc");
+    data.setText("");
+    KEYS("3i<C-v><C-h><Esc>", "\x08\x08" X "\x08");
+    data.setText("abcd");
+    KEYS("2R<C-v><C-h><Esc>", "\x08" X "\x08" "cd");
+    data.setText("abcd");
+    KEYS("R<C-v><C-w>x<Esc>.", "\x17" "\x17" X "x" "d");
+
+    // Neither an Escape nor an indent key typed after CTRL-V is run on replay.
+    data.setText("abc");
+    KEYS("i<C-v><Esc>X<Esc>.", "\x1b\x1b" X "XXabc");
+    data.setText("abcd");
+    KEYS("2R<C-v><C-d>x<Esc>", "\x04x\x04" X "x");
 }
 
 void FakeVimTester::test_vim_ex_append()
@@ -27022,6 +27090,10 @@ void FakeVimTester::test_vim_repeat_ex_command()
     data.setText("aaa" N "bbb" N "ccc");
     data.doKeys(":1d<CR>");
     KEYS("@:", X "ccc");
+
+    // A control character in the line is not run as a key.
+    data.setText("abc");
+    KEYS(":s/b/<C-q><C-a>/<CR>u@:", X "a\x01" "c");
 }
 
 void FakeVimTester::test_vim_register_black_hole()
