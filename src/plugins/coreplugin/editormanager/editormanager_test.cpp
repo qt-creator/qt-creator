@@ -52,6 +52,8 @@ private slots:
     void testKeepTabForMovedEditors();
     void testKeepTabForSuspendedDocuments();
     void testKeepDocumentWhenClosingTabWithMoreSuspendedTabs();
+    void testCurrentEditorIsResetWhenClosingLastTabInView();
+    void testCurrentEditorFollowsViewWhenClosingTab();
     void testAlwaysSwitchToTab();
     void testCloseSplit();
     void testPinned();
@@ -403,6 +405,71 @@ void TabbedEditorTest::testKeepDocumentWhenClosingTabWithMoreSuspendedTabs()
     QCOMPARE(views.at(0)->tabs().size(), 1);
     QVERIFY(DocumentModel::editorsForFilePath(a.filePath()).isEmpty());
     QVERIFY(DocumentModel::entryForFilePath(a.filePath()) == nullptr);
+}
+
+/*
+    When closing the only tab of the current view while another view still has a
+    suspended tab for the document, the editor is kept but removed from its view.
+    It must not stay the current editor, because closing the current editor again
+    expects it to be in a view.
+*/
+void TabbedEditorTest::testCurrentEditorIsResetWhenClosingLastTabInView()
+{
+    // A(s) and B! in first view, A! in second view, A is the current editor
+    // close A
+    // A(s) and B! in first view, none in second view, A is not the current editor
+    TestFile a;
+    TestFile b;
+    EMP::mainEditorArea()->findFirstView()->split(Qt::Vertical);
+    const QList<EditorView *> views = mainAreaViews();
+    QCOMPARE(views.size(), 2);
+    EMP::openEditor(views.at(0), a.filePath());
+    IEditor *editorB = EMP::openEditor(views.at(0), b.filePath());
+    IEditor *editorA = EMP::openEditor(views.at(1), a.filePath());
+    QCOMPARE(views.at(0)->editors(), (QList<IEditor *>{editorB}));
+    QCOMPARE(views.at(0)->tabs().size(), 2);
+    QCOMPARE(views.at(1)->editors(), (QList<IEditor *>{editorA}));
+    QCOMPARE(views.at(1)->tabs().size(), 1);
+    QCOMPARE(EM::currentEditor(), editorA);
+
+    EMP::closeEditorOrDocument(editorA);
+
+    QVERIFY(views.at(1)->editors().isEmpty());
+    QCOMPARE(DocumentModel::editorsForFilePath(a.filePath()), (QList<IEditor *>{editorA}));
+    QVERIFY(EM::currentEditor() != editorA);
+    if (IEditor *current = EM::currentEditor())
+        QVERIFY(EMP::viewForEditor(current) != nullptr);
+}
+
+/*
+    Like testCurrentEditorIsResetWhenClosingLastTabInView, but the view has another
+    editor to show, which then becomes the current editor.
+*/
+void TabbedEditorTest::testCurrentEditorFollowsViewWhenClosingTab()
+{
+    // A(s) and B! in first view, C and A! in second view, A is the current editor
+    // close A
+    // A(s) and B! in first view, C! in second view, C is the current editor
+    TestFile a;
+    TestFile b;
+    TestFile c;
+    EMP::mainEditorArea()->findFirstView()->split(Qt::Vertical);
+    const QList<EditorView *> views = mainAreaViews();
+    QCOMPARE(views.size(), 2);
+    EMP::openEditor(views.at(0), a.filePath());
+    IEditor *editorB = EMP::openEditor(views.at(0), b.filePath());
+    IEditor *editorC = EMP::openEditor(views.at(1), c.filePath());
+    IEditor *editorA = EMP::openEditor(views.at(1), a.filePath());
+    QCOMPARE(views.at(0)->editors(), (QList<IEditor *>{editorB}));
+    QCOMPARE(views.at(0)->tabs().size(), 2);
+    QCOMPARE(views.at(1)->editors(), (QList<IEditor *>{editorC, editorA}));
+    QCOMPARE(EM::currentEditor(), editorA);
+
+    EMP::closeEditorOrDocument(editorA);
+
+    QCOMPARE(views.at(1)->editors(), (QList<IEditor *>{editorC}));
+    QCOMPARE(DocumentModel::editorsForFilePath(a.filePath()), (QList<IEditor *>{editorA}));
+    QCOMPARE(EM::currentEditor(), editorC);
 }
 
 /*
