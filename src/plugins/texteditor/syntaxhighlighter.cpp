@@ -424,15 +424,22 @@ void SyntaxHighlighter::setDocument(QTextDocument *doc)
         disconnect(d->doc, &QTextDocument::contentsChange, this, &SyntaxHighlighter::reformatBlocks);
         disconnect(d->doc, &QObject::destroyed, this, nullptr);
 
-        QTextCursor cursor(d->doc);
-        cursor.beginEditBlock();
+        int changedFrom = -1;
+        int changedTo = -1;
         for (QTextBlock blk = d->doc->begin(); blk.isValid(); blk = blk.next()) {
             // The room for the inlay hints belongs to the document.
             QList<QTextLayout::FormatRange> formats = blk.layout()->formats();
-            if (formats.removeIf(std::not_fn(&isInlayHintFormat)) > 0)
+            if (formats.removeIf(std::not_fn(&isInlayHintFormat)) > 0) {
                 blk.layout()->setFormats(formats);
+                if (changedFrom < 0)
+                    changedFrom = blk.position();
+                changedTo = blk.position() + blk.length() - 1;
+            }
         }
-        cursor.endEditBlock();
+        // Unlike an edit block, this relayouts without emitting contentsChange: the text
+        // has not changed, and the editor would take that as text written at its cursor.
+        if (changedFrom >= 0)
+            d->doc->markContentsDirty(changedFrom, changedTo - changedFrom);
     }
     QTextDocument *oldDoc = d->doc;
     d->doc = doc;
