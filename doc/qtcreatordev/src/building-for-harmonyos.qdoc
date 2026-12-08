@@ -309,6 +309,46 @@
     \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/app-configuration-file}
     {HarmonyOS documentation on the app configuration}.
 
+    \section2 Updating and Uninstalling
+
+    Installing a package again with \c {hdc install -r} replaces the installed
+    one and keeps its data. The version code of \c qtcreator.hap is computed
+    from \c IDE_VERSION, so the package of a newer version of \QC replaces
+    that of an older one. As the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/bm-tool}
+    {bm documentation} lists, the device refuses a package with a lower
+    version code than the installed one (error 9568263), and a package that
+    is signed with a profile of another type than the installed one, debug or
+    release (error 9568286). To switch the profile type, uninstall the
+    installed package first. From API 23, a package whose signing
+    certificate is of the debug type can replace a newer installed version
+    when \c bm installs it with \c -d from the device:
+
+    \badcode
+    hdc file send <output directory>/qtcreator.hap /data/local/tmp/qtcreator.hap
+    hdc shell bm install -p /data/local/tmp/qtcreator.hap -d
+    hdc shell rm /data/local/tmp/qtcreator.hap
+    \endcode
+
+    \QC keeps its data in its application sandbox: its settings and the Qt
+    versions that it downloaded, together with their tools. \c qtcrunner.hap
+    keeps the Qt that \QC handed over to it in its own sandbox. Projects in
+    the user's folders, such as Documents, are not part of either sandbox.
+
+    Uninstalling a package removes its data unless you pass \c -k, as
+    described in the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/hdc}
+    {hdc documentation}. To uninstall the packages and keep their data, so
+    that a later install picks up the settings and the downloaded Qt
+    versions, enter:
+
+    \badcode
+    hdc uninstall -k <bundle name>
+    hdc uninstall -k <runner bundle name>
+    \endcode
+
+    Uninstalling from the application menu offers no option to keep the data.
+
     \section1 Starting \QC on the Device
 
     To start \QC from \c hdc, enter:
