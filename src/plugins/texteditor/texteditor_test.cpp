@@ -571,6 +571,33 @@ void TextEditorTest::testDecodingErrorEmbeddedWidget_data()
     QTest::newRow("dismiss") << QString();
 }
 
+static void reloadWithEncoding(TextEditorWidget *widget, const QString &encodingName)
+{
+    QTimer::singleShot(0, [encodingName] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog)
+            return;
+        if (auto *encodings = dialog->findChild<QListWidget *>()) {
+            for (int row = 0; row < encodings->count(); ++row) {
+                if (!encodings->item(row)->text().contains(encodingName, Qt::CaseInsensitive))
+                    continue;
+                encodings->setCurrentRow(row);
+                for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
+                    if (button->text() == QStringLiteral("Reload with Encoding")) {
+                        if (button->isEnabled()) {
+                            button->click();
+                            return;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        dialog->reject();
+    });
+    widget->selectEncoding();
+}
+
 void TextEditorTest::testDecodingErrorEmbeddedWidget()
 {
     using namespace Utils;
@@ -599,27 +626,7 @@ void TextEditorTest::testDecodingErrorEmbeddedWidget()
     QCOMPARE(widget.textCursor().selectedText(), QString(QChar::ReplacementCharacter));
 
     QFETCH(QString, action);
-    QTimer::singleShot(0, [] {
-        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog)
-            return;
-        auto *encodings = dialog->findChild<QListWidget *>();
-        if (encodings) {
-            for (int row = 0; row < encodings->count(); ++row) {
-                if (!encodings->item(row)->text().contains("ISO-8859-1", Qt::CaseInsensitive))
-                    continue;
-                encodings->setCurrentRow(row);
-                for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
-                    if (button->text() == "Reload with Encoding") {
-                        button->click();
-                        return;
-                    }
-                }
-            }
-        }
-        dialog->reject();
-    });
-    widget.selectEncoding();
+    reloadWithEncoding(&widget, "ISO-8859-1");
     QCOMPARE(document->encoding(), TextEncoding(TextEncoding::Latin1));
     QVERIFY(!document->hasDecodingError());
     QVERIFY(!widget.extraSelections(TextEditorWidget::DecodingErrorSelection).isEmpty());
@@ -706,29 +713,7 @@ void TextEditorTest::testDecodingErrorOffsetsMixedLineEndings()
         Core::EditorManager::restoreState(editorState);
     });
 
-    const auto reloadWithEncoding = [&](const QString &encodingName) {
-        QTimer::singleShot(0, [encodingName] {
-            QDialog *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-            if (!dialog)
-                return;
-            QListWidget *encodings = dialog->findChild<QListWidget *>();
-            if (!encodings)
-                return;
-            for (int row = 0; row < encodings->count(); ++row) {
-                if (!encodings->item(row)->text().contains(encodingName, Qt::CaseInsensitive))
-                    continue;
-                encodings->setCurrentRow(row);
-                for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
-                    if (button->text() == QStringLiteral("Reload with Encoding")) {
-                        button->click();
-                        return;
-                    }
-                }
-            }
-        });
-        baseEditor->editorWidget()->selectEncoding();
-    };
-    reloadWithEncoding("ISO-8859-1");
+    reloadWithEncoding(baseEditor->editorWidget(), "ISO-8859-1");
     QCOMPARE(document->encoding(), TextEncoding(TextEncoding::Latin1));
     QCOMPARE(document->lineTerminationMode(), TextFileFormat::LFLineTerminator);
     QVERIFY(document->plainText().contains(QChar(0xe9)));
@@ -739,7 +724,10 @@ void TextEditorTest::testDecodingErrorOffsetsMixedLineEndings()
     QVERIFY(!markers.isEmpty());
     QCOMPARE(markers.first().cursor.selectedText(), QString(QChar(0xe9)));
 
-    reloadWithEncoding("windows-1252");
+    if (!QStringDecoder("windows-1252").isValid())
+        QSKIP("windows-1252 is not available without ICU.");
+    reloadWithEncoding(baseEditor->editorWidget(), "windows-1252");
+    QVERIFY(document->encoding() != TextEncoding(TextEncoding::Latin1));
     const auto remapped = baseEditor->editorWidget()->extraSelections(
         TextEditorWidget::DecodingErrorSelection);
     QVERIFY(!remapped.isEmpty());
@@ -768,26 +756,7 @@ void TextEditorTest::testDecodingErrorOffsetsAfterSave()
         Core::EditorManager::restoreState(editorState);
     });
 
-    QTimer::singleShot(0, [] {
-        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog)
-            return;
-        const auto encodings = dialog->findChild<QListWidget *>();
-        if (!encodings)
-            return;
-        for (int row = 0; row < encodings->count(); ++row) {
-            if (!encodings->item(row)->text().contains("ISO-8859-1", Qt::CaseInsensitive))
-                continue;
-            encodings->setCurrentRow(row);
-            for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
-                if (button->text() == QStringLiteral("Reload with Encoding")) {
-                    button->click();
-                    return;
-                }
-            }
-        }
-    });
-    baseEditor->editorWidget()->selectEncoding();
+    reloadWithEncoding(baseEditor->editorWidget(), "ISO-8859-1");
     QCOMPARE(document->encoding(), TextEncoding(TextEncoding::Latin1));
     auto *widget = baseEditor->editorWidget();
     QVERIFY(!widget->extraSelections(TextEditorWidget::DecodingErrorSelection).isEmpty());
@@ -797,26 +766,10 @@ void TextEditorTest::testDecodingErrorOffsetsAfterSave()
     QVERIFY(Core::DocumentManager::saveDocument(document.data(), path));
     QVERIFY(!widget->extraSelections(TextEditorWidget::DecodingErrorSelection).isEmpty());
 
-    QTimer::singleShot(0, [] {
-        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog)
-            return;
-        const auto encodings = dialog->findChild<QListWidget *>();
-        if (!encodings)
-            return;
-        for (int row = 0; row < encodings->count(); ++row) {
-            if (!encodings->item(row)->text().contains("windows-1252", Qt::CaseInsensitive))
-                continue;
-            encodings->setCurrentRow(row);
-            for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
-                if (button->text() == QStringLiteral("Reload with Encoding")) {
-                    button->click();
-                    return;
-                }
-            }
-        }
-    });
-    widget->selectEncoding();
+    if (!QStringDecoder("windows-1252").isValid())
+        QSKIP("windows-1252 is not available without ICU.");
+    reloadWithEncoding(widget, "windows-1252");
+    QVERIFY(document->encoding() != TextEncoding(TextEncoding::Latin1));
     QVERIFY(widget->extraSelections(TextEditorWidget::DecodingErrorSelection).isEmpty());
 }
 
@@ -909,26 +862,7 @@ void TextEditorTest::testDecodingErrorMarkersAfterLargeReload()
         Core::EditorManager::restoreState(editorState);
     });
 
-    QTimer::singleShot(0, [] {
-        QDialog *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog)
-            return;
-        QListWidget *encodings = dialog->findChild<QListWidget *>();
-        if (!encodings)
-            return;
-        for (int row = 0; row < encodings->count(); ++row) {
-            if (!encodings->item(row)->text().contains("UTF-8", Qt::CaseInsensitive))
-                continue;
-            encodings->setCurrentRow(row);
-            for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
-                if (button->text() == QStringLiteral("Reload with Encoding")) {
-                    button->click();
-                    return;
-                }
-            }
-        }
-    });
-    baseEditor->editorWidget()->selectEncoding();
+    reloadWithEncoding(baseEditor->editorWidget(), "UTF-8");
 
     QVERIFY(document->hasDecodingError());
     const QList<QTextEdit::ExtraSelection> markers
@@ -984,26 +918,7 @@ void TextEditorTest::testDecodingErrorCleanupSurvivesSplitReload()
     QVERIFY(secondView != firstView);
     QTRY_COMPARE(BaseTextEditor::textEditorsForDocument(document.data()).size(), 2);
 
-    QTimer::singleShot(0, [] {
-        QDialog *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
-        if (!dialog)
-            return;
-        QListWidget *encodings = dialog->findChild<QListWidget *>();
-        if (!encodings)
-            return;
-        for (int row = 0; row < encodings->count(); ++row) {
-            if (!encodings->item(row)->text().contains("ISO-8859-1"))
-                continue;
-            encodings->setCurrentRow(row);
-            for (QPushButton *button : dialog->findChildren<QPushButton *>()) {
-                if (button->text() == QStringLiteral("Reload with Encoding")) {
-                    button->click();
-                    return;
-                }
-            }
-        }
-    });
-    baseEditor->editorWidget()->selectEncoding();
+    reloadWithEncoding(baseEditor->editorWidget(), "ISO-8859-1");
     QVERIFY(!document->hasDecodingError());
     QVERIFY(document->infoBar()->containsInfo(Constants::SELECT_ENCODING));
     const QList<BaseTextEditor *> views = BaseTextEditor::textEditorsForDocument(document.data());
