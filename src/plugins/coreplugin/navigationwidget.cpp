@@ -257,7 +257,9 @@ QWidget *NavigationWidget::activateSubWidget(Id factoryId, Side fallbackSide)
     the keyboard focus where it is and does not raise the main window. This is
     for views that show something the user did not just ask for.
 
-    Returns the view, or \c nullptr if the side bar cannot show it.
+    Returns the view, or \c nullptr if the side bar cannot show it. That is
+    also the case when the current mode has no side bar where the view would
+    be shown, and then nothing changes.
 */
 QWidget *NavigationWidget::showSubWidget(Id factoryId, Side fallbackSide)
 {
@@ -272,6 +274,10 @@ QWidget *NavigationWidget::showSubWidget(Id factoryId, Side fallbackSide, Activa
     if (const auto it = s_activationsMap.constFind(factoryId); it != s_activationsMap.constEnd()) {
         navigationWidget = instance(it->side);
         preferredPosition = it->position;
+    }
+    if (activation == Activation::ShowOnly
+        && !NavigationWidgetPlaceHolder::current(navigationWidget->d->m_side)) {
+        return nullptr;
     }
 
     return navigationWidget->showSubWidget(factoryId, preferredPosition, activation);
@@ -954,6 +960,12 @@ private slots:
     void testShowingLeavesTheFocus()
     {
         QVERIFY(instance(Side::Left));
+        const Id previousMode = ModeManager::currentModeId();
+        ModeManager::activateMode(Constants::MODE_EDIT);
+        const auto restoreMode = qScopeGuard([previousMode] {
+            ModeManager::activateMode(previousMode);
+        });
+        QVERIFY(NavigationWidgetPlaceHolder::current(Side::Left));
         // A hidden widget takes the focus only once it is shown.
         QWidget *mainWindow = ICore::mainWindow();
         const bool wasVisible = mainWindow->isVisible();
@@ -976,6 +988,37 @@ private slots:
         QCOMPARE(mainWindow->focusWidget(), &outside);
         QCOMPARE(NavigationWidget::showSubWidget(id, Side::Left), shown.data());
         QCOMPARE(mainWindow->focusWidget(), &outside);
+    }
+
+    void testShowingInAModeWithoutSideBar()
+    {
+        NavigationWidget *navigationWidget = instance(Side::Left);
+        QVERIFY(navigationWidget);
+        IMode mode;
+        mode.setId("Test.ModeWithoutSideBar");
+        mode.setDisplayName("Without Side Bar");
+        mode.setWidgetCreator([] { return new QWidget; });
+        // A mode that comes after startup gets its tab from a queued call.
+        QCoreApplication::sendPostedEvents(ICore::instance(), QEvent::MetaCall);
+        const auto removeMode = qScopeGuard([&mode] { ModeManager::removeMode(&mode); });
+        const Id previousMode = ModeManager::currentModeId();
+        const bool wasShown = navigationWidget->isShown();
+        const auto restore = qScopeGuard([previousMode, navigationWidget, wasShown] {
+            ModeManager::activateMode(Constants::MODE_EDIT);
+            navigationWidget->setShown(wasShown);
+            ModeManager::activateMode(previousMode);
+        });
+        ModeManager::activateMode(Constants::MODE_EDIT);
+        navigationWidget->setShown(false);
+        ModeManager::activateMode(mode.id());
+        QCOMPARE(ModeManager::currentModeId(), mode.id());
+        QVERIFY(!NavigationWidgetPlaceHolder::current(Side::Left));
+
+        const Id id("Test.HiddenNavigationView");
+        const TestNavigationWidgetFactory factory(id);
+        QTRY_VERIFY(rowOf(id) >= 0);
+        QCOMPARE(NavigationWidget::showSubWidget(id, Side::Left), nullptr);
+        QVERIFY(!navigationWidget->isShown());
     }
 
     void testRemovingTheShownFactory()
