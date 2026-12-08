@@ -48,19 +48,48 @@ are not needed for building Qt Widgets and Qt Quick applications.
 
 The archive records the qtbase commit in sha1s-tools.txt, so that Qt Creator
 can refuse it for a Qt built from other sources.
+
+The archive also carries the application template in harmonyos/template, for
+packaging where hvigor, which compiles the ArkTS part of a package, does not
+run. It is what hvigor makes of the HAP project that harmonydeployqt generates
+for the application in template-app, in a debug build: the ArkTS sources as
+hvigor hands them to es2abc ("records"), the inputs of restool, module.json,
+the pack.info, source map and module entries of pkgContextInfo.json of the
+package, and the native module of Qt's template, libentry.so. The records name
+modules without the bundle name, so that they compile for any bundle once the
+names in them are replaced. The template stands for an application that links
+Qt Gui and no Qt module that asks for more permissions, such as Qt Network, and
+that sets none of Qt's HarmonyOS target properties but its bundle name and
+target SDK version: its version, vendor, icon, label, device types,
+compatible SDK version and orientation are the defaults, and it has no
+package sources of its own.
+
+template.json names what stands in for the packaged application: the bundle
+name (in the records, module.json and pack.info), the library name (in the
+records) and the application name (in the string resources; it is also part
+of the library name). It lists the files that name them, which are the only
+ones to substitute, the restricted permissions the template asks for, which
+the provisioning profile has to allow, the SDK version and API level that
+compiled the records, which the toolchain's oh-uni-package.json is to match,
+and the build mode. Building the template needs the hvigor and Node.js of
+the command-line tools, and a Java that hvigor runs with.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
-from build_hap import (absolute, check_host_archiver, desktop_qt, openharmony_path,
-                       qt_configure_arguments, run)
+from build_hap import (absolute, api_level, assemble_hap, check_host_archiver, check_sdk,
+                       desktop_qt, make_hap_project, openharmony_path, qt_configure_arguments,
+                       restricted_permissions, run, sdk_version)
 
 QTBASE_URL = "https://code.qt.io/qt/qtbase.git"
 QTDECLARATIVE_URL = "https://code.qt.io/qt/qtdeclarative.git"
@@ -87,6 +116,15 @@ QML_TOOLS = {
     "qmlimportscanner_native": "libexec/libqmlimportscanner.so",
     "qmlls": "bin/libqmlls.so",
 }
+
+TEMPLATE_TARGET = "QtcHarmonyOsTemplate"
+TEMPLATE_BUNDLE = "org.qtproject.qtcreator.harmonyostemplate"
+TEMPLATE_DIR = "harmonyos/template"
+
+RECORDS = "entry/build/default/cache/default/default@CompileArkTS/esmodule/debug"
+TEMPLATE_NATIVE_MODULE = "libs/arm64-v8a/libentry.so"
+PROCESSED_MODULE = "entry/build/default/intermediates/process_profile/default/module.json"
+DEFINED_IDS = "entry/build/default/intermediates/res/default/ids_map/id_defined.json"
 
 # The tools' own QtCore, where Qt Creator looks for it, and where it lands in the build.
 TOOLS_QTCORE = ("libexec/lib/libQt6Core.so", "lib/libQt6Core.so")
@@ -238,6 +276,161 @@ def pack(archive: Path, qt: Path, host_path: Path, entries: dict, sha: str) -> N
     empty.unlink()
 
 
+def normalize_module_urls(build_profile: Path) -> None:
+    text = build_profile.read_text()
+    if "useNormalizedOHMUrl" in text or "buildOption" in text:
+        raise SystemExit("{} has build options of its own, which the template does not "
+                         "expect".format(build_profile))
+    products = re.search(r'"products"\s*:\s*\[\s*\{', text)
+    if not products:
+        raise SystemExit("No product in {}".format(build_profile))
+    option = '\n        "buildOption": { "strictMode": { "useNormalizedOHMUrl": true } },'
+    build_profile.write_text(text[:products.end()] + option + text[products.end():])
+
+
+HMS_FLAVOR = "hms"
+
+
+def flavor_path(sdk_root: Path, flavor: str) -> Path:
+    return sdk_root.parent / flavor
+
+
+def system_ids_path(sdk_root: Path) -> Path:
+    return flavor_path(sdk_root, HMS_FLAVOR) / "toolchains" / "id_defined.json"
+
+
+def template_entries(project: Path, hap: Path, sdk_root: Path, staging: Path,
+                     version: str) -> dict:
+    for output in [RECORDS + "/filesInfo.txt", RECORDS + "/npmEntries.txt", PROCESSED_MODULE,
+                   DEFINED_IDS]:
+        if not (project / output).is_file():
+            raise SystemExit("hvigor of SDK {} did not write {} in {}, which this script "
+                             "takes the template from".format(version, output, project))
+    if staging.exists():
+        shutil.rmtree(staging)
+    records = project / RECORDS
+    files_info = []
+    for line in (records / "filesInfo.txt").read_text().splitlines():
+        path, separator, rest = line.partition(";")
+        if not separator or not Path(path).is_absolute():
+            raise SystemExit("Unexpected line in {}: {}".format(records / "filesInfo.txt", line))
+        record = rest.split(";", 1)[0]
+        if TEMPLATE_BUNDLE in record:
+            raise SystemExit("The module name {} includes the bundle name, the module URLs "
+                             "were not normalized".format(record))
+        if records.resolve() not in Path(path).resolve().parents:
+            raise SystemExit("The compiled source {} is not below {}".format(path, records))
+        relative = Path(path).resolve().relative_to(records.resolve())
+        target = staging / "records" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+        files_info.append("{};{}\n".format(relative.as_posix(), rest))
+    (staging / "records" / "filesInfo.txt").write_text("".join(files_info))
+    shutil.copy2(records / "npmEntries.txt", staging / "records")
+
+    shutil.copytree(project / "AppScope/resources", staging / "resources/app")
+    shutil.copytree(project / "entry/src/main/resources", staging / "resources/module")
+    shutil.copy2(project / PROCESSED_MODULE, staging / "module.json")
+    shutil.copy2(project / DEFINED_IDS, staging / "id_defined.json")
+    shutil.copy2(system_ids_path(sdk_root), staging / "system_id_defined.json")
+
+    with zipfile.ZipFile(hap) as package:
+        for name, target in [("pack.info", "package/pack.info"),
+                             ("ets/sourceMaps.map", "package/ets/sourceMaps.map"),
+                             (TEMPLATE_NATIVE_MODULE, TEMPLATE_NATIVE_MODULE)]:
+            if name not in package.namelist():
+                raise SystemExit("{} has no {}".format(hap, name))
+            (staging / target).parent.mkdir(parents=True, exist_ok=True)
+            (staging / target).write_bytes(package.read(name))
+        # What the runtime resolves the records through. The libraries in it are the
+        # application's, which packaging lists again.
+        if "pkgContextInfo.json" not in package.namelist():
+            raise SystemExit("{} has no pkgContextInfo.json".format(hap))
+        context = json.loads(package.read("pkgContextInfo.json"))
+        modules = {name: entry for name, entry in context.items()
+                   if isinstance(entry, dict) and entry.get("isSO") is False}
+        if not modules:
+            raise SystemExit("The pkgContextInfo.json of {} has no module entry".format(hap))
+        (staging / "package" / "pkgContextInfo.json").write_text(json.dumps(
+            modules, separators=(",", ":")))
+
+    library = "lib{}.so".format(TEMPLATE_TARGET)
+    substituted = check_placeholders(staging, library)
+    module = json.loads((staging / "module.json").read_text())["module"]
+    requested = {permission["name"] for permission in module.get("requestPermissions", [])}
+    (staging / "template.json").write_text(json.dumps(
+        {"bundleName": TEMPLATE_BUNDLE, "libraryName": library,
+         "applicationName": TEMPLATE_TARGET, "substitutedFiles": substituted,
+         "restrictedPermissions": sorted(
+             requested & restricted_permissions(sdk_root / "toolchains")),
+         "sdkVersion": version, "apiVersion": api_level(version), "buildMode": "debug"},
+        indent=4) + "\n")
+
+    return {"{}/{}".format(TEMPLATE_DIR, path.relative_to(staging).as_posix()): path
+            for path in sorted(staging.rglob("*")) if path.is_file()}
+
+
+def check_placeholders(staging: Path, library: str) -> list[str]:
+    files = [path for path in staging.rglob("*") if path.is_file()]
+    record_files = [path for path in files if path.suffix in (".ts", ".js")]
+    string_files = [path for path in files if path.name == "string.json"]
+    places = {
+        TEMPLATE_BUNDLE: {"the records": record_files,
+                          "module.json": [staging / "module.json"],
+                          "pack.info": [staging / "package" / "pack.info"]},
+        library: {"the records": record_files},
+        TEMPLATE_TARGET: {"the string resources": string_files},
+    }
+
+    def has_placeholder(path: Path, name: str) -> bool:
+        pieces = [path.read_bytes()]
+        for longer in places:
+            if name != longer and name in longer:
+                pieces = [part for piece in pieces for part in piece.split(longer.encode())]
+        return any(name.encode() in piece for piece in pieces)
+
+    for name, groups in places.items():
+        naming = {path for path in files if has_placeholder(path, name)}
+        for description, group in groups.items():
+            if not naming & set(group):
+                raise SystemExit("No file in {} of the template names {}"
+                                 .format(description, name))
+        stray = naming - {path for group in groups.values() for path in group}
+        if stray:
+            raise SystemExit("{} of the template names {}, which is not replaced there"
+                             .format(sorted(stray)[0].relative_to(staging), name))
+    return sorted({path.relative_to(staging).as_posix()
+                   for name in places for path in files if has_placeholder(path, name)})
+
+
+def configure_against_qt(args: argparse.Namespace, sdk_root: Path, host_path: Path,
+                         source: Path, build: Path, prefixes: list[Path],
+                         arguments: list[str]) -> None:
+    configure([args.cmake, "-S", source, "-B", build, "-GNinja"]
+              + qt_configure_arguments(args.qt, host_path, sdk_root, prefixes)
+              + arguments, build)
+
+
+def build_template(args: argparse.Namespace, sdk_root: Path, host_path: Path,
+                   work: Path) -> dict:
+    build = work / "build-template"
+    version = sdk_version(args.sdk)
+    configure_against_qt(args, sdk_root, host_path,
+                         Path(__file__).resolve().parent / "template-app", build,
+                         [args.packages],
+                         ["-DCMAKE_BUILD_TYPE=Debug",
+                          "-DQTC_HARMONYOS_TEMPLATE_BUNDLE={}".format(TEMPLATE_BUNDLE),
+                          "-DQTC_HARMONYOS_TARGET_SDK_VERSION={}".format(version)])
+    project = make_hap_project(args.cmake, build, build, TEMPLATE_TARGET, args.sdk,
+                               work / "hvigor", work / "template-make-hap.log")
+    normalize_module_urls(project / "build-profile.json5")
+    if (project / "entry" / "build").exists():
+        shutil.rmtree(project / "entry" / "build")
+    hap = assemble_hap(args.sdk, project, work / "template-hvigor.log",
+                       ["-p", "buildMode=debug"])
+    return template_entries(project, hap, sdk_root, work / "template", version)
+
+
 def build_targets(args: argparse.Namespace, build: Path, targets: dict) -> None:
     command = [args.cmake, "--build", build, "--target"] + list(targets)
     if args.jobs:
@@ -255,8 +448,8 @@ def main() -> int:
                         help="desktop Qt of the same version, \"gcc_64\" (\"macos\" on "
                              "macOS) beside --qt by default")
     parser.add_argument("--sdk", type=absolute, required=True,
-                        help="HarmonyOS SDK, either a command-line-tools directory or the "
-                             "\"openharmony\" one inside it")
+                        help="HarmonyOS command-line tools, whose hvigor compiles the "
+                             "application template")
     parser.add_argument("--packages", type=absolute, required=True,
                         help="prefix that install_third_party.py installed into, for the "
                              "node-addon-api headers in its include directory")
@@ -303,8 +496,16 @@ def main() -> int:
     if not (args.packages / "include" / "napi.h").is_file():
         raise SystemExit("No include/napi.h in {}".format(args.packages))
     sdk_root = openharmony_path(args.sdk)
+    if not (args.sdk / "bin" / "hvigorw").is_file():
+        raise SystemExit("No bin/hvigorw in {}, give the command-line tools".format(args.sdk))
+    if not system_ids_path(sdk_root).is_file():
+        raise SystemExit("No {}".format(system_ids_path(sdk_root)))
+    check_sdk(args.qt, args.sdk)
 
     work = args.work_path or Path(str(args.path) + "-work")
+    # The template takes minutes and needs nothing built here, so what it lacks shows
+    # before the hours of building Qt.
+    template = build_template(args, sdk_root, host_path, work)
     source = work / "qtbase"
     build = work / "build"
     fetch(source, QTBASE_URL, sha)
@@ -320,18 +521,14 @@ def main() -> int:
               + CONFIGURE_ARGUMENTS, build)
     build_targets(args, build, TOOLS)
 
-    def configure_against_qt(source: Path, build: Path, prefixes: list[Path]) -> None:
-        configure([args.cmake, "-S", source, "-B", build, "-GNinja"]
-                  + qt_configure_arguments(args.qt, host_path, sdk_root, prefixes)
-                  + QML_CONFIGURE_ARGUMENTS, build)
-
     # Installed, because a Qt module is found only in an installation, and into a prefix of
     # its own, because that of the Qt for HarmonyOS is not to be touched.
     languageserver_source = work / "qtlanguageserver"
     languageserver_build = work / "build-qtlanguageserver"
     languageserver = work / "qtlanguageserver-install"
     fetch(languageserver_source, QTLANGUAGESERVER_URL, languageserver_sha)
-    configure_against_qt(languageserver_source, languageserver_build, [args.packages])
+    configure_against_qt(args, sdk_root, host_path, languageserver_source,
+                         languageserver_build, [args.packages], QML_CONFIGURE_ARGUMENTS)
     run([args.cmake, "--build", languageserver_build]
         + (["--parallel", str(args.jobs)] if args.jobs else []))
     run([args.cmake, "--install", languageserver_build, "--prefix", languageserver])
@@ -339,8 +536,8 @@ def main() -> int:
     declarative_source = work / "qtdeclarative"
     declarative_build = work / "build-qtdeclarative"
     fetch(declarative_source, QTDECLARATIVE_URL, declarative_sha)
-    configure_against_qt(declarative_source, declarative_build,
-                         [args.packages, languageserver])
+    configure_against_qt(args, sdk_root, host_path, declarative_source, declarative_build,
+                         [args.packages, languageserver], QML_CONFIGURE_ARGUMENTS)
     build_targets(args, declarative_build, QML_TOOLS)
 
     args.path.mkdir(parents=True, exist_ok=True)
@@ -348,6 +545,7 @@ def main() -> int:
     entries = {library: build / library for library in TOOLS.values()}
     entries.update({library: declarative_build / library for library in QML_TOOLS.values()})
     entries[TOOLS_QTCORE[0]] = build / TOOLS_QTCORE[1]
+    entries.update(template)
     pack(archive, args.qt, host_path, entries, sha)
 
     print("\nPacked the tools of qtbase {} and qtdeclarative {} as {}"

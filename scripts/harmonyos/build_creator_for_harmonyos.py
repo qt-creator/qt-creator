@@ -9,12 +9,12 @@ host tools only and is built locally. The inputs are mounted read-only:
 
 - the installer's Qt for HarmonyOS, with the desktop Qt of the same version
   beside it,
-- the HarmonyOS command-line tools, of the SDK version that Qt's application
-  template names or a later one, unpacked or as the zip they are downloaded as, which is
-  unpacked into --path once,
-- optionally the device-hosted SDK, for the toolchain that lets the
-  device build and package: the command-line tools for HarmonyOS hosts as a tarball or
-  unpacked. Without it, the toolchain stage downloads a pinned version,
+- the HarmonyOS command-line tools, of the API level of the device-hosted
+  SDK (26 for the pinned one), unpacked or as the zip they are downloaded as,
+  which is unpacked into --path once,
+- optionally the device-hosted SDK, for the toolchain that lets the device
+  build and package: the command-line tools for HarmonyOS hosts as a tarball
+  or unpacked. Without it, the toolchain stage downloads a pinned version,
 - optionally the signing profile, certificate and keystore, and a file with
   the passphrase of the keystore, and the profile and certificate for the
   runner, whose bundle name is a different one. The runner uses the same
@@ -48,6 +48,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import build_device_toolchain
 import build_hap
 import build_qt_tools
 import build_runner_hap
@@ -69,6 +70,15 @@ def run(command: list) -> None:
         raise SystemExit("{} failed".format(" ".join(command[:2])))
 
 
+def device_api_level(args, stages: list[str]) -> int | None:
+    if "toolchain" in stages:
+        return build_device_toolchain.device_sdk_api_level(args.device_sdk)
+    toolchain = args.path / "toolchain"
+    if (toolchain / "oh-uni-package.json").is_file():
+        return build_device_toolchain.native_api_level(toolchain)
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -77,7 +87,7 @@ def main() -> int:
                              "~/Qt/6.12.1/harmonyos_arm64_v8a, with the desktop Qt beside it")
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS command-line tools, the directory or the zip they "
-                             "are downloaded as")
+                             "are downloaded as, of the device-hosted SDK's API level")
     parser.add_argument("--device-sdk", type=absolute,
                         help="the device-hosted SDK, the tarball of the command-line "
                              "tools for HarmonyOS hosts or the directory it was unpacked "
@@ -129,6 +139,11 @@ def main() -> int:
     # Before the hours the stages ahead of the tools take.
     if "tools" in stages:
         build_qt_tools.check_version(args.qt)
+    if {"tools", "toolchain"} & set(stages):
+        device_api = device_api_level(args, stages)
+        if device_api is not None:
+            build_device_toolchain.check_api_levels(
+                int(build_hap.sdk_package(args.sdk)["apiVersion"]), device_api)
     # A wrong profile would otherwise only show when the last stages sign.
     if args.profile and "hap" in stages:
         build_hap.check_profile(args.profile, args.bundle or build_hap.BUNDLE,

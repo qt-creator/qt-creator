@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -76,6 +77,7 @@ SOURCES = {
 DEVICE_SDK = ("https://hunyuan.ci.qt.io/huawei_download/commandlinetools/"
               "commandline-tools-harmonyos-26.0.0.201.tar.gz",
               "60929c00ae486cc038ea48145497ad34dbd4ac6a25c3f2fa895ce74afb4607f5")
+DEVICE_SDK_API_LEVEL = 26
 DEVICE_OPENHARMONY = "command-line-tools/sdk/default/openharmony"
 DEVICE_NATIVE = DEVICE_OPENHARMONY + "/native"
 GIVE_DEVICE_SDK = ("Give the command-line tools for HarmonyOS hosts, which carry the "
@@ -241,6 +243,24 @@ def source(name: str, work: Path) -> Path:
     return unpacked
 
 
+def native_api_level(native: Path) -> int:
+    return int(json.loads((native / "oh-uni-package.json").read_text())["apiVersion"])
+
+
+def check_api_levels(host_api: int, device_api: int) -> None:
+    if host_api != device_api:
+        raise SystemExit("The HarmonyOS SDK is API {}, the device-hosted one API {}. Give "
+                         "both of the same API level".format(host_api, device_api))
+
+
+def device_sdk_api_level(device_sdk: Path | None) -> int | None:
+    if not device_sdk:
+        return DEVICE_SDK_API_LEVEL
+    if device_sdk.is_dir():
+        return native_api_level(given_sdk_root(device_sdk) / "native")
+    return None
+
+
 def has_clang(native: Path) -> bool:
     return (native / "llvm" / "bin" / "clang").is_file()
 
@@ -283,19 +303,23 @@ def stray_link(root: Path) -> str:
     return ""
 
 
+def given_sdk_root(device_sdk: Path) -> Path:
+    for candidate in [device_sdk / DEVICE_OPENHARMONY,
+                      device_sdk / DEVICE_OPENHARMONY.split("/", 1)[1],
+                      device_sdk / "openharmony", device_sdk]:
+        if (candidate / "native").is_dir():
+            problem = sdk_problem(candidate)
+            if problem:
+                raise SystemExit("{}. {}".format(problem, GIVE_DEVICE_SDK))
+            return candidate
+    raise SystemExit("No native SDK in {}. {}".format(device_sdk, GIVE_DEVICE_SDK))
+
+
 def device_sdk_root(device_sdk: Path | None, work: Path) -> Path:
     if device_sdk and not device_sdk.exists():
         raise SystemExit("{} does not exist".format(device_sdk))
     if device_sdk and device_sdk.is_dir():
-        for candidate in [device_sdk / DEVICE_OPENHARMONY,
-                          device_sdk / DEVICE_OPENHARMONY.split("/", 1)[1],
-                          device_sdk / "openharmony", device_sdk]:
-            if (candidate / "native").is_dir():
-                problem = sdk_problem(candidate)
-                if problem:
-                    raise SystemExit("{}. {}".format(problem, GIVE_DEVICE_SDK))
-                return candidate
-        raise SystemExit("No native SDK in {}. {}".format(device_sdk, GIVE_DEVICE_SDK))
+        return given_sdk_root(device_sdk)
     if device_sdk and not tarfile.is_tarfile(device_sdk):
         raise SystemExit("{} is no tarball. {}".format(device_sdk, GIVE_DEVICE_SDK))
     # What is unpacked is reused only from an archive with the same content: its tools
@@ -618,6 +642,7 @@ def main() -> int:
     host_root = openharmony_path(args.sdk)
     sdk_native = host_root / "native"
     device_root = device_sdk_root(args.device_sdk, work)
+    check_api_levels(native_api_level(sdk_native), native_api_level(device_root / "native"))
     server = lldb_server(host_root)
     version = clang_version(device_root / "native", args.clang_version)
     cc, cxx = clang_wrappers(work, sdk_native)

@@ -185,13 +185,25 @@ def hvigor_environment(sdk: Path) -> dict:
     return {"PATH": path}
 
 
+def sdk_package(sdk: Path) -> dict:
+    try:
+        if sdk.is_file():
+            with zipfile.ZipFile(sdk) as archive:
+                package = archive.read("command-line-tools/sdk/default/sdk-pkg.json")
+        else:
+            package = (sdk / "sdk/default/sdk-pkg.json").read_bytes()
+        return json.loads(package)["data"]
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
+        raise SystemExit("No command-line tools at {}: {}".format(sdk, error))
+
+
 def sdk_version(sdk: Path) -> str:
     """The SDK version as build-profile.json5 names it.
 
     That is "6.1.0(23)" up to API 25 and "26.0.0" from API 26 on, and hvigor refuses
     the other notation.
     """
-    package = json.loads((sdk / "sdk/default/sdk-pkg.json").read_text())["data"]
+    package = sdk_package(sdk)
     if int(package["apiVersion"]) >= 26:
         return package["platformVersion"]
     return "{}({})".format(package["platformVersion"], package["apiVersion"])
@@ -444,12 +456,20 @@ def check_profile(profile: Path, bundle: str, with_mcp_options: bool) -> None:
                          "--mcp-port and --mcp-token-file".format(profile))
 
 
+def restricted_permissions(toolchains: Path) -> set[str]:
+    definitions = toolchains / "lib" / "PermissionDefinitions.json"
+    try:
+        permissions = json.loads(definitions.read_text())["definePermissions"]
+    except (OSError, ValueError, KeyError) as error:
+        raise SystemExit("Cannot read the permissions of {}: {}".format(definitions, error))
+    return {permission["name"] for permission in permissions
+            if permission.get("availableLevel") != "normal"}
+
+
 def check_profile_acls(profile: Path, module: Path, toolchains: Path) -> None:
     """A device refuses a package that requests a permission above the "normal" level
     which its profile does not allow, with error 9568289."""
-    definitions = json.loads((toolchains / "lib/PermissionDefinitions.json").read_text())
-    restricted = {permission["name"] for permission in definitions["definePermissions"]
-                  if permission.get("availableLevel") != "normal"}
+    restricted = restricted_permissions(toolchains)
     requested = set(re.findall(r'"name"\s*:\s*"(ohos\.permission\.[\w.]+)"',
                                module.read_text()))
     allowed = set(profile_contents(profile).get("acls", {}).get("allowed-acls", []))

@@ -48,11 +48,14 @@
             \c sha1s.txt file beside them. They also stop if that Qt is a
             pre-release, such as a beta, of a version that has been released
             since, because \QC on the device installs the release.
-        \li The HarmonyOS command-line tools of the SDK version that the
-            application template of the Qt for HarmonyOS names. Qt 6.12
-            requires 6.1.0(23), which the command-line tools 6.1.0.850
-            carry. Download \uicontrol {Command Line Tools} for Linux from
-            the \l {https://developer.huawei.com/consumer/en/download/}
+        \li The HarmonyOS command-line tools of the same API level as the
+            command-line tools for HarmonyOS hosts below, 26 for the pinned
+            ones, because the application template that the host
+            compiles is compiled again on the device. They must also be at
+            least the version that the application template of the Qt for
+            HarmonyOS names: Qt 6.12 requires 6.1.0(23). Download
+            \uicontrol {Command Line Tools} for Linux from the
+            \l {https://developer.huawei.com/consumer/en/download/}
             {HUAWEI Developer download page}. The scripts take the downloaded
             zip file as it is and unpack it into the output directory once.
         \li Optionally, the command-line tools for HarmonyOS hosts, whose
@@ -206,7 +209,8 @@
     \row
         \li \c tools
         \li \c build_qt_tools.py
-        \li The Qt tools that \QC runs on the device, as
+        \li The Qt tools that \QC runs on the device, and the compiled
+            application template, as
             \c tools/qt-tools-<version>-<target>.tar.gz.
     \row
         \li \c creator
