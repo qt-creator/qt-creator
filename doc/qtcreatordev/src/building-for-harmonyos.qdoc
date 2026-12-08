@@ -162,6 +162,18 @@
     \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/declare-permissions-in-acl}
     {HarmonyOS documentation on restricted permissions}.
 
+    \section2 Releasing to AppGallery
+
+    The scripts do not build a package for AppGallery.
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/bm-tool}
+    {bm} does not install a HAP file that is signed with a release profile of
+    the AppGallery distribution type (error 9568402). AppGallery takes an App
+    Pack (\c .app file), which DevEco Studio builds and, from version 26.0.0,
+    signs again when it uploads the App Pack. DevEco Studio offers the upload
+    only in the Chinese mainland. For more information, see the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/ide-publish-app}
+    {HarmonyOS documentation on releasing to AppGallery}.
+
     \section1 Building the Packages
 
     To build both packages, enter:
