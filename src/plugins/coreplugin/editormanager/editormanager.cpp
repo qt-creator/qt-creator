@@ -40,7 +40,6 @@
 
 #include <extensionsystem/pluginmanager.h>
 
-#include <utils/aggregate.h>
 #include <utils/algorithm.h>
 #include <utils/checkablemessagebox.h>
 #include <utils/environment.h>
@@ -50,7 +49,6 @@
 #include <utils/link.h>
 #include <utils/macroexpander.h>
 #include <utils/mimeutils.h>
-#include <utils/plaintextedit/plaintextedit.h>
 #include <utils/qtcassert.h>
 #include <utils/searchresultitem.h>
 #include <utils/stringutils.h>
@@ -3983,13 +3981,8 @@ void EditorManager::openEditorAtSearchResult(const SearchResultItem &item,
     IEditor *editor = openEditorAt(
         {filePath, range.begin.line, range.begin.column}, editorId, flags, newEditor);
     // Select the match, so it stands out instead of leaving just a caret at its start.
-    if (editor) {
-        if (auto textEdit = Aggregation::query<Utils::PlainTextEdit>(editor->widget())) {
-            const QTextCursor cursor = range.toTextCursor(textEdit->document());
-            if (cursor.hasSelection())
-                textEdit->setTextCursor(cursor);
-        }
-    }
+    if (editor)
+        editor->selectSearchResult(item);
 }
 
 /*!

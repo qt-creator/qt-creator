@@ -8,7 +8,10 @@
 
 #include <QMetaType>
 
-namespace Utils { class StyledBarItemGroup; }
+namespace Utils {
+class SearchResultItem;
+class StyledBarItemGroup;
+} // namespace Utils
 
 namespace Core {
 
@@ -37,6 +40,7 @@ public:
     virtual int currentLine() const { return 0; }
     virtual int currentColumn() const { return 0; }
     virtual void gotoLine(int line, int column = 0, bool centerLine = true) { Q_UNUSED(line) Q_UNUSED(column) Q_UNUSED(centerLine) }
+    virtual void selectSearchResult(const Utils::SearchResultItem &item);
 
     virtual QWidget *toolBar() = 0;
     virtual Utils::StyledBarItemGroup *toolBarItems() { return nullptr; }

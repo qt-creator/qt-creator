@@ -31,6 +31,7 @@
 #include <utils/layoutbuilder.h>
 #include <utils/mimeconstants.h>
 #include <utils/qtcassert.h>
+#include <utils/searchresultitem.h>
 #include <utils/stringutils.h>
 #include <utils/stylehelper.h>
 #include <utils/temporaryfile.h>
@@ -314,6 +315,7 @@ public:
     qint64 cursorPosition() const { return m_cursorPosition; }
     void setCursorPosition(qint64 pos, MoveMode moveMode = MoveAnchor);
     void jumpToAddress(quint64 address);
+    void selectAddresses(quint64 begin, quint64 end);
 
     void setReadOnly(bool readOnly) { m_readOnly = readOnly; }
     bool isReadOnly() const { return m_readOnly; }
@@ -2409,6 +2411,15 @@ void BinEditorWidget::jumpToAddress(quint64 address)
         m_doc->requestNewRange(address);
 }
 
+// Selects the bytes from begin up to end.
+void BinEditorWidget::selectAddresses(quint64 begin, quint64 end)
+{
+    if (end <= begin)
+        return;
+    jumpToAddress(begin);
+    setCursorPosition(qint64(end - 1 - baseAddress()), KeepAnchor);
+}
+
 void BinEditorWidget::setEncoding(const TextEncoding &encoding)
 {
     if (encoding == m_encoding)
@@ -3567,6 +3578,12 @@ public:
 
     QWidget *toolBar() final { return m_widget->toolBar(); }
 
+    void selectSearchResult(const SearchResultItem &item) final
+    {
+        if (const std::optional<SearchResultItem::Bytes> bytes = item.bytes(); bytes && m_widget)
+            m_widget->selectAddresses(bytes->begin, bytes->end);
+    }
+
     IEditor *duplicate() final
     {
         auto editor = new BinEditorImpl(m_document);
@@ -3702,6 +3719,36 @@ static void setupBinEditor()
 
 ///////////////////////////////// BinEditorPlugin //////////////////////////////////
 
+#ifdef WITH_TESTS
+
+class BinEditorSearchResultTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    // Opening a search result in a file that is not text selects the bytes of the match.
+    void testSelectsTheBytesOfTheMatch()
+    {
+        auto document = std::make_shared<BinEditorDocument>();
+        QVERIFY(document->setContents(QByteArray(64, 'x')).has_value());
+        BinEditorImpl editor(document);
+        auto widget = static_cast<BinEditorWidget *>(editor.widget());
+
+        SearchResultItem item;
+        item.setBytes(SearchResultItem::Bytes{10, 16, 0, {}});
+        editor.selectSearchResult(item);
+        QCOMPARE(widget->selectionStart(), 10);
+        QCOMPARE(widget->selectionEnd(), 15);
+
+        // A match located only by line and column leaves the editor as it is.
+        editor.selectSearchResult(SearchResultItem());
+        QCOMPARE(widget->selectionStart(), 10);
+        QCOMPARE(widget->selectionEnd(), 15);
+    }
+};
+
+#endif // WITH_TESTS
+
 class BinEditorPlugin final : public ExtensionSystem::IPlugin
 {
     Q_OBJECT
@@ -3719,6 +3766,7 @@ class BinEditorPlugin final : public ExtensionSystem::IPlugin
 
 #ifdef WITH_TESTS
         addTest<BinEditorTest>();
+        addTest<BinEditorSearchResultTest>();
 #endif
     }
 };

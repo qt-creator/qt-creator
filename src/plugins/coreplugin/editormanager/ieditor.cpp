@@ -3,6 +3,10 @@
 
 #include "ieditor.h"
 
+#include <utils/aggregate.h>
+#include <utils/plaintextedit/plaintextedit.h>
+#include <utils/searchresultitem.h>
+
 /*!
     \class Core::IEditor
     \inheaderfile coreplugin/editormanager/ieditor.h
@@ -100,6 +104,24 @@ namespace Core {
     \sa currentLine()
     \sa currentColumn()
 */
+
+/*!
+    Selects the match of the search result \a item, after the editor was
+    opened at its start.
+
+    The default implementation selects the main range of \a item in the
+    editor's widget if that is a text edit, and does nothing otherwise.
+
+    \sa gotoLine()
+*/
+void IEditor::selectSearchResult(const Utils::SearchResultItem &item)
+{
+    if (auto textEdit = Utils::Aggregation::query<Utils::PlainTextEdit>(widget())) {
+        const QTextCursor cursor = item.mainRange().toTextCursor(textEdit->document());
+        if (cursor.hasSelection())
+            textEdit->setTextCursor(cursor);
+    }
+}
 
 /*!
     \fn QWidget IEditor::toolBar()
