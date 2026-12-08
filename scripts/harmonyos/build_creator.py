@@ -64,6 +64,12 @@ endforeach()
 """
 
 
+def unresolved(path: str) -> Path:
+    """An absolute path that keeps its symbolic links, so that Homebrew's opt/llvm@21 stays
+    beside opt/lld@21 rather than becoming a version directory in the Cellar."""
+    return Path(path).expanduser().absolute()
+
+
 def only_directory(pattern: str, parent: Path) -> Path:
     found = sorted(parent.glob(pattern))
     if len(found) != 1:
@@ -108,7 +114,7 @@ def main() -> int:
     parser.add_argument("--packages", type=absolute,
                         help="prefix that install_third_party.py installed into, for "
                              "packaging the libraries Qt needs at run time")
-    parser.add_argument("--llvm", type=absolute, default=default_llvm(),
+    parser.add_argument("--llvm", type=unresolved, default=default_llvm(),
                         help="LLVM installation with clang, and lld in it or, as with "
                              "Homebrew, beside it, %(default)s by default")
     parser.add_argument("--source", type=absolute,
