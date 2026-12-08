@@ -1646,6 +1646,9 @@ void TextEditorTest::testBlockSelectionWithTabOffset()
     QFETCH(int, method);
     QFETCH(bool, reverse);
 
+    if (method == Keyboard && Utils::HostOsInfo::isMacHost())
+        QSKIP("Alt+Shift with arrow keys does not create a block selection on macOS.");
+
     class OffsetEditorWidget : public TextEditorWidget
     {
     public:
