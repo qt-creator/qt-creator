@@ -81,6 +81,37 @@ class SearchResultTest final : public QObject
     Q_OBJECT
 
 private slots:
+    // A match in a file that is not text shows by its offset and the bytes around it.
+    void testBytesShowInsteadOfTheLine()
+    {
+        SearchResultItem binary = result({"data.bin"}, "decoded line with NEEDLE");
+        binary.setMainRange(333, 18, 6);
+        binary.setBytes(SearchResultItem::Bytes{20, 26, 16, "abcdNEEDLEefgh"});
+        SearchResultItem text = result({"data.txt"}, "a line with NEEDLE");
+        text.setMainRange(3, 12, 6);
+        SearchResultTreeView view;
+        view.addResults({binary, text}, SearchResult::AddOrdered);
+        const SearchResultFilterModel *model = view.model();
+
+        const QModelIndex binaryFile = rowNamed(model, {}, "data.bin");
+        QVERIFY(binaryFile.isValid());
+        const QModelIndex binaryMatch = model->index(0, 0, binaryFile);
+        QCOMPARE(model->data(binaryMatch, Qt::DisplayRole).toString(), "abcdNEEDLEefgh");
+        QCOMPARE(model->data(binaryMatch, ItemDataRoles::ResultLineRole).toString(),
+                 "abcdNEEDLEefgh");
+        QCOMPARE(model->data(binaryMatch, ItemDataRoles::ResultByteOffsetRole).toLongLong(), 20);
+        QCOMPARE(model->data(binaryMatch, ItemDataRoles::ResultBeginColumnNumberRole).toInt(), 4);
+        QCOMPARE(model->data(binaryMatch, ItemDataRoles::ResultEndColumnNumberRole).toInt(), 10);
+        QCOMPARE(model->data(binaryMatch, ItemDataRoles::SearchTermLengthRole).toInt(), 6);
+
+        const QModelIndex textFile = rowNamed(model, {}, "data.txt");
+        QVERIFY(textFile.isValid());
+        const QModelIndex textMatch = model->index(0, 0, textFile);
+        QCOMPARE(model->data(textMatch, Qt::DisplayRole).toString(), "a line with NEEDLE");
+        QVERIFY(!model->data(textMatch, ItemDataRoles::ResultByteOffsetRole).isValid());
+        QCOMPARE(model->data(textMatch, ItemDataRoles::ResultBeginColumnNumberRole).toInt(), 12);
+    }
+
     void testItemsAreTheResultsAtAnyDepth()
     {
         SearchResultWidget widget;

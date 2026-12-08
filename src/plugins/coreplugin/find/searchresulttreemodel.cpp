@@ -286,6 +286,28 @@ void setDataInternal(const QModelIndex &index, const QVariant &value, int role);
 
 QVariant SearchResultTreeModel::data(const SearchResultTreeItem *row, int role) const
 {
+    // A match in a file that is not text shows by its offset and the bytes around it.
+    if (const std::optional<SearchResultItem::Bytes> bytes = row->item.bytes()) {
+        switch (role) {
+        case Qt::ToolTipRole:
+        case Qt::DisplayRole:
+        case ItemDataRoles::ResultLineRole:
+            return bytes->context;
+        case ItemDataRoles::ResultByteOffsetRole:
+            return bytes->begin;
+        case ItemDataRoles::ResultBeginColumnNumberRole:
+            return int(bytes->begin - bytes->contextBegin);
+        case ItemDataRoles::ResultEndLineNumberRole:
+            return row->item.mainRange().begin.line;
+        case ItemDataRoles::ResultEndColumnNumberRole:
+            return int(bytes->end - bytes->contextBegin);
+        case ItemDataRoles::SearchTermLengthRole:
+            return int(bytes->end - bytes->begin);
+        default:
+            break;
+        }
+    }
+
     QVariant result;
 
     switch (role)

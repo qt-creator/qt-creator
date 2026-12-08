@@ -22,7 +22,8 @@ enum Roles {
     ResultEndColumnNumberRole,
     SearchTermLengthRole,
     ContainingFunctionNameRole,
-    IsGroupingItemRole
+    IsGroupingItemRole,
+    ResultByteOffsetRole
 };
 
 } // namespace Core::Internal::ItemDataRoles

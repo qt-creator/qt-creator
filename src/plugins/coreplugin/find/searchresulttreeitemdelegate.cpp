@@ -23,13 +23,24 @@ SearchResultTreeItemDelegate::SearchResultTreeItemDelegate(int tabWidth, QObject
 const int lineNumberAreaHorizontalPadding = 4;
 const int minimumLineNumberDigits = 6;
 
+// A match in a file that is not text is located by its offset rather than its line.
+static QString byteOffsetText(const QModelIndex &index)
+{
+    const QVariant offset = index.data(ItemDataRoles::ResultByteOffsetRole);
+    if (!offset.isValid())
+        return {};
+    return "0x" + QString::number(offset.toLongLong(), 16);
+}
+
 static std::pair<int, QString> lineNumberInfo(const QStyleOptionViewItem &option,
                                               const QModelIndex &index)
 {
+    const QString byteOffset = byteOffsetText(index);
     const int lineNumber = index.data(ItemDataRoles::ResultBeginLineNumberRole).toInt();
-    if (lineNumber < 1)
+    if (byteOffset.isEmpty() && lineNumber < 1)
         return {0, {}};
-    const QString lineNumberText = QString::number(lineNumber);
+    const QString lineNumberText = byteOffset.isEmpty() ? QString::number(lineNumber)
+                                                        : byteOffset;
     const int endLineNumber = index.data(ItemDataRoles::ResultEndLineNumberRole).toInt();
     const int lineNumberDigits = std::max({minimumLineNumberDigits,
                                            int(lineNumberText.size()),
@@ -232,7 +243,8 @@ int SearchResultTreeItemDelegate::drawLineNumber(QPainter *painter, const QStyle
         QRect rowRect(lineNumberAreaRect.left(), lineNumberAreaRect.top() + row * rowHeight,
                       lineNumberAreaRect.width(), rowHeight);
         rowRect.adjust(-textMargin, 0, textMargin - lineNumberAreaHorizontalPadding, 0);
-        QItemDelegate::drawDisplay(painter, opt, rowRect, QString::number(firstLine + row));
+        const QString text = row == 0 ? numberInfo.second : QString::number(firstLine + row);
+        QItemDelegate::drawDisplay(painter, opt, rowRect, text);
     }
 
     return numberInfo.first;
