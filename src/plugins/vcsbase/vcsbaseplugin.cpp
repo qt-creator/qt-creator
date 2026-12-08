@@ -181,6 +181,13 @@ signals:
 
 public slots:
     void slotStateChanged();
+
+private:
+    void emitStateChanged();
+
+    State m_state;
+    IVersionControl *m_vc = nullptr;
+    QTimer m_delayedStateChange;
 };
 
 StateListener::StateListener(QObject *parent) : QObject(parent)
@@ -201,6 +208,10 @@ StateListener::StateListener(QObject *parent) : QObject(parent)
             this, &StateListener::slotStateChanged);
 
     EditorManager::setWindowTitleVcsTopicHandler(&StateListener::windowTitleVcsTopic);
+
+    m_delayedStateChange.setSingleShot(true);
+    m_delayedStateChange.setInterval(500); // QTCREATORBUG-31815
+    connect(&m_delayedStateChange, &QTimer::timeout, this, &StateListener::emitStateChanged);
 }
 
 StateListener::~StateListener()
@@ -311,12 +322,16 @@ void StateListener::slotStateChanged()
 
     qCDebug(stateLog).noquote() << "VC:" << (vc ? vc->displayName() : QString("None")) << state;
 
-    auto updateState = [this, state, vc] {
-        EditorManager::updateWindowTitles();
-        emit stateChanged(state, vc);
-    };
-    updateState();
-    QTimer::singleShot(500, this, updateState); // QTCREATORBUG-31815
+    m_state = state;
+    m_vc = vc;
+    emitStateChanged();
+    m_delayedStateChange.start();
+}
+
+void StateListener::emitStateChanged()
+{
+    EditorManager::updateWindowTitles();
+    emit stateChanged(m_state, m_vc);
 }
 
 } // namespace Internal
