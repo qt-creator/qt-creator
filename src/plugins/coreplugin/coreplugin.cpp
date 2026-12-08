@@ -537,6 +537,7 @@ Result<> CorePlugin::initialize(const QStringList &arguments)
     addTestCreator(createFolderNavigationWidgetTest);
     addTestCreator(createEscapeKeyTest);
     addTestCreator(createModeAreaTest);
+    addTestCreator(createModeManagerTest);
     addTestCreator(createOutputFormatterTest);
     addTestCreator(createJsExpanderTest);
     addTestCreator(createSearchResultTest);

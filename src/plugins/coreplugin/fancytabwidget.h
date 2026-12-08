@@ -94,6 +94,8 @@ public:
     {
         FancyTab *tab = m_tabs.takeAt(index);
         delete tab;
+        if (m_currentIndex > index)
+            --m_currentIndex;
         updateGeometry();
     }
     void moveTab(int fromIndex, int toIndex);

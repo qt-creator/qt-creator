@@ -86,4 +86,8 @@ private:
     friend class Internal::ICorePrivate;
 };
 
+#ifdef WITH_TESTS
+namespace Internal { QObject *createModeManagerTest(); }
+#endif
+
 } // namespace Core

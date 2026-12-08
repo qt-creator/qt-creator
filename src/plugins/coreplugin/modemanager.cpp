@@ -24,6 +24,13 @@
 #include <QSet>
 #include <QVector>
 
+#ifdef WITH_TESTS
+#include "coreconstants.h"
+
+#include <QTest>
+#include <QWidget>
+#endif
+
 using namespace Utils;
 
 const char kModeOrderKey[] = "Core/ModeOrder";
@@ -457,12 +464,32 @@ void ModeManagerPrivate::appendMode(IMode *mode, int originalIndex)
 void ModeManager::removeMode(IMode *mode)
 {
     const int index = d->m_modes.indexOf(mode);
-    if (index >= d->m_modes.size() - 1 && d->m_modes.size() > 1)
-        d->m_modeStack->setCurrentIndex(d->m_modes.size() - 2);
-    d->m_modes.remove(index);
-    if (d->m_startingUp)
+    QTC_ASSERT(index >= 0, return);
+    if (d->m_startingUp) {
+        d->m_modes.remove(index);
         return;
+    }
 
+    // Any other mode stays current. Otherwise the closest usable one takes over,
+    // preferring the ones before.
+    if (index == d->m_modeStack->currentIndex()) {
+        const auto isUsable = [](int i) {
+            const IMode * const other = d->m_modes.value(i);
+            return other && other->isEnabled() && other->isVisible();
+        };
+        for (int distance = 1; distance < d->m_modes.size(); ++distance) {
+            if (isUsable(index - distance)) {
+                d->m_modeStack->setCurrentIndex(index - distance);
+                break;
+            }
+            if (isUsable(index + distance)) {
+                d->m_modeStack->setCurrentIndex(index + distance);
+                break;
+            }
+        }
+        QTC_CHECK(d->m_modeStack->currentIndex() != index);
+    }
+    d->m_modes.remove(index);
     d->m_modeCommands.remove(index);
     d->m_modeStack->removeTab(index);
 }
@@ -678,3 +705,132 @@ IMode *ModeManager::currentMode()
 }
 
 } // namespace Core
+
+#ifdef WITH_TESTS
+
+namespace Core::Internal {
+
+// Modes added at runtime, as a script plugin adds them. They come after all others.
+class TestModes final
+{
+public:
+    ~TestModes()
+    {
+        for (IMode *mode : std::as_const(m_modes)) {
+            if (d->m_modes.contains(mode))
+                ModeManager::removeMode(mode);
+            delete mode;
+        }
+    }
+
+    IMode *add(Id id)
+    {
+        auto mode = new IMode;
+        mode->setId(id);
+        mode->setDisplayName(id.toString());
+        mode->setWidgetCreator([] { return new QWidget; });
+        m_modes.append(mode);
+        return mode;
+    }
+
+    // The tabs of modes added at runtime come with the next event loop turn.
+    bool waitForTabs() const
+    {
+        return QTest::qWaitFor([this] {
+            return Utils::allOf(m_modes, [](IMode *mode) {
+                return mode->widget()->parentWidget() != nullptr;
+            });
+        });
+    }
+
+private:
+    QList<IMode *> m_modes;
+};
+
+static bool isShown(IMode *mode)
+{
+    return mode->widget()->isVisibleTo(mode->widget()->window());
+}
+
+class ModeManagerTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void cleanup() { ModeManager::activateMode(Constants::MODE_EDIT); }
+
+    void testRemovingOtherModesKeepsTheCurrentOne()
+    {
+        TestModes modes;
+        IMode * const first = modes.add("Test.Others.FirstMode");
+        IMode * const second = modes.add("Test.Others.SecondMode");
+        QVERIFY(modes.waitForTabs());
+        ModeManager::activateMode(Constants::MODE_EDIT);
+
+        // Removing the last mode must not change the current one, either.
+        ModeManager::removeMode(second);
+        ModeManager::removeMode(first);
+        QCOMPARE(ModeManager::currentModeId(), Id(Constants::MODE_EDIT));
+    }
+
+    void testRemovingAnEarlierModeKeepsTheCurrentOne()
+    {
+        TestModes modes;
+        IMode * const first = modes.add("Test.Earlier.FirstMode");
+        IMode * const second = modes.add("Test.Earlier.SecondMode");
+        QVERIFY(modes.waitForTabs());
+        ModeManager::activateMode(second->id());
+
+        ModeManager::removeMode(first);
+        QCOMPARE(ModeManager::currentMode(), second);
+        QVERIFY(isShown(second));
+    }
+
+    void testRemovingTheCurrentModeMakesTheOneBeforeCurrent()
+    {
+        TestModes modes;
+        IMode * const first = modes.add("Test.Current.FirstMode");
+        IMode * const second = modes.add("Test.Current.SecondMode");
+        QVERIFY(modes.waitForTabs());
+        ModeManager::activateMode(first->id());
+        const int index = d->m_modes.indexOf(first);
+        QVERIFY(index > 0);
+        IMode * const before = d->m_modes.at(index - 1);
+
+        ModeManager::removeMode(first);
+        QCOMPARE(ModeManager::currentMode(), before);
+        QVERIFY(isShown(before));
+        QVERIFY(!isShown(second));
+    }
+
+    void testRemovingTheCurrentModeSkipsHiddenAndDisabledModes()
+    {
+        TestModes modes;
+        IMode * const hidden = modes.add("Test.Skips.HiddenMode");
+        IMode * const disabled = modes.add("Test.Skips.DisabledMode");
+        IMode * const current = modes.add("Test.Skips.CurrentMode");
+        QVERIFY(modes.waitForTabs());
+        ModeManager::activateMode(current->id());
+        hidden->setVisible(false);
+        disabled->setEnabled(false);
+        const int index = d->m_modes.indexOf(hidden);
+        QVERIFY(index > 0);
+        IMode * const before = d->m_modes.at(index - 1);
+        QVERIFY(before->isEnabled() && before->isVisible());
+
+        ModeManager::removeMode(current);
+        QCOMPARE(ModeManager::currentMode(), before);
+        QVERIFY(isShown(before));
+    }
+};
+
+QObject *createModeManagerTest()
+{
+    return new ModeManagerTest;
+}
+
+} // namespace Core::Internal
+
+#include "modemanager.moc"
+
+#endif // WITH_TESTS
