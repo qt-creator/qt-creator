@@ -34,6 +34,7 @@
 #include "loggingviewer.h"
 #include "mcp/mcpmanager.h"
 #include "modemanager.h"
+#include "perspective.h"
 #include "registries_test.h"
 #include "secretaspect_test.h"
 #include "session.h"
@@ -534,6 +535,7 @@ Result<> CorePlugin::initialize(const QStringList &arguments)
     addTestCreator(createTabbedEditorTest);
     addTestCreator(createNavigationSettingsTest);
     addTestCreator(createNavigationFactoriesTest);
+    addTestCreator(createPerspectiveLayoutTest);
     addTestCreator(createFolderNavigationWidgetTest);
     addTestCreator(createEscapeKeyTest);
     addTestCreator(createModeAreaTest);

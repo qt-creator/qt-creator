@@ -120,7 +120,12 @@ private:
     friend class Perspective;
     friend class PerspectivePrivate;
     friend class DockOperation;
+    friend class PerspectiveLayoutTest;
     class PerspectivesViewPrivate *d = nullptr;
 };
+
+#ifdef WITH_TESTS
+CORE_EXPORT QObject *createPerspectiveLayoutTest();
+#endif
 
 } // Core

@@ -38,6 +38,12 @@
 #include <QToolButton>
 #include <QTreeView>
 
+#ifdef WITH_TESTS
+#include <QRegularExpression>
+#include <QScopeGuard>
+#include <QTest>
+#endif
+
 static Q_LOGGING_CATEGORY(perspectivesLog, "qtc.utils.perspectives", QtWarningMsg)
 
 namespace Core {
@@ -1124,6 +1130,14 @@ void PerspectivePrivate::restoreLayout()
     } else {
         const bool result = state.restoreWindowState(&m_view->d->m_mainWindow);
         qCDebug(perspectivesLog) << "PERSPECTIVE " << m_id << "RESTORED, SUCCESS: " << result;
+        // The restored layout puts a dock that it does not know behind the other
+        // docks of a tab group, where a newly added view would go unnoticed.
+        for (DockOperation &op : m_dockOperations) {
+            if (op.operationType != Perspective::Raise && op.dock && !op.dock->isHidden()
+                && !state.mainWindowState.contains(keyFromString(op.dock->objectName()))) {
+                op.dock->raise();
+            }
+        }
     }
 
     for (DockOperation &op : m_dockOperations) {
@@ -1165,4 +1179,86 @@ QString PerspectivePrivate::settingsId() const
     return m_settingsId.isEmpty() ? m_id : m_settingsId;
 }
 
+#ifdef WITH_TESTS
+
+class PerspectiveLayoutTest final : public QObject
+{
+    Q_OBJECT
+
+private:
+    // Nothing is left to ramp up when the only perspective goes.
+    static void expectNoPerspectiveLeft()
+    {
+        QTest::ignoreMessage(QtDebugMsg,
+                             QRegularExpression("SOFT ASSERT.*!m_perspectives.isEmpty\\(\\)"));
+    }
+
+    static void setUpWidget(QWidget &widget, const QString &name)
+    {
+        widget.setObjectName("Test.Perspective." + name);
+        widget.setWindowTitle(name);
+    }
+
+private slots:
+    void testANewDockIsRaisedOverTheStoredLayout()
+    {
+        const QString settingsGroup = "Test.PerspectiveLayout";
+        const auto removeSettings = qScopeGuard([settingsGroup] {
+            ICore::settings()->remove(keyFromString(settingsGroup));
+        });
+        PerspectivesView view(settingsGroup, Id("Test.PerspectiveLayout"), {});
+        FancyMainWindow *mainWindow = view.mainWindow();
+        mainWindow->resize(800, 600);
+        mainWindow->show();
+        QVERIFY(QTest::qWaitForWindowExposed(mainWindow));
+        const QString settingsId = "Test.Perspective.StoredLayout";
+
+        QWidget firstLocals;
+        QWidget firstWatch;
+        setUpWidget(firstLocals, "Locals");
+        setUpWidget(firstWatch, "Watch");
+        {
+            Perspective first("Test.Perspective.First", "First", {}, settingsId, &view);
+            first.addWindow(&firstLocals, Perspective::SplitVertical, nullptr, true,
+                            Qt::RightDockWidgetArea);
+            first.addWindow(&firstWatch, Perspective::AddToTab, &firstLocals, true,
+                            Qt::RightDockWidgetArea);
+            first.select();
+            expectNoPerspectiveLeft();
+            first.destroy();
+        }
+
+        QWidget locals;
+        QWidget watch;
+        QWidget added;
+        setUpWidget(locals, "Locals");
+        setUpWidget(watch, "Watch");
+        setUpWidget(added, "Added");
+        Perspective second("Test.Perspective.Second", "Second", {}, settingsId, &view);
+        const auto destroy = qScopeGuard([&second] {
+            expectNoPerspectiveLeft();
+            second.destroy();
+        });
+        second.addWindow(&locals, Perspective::SplitVertical, nullptr, true,
+                         Qt::RightDockWidgetArea);
+        second.addWindow(&watch, Perspective::AddToTab, &locals, true, Qt::RightDockWidgetArea);
+        second.addWindow(&added, Perspective::SplitHorizontal, &locals, true,
+                         Qt::RightDockWidgetArea);
+        second.select();
+
+        QTRY_VERIFY(!added.visibleRegion().isEmpty());
+    }
+};
+
+QObject *createPerspectiveLayoutTest()
+{
+    return new PerspectiveLayoutTest;
+}
+
+#endif // WITH_TESTS
+
 } // namespace Core
+
+#ifdef WITH_TESTS
+#include "perspective.moc"
+#endif
