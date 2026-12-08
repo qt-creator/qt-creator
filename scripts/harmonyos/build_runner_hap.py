@@ -31,16 +31,15 @@ Signing needs a profile for the bundle name, which is not Qt Creator's own.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import shutil
 import sys
 import zipfile
 from pathlib import Path
 
-from build_hap import (absolute, check_profile, check_profile_acls, check_sdk, desktop_qt,
-                       existing_project, java_home, openharmony_path, run, sdk_version, sign,
-                       without_daemon)
+from build_hap import (absolute, assemble_hap, check_profile, check_profile_acls, check_sdk,
+                       desktop_qt, hvigor_environment, make_hap_project, openharmony_path,
+                       qt_configure_arguments, run, sdk_version, sign)
 
 APPLICATION = "runnerapp"
 BUNDLE = "org.qtproject.qtcrunner"
@@ -158,11 +157,7 @@ def main() -> int:
     host_path = args.host_path or desktop_qt(args.qt)
     openharmony = openharmony_path(args.sdk)
     native = openharmony / "native"
-    hvigor = args.sdk / "bin/hvigorw"
-    environment = {"PATH": "{}:{}".format(args.sdk / "bin", os.environ["PATH"])}
-    java = java_home(args.sdk)
-    if java:
-        environment["PATH"] = "{}/bin:{}".format(java, environment["PATH"])
+    environment = hvigor_environment(args.sdk)
 
     check_sdk(args.qt, args.sdk)
 
@@ -175,22 +170,11 @@ def main() -> int:
                                                                  target=sdk_version(args.sdk)))
     (application / "main.cpp").write_text(MAIN)
 
-    command = [args.cmake, "-S", application, "-B", build, "-GNinja",
-               "-DCMAKE_BUILD_TYPE=Release",
-               "-DCMAKE_TOOLCHAIN_FILE={}".format(
-                   args.qt / "lib/cmake/Qt6/qt.toolchain.cmake"),
-               "-DQT_HOST_PATH={}".format(host_path),
-               "-DQT_CHAINLOAD_TOOLCHAIN_FILE={}".format(
-                   native / "build/cmake/ohos.toolchain.cmake"),
-               "-DOHOS_SDK_ROOT={}".format(openharmony)]
-    if args.packages:
-        command.append("-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH={}".format(args.packages))
-    run(command, env=environment)
-    run([args.cmake, "--build", build, "--target", APPLICATION + "_make_hap"],
-        env=dict(environment,
-                 QT_HARMONYOS_HVIGOR=str(without_daemon(hvigor, args.path / "hvigor"))),
-        log=args.path / "make-hap.log")
-    project = existing_project(build, APPLICATION)
+    run([args.cmake, "-S", application, "-B", build, "-GNinja", "-DCMAKE_BUILD_TYPE=Release"]
+        + qt_configure_arguments(args.qt, host_path, openharmony, [args.packages]),
+        env=environment)
+    project = make_hap_project(args.cmake, build, build, APPLICATION, args.sdk,
+                               args.path / "hvigor", log=args.path / "make-hap.log")
     libraries = project / "entry/libs/arm64-v8a"
     for entry in list(libraries.iterdir()):
         if entry.is_dir():
@@ -233,9 +217,7 @@ def main() -> int:
     if args.profile:
         check_profile_acls(args.profile, module, openharmony / "toolchains")
 
-    run([hvigor, "assembleHap", "--no-daemon"], cwd=project, env=environment,
-        log=args.path / "hvigor.log")
-    hap = sorted(project.glob("entry/build/default/outputs/default/*.hap"))[0]
+    hap = assemble_hap(args.sdk, project, args.path / "hvigor.log")
 
     # The debug server is the only thing in it: where the application may execute from.
     tree = args.path / "hnp/src"

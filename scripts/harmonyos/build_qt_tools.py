@@ -53,14 +53,14 @@ can refuse it for a Qt built from other sources.
 from __future__ import annotations
 
 import argparse
-import os
 import re
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
 
-from build_hap import check_host_archiver, desktop_qt
+from build_hap import (absolute, check_host_archiver, desktop_qt, openharmony_path,
+                       qt_configure_arguments, run)
 
 QTBASE_URL = "https://code.qt.io/qt/qtbase.git"
 QTDECLARATIVE_URL = "https://code.qt.io/qt/qtdeclarative.git"
@@ -129,36 +129,9 @@ QML_CONFIGURE_ARGUMENTS = [
 ]
 
 
-def absolute(path: str) -> Path:
-    return Path(path).expanduser().resolve()
-
-
-def run(command: list, cwd: Path | None = None, capture: bool = False) -> str:
-    command = [str(part) for part in command]
-    print("+ {}".format(" ".join(command)), flush=True)
-    environment = dict(os.environ)
-    # A CCACHE_PREFIX of icecc makes every compiler call go through a launcher
-    # that cannot reach the cross compiler.
-    environment.pop("CCACHE_PREFIX", None)
-    result = subprocess.run(command, cwd=cwd, env=environment, text=True,
-                            stdout=subprocess.PIPE if capture else None)
-    if result.returncode != 0:
-        raise SystemExit("{} failed".format(Path(command[0]).name))
-    return result.stdout if capture else ""
-
-
 def succeeds(command: list, cwd: Path) -> bool:
     return subprocess.run([str(part) for part in command], cwd=cwd,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-
-
-def openharmony_path(sdk: Path) -> Path:
-    """The "openharmony" directory inside whatever the SDK argument points at."""
-    for candidate in ["sdk/default/openharmony", "default/openharmony", "openharmony", ""]:
-        root = sdk / candidate if candidate else sdk
-        if (root / "native" / "sysroot").is_dir():
-            return root
-    raise SystemExit("No OpenHarmony SDK with a native/sysroot under {}".format(sdk))
 
 
 def recorded(qt: Path, module: str) -> str | None:
@@ -348,15 +321,8 @@ def main() -> int:
     build_targets(args, build, TOOLS)
 
     def configure_against_qt(source: Path, build: Path, prefixes: list[Path]) -> None:
-        configure([args.cmake, "-S", source, "-B", build, "-GNinja",
-                   "-DCMAKE_TOOLCHAIN_FILE={}".format(
-                       args.qt / "lib" / "cmake" / "Qt6" / "qt.toolchain.cmake"),
-                   "-DQT_CHAINLOAD_TOOLCHAIN_FILE={}".format(
-                       sdk_root / "native" / "build" / "cmake" / "ohos.toolchain.cmake"),
-                   "-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH={}".format(
-                       ";".join(str(prefix) for prefix in prefixes)),
-                   "-DQT_HOST_PATH={}".format(host_path),
-                   "-DQT_HOST_PATH_CMAKE_DIR={}".format(host_path / "lib" / "cmake")]
+        configure([args.cmake, "-S", source, "-B", build, "-GNinja"]
+                  + qt_configure_arguments(args.qt, host_path, sdk_root, prefixes)
                   + QML_CONFIGURE_ARGUMENTS, build)
 
     # Installed, because a Qt module is found only in an installation, and into a prefix of

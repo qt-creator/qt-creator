@@ -26,11 +26,11 @@ import argparse
 import os
 import platform
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
-from build_hap import desktop_qt, sdk_version
+from build_hap import (absolute, desktop_qt, openharmony_path, qt_configure_arguments, run,
+                       sdk_version)
 
 CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
@@ -62,30 +62,6 @@ foreach(_kind EXE SHARED MODULE)
          " -B{lld} -fuse-ld=lld -L{libs} -rtlib=compiler-rt -unwindlib=libunwind")
 endforeach()
 """
-
-
-def absolute(path: str) -> Path:
-    return Path(path).expanduser().resolve()
-
-
-def run(command: list) -> None:
-    command = [str(part) for part in command]
-    print("+ {}".format(" ".join(command)), flush=True)
-    environment = dict(os.environ)
-    # A CCACHE_PREFIX of icecc makes every compiler call go through a launcher
-    # that cannot reach the cross compiler.
-    environment.pop("CCACHE_PREFIX", None)
-    if subprocess.run(command, env=environment).returncode != 0:
-        raise SystemExit("{} failed".format(Path(command[0]).name))
-
-
-def openharmony_path(sdk: Path) -> Path:
-    """The "openharmony" directory inside whatever the SDK argument points at."""
-    for candidate in ["sdk/default/openharmony", "default/openharmony", "openharmony", ""]:
-        root = sdk / candidate if candidate else sdk
-        if (root / "native" / "sysroot").is_dir():
-            return root
-    raise SystemExit("No OpenHarmony SDK with a native/sysroot under {}".format(sdk))
 
 
 def only_directory(pattern: str, parent: Path) -> Path:
@@ -177,18 +153,13 @@ def main() -> int:
         libcxx=native / "llvm/include/libcxx-ohos/include/c++/v1",
         libs=native / "llvm/lib/aarch64-linux-ohos"))
 
-    command = [args.cmake, "-S", source, "-B", args.path, "-GNinja",
-               "-DCMAKE_TOOLCHAIN_FILE={}".format(
-                   args.qt / "lib" / "cmake" / "Qt6" / "qt.toolchain.cmake"),
-               "-DQT_HOST_PATH={}".format(host_path),
-               "-DQT_CHAINLOAD_TOOLCHAIN_FILE={}".format(toolchain),
-               "-DOHOS_SDK_ROOT={}".format(openharmony),
+    command = ([args.cmake, "-S", source, "-B", args.path, "-GNinja"]
+               + qt_configure_arguments(args.qt, host_path, openharmony, [args.packages],
+                                        toolchain)
                # Qt 6.12.1 defaults to the SDK version in the notation of API 25,
                # which hvigor refuses from API 26 on.
-               "-DQTC_HARMONYOS_TARGET_SDK_VERSION={}".format(sdk_version(args.sdk))
-               ] + CONFIGURE_ARGUMENTS
-    if args.packages:
-        command.append("-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH={}".format(args.packages))
+               + ["-DQTC_HARMONYOS_TARGET_SDK_VERSION={}".format(sdk_version(args.sdk))]
+               + CONFIGURE_ARGUMENTS)
     run(command + args.cmake_arguments)
 
     command = [args.cmake, "--build", args.path]

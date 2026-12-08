@@ -161,6 +161,30 @@ def desktop_qt(qt: Path) -> Path:
     return qt.parent / ("macos" if platform.system() == "Darwin" else "gcc_64")
 
 
+def qt_configure_arguments(qt: Path, host_path: Path, sdk_root: Path,
+                           prefixes: list[Path | None], chainload: Path | None = None) -> list[str]:
+    chainload = chainload or sdk_root / "native/build/cmake/ohos.toolchain.cmake"
+    prefixes = [prefix for prefix in prefixes if prefix]
+    arguments = ["-DCMAKE_TOOLCHAIN_FILE={}".format(qt / "lib/cmake/Qt6/qt.toolchain.cmake"),
+                 "-DQT_CHAINLOAD_TOOLCHAIN_FILE={}".format(chainload),
+                 "-DOHOS_SDK_ROOT={}".format(sdk_root),
+                 "-DQT_HOST_PATH={}".format(host_path),
+                 "-DQT_HOST_PATH_CMAKE_DIR={}".format(host_path / "lib/cmake")]
+    if prefixes:
+        arguments.append("-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH={}".format(
+            ";".join(str(prefix) for prefix in prefixes)))
+    return arguments
+
+
+def hvigor_environment(sdk: Path) -> dict:
+    path = "{}:{}".format(sdk / "bin", os.environ["PATH"])
+    # hvigor runs the first java in PATH.
+    java = java_home(sdk)
+    if java:
+        path = "{}/bin:{}".format(java, path)
+    return {"PATH": path}
+
+
 def sdk_version(sdk: Path) -> str:
     """The SDK version as build-profile.json5 names it.
 
@@ -344,6 +368,27 @@ def generated_project(build: Path, target: str) -> Path:
     return project
 
 
+def make_hap_project(cmake: str, build: Path, target_build: Path, target: str, sdk: Path,
+                     hvigor_directory: Path, log: Path | None = None) -> Path:
+    earlier_project = generated_project(target_build, target)
+    if earlier_project.exists():
+        shutil.rmtree(earlier_project)
+    hvigor = without_daemon(sdk / "bin/hvigorw", hvigor_directory)
+    run([cmake, "--build", build, "--target", target + "_make_hap"],
+        env=dict(hvigor_environment(sdk), QT_HARMONYOS_HVIGOR=str(hvigor)), log=log)
+    return existing_project(target_build, target)
+
+
+def assemble_hap(sdk: Path, project: Path, log: Path | None = None,
+                 options: list[str] | None = None) -> Path:
+    run([sdk / "bin/hvigorw", "assembleHap", "--no-daemon"] + (options or []), cwd=project,
+        env=hvigor_environment(sdk), log=log)
+    packages = sorted(project.glob("entry/build/default/outputs/default/*.hap"))
+    if not packages:
+        raise SystemExit("hvigor wrote no package in {}".format(project))
+    return packages[0]
+
+
 def existing_project(build: Path, target: str) -> Path:
     """The HAP project of a target, once harmonydeployqt generated it."""
     project = generated_project(build, target)
@@ -479,26 +524,12 @@ def main() -> int:
     openharmony = openharmony_path(args.sdk)
     toolchains = openharmony / "toolchains"
     readelf = openharmony / "native/llvm/bin/llvm-readelf"
-    hvigor = args.sdk / "bin/hvigorw"
-    environment = {"PATH": "{}:{}".format(args.sdk / "bin", os.environ["PATH"])}
-    # hvigor runs the first java in PATH.
-    java = java_home(args.sdk)
-    if java:
-        environment["PATH"] = "{}/bin:{}".format(java, environment["PATH"])
+    environment = hvigor_environment(args.sdk)
 
     check_sdk(args.qt, args.sdk)
 
-    # What an earlier run adjusted would be taken over as it is.
-    earlier_project = generated_project(application_build, APPLICATION)
-    if earlier_project.exists():
-        shutil.rmtree(earlier_project)
-    # harmonydeployqt also runs hvigor. That package is thrown away, the project still
-    # has to be adjusted.
-    run(["cmake", "--build", args.build, "--target", APPLICATION + "_make_hap"],
-        env=dict(environment,
-                 QT_HARMONYOS_HVIGOR=str(without_daemon(hvigor, args.build / "hvigor"))),
-        log=args.build / "make-hap.log")
-    project = existing_project(application_build, APPLICATION)
+    project = make_hap_project("cmake", args.build, application_build, APPLICATION, args.sdk,
+                               args.build / "hvigor", log=args.build / "make-hap.log")
 
     resources = project / "entry/src/main/resources/resfile/qtcreator"
     shutil.rmtree(resources, ignore_errors=True)
@@ -546,9 +577,7 @@ def main() -> int:
     if args.profile:
         check_profile_acls(args.profile, project / "entry/src/main/module.json5", toolchains)
 
-    log = args.build / "hvigor.log"
-    run([hvigor, "assembleHap", "--no-daemon"], cwd=project, env=environment, log=log)
-    hap = sorted(project.glob("entry/build/default/outputs/default/*.hap"))[0]
+    hap = assemble_hap(args.sdk, project, args.build / "hvigor.log")
     add_native_package(hap, args.build, args.toolchain, toolchains / "hnpcli")
 
     if not args.keystore:
