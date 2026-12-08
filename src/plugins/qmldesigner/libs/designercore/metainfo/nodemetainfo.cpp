@@ -472,7 +472,7 @@ PropertyNameList getSignals(const ObjectValue *objectValue, const ContextPtr &co
     signalList.append(processor.signalList());
 
     PrototypeIterator prototypeIterator(objectValue, context);
-    QList<const ObjectValue *> objects = prototypeIterator.all();
+    const QList<const ObjectValue *> objects = prototypeIterator.all();
 
     if (!local) {
         for (const ObjectValue *prototype : objects)
@@ -847,6 +847,9 @@ NodeMetaInfoPrivate::NodeMetaInfoPrivate(Model *model, TypeName type, int maj, i
 
 const CppComponentValue *NodeMetaInfoPrivate::getCppComponentValue() const
 {
+    if (!context())
+        return nullptr;
+
     const QList<TypeName> nameComponents = m_qualfiedTypeName.split('.');
     if (nameComponents.size() < 2)
         return nullptr;
@@ -905,6 +908,9 @@ const CppComponentValue *NodeMetaInfoPrivate::getCppComponentValue() const
 
 const ObjectValue *NodeMetaInfoPrivate::getObjectValue() const
 {
+    if (!context())
+        return nullptr;
+
     return context()->lookupType(document(), lookupNameComponent());
 }
 
@@ -1332,6 +1338,9 @@ const TypeName &NodeMetaInfoPrivate::propertyType(const PropertyName &propertyNa
 
 void NodeMetaInfoPrivate::setupPrototypes()
 {
+    if (!context())
+        return;
+
     QList<const ObjectValue *> objects;
 
     const ObjectValue *ov;
