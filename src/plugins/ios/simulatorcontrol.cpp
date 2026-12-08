@@ -370,12 +370,8 @@ void bootSimulator(QPromise<SimulatorControl::Response> &promise, const QString 
 
 void shutdownSimulator(QPromise<Result<>> &promise, const QString &simUdid)
 {
-    Result<> result = runSimCtlCommand({"shutdown", simUdid}, nullptr,
-                                       [&promise] { return promise.isCanceled(); });
-    if (result)
-        promise.addResult({});
-    else
-        promise.addResult(make_unexpected(result.error()));
+    promise.addResult(runSimCtlCommand({"shutdown", simUdid}, nullptr,
+                                       [&promise] { return promise.isCanceled(); }));
 }
 
 void installApp(QPromise<SimulatorControl::Response> &promise,
