@@ -5,9 +5,10 @@
     \page building-for-harmonyos.html
     \title Building \QC for HarmonyOS
 
-    \QC runs on HarmonyOS devices, such as tablets, as an application package.
-    On the device, it can build applications and run and debug them. The
-    scripts in \c scripts/harmonyos in the \QC sources build two packages:
+    \QC runs on HarmonyOS PC/2-in-1 devices (see \l {Restricted Permissions})
+    as an application package. On the device, it can build applications and
+    run and debug them. The scripts in \c scripts/harmonyos in the \QC sources
+    build two packages:
 
     \list
         \li \c qtcreator.hap, which holds \QC, its plugins, and the tools
@@ -64,17 +65,13 @@
             profiles from AppGallery Connect are enough. Each profile must
             list the devices that the package is installed on, and allow
             the restricted permissions that the package requests in its
-            ACLs. For \c qtcreator.hap, these are
-            \c ohos.permission.READ_WRITE_USER_FILE and
-            \c ohos.permission.READ_PASTEBOARD. For \c qtcrunner.hap, it
-            is \c ohos.permission.READ_PASTEBOARD. Otherwise, the device
-            refuses to install the package with error 9568289. The scripts
-            check the bundle name and the ACLs of a profile, and that it is
-            a debug or release profile, before they assemble the package,
-            and stop otherwise. Without
-            signing material, the scripts build the packages but leave
-            them unsigned, and a device does not install unsigned
-            packages. For more information, see
+            ACLs, as listed in \l {Restricted Permissions}. Otherwise, the
+            device refuses to install the package with error 9568289. The
+            scripts check the bundle name and the ACLs of a profile, and that
+            it is a debug or release profile, before they assemble the
+            package, and stop otherwise. Without signing material, the
+            scripts build the packages but leave them unsigned, and a device
+            does not install unsigned packages. For more information, see
             \l {Getting the Signing Material}.
     \endlist
 
@@ -105,8 +102,9 @@
             \c org.qtproject.qtcreator. For \c qtcrunner.hap, choose a
             bundle name of your own and pass it in \c --runner-bundle.
         \li For each application, create a debug profile with the
-            certificate, the devices, and the restricted permissions that
-            the package requests, and download it as a \c .p7b file.
+            certificate, the devices, and the \l {Restricted Permissions}
+            {restricted permissions} that the package requests, and download
+            it as a \c .p7b file.
     \endlist
 
     The two profiles can share the certificate and the keystore. To sign
@@ -115,6 +113,54 @@
     \c --runner-keystore-password-file. Each of them defaults to the value
     for \c qtcreator.hap. If you register another device later, create the
     profiles again.
+
+    \section2 Restricted Permissions
+
+    The packages request these restricted permissions:
+
+    \table
+    \header
+        \li Permission
+        \li Package
+        \li Reason
+    \row
+        \li \c ohos.permission.READ_WRITE_USER_FILE
+        \li \c qtcreator.hap
+        \li Opening, building, and saving projects in the user's folders,
+            such as Documents, rather than only in the application sandbox.
+    \row
+        \li \c ohos.permission.READ_PASTEBOARD
+        \li \c qtcreator.hap
+        \li Pasting text that was copied in another application into the
+            editor.
+    \row
+        \li \c ohos.permission.READ_PASTEBOARD
+        \li \c qtcrunner.hap
+        \li Pasting text that was copied in another application into the
+            application that \QC runs.
+    \endtable
+
+    The Qt GUI module requests \c ohos.permission.READ_PASTEBOARD for every
+    application that links it.
+
+    According to the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/restricted-permissions}
+    {list of restricted permissions},
+    \c ohos.permission.READ_WRITE_USER_FILE is available only to applications
+    for PC/2-in-1 devices, for an IDE or debugging tool that reads and writes
+    the user's folders. The system grants
+    \c ohos.permission.READ_PASTEBOARD by default on PC/2-in-1 devices, and
+    the user can deny it in the privacy settings. On other devices,
+    applications can request it only in listed scenarios, among them document
+    editing and applications that use an open-source framework that cannot
+    use the paste control.
+
+    For a release, the restricted permissions have to be applied for when you
+    create the release profile. AppGallery Connect reviews them before it
+    releases the application and asks for an explanation of each and a video
+    of the usage scenario. For more information, see the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/declare-permissions-in-acl}
+    {HarmonyOS documentation on restricted permissions}.
 
     \section1 Building the Packages
 
