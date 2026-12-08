@@ -612,8 +612,6 @@ Result<std::variant<Mount, QString>> Mount::fromJsonVariant(
 
 Result<Mount> Mount::fromJson(const QJsonObject &json, const JsonStringToString &jsonStringToString)
 {
-    Mount mount;
-
     if (!json.contains("type"))
         return ResultError(Tr::tr("Invalid mount format: missing \"type\" field in mount object."));
     if (!json.contains("target"))
@@ -629,14 +627,12 @@ Result<Mount> Mount::fromJson(const QJsonObject &json, const JsonStringToString 
     if (!mountType)
         return ResultError(mountType.error());
 
-    mount.type = *mountType;
-
-    if (json.contains("source"))
-        mount.source = jsonStringToString(json["source"]);
-
-    mount.target = jsonStringToString(json["target"]);
-
-    return mount;
+    return Mount{
+        .type = *mountType,
+        .source = json.contains("source") ? std::make_optional(jsonStringToString(json["source"]))
+                                          : std::nullopt,
+        .target = jsonStringToString(json["target"]),
+    };
 }
 
 SecretMetadata SecretMetadata::fromJson(
