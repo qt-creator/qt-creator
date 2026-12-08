@@ -76,6 +76,7 @@ class HarmonyOsPlugin final : public ExtensionSystem::IPlugin
                 &HarmonyOsPlugin::kitsRestored, Qt::SingleShotConnection);
 
 #ifdef WITH_TESTS
+        addTestCreator(createHarmonyOsDebugSupportTest);
         addTestCreator(createHarmonyOsDeviceTest);
         addTestCreator(createHarmonyOsManifestTest);
         addTestCreator(createHarmonyOsRunConfigurationTest);

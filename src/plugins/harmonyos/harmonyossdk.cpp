@@ -204,6 +204,17 @@ FilePath lldbServerForDevice(const FilePath &sdkRoot)
     return {};
 }
 
+FilePath platformDebugServer(const FilePath &sdkRoot)
+{
+    const FilePath native = nativeSdkPath(sdkRoot);
+    if (native.isEmpty())
+        return {};
+    // "default/openharmony/native" has the HarmonyOS additions beside it, in "default/hms".
+    const FilePath server = native.parentDir().parentDir().pathAppended(
+        "hms/native/lldb/aarch64-linux-ohos/lldb-server");
+    return server.exists() ? server : FilePath();
+}
+
 FilePath sysrootPath(const FilePath &sdkRoot)
 {
     const FilePath native = nativeSdkPath(sdkRoot);
@@ -799,6 +810,21 @@ private slots:
                               "qtquick-documentation.tar.xz",
                               "qtquickcontrols-documentation.tar.xz"}));
         QVERIFY(!qmlDocumentationPackage(docsXml, harmonyOsQtPackages(updatesXml()).at(0)));
+    }
+
+    void testPlatformDebugServer()
+    {
+        TemporaryDirectory sdk("qtc-harmonyos-sdk-XXXXXX");
+        const FilePath native = sdk.filePath("sdk/default/openharmony/native");
+        QVERIFY(native.pathAppended("sysroot").ensureWritableDir());
+        QVERIFY(native.pathAppended("llvm/bin").ensureWritableDir());
+        QVERIFY(platformDebugServer(sdk.path()).isEmpty());
+
+        const FilePath server = sdk.filePath(
+            "sdk/default/hms/native/lldb/aarch64-linux-ohos/lldb-server");
+        QVERIFY(server.parentDir().ensureWritableDir());
+        QVERIFY(server.writeFileContents({}));
+        QCOMPARE(platformDebugServer(sdk.path()), server);
     }
 
 private:

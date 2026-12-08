@@ -135,6 +135,10 @@ class Dumper(DumperBase):
         self.isInterrupting_ = False
         self.releasedApplication_ = False
         self.releasedHost_ = False
+        self.arkReleasePort_ = None
+        self.arkRelease_ = None
+        self.arkDetached_ = False
+        self.arkLock_ = threading.Lock()
         self.placedModules_ = set()
         self.reportedModules_ = {}
         self.placingModules_ = False
@@ -1302,19 +1306,30 @@ class Dumper(DumperBase):
                 elif self.platform_ == "remote-ohos":
                     # The platform on the other side knows the process and what it has
                     # mapped, so attaching through it is what makes symbols work.
-                    url = "connect://" + self.remoteChannel_
+                    self.readArkReleasePort()
+                    # A server the system starts comes with its full URL, and it may not
+                    # listen yet when the system says it started.
+                    patience = 2.0 if '://' in self.remoteChannel_ else 0
+                    url = self.remoteChannel_ if patience else "connect://" + self.remoteChannel_
                     self.report("Connecting to remote platform: %s" % url)
                     platform = self.target.GetPlatform()
-                    error = platform.ConnectRemote(lldb.SBPlatformConnectOptions(url))
+                    options = lldb.SBPlatformConnectOptions(url)
+                    error = firstError = platform.ConnectRemote(options)
+                    deadline = time.monotonic() + patience
+                    while not error.Success() and time.monotonic() < deadline:
+                        time.sleep(0.25)
+                        error = platform.ConnectRemote(options)
                     if not error.Success():
+                        self.releaseDetached()
                         self.report("Failed to connect to remote platform (%s): %s"
-                                    % (url, error.GetCString()))
+                                    % (url, firstError.GetCString()))
                         self.reportState('enginerunfailed')
                         return
 
                     self.process = self.target.Attach(
                         lldb.SBAttachInfo(self.attachPid_), error)
                     if not error.Success():
+                        self.releaseDetached()
                         self.report("Failed to attach to %s: %s"
                                     % (self.attachPid_, error.GetCString()))
                         self.reportState('enginerunfailed')
@@ -1325,9 +1340,10 @@ class Dumper(DumperBase):
                         command = self.hexdecode(command)
                         if command.strip():
                             self.runDebuggerCommand(command)
-                    self.placeMappedModules()
-                    self.watchLoaderForMappedModules()
-                    self.watchMappedHost()
+                    if self.arkReleasePort_ is None:
+                        self.placeMappedModules()
+                        self.watchLoaderForMappedModules()
+                        self.watchMappedHost()
                     # Attaching stops the process, and saying so is what keeps the
                     # engine's idea of the state and LLDB's the same.
                     self.report('pid="%s"' % self.process.GetProcessID())
@@ -1591,6 +1607,64 @@ class Dumper(DumperBase):
             'lldb.theDumper.restoreMappedModules(); return False')
         if error.Success():
             self.report('Watching the loader for libraries mapped later.')
+
+    # Started by the system for debugging, the application waits for its ArkTS debugger
+    # before any of its code runs, and the system's own loader brings in what it loads,
+    # so LLDB lists every library itself. Qt Creator forwards that debugger to this port.
+    def readArkReleasePort(self):
+        port = os.environ.get('QTC_HARMONYOS_ARK_PORT')
+        self.arkReleasePort_ = int(port) if port else None
+
+    # The application answers its ArkTS debugger only while it runs, and runs its own
+    # code only once let go, which is to happen once LLDB holds it with its breakpoints.
+    def startArkRelease(self):
+        if self.arkReleasePort_ is None or self.arkRelease_ is not None:
+            return
+        with self.arkLock_:
+            if self.arkRelease_ is None:
+                self.arkRelease_ = threading.Thread(target=self.releaseFromArk, daemon=True)
+                self.arkRelease_.start()
+
+    # Detached from, or never attached to, the application runs on its own once let go,
+    # so the wait for that is bounded and never ends it.
+    def releaseDetached(self, detach=None):
+        with self.arkLock_:
+            self.arkDetached_ = self.arkReleasePort_ is not None
+        result = detach() if detach else None
+        if self.arkDetached_:
+            self.startArkRelease()
+            self.arkRelease_.join(5)
+        return result
+
+    def arkReleaseState(self):
+        if self.arkDetached_:
+            return 'running'
+        state = self.process.GetState()
+        gone = (lldb.eStateInvalid, lldb.eStateUnloaded, lldb.eStateDetached, lldb.eStateExited)
+        if self.isShuttingDown_ or state in gone:
+            return 'gone'
+        return 'running' if state in (lldb.eStateRunning, lldb.eStateStepping) else 'stopped'
+
+    # Runs in a thread of its own. An application its ArkTS debugger refuses to let go
+    # would not even show a window, so it is ended, unless it was detached from. Any other
+    # failure closes the connection, and that lets it go as well.
+    def releaseFromArk(self):
+        import arkrelease
+        try:
+            if arkrelease.release(self.arkReleasePort_, self.arkReleaseState):
+                self.report('Released the application from its ArkTS debugger.')
+            return
+        except Exception as error:
+            if self.arkReleaseState() == 'gone':
+                return
+            message = 'Cannot release the application from its ArkTS debugger: %s' % error
+            self.report('bridgemessage={msg="%s",channel="%s"}'
+                        % (toCString(message), LogChannel.AppError))
+            if not isinstance(error, arkrelease.RefusedError):
+                return
+        with self.arkLock_:
+            if not self.arkDetached_:
+                self.killInferior()
 
     def loop(self):
         event = lldb.SBEvent()
@@ -2218,7 +2292,9 @@ class Dumper(DumperBase):
         if self.process is None:
             self.reportResult('status="No process to detach from."', args)
         else:
-            error = self.process.Detach()
+            # A stopped process cannot answer its ArkTS debugger, so it is let go once
+            # it runs on its own.
+            error = self.releaseDetached(self.process.Detach)
             self.reportResult(self.describeError(error), args)
 
     def stepInterpreter(self, command, args):
@@ -2484,6 +2560,8 @@ class Dumper(DumperBase):
         msg = lldb.SBEvent.GetCStringFromEvent(event)
         flavor = event.GetDataFlavor()
         state = lldb.SBProcess.GetStateFromEvent(event)
+        if state == lldb.eStateRunning:
+            self.startArkRelease()
         bp = lldb.SBBreakpoint.GetBreakpointFromEvent(event)
         skipEventReporting = eventType in (
             lldb.SBProcess.eBroadcastBitSTDOUT, lldb.SBProcess.eBroadcastBitSTDERR)

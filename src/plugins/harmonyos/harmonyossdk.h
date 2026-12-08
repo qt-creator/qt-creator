@@ -65,6 +65,10 @@ Utils::FilePath hnpcliCommand(const Utils::FilePath &sdkRoot);
 // start it in its own context.
 Utils::FilePath lldbServerForDevice(const Utils::FilePath &sdkRoot);
 
+// The aarch64 lldb-server the device itself starts beside an application under debug, which
+// a user build of the system allows no other server for. Empty when the SDK has none.
+Utils::FilePath platformDebugServer(const Utils::FilePath &sdkRoot);
+
 // The sysroot of the native SDK.
 Utils::FilePath sysrootPath(const Utils::FilePath &sdkRoot);
 

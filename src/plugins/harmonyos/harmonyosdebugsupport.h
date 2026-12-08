@@ -3,8 +3,16 @@
 
 #pragma once
 
+#ifdef WITH_TESTS
+class QObject;
+#endif
+
 namespace HarmonyOs::Internal {
 
 void setupHarmonyOsDebugSupport();
+
+#ifdef WITH_TESTS
+QObject *createHarmonyOsDebugSupportTest();
+#endif
 
 } // namespace HarmonyOs::Internal

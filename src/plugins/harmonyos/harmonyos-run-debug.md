@@ -42,6 +42,12 @@ them were measured on a consumer HAD-W32.
   only Want an application may send is an implicit one. So Qt Creator on the
   device starts things by URI scheme, not by name.
 * A package may not `dlopen` a library that was not installed with it.
+* The system has its own debug start, the one DevEco Studio uses: `aa start -D`
+  holds the application in its ArkTS runtime, and `aa process -D` starts a
+  command in the application's context. It runs only the SDK's own
+  `lldb-server` (`default/hms/native/lldb`), only from
+  `/data/local/tmp/debugserver/<bundle>`, and only reachable over `hdc`. So it
+  serves a host, not Qt Creator on the device.
 
 ## The moving parts
 
@@ -147,7 +153,58 @@ the run closes the channel and says so, and the application keeps running.
 
 ## Debugging an application on the device, from a host
 
-`HarmonyOsDebugWorkerFactory`. Because `PTRACE_TRACEME` is refused, the shape
+`HarmonyOsDebugWorkerFactory`. An installed package on an arm64 device is
+debugged through the platform's debug start, when the SDK has the HarmonyOS
+`lldb-server`. Anything else, and any run with `QTC_HARMONYOS_GATE_DEBUG` set in
+Qt Creator's environment, takes the gate in the next section.
+
+`platformDebugRecipe()`:
+
+1. **Copy the server.** `rm -f`, `hdc file send` and `chmod 755` of the SDK's
+   `lldb-server` to `/data/local/tmp/debugserver/<bundle>/`, on every run: a
+   size or checksum test would cost as much as the copy.
+2. **`aa start ... -D`.** The application is started and waits in its ArkTS
+   runtime before any of its code runs, Qt included, so a breakpoint in a
+   global constructor is reached.
+3. **`pidof`** until it answers.
+4. **`aa process ... -D "<server> platform --listen unix-abstract:///<bundle>/<socket>"`.**
+   `hdc` quotes an argument with spaces itself, so the command is passed as
+   one plain argument. A server without `--server` serves one connection, so
+   each run names its own socket.
+5. **Forward the ArkTS debugger** (`ark:<pid>@Debugger`) to a free host port,
+   and hand the port to the bridge in `QTC_HARMONYOS_ARK_PORT`.
+6. **Attach.** LLDB's `remote-ohos` platform connects with
+   `unix-abstract-connect:///<bundle>/<socket>` and makes its own `hdc`
+   forwards; `HDC_UTID` picks the device. With the run's solib search path as
+   `target.exec-search-paths`, LLDB lists the application's libraries itself,
+   so nothing is placed from the memory map.
+7. **Let the application go.** At the first running state after the attach,
+   the bridge (`releaseFromArk()`, `arkrelease.py`) speaks just enough of the
+   DevTools protocol to the ArkTS debugger: `Runtime.enable`,
+   `Debugger.enable`, `Runtime.runIfWaitingForDebugger`, and `Debugger.resume`
+   at the first pause. A failed connect or attach lets it go too. Neither a
+   closed connection nor a removed forward does, so when the debugger ends
+   before the release, killed or crashed, the application is still waiting.
+8. **End an unused server.** Nothing but a connection ends one, not even the
+   end of the application, so every run that started one connects to it and
+   holds the connection open half a second. A server that served the debugger
+   is gone already; hdc closes such a connection at once. That is also what a
+   server started less than two seconds ago does while it does not listen yet,
+   so the connection is tried again until then.
+9. **Stop a waiting application.** After the debugger ends, `aa dump -a` says
+   whether the application's mission is still waiting (`state #INITIAL`). It
+   is asked again for three seconds, then once more, and if that last answer
+   still says waiting, the application is force-stopped and the run ends. A
+   dump that fails stops nothing. Every start passes through that state, so an
+   application that needs longer to come up after a failed attach is stopped
+   too.
+
+Detach and Stop work as in the gate way; a detached application keeps
+running.
+
+## Debugging from a host through the gate
+
+Because `PTRACE_TRACEME` is refused, the shape
 is inverted from the usual one: the application starts the server and the
 debugger attaches.
 
@@ -272,7 +329,7 @@ Under `src/plugins/harmonyos/`:
 | File | What is in it |
 |---|---|
 | `harmonyosrunconfiguration.cpp` | both run recipes, the channel, the extras |
-| `harmonyosdebugsupport.cpp` | both debug recipes, the gate, the host gate |
+| `harmonyosdebugsupport.cpp` | the debug recipes, the platform's debug start, the gate |
 | `harmonyosconstants.h` | the ports and the device paths, with the why |
 | `harmonyosconfigurations.cpp` | the kit, and the debug link flags |
 | `harmonyosdeploystep.cpp` | packaging, signing, installing, what ships when |
@@ -286,4 +343,5 @@ Under `share/qtcreator/`:
 | `harmonyos/qtcrunner.cpp` | takes the application's place |
 | `harmonyos/qtchost.cpp` | hosts a binary built on the device |
 | `harmonyos/qtcload.cpp` | the hand-rolled ELF loader |
-| `debugger/lldbbridge.py` | `remote-ohos`, `placeMappedModules()` |
+| `debugger/lldbbridge.py` | `remote-ohos`, `placeMappedModules()`, `releaseFromArk()` |
+| `debugger/arkrelease.py` | lets a held application go through its ArkTS debugger |

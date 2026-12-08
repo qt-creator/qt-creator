@@ -3,6 +3,7 @@
 
 #include "harmonyosdebugsupport.h"
 
+#include "harmonyosconfigurations.h"
 #include "harmonyosconstants.h"
 #include "harmonyosdevice.h"
 #include "harmonyosrunconfiguration.h"
@@ -14,22 +15,32 @@
 
 #include <debugger/debuggerruncontrol.h>
 
+#include <projectexplorer/abi.h>
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/kitaspect.h>
 #include <projectexplorer/projectexplorerconstants.h>
 #include <projectexplorer/runcontrol.h>
+#include <projectexplorer/toolchainkitaspect.h>
 
 #include <qtsupport/qtkitaspect.h>
 
+#include <utils/environment.h>
 #include <utils/qtcprocess.h>
 
 #include <QtTaskTree/qbarriertask.h>
 #include <QtTaskTree/qconditional.h>
+#include <QtTaskTree/qtcpsocketwrappertask.h>
 
+#include <QDateTime>
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QRegularExpression>
 #include <QTcpServer>
 #include <QTcpSocket>
+
+#ifdef WITH_TESTS
+#include <QTest>
+#endif
 
 using namespace std::chrono_literals;
 
@@ -187,6 +198,401 @@ static Group runnerDebugRecipe(RunControl *runControl,
     };
 }
 
+// A forward outlives the run that made it when Qt Creator does not get to clean up, and the
+// port on the device is the one the library was built to ask, so a leftover has to go
+// before this run can claim it. Which host port it points at is only in the list.
+static Group dropStaleGateRecipe(const HdcCommand &command)
+{
+    const Storage<QString> staleStorage;
+
+    const auto onGateListSetup = [command](Process &process) {
+        process.setCommand(command({"fport", "ls"}));
+        Sdk::setupHdcProcess(process);
+    };
+    const auto onGateListDone = [staleStorage](const Process &process) {
+        const QString gate = QString("tcp:%1").arg(Constants::HARMONYOS_GATE_PORT);
+        const QStringList lines = process.cleanedStdOut().split('\n', Qt::SkipEmptyParts);
+        for (const QString &line : lines) {
+            if (!line.contains("[Reverse]"))
+                continue;
+            const QStringList fields = line.simplified().split(' ');
+            const qsizetype at = fields.indexOf(gate);
+            if (at >= 0 && at + 1 < fields.size())
+                *staleStorage = fields.at(at + 1);
+        }
+    };
+    const auto onGateDropSetup = [command, staleStorage](Process &process) {
+        if (staleStorage->isEmpty())
+            return SetupResult::StopWithSuccess;
+        const QString gate = QString("tcp:%1").arg(Constants::HARMONYOS_GATE_PORT);
+        process.setCommand(command({"fport", "rm", gate, *staleStorage}));
+        Sdk::setupHdcProcess(process);
+        return SetupResult::Continue;
+    };
+
+    return Group {
+        finishAllAndSuccess,
+        staleStorage,
+        ProcessTask(onGateListSetup, onGateListDone),
+        ProcessTask(onGateDropSetup)
+    };
+}
+
+static ExecutableItem waitForPidTask(const HdcCommand &command, const QString &bundle,
+                                     const Storage<QString> &pidStorage)
+{
+    const auto storePid = [pidStorage](const QString &pid) {
+        *pidStorage = pid;
+        return !pid.isEmpty();
+    };
+    return Forever {
+        stopOnSuccess,
+        pidOfTask(command, bundle, storePid),
+        timeoutTask(500ms)
+    }.withTimeout(10s);
+}
+
+// A detached application keeps running, as on the desktop.
+static Group keepsRunningRecipe(RunControl *runControl, const HdcCommand &command,
+                                const QString &bundle, const Storage<QString> &pidStorage)
+{
+    const Storage<bool> keptRunning;
+    const auto onRunning = [runControl, keptRunning] {
+        *keptRunning = true;
+        reportApplicationKeepsRunning(runControl);
+    };
+    // One that ended under the debugger had its end reported by the debugger.
+    const auto onGone = [runControl, bundle, keptRunning] {
+        if (*keptRunning)
+            reportApplicationEnded(runControl, bundle);
+    };
+    return Group {
+        keptRunning,
+        untilApplicationGone(runControl, command, bundle, pidStorage, onRunning),
+        QSyncTask(onGone)
+    }.withCancel(runControl->canceler(), {forceStopTask(command, bundle)});
+}
+
+// hdc exits with 0 whatever happened, so what it prints is what tells. A command on the
+// device that prints nothing when it works has nothing expected of it.
+static Result<> checkHdcAnswer(const QString &output, const QString &expected)
+{
+    const QString answer = output.trimmed();
+    if (expected.isEmpty() ? answer.isEmpty() : answer.contains(expected))
+        return ResultOk;
+    return ResultError(answer.isEmpty() ? Tr::tr("The device did not answer.") : answer);
+}
+
+// The failure message takes the answer as %1.
+static ExecutableItem checkedHdcTask(RunControl *runControl,
+                                     const HdcCommand &command,
+                                     const std::function<QStringList()> &arguments,
+                                     const QString &expected,
+                                     const QString &failure)
+{
+    const auto onSetup = [command, arguments](Process &process) {
+        process.setCommand(command(arguments()));
+        Sdk::setupHdcProcess(process);
+    };
+    const auto onDone = [runControl, expected, failure](const Process &process, DoneWith result) {
+        if (result == DoneWith::Cancel)
+            return false;
+        Result<> answer = checkHdcAnswer(process.allOutput(), expected);
+        if (result != DoneWith::Success)
+            answer = ResultError(process.exitMessage());
+        if (!answer)
+            runControl->postMessage(failure.arg(answer.error()), ErrorMessageFormat);
+        return bool(answer);
+    };
+    return ProcessTask(onSetup, onDone);
+}
+
+// The debug server the system starts in the application's context. A server ends after its
+// one connection, so each run names its own socket.
+class PlatformServer
+{
+public:
+    // "aa process" runs a debug command from this directory only.
+    QString directory() const { return "/data/local/tmp/debugserver/" + bundle; }
+    QString path() const { return directory() + "/lldb-server"; }
+    QString listenCommand() const
+    {
+        return QString("%1 platform --listen unix-abstract://%2").arg(path(), socketName());
+    }
+    QString channel() const { return "unix-abstract-connect://" + socketName(); }
+    QString forward() const { return "localabstract:" + socketName(); }
+
+    QString bundle;
+    QString socket;
+    QElapsedTimer started;
+
+private:
+    QString socketName() const { return '/' + bundle + '/' + socket; }
+};
+
+// The ArkTS debugger of the application, which holds an application started for debugging
+// until it is told to let go.
+static QString arkDebuggerSocket(const QString &pid)
+{
+    return QString("ark:%1@Debugger").arg(pid);
+}
+
+// Where the bridge finds the ArkTS debugger. It is known before anything connects, so the
+// application is let go also when the debugger cannot attach.
+const char arkPortVariable[] = "QTC_HARMONYOS_ARK_PORT";
+
+// What hdc answers a forward it made.
+const char forwardAnswer[] = "Forwardport result:OK";
+
+static int freeLocalPort()
+{
+    QTcpServer server;
+    return server.listen(QHostAddress::LocalHost) ? server.serverPort() : 0;
+}
+
+static ExecutableItem freeLocalPortTask(RunControl *runControl, const Storage<int> &portStorage)
+{
+    return QSyncTask([runControl, portStorage] {
+        *portStorage = freeLocalPort();
+        if (*portStorage == 0) {
+            runControl->postMessage(Tr::tr("Could not find a free local port."),
+                                    ErrorMessageFormat);
+        }
+        return *portStorage != 0;
+    });
+}
+
+// Started as DevEco Studio starts it, the application waits before any of its code runs,
+// and the system starts a debug server beside it. On a user build of the system only the
+// server of the SDK may trace it. Only arm64 devices are debugged this way.
+static bool usesPlatformDebugStart(const FilePath &platformServer, const Abi &abi,
+                                   bool gateRequested)
+{
+    return !gateRequested && !platformServer.isEmpty() && ohosAbiName(abi) == "arm64-v8a";
+}
+
+// Holds a connection to the forward open a moment, so that hdc gets to connect it on the
+// device before it is closed. hdc closes it at once while nothing listens there.
+static Group heldConnectionTask(const Storage<int> &portStorage)
+{
+    const auto onConnectSetup = [portStorage](QTcpSocketWrapper &socket) {
+        socket.setAddress(QHostAddress(QHostAddress::LocalHost));
+        socket.setPort(*portStorage);
+    };
+    return Group {
+        parallel,
+        stopOnSuccessOrError,
+        timeoutTask(500ms, DoneResult::Success),
+        QTcpSocketWrapperTask(onConnectSetup)
+    };
+}
+
+// Nothing but a connection ends a server, not even the end of the application, so every
+// run that started one gives it one. A server that served the debugger is gone already.
+static Group endUnusedServerRecipe(RunControl *runControl,
+                                   const HdcCommand &command,
+                                   const Storage<PlatformServer> &serverStorage)
+{
+    const Storage<int> portStorage;
+
+    const auto onForwardSetup = [command, serverStorage, portStorage](Process &process) {
+        process.setCommand(command({"fport", QString("tcp:%1").arg(*portStorage),
+                                    serverStorage->forward()}));
+        Sdk::setupHdcProcess(process);
+    };
+    const auto onForwardDone = [](const Process &process) {
+        return bool(checkHdcAnswer(process.allOutput(), forwardAnswer));
+    };
+    // A server started a moment ago may not listen yet.
+    const auto isLate = [serverStorage] { return serverStorage->started.hasExpired(2000); };
+
+    return Group {
+        portStorage,
+        onGroupSetup([serverStorage] {
+            return serverStorage->socket.isEmpty() ? SetupResult::StopWithSuccess
+                                                   : SetupResult::Continue;
+        }),
+        freeLocalPortTask(runControl, portStorage),
+        ProcessTask(onForwardSetup, onForwardDone),
+        Forever {
+            stopOnSuccess,
+            heldConnectionTask(portStorage),
+            QSyncTask(isLate),
+            timeoutTask(250ms)
+        },
+        onGroupDone([command, serverStorage, portStorage] {
+            if (*portStorage != 0) {
+                Process::startDetached(command({"fport", "rm",
+                                                QString("tcp:%1").arg(*portStorage),
+                                                serverStorage->forward()}));
+            }
+        })
+    } || successItem;
+}
+
+// "aa dump -a" lists an application that waits for its debugger with a mission whose
+// ability is in state INITIAL.
+static bool isHeldForDebugger(const QString &dump, const QString &bundle)
+{
+    const QString mission = QString("mission name #[#%1:").arg(bundle);
+    bool inMission = false;
+    for (const QString &line : dump.split('\n')) {
+        const QString field = line.trimmed();
+        if (field.startsWith("Mission ID #") || field.startsWith('}'))
+            inMission = field.contains(mission);
+        else if (inMission && field.startsWith("state #"))
+            return field.startsWith("state #INITIAL ");
+    }
+    return false;
+}
+
+// Only the debugger lets the application go, so one that ends before it does, killed or
+// crashed, leaves the application waiting without a window.
+static Group stopHeldApplicationRecipe(RunControl *runControl,
+                                       const HdcCommand &command,
+                                       const QString &bundle)
+{
+    const auto onDumpSetup = [command](Process &process) {
+        process.setCommand(command({"shell", "aa", "dump", "-a"}));
+        Sdk::setupHdcProcess(process);
+    };
+    const auto onDumpDone = [bundle](const Process &process) {
+        return !isHeldForDebugger(process.cleanedStdOut(), bundle);
+    };
+    const auto onStopped = [runControl] {
+        runControl->postMessage(Tr::tr("The debugger ended before the application started "
+                                       "running. The application was stopped."),
+                                ErrorMessageFormat);
+    };
+
+    // One that was let go a moment ago is still on its way out of the wait, so the last look
+    // decides, and a look that fails stops nothing.
+    return Group {
+        Forever {
+            stopOnSuccess,
+            ProcessTask(onDumpSetup, onDumpDone),
+            timeoutTask(500ms)
+        }.withTimeout(3s) || ProcessTask(onDumpSetup, onDumpDone) || Group {
+            forceStopTask(command, bundle),
+            QSyncTask(onStopped),
+            errorItem
+        }
+    }.withCancel(runControl->canceler(), {forceStopTask(command, bundle)});
+}
+
+// The platform's own debug start: "aa start -D" holds the application in its ArkTS runtime,
+// before Qt is loaded, "aa process -D" starts the server in its context, and the debugger
+// lets the application go through the ArkTS debugger once it is attached.
+static Group platformDebugRecipe(RunControl *runControl,
+                                 const HdcCommand &command,
+                                 const QString &serial,
+                                 const QString &bundle,
+                                 const FilePath &localServer)
+{
+    const Storage<PlatformServer> serverStorage(bundle);
+    const Storage<QString> pidStorage;
+    const Storage<int> arkPortStorage;
+
+    const QString copyFailure = Tr::tr("Could not copy the debug server to the device: %1");
+    const auto makeDirectory = [serverStorage] {
+        return QStringList{"shell", "mkdir", "-p", serverStorage->directory(),
+                           "&&", "rm", "-f", serverStorage->path()};
+    };
+    const auto sendServer = [serverStorage, localServer] {
+        return QStringList{"file", "send", localServer.nativePath(), serverStorage->path()};
+    };
+    const auto makeExecutable = [serverStorage] {
+        return QStringList{"shell", "chmod", "755", serverStorage->path()};
+    };
+
+    const auto startForDebugging = [bundle] {
+        return QStringList{"shell", "aa", "start",
+                           "-a", Constants::HARMONYOS_ABILITY_NAME,
+                           "-b", bundle,
+                           "-m", Constants::HARMONYOS_MODULE_NAME,
+                           "-D"};
+    };
+
+    const auto startServer = [serverStorage] {
+        serverStorage->started.start();
+        serverStorage->socket = QString("qtc-%1.sock").arg(QDateTime::currentMSecsSinceEpoch());
+        return QStringList{"shell", "aa", "process",
+                           "-a", Constants::HARMONYOS_ABILITY_NAME,
+                           "-b", serverStorage->bundle,
+                           "-m", Constants::HARMONYOS_MODULE_NAME,
+                           // hdc quotes an argument that has spaces.
+                           "-D", serverStorage->listenCommand()};
+    };
+
+    const auto forwardArk = [arkPortStorage, pidStorage] {
+        return QStringList{"fport", QString("tcp:%1").arg(*arkPortStorage),
+                           arkDebuggerSocket(*pidStorage)};
+    };
+
+    DebuggerRunParameters rp = debuggerRunParameters(runControl);
+    if (!serial.isEmpty())
+        rp.modifyDebuggerEnvironment({{"HDC_UTID", serial}});
+    const auto modifier = [serverStorage, pidStorage, arkPortStorage](
+                              DebuggerRunParameters &parameters) {
+        parameters.setAttachPid(ProcessHandle(pidStorage->toLongLong()));
+        parameters.setRemoteChannel(serverStorage->channel());
+        parameters.modifyDebuggerEnvironment(
+            {{arkPortVariable, QString::number(*arkPortStorage)}});
+    };
+
+    return Group {
+        serverStorage,
+        pidStorage,
+        arkPortStorage,
+        Group {
+            continueOnError,
+            Group {
+                Group {
+                    // A leftover gate would hold a debug build that carries the library for it.
+                    dropStaleGateRecipe(command),
+                    // An application that still runs is brought to the front rather than
+                    // started again.
+                    forceStopTask(command, bundle),
+                    checkedHdcTask(runControl, command, makeDirectory, {}, copyFailure),
+                    checkedHdcTask(runControl, command, sendServer, "FileTransfer finish",
+                                   copyFailure),
+                    checkedHdcTask(runControl, command, makeExecutable, {}, copyFailure),
+                    checkedHdcTask(runControl, command, startForDebugging,
+                                   "start ability successfully",
+                                   Tr::tr("Could not start the application for debugging: %1")),
+                    Group {
+                        waitForPidTask(command, bundle, pidStorage),
+                        onGroupDone([runControl] {
+                            runControl->postMessage(Tr::tr("The application did not start."),
+                                                    ErrorMessageFormat);
+                        }, CallDoneFlag::OnError)
+                    },
+                    checkedHdcTask(runControl, command, startServer,
+                                   "start native process successfully",
+                                   Tr::tr("Could not start the debug server on the device: %1")),
+                    freeLocalPortTask(runControl, arkPortStorage),
+                    checkedHdcTask(runControl, command, forwardArk, forwardAnswer,
+                                   Tr::tr("Could not forward the ArkTS debugger: %1"))
+                }.withCancel(runControl->canceler()),
+                debuggerRecipe(runControl, rp, modifier),
+                onGroupDone([command, pidStorage, arkPortStorage] {
+                    if (*arkPortStorage != 0) {
+                        Process::startDetached(command({"fport", "rm",
+                                                        QString("tcp:%1").arg(*arkPortStorage),
+                                                        arkDebuggerSocket(*pidStorage)}));
+                    }
+                })
+            },
+            endUnusedServerRecipe(runControl, command, serverStorage)
+        } || Group {
+            forceStopTask(command, bundle),
+            errorItem
+        },
+        stopHeldApplicationRecipe(runControl, command, bundle),
+        keepsRunningRecipe(runControl, command, bundle, pidStorage)
+    };
+}
+
 class HarmonyOsDebugWorkerFactory final : public RunWorkerFactory
 {
 public:
@@ -225,6 +631,16 @@ public:
                            "Build and deploy the package first."));
             }
 
+            // The start through the application's own library stays available to compare.
+            const bool gateRequested
+                = Utils::qtcEnvironmentVariableIsSet("QTC_HARMONYOS_GATE_DEBUG");
+            const FilePath platformServer = Sdk::platformDebugServer(settings().sdkLocation());
+            if (usesPlatformDebugStart(platformServer,
+                                       ToolchainKitAspect::targetAbi(runControl->kit()),
+                                       gateRequested)) {
+                return platformDebugRecipe(runControl, command, serial, bundle, platformServer);
+            }
+
             // Nothing starts the application in debug mode, and the debugger can only attach
             // once it runs and has started the server, so this launches it and waits for it.
             const Storage<QString> pidStorage;
@@ -249,38 +665,6 @@ public:
                 *gateStorage = std::move(server);
                 return true;
             };
-            // A forward outlives the run that made it when Qt Creator does not get to clean
-            // up, and the port on the device is the one the library was built to ask, so a
-            // leftover has to go before this run can claim it. Which host port it points at
-            // is only in the list.
-            const Storage<QString> staleStorage;
-
-            const auto onGateListSetup = [command](Process &process) {
-                process.setCommand(command({"fport", "ls"}));
-                Sdk::setupHdcProcess(process);
-            };
-            const auto onGateListDone = [staleStorage](const Process &process) {
-                const QString gate = QString("tcp:%1").arg(Constants::HARMONYOS_GATE_PORT);
-                const QStringList lines
-                    = process.cleanedStdOut().split('\n', Qt::SkipEmptyParts);
-                for (const QString &line : lines) {
-                    if (!line.contains("[Reverse]"))
-                        continue;
-                    const QStringList fields = line.simplified().split(' ');
-                    const qsizetype at = fields.indexOf(gate);
-                    if (at >= 0 && at + 1 < fields.size())
-                        *staleStorage = fields.at(at + 1);
-                }
-            };
-            const auto onGateDropSetup = [command, staleStorage](Process &process) {
-                if (staleStorage->isEmpty())
-                    return SetupResult::StopWithSuccess;
-                const QString gate = QString("tcp:%1").arg(Constants::HARMONYOS_GATE_PORT);
-                process.setCommand(command({"fport", "rm", gate, *staleStorage}));
-                Sdk::setupHdcProcess(process);
-                return SetupResult::Continue;
-            };
-
             const auto onGateForwardSetup = [command, gateStorage](Process &process) {
                 if (!*gateStorage)
                     return SetupResult::StopWithSuccess;
@@ -312,21 +696,6 @@ public:
                                             // which would eat the quotes JSON needs.
                                             QString(R"('["-plugin","%1"]')").arg(spec)}));
                 Sdk::setupHdcProcess(process);
-            };
-
-            const auto storePid = [pidStorage](const QString &pid) {
-                *pidStorage = pid;
-                return !pid.isEmpty();
-            };
-            const Storage<bool> keptRunning;
-            const auto onRunning = [runControl, keptRunning] {
-                *keptRunning = true;
-                reportApplicationKeepsRunning(runControl);
-            };
-            // One that ended under the debugger had its end reported by the debugger.
-            const auto onGone = [runControl, bundle, keptRunning] {
-                if (*keptRunning)
-                    reportApplicationEnded(runControl, bundle);
             };
 
             // The application starts the platform a little after its own process appears, and
@@ -372,21 +741,15 @@ public:
                 Group {
                     Group {
                         finishAllAndSuccess,
-                        staleStorage,
                         QSyncTask(openGate),
-                        ProcessTask(onGateListSetup, onGateListDone),
-                        ProcessTask(onGateDropSetup),
+                        dropStaleGateRecipe(command),
                         ProcessTask(onGateForwardSetup, onGateForwardDone)
                     },
                     // An application that still runs is brought to the front rather than started
                     // again, and the debugger would attach to one that passed main() long ago.
                     forceStopTask(command, bundle),
                     ProcessTask(onStartSetup),
-                    Forever {
-                        stopOnSuccess,
-                        pidOfTask(command, bundle, storePid),
-                        timeoutTask(500ms)
-                    }.withTimeout(10s),
+                    waitForPidTask(command, bundle, pidStorage),
                     Group {
                         Forever {
                             stopOnSuccess,
@@ -413,12 +776,7 @@ public:
                         }
                     })
                 } || (forceStopTask(command, bundle) && DoneResult::Error),
-                // A detached application keeps running, as on the desktop.
-                Group {
-                    keptRunning,
-                    untilApplicationGone(runControl, command, bundle, pidStorage, onRunning),
-                    QSyncTask(onGone)
-                }.withCancel(runControl->canceler(), {forceStopTask(command, bundle)})
+                keepsRunningRecipe(runControl, command, bundle, pidStorage)
             };
         });
         addSupportedRunMode(ProjectExplorer::Constants::DEBUG_RUN_MODE);
@@ -637,4 +995,166 @@ void setupHarmonyOsDebugSupport()
     static HarmonyOsBuildDeviceDebugWorkerFactory theHarmonyOsBuildDeviceDebugWorkerFactory;
 }
 
+#ifdef WITH_TESTS
+
+class HarmonyOsDebugSupportTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testHdcAnswer_data()
+    {
+        QTest::addColumn<QString>("output");
+        QTest::addColumn<QString>("expected");
+        QTest::addColumn<bool>("accepted");
+
+        const QString started = "start ability successfully";
+        const QString sent = "FileTransfer finish";
+        QTest::newRow("started") << "start ability successfully.\r\n" << started << true;
+        QTest::newRow("not started") << "error: failed to start ability.\r\n" << started << false;
+        QTest::newRow("no device") << "[Fail]ExecuteCommand need connect-key?" << started << false;
+        QTest::newRow("silent") << "\r\n" << QString() << true;
+        QTest::newRow("silent failed")
+            << "mkdir: /data/local/tmp/debugserver: Permission denied" << QString() << false;
+        QTest::newRow("sent")
+            << "FileTransfer finish, Size:19892410, File count = 1, time:160ms" << sent << true;
+        QTest::newRow("not sent") << "[Fail]Error opening file: no such file" << sent << false;
+        QTest::newRow("forwarded") << "Forwardport result:OK" << QString(forwardAnswer) << true;
+        QTest::newRow("not forwarded")
+            << "[Fail]Forward parament failed" << QString(forwardAnswer) << false;
+        QTest::newRow("no answer") << QString() << started << false;
+    }
+
+    void testHdcAnswer()
+    {
+        QFETCH(QString, output);
+        QFETCH(QString, expected);
+        QFETCH(bool, accepted);
+        QCOMPARE(bool(checkHdcAnswer(output, expected)), accepted);
+    }
+
+    void testPlatformServer()
+    {
+        const PlatformServer server{"com.example.app", "qtc-1.sock"};
+        QCOMPARE(server.path(),
+                 QString("/data/local/tmp/debugserver/com.example.app/lldb-server"));
+        QCOMPARE(server.listenCommand(),
+                 QString("/data/local/tmp/debugserver/com.example.app/lldb-server platform "
+                         "--listen unix-abstract:///com.example.app/qtc-1.sock"));
+        QCOMPARE(server.channel(),
+                 QString("unix-abstract-connect:///com.example.app/qtc-1.sock"));
+        // Without the leading slash hdc forwards to a socket nobody listens on.
+        QCOMPARE(server.forward(), QString("localabstract:/com.example.app/qtc-1.sock"));
+        QCOMPARE(arkDebuggerSocket("4711"), QString("ark:4711@Debugger"));
+    }
+
+    void testHeldForDebugger_data()
+    {
+        QTest::addColumn<QString>("dump");
+        QTest::addColumn<bool>("held");
+
+        // As "aa dump -a" prints it.
+        const auto mission = [](const QString &bundle, const QString &state) {
+            return QString("    Mission ID #217  mission name #[#%1:entry:QAbility]\n"
+                           "      AbilityRecord ID #356\n"
+                           "        bundle name [%1]\n"
+                           "        ability type [PAGE]\n"
+                           "        state #%2  start time [0]\n"
+                           "        app state #BEGIN\n")
+                .arg(bundle, state);
+        };
+        const auto extension = [](const QString &bundle, const QString &state) {
+            return QString("  ExtensionRecords:\n"
+                           "    uri [/%1/entry/Service]\n"
+                           "      AbilityRecord ID #5   state #%2   start time [8741]\n"
+                           "      bundle name [%1]\n")
+                .arg(bundle, state);
+        };
+        const QString end = " }\n";
+        const QString running = "  AppRunningRecords:\n"
+                                "    AppRunningRecord ID #0\n"
+                                "      process name [com.example.app]\n"
+                                "      state #READY\n";
+        const QString app = "com.example.app";
+        const QString other = "com.example.other";
+        QTest::newRow("held") << mission(app, "INITIAL") + end << true;
+        QTest::newRow("running") << mission(app, "FOREGROUND") + end << false;
+        QTest::newRow("in the background") << mission(app, "BACKGROUND") + end << false;
+        QTest::newRow("another one held")
+            << mission(other, "INITIAL") + mission(app, "FOREGROUND") + end << false;
+        QTest::newRow("another one with a longer name held")
+            << mission(app + "s", "INITIAL") + mission(app, "FOREGROUND") + end << false;
+        QTest::newRow("held after another one")
+            << mission(other, "FOREGROUND") + mission(app, "INITIAL") + end << true;
+        QTest::newRow("only an extension")
+            << mission(other, "FOREGROUND") + end + extension(app, "INITIAL") + running << false;
+        QTest::newRow("extension before another one held")
+            << end + extension(app, "ACTIVE") + extension(other, "INITIAL") << false;
+        QTest::newRow("not running") << end + running << false;
+        QTest::newRow("no answer") << QString() << false;
+    }
+
+    void testHeldForDebugger()
+    {
+        QFETCH(QString, dump);
+        QFETCH(bool, held);
+        QCOMPARE(isHeldForDebugger(dump, "com.example.app"), held);
+    }
+
+    void testHeldConnection_data()
+    {
+        QTest::addColumn<bool>("closedAtOnce");
+        QTest::addColumn<bool>("held");
+
+        QTest::newRow("held open") << false << true;
+        QTest::newRow("closed at once") << true << false;
+    }
+
+    void testHeldConnection()
+    {
+        QFETCH(bool, closedAtOnce);
+        QFETCH(bool, held);
+
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QObject::connect(&server, &QTcpServer::newConnection, &server, [&server, closedAtOnce] {
+            QTcpSocket * const socket = server.nextPendingConnection();
+            if (closedAtOnce)
+                socket->close();
+        });
+        const Storage<int> portStorage;
+        const Group recipe {
+            portStorage,
+            onGroupSetup([portStorage, &server] { *portStorage = server.serverPort(); }),
+            heldConnectionTask(portStorage)
+        };
+        QCOMPARE(QTaskTree::runBlocking(recipe) == DoneWith::Success, held);
+    }
+
+    void testPlatformDebugStartSelection()
+    {
+        const FilePath server = FilePath::fromString(
+            "/sdk/default/hms/native/lldb/aarch64-linux-ohos/lldb-server");
+        const Abi arm64(Abi::ArmArchitecture, Abi::LinuxOS, Abi::OpenHarmonyLinuxFlavor,
+                        Abi::ElfFormat, 64);
+        const Abi x86_64(Abi::X86Architecture, Abi::LinuxOS, Abi::OpenHarmonyLinuxFlavor,
+                         Abi::ElfFormat, 64);
+        QVERIFY(usesPlatformDebugStart(server, arm64, false));
+        QVERIFY(!usesPlatformDebugStart(server, arm64, true));
+        QVERIFY(!usesPlatformDebugStart({}, arm64, false));
+        QVERIFY(!usesPlatformDebugStart(server, x86_64, false));
+    }
+};
+
+QObject *createHarmonyOsDebugSupportTest()
+{
+    return new HarmonyOsDebugSupportTest;
+}
+
+#endif // WITH_TESTS
+
 } // namespace HarmonyOs::Internal
+
+#ifdef WITH_TESTS
+#include "harmonyosdebugsupport.moc"
+#endif

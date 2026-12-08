@@ -71,6 +71,18 @@ thing.
   constructor, with `main()` of the application and of the runner above it.
   It is slow: the stop came 3.5 minutes after the start, most of it spent at
   the loader's stops, where the memory map is read again each time.
+- **Debugging through the platform's debug start.** From a host, an installed
+  package on an arm64 device is started as DevEco Studio starts it (`aa start
+  -D`, then `aa process -D` with the SDK's HarmonyOS `lldb-server`), and the
+  application is let go through its ArkTS debugger after the attach. LLDB
+  lists the application's libraries itself. Watched on a HAD-W32 with
+  HarmonyOS 7.0.0.130 (API 26) and the command-line tools 26.0.1: a
+  breakpoint on a line of `main()` and one in a global constructor hit, Break
+  on Main, Interrupt (also during the start), Detach, Stop and Restart, with no
+  server left on the device afterwards. The stop in `main()` came about 23
+  seconds after the start, against 31 through the gate below. Setting
+  `QTC_HARMONYOS_GATE_DEBUG` in Qt Creator's environment takes the gate
+  instead.
 - **Debugging.** The application starts the debug server itself, Qt Creator
   attaches through the `remote-ohos` platform, and the debugger stops.
 - **Breakpoints.** A breakpoint set by function or by file and line resolves,

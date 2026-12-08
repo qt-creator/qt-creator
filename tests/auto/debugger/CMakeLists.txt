@@ -247,7 +247,7 @@ add_qtc_test(tst_debugger_pdb
 
 find_package(Python3 3.8 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
-  foreach(script tst_nativemsvctypename tst_cdbbridge)
+  foreach(script tst_nativemsvctypename tst_cdbbridge tst_arkrelease)
     string(REPLACE "tst_" "tst_debugger_" test_name "${script}")
     add_test(NAME ${test_name}
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/${script}.py")

@@ -1,5 +1,6 @@
 utils
 dumper
+arkrelease
 ***bridge***
 boosttypes
 creatortypes
