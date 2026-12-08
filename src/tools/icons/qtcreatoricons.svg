@@ -6,7 +6,7 @@
    height="600"
    id="svg2"
    version="1.1"
-   inkscape:version="1.3.2 (091e20e, 2023-11-25, custom)"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
    sodipodi:docname="qtcreatoricons.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -8711,57 +8711,217 @@
      inkscape:label="Side Bar Icons">
     <!-- Remote device OS logos (recognizable, non-trademark). Exported via
          export.py; placed off-page to keep them self-contained. -->
-    <g id="src/plugins/remote/images/macosdevice" transform="translate(3020,0)">
-      <rect width="34" height="34" style="fill:#ffffff" />
-      <path style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
-            d="M 9,13 L 25,13 A 4,4 0 1 0 21,9 L 21,25 A 4,4 0 1 0 25,21 L 9,21 A 4,4 0 1 0 13,25 L 13,9 A 4,4 0 1 0 9,13 Z" />
+    <g
+       id="src/plugins/remote/images/macosdevice"
+       transform="translate(3020,0)">
+      <rect
+         width="34"
+         height="34"
+         style="fill:#ffffff"
+         id="rect1" />
+      <path
+         style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
+         d="M 9,13 L 25,13 A 4,4 0 1 0 21,9 L 21,25 A 4,4 0 1 0 25,21 L 9,21 A 4,4 0 1 0 13,25 L 13,9 A 4,4 0 1 0 9,13 Z"
+         id="path10" />
     </g>
-    <g id="src/plugins/remote/images/windowsdevice" transform="translate(3020,44)">
-      <rect width="34" height="34" style="fill:#ffffff" />
-      <g style="fill:#000000">
-        <rect x="4" y="4" width="12" height="12" rx="2" />
-        <rect x="18" y="4" width="12" height="12" rx="2" />
-        <rect x="4" y="18" width="12" height="12" rx="2" />
-        <rect x="18" y="18" width="12" height="12" rx="2" />
+    <g
+       id="src/plugins/remote/images/windowsdevice"
+       transform="translate(3020,44)">
+      <rect
+         width="34"
+         height="34"
+         style="fill:#ffffff"
+         id="rect11" />
+      <g
+         style="fill:#000000"
+         id="g16">
+        <rect
+           x="4"
+           y="4"
+           width="12"
+           height="12"
+           rx="2"
+           id="rect13" />
+        <rect
+           x="18"
+           y="4"
+           width="12"
+           height="12"
+           rx="2"
+           id="rect14" />
+        <rect
+           x="4"
+           y="18"
+           width="12"
+           height="12"
+           rx="2"
+           id="rect15" />
+        <rect
+           x="18"
+           y="18"
+           width="12"
+           height="12"
+           rx="2"
+           id="rect16" />
       </g>
     </g>
-    <g id="src/plugins/remote/images/linuxdevice" transform="translate(3020,88)">
-      <rect width="34" height="34" style="fill:#ffffff" />
-      <g style="fill:#000000">
-        <ellipse cx="12" cy="31" rx="4" ry="1.8" />
-        <ellipse cx="22" cy="31" rx="4" ry="1.8" />
+    <g
+       id="src/plugins/remote/images/linuxdevice"
+       transform="translate(3020,88)">
+      <rect
+         width="34"
+         height="34"
+         style="fill:#ffffff"
+         id="rect17" />
+      <g
+         style="fill:#000000"
+         id="g18">
+        <ellipse
+           cx="12"
+           cy="31"
+           rx="4"
+           ry="1.8"
+           id="ellipse17" />
+        <ellipse
+           cx="22"
+           cy="31"
+           rx="4"
+           ry="1.8"
+           id="ellipse18" />
       </g>
-      <path style="fill:#000000" d="M17 3 c-4 0 -7 3 -7 7 c0 2 0.5 3 1 4 c-3 2 -4 6 -4 10 c0 5 3 9 10 9 c7 0 10 -4 10 -9 c0 -4 -1 -8 -4 -10 c0.5 -1 1 -2 1 -4 c0 -4 -3 -7 -7 -7 z" />
-      <ellipse cx="17" cy="23" rx="5.5" ry="8" style="fill:#ffffff" />
-      <circle cx="14" cy="9.5" r="1.5" style="fill:#ffffff" />
-      <circle cx="20" cy="9.5" r="1.5" style="fill:#ffffff" />
-      <path style="fill:#000000" d="M17 13 l-2.5 3 h5 z" />
+      <path
+         style="fill:#000000"
+         d="M17 3 c-4 0 -7 3 -7 7 c0 2 0.5 3 1 4 c-3 2 -4 6 -4 10 c0 5 3 9 10 9 c7 0 10 -4 10 -9 c0 -4 -1 -8 -4 -10 c0.5 -1 1 -2 1 -4 c0 -4 -3 -7 -7 -7 z"
+         id="path23" />
+      <ellipse
+         cx="17"
+         cy="23"
+         rx="5.5"
+         ry="8"
+         style="fill:#ffffff"
+         id="ellipse23" />
+      <circle
+         cx="14"
+         cy="9.5"
+         r="1.5"
+         style="fill:#ffffff"
+         id="circle23" />
+      <circle
+         cx="20"
+         cy="9.5"
+         r="1.5"
+         style="fill:#ffffff"
+         id="circle24" />
+      <path
+         style="fill:#000000"
+         d="M17 13 l-2.5 3 h5 z"
+         id="path26" />
     </g>
-    <g id="src/plugins/remote/images/macosdevicesmall" transform="translate(3070,0)">
-      <rect width="16" height="16" style="fill:#ffffff" />
-      <path style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
-            d="M 4,6 L 12,6 A 2.5,2.5 0 1 0 10,4 L 10,12 A 2.5,2.5 0 1 0 12,10 L 4,10 A 2.5,2.5 0 1 0 6,12 L 6,4 A 2.5,2.5 0 1 0 4,6 Z" />
+    <g
+       id="src/plugins/remote/images/macosdevicesmall"
+       transform="translate(3070,0)">
+      <rect
+         width="16"
+         height="16"
+         style="fill:#ffffff"
+         id="rect26" />
+      <path
+         style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
+         d="M 4,6 L 12,6 A 2.5,2.5 0 1 0 10,4 L 10,12 A 2.5,2.5 0 1 0 12,10 L 4,10 A 2.5,2.5 0 1 0 6,12 L 6,4 A 2.5,2.5 0 1 0 4,6 Z"
+         id="path27" />
     </g>
-    <g id="src/plugins/remote/images/windowsdevicesmall" transform="translate(3070,20)">
-      <rect width="16" height="16" style="fill:#ffffff" />
-      <g style="fill:#000000">
-        <rect x="2" y="2" width="5" height="5" rx="1" />
-        <rect x="9" y="2" width="5" height="5" rx="1" />
-        <rect x="2" y="9" width="5" height="5" rx="1" />
-        <rect x="9" y="9" width="5" height="5" rx="1" />
+    <g
+       id="src/plugins/remote/images/windowsdevicesmall"
+       transform="translate(3070,20)">
+      <rect
+         width="16"
+         height="16"
+         style="fill:#ffffff"
+         id="rect27" />
+      <g
+         style="fill:#000000"
+         id="g31">
+        <rect
+           x="2"
+           y="2"
+           width="5"
+           height="5"
+           rx="1"
+           id="rect28" />
+        <rect
+           x="9"
+           y="2"
+           width="5"
+           height="5"
+           rx="1"
+           id="rect29" />
+        <rect
+           x="2"
+           y="9"
+           width="5"
+           height="5"
+           rx="1"
+           id="rect30" />
+        <rect
+           x="9"
+           y="9"
+           width="5"
+           height="5"
+           rx="1"
+           id="rect31" />
       </g>
     </g>
-    <g id="src/plugins/remote/images/linuxdevicesmall" transform="translate(3070,40)">
-      <rect width="16" height="16" style="fill:#ffffff" />
-      <g style="fill:#000000">
-        <ellipse cx="5.5" cy="14.5" rx="2" ry="1" />
-        <ellipse cx="10.5" cy="14.5" rx="2" ry="1" />
+    <g
+       id="src/plugins/remote/images/linuxdevicesmall"
+       transform="translate(3070,40)">
+      <rect
+         width="16"
+         height="16"
+         style="fill:#ffffff"
+         id="rect32" />
+      <g
+         style="fill:#000000"
+         id="g33">
+        <ellipse
+           cx="5.5"
+           cy="14.5"
+           rx="2"
+           ry="1"
+           id="ellipse32" />
+        <ellipse
+           cx="10.5"
+           cy="14.5"
+           rx="2"
+           ry="1"
+           id="ellipse33" />
       </g>
-      <path style="fill:#000000" d="M8 1 c-2 0 -3.4 1.4 -3.4 3.2 c0 1 0.3 1.6 0.6 2 c-1.5 1 -2.2 2.8 -2.2 4.8 c0 2.6 1.6 4.4 5 4.4 c3.4 0 5 -1.8 5 -4.4 c0 -2 -0.7 -3.8 -2.2 -4.8 c0.3 -0.4 0.6 -1 0.6 -2 c0 -1.8 -1.4 -3.2 -3.4 -3.2 z" />
-      <ellipse cx="8" cy="10.5" rx="2.6" ry="3.8" style="fill:#ffffff" />
-      <circle cx="6.6" cy="4.4" r="0.8" style="fill:#ffffff" />
-      <circle cx="9.4" cy="4.4" r="0.8" style="fill:#ffffff" />
-      <path style="fill:#000000" d="M8 6 l-1.2 1.5 h2.4 z" />
+      <path
+         style="fill:#000000"
+         d="M8 1 c-2 0 -3.4 1.4 -3.4 3.2 c0 1 0.3 1.6 0.6 2 c-1.5 1 -2.2 2.8 -2.2 4.8 c0 2.6 1.6 4.4 5 4.4 c3.4 0 5 -1.8 5 -4.4 c0 -2 -0.7 -3.8 -2.2 -4.8 c0.3 -0.4 0.6 -1 0.6 -2 c0 -1.8 -1.4 -3.2 -3.4 -3.2 z"
+         id="path34" />
+      <ellipse
+         cx="8"
+         cy="10.5"
+         rx="2.6"
+         ry="3.8"
+         style="fill:#ffffff"
+         id="ellipse34" />
+      <circle
+         cx="6.6"
+         cy="4.4"
+         r="0.8"
+         style="fill:#ffffff"
+         id="circle34" />
+      <circle
+         cx="9.4"
+         cy="4.4"
+         r="0.8"
+         style="fill:#ffffff"
+         id="circle35" />
+      <path
+         style="fill:#000000"
+         d="M8 6 l-1.2 1.5 h2.4 z"
+         id="path36" />
     </g>
     <g
        transform="translate(-41,264)"
@@ -8777,7 +8937,7 @@
          height="100%"
          style="stroke-width:0.88039" />
       <path
-         id="path4"
+         id="path44"
          style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
          d="m 55,64 v -7 h 6 v 7 M 50,52.5 V 64 H 66 V 52.5 l -8,-6 z" />
     </g>
@@ -8787,7 +8947,7 @@
          x="0"
          y="0"
          xlink:href="#backgroundRect"
-         id="use153"
+         id="use46"
          transform="matrix(2.125,0,0,2.125,249,-624.5)"
          width="100%"
          height="100%"
@@ -8874,7 +9034,7 @@
        id="mode_design_pen">
       <rect
          style="fill:#ffffff"
-         id="rect17"
+         id="rect46"
          width="13"
          height="21"
          x="83"
@@ -8937,7 +9097,7 @@
       <path
          style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
          d="m 159,277 v 5.5 l 0.5,0.5 h 3 l 0.5,-0.5 V 277 c 0.5,0 4.0272,1.45336 4,5.5 -0.0269,3.99991 -4,5.5 -4,5.5 v 9 c 0,1.5 -1,2 -2,2 -1,0 -2,-0.5 -2,-2 v -9 c 0,0 -3.99599,-1.5 -4,-5.5 -0.004,-4.12282 3.5,-5.5 4,-5.5 z"
-         id="path8"
+         id="path49"
          sodipodi:nodetypes="ccccccscssscsc" />
     </g>
     <g
@@ -9082,7 +9242,7 @@
          d="m 764.5,59 0.5,1.5 m 3.5,-1.5 -0.5,1.5 m 1,2 h 1.5 m -1.5,2 h 1.5 m -1.5,2 h 1 l 0.5,0.5 v 0.5 m -8,0 V 67 l 0.5,-0.5 h 1 m -1.5,-2 h 1.5 m -1.5,-2 h 1.5"
          sodipodi:nodetypes="cccccccccccccccccccc" />
       <path
-         id="path23"
+         id="path52"
          style="fill:none;stroke:#ffffff;stroke-linecap:round"
          d="m 765.5,65.5 h 2 m -2,-2 h 2"
          sodipodi:nodetypes="cccc" />
@@ -9184,7 +9344,7 @@
        transform="translate(-667,327)">
       <rect
          style="fill:#ffffff"
-         id="rect11"
+         id="rect52"
          width="20"
          height="22"
          x="854"
@@ -9240,7 +9400,7 @@
          x="0"
          y="0"
          xlink:href="#desktopDevice"
-         id="use46"
+         id="use60"
          transform="matrix(2,0,0,2,-383.5,-718)" />
     </g>
     <g
@@ -9258,7 +9418,7 @@
          id="desktopDevice">
         <rect
            style="fill:none;stroke:#000000"
-           id="rect16"
+           id="rect60"
            width="11"
            height="8"
            x="444.5"
@@ -9267,12 +9427,12 @@
         <path
            style="stroke:#000000"
            d="m 446,395.5 h 8"
-           id="path26"
+           id="path61"
            sodipodi:nodetypes="cc" />
         <path
            style="fill:none;stroke:#000000;stroke-width:2"
            d="m 450,395.5 v -3"
-           id="path34"
+           id="path67"
            sodipodi:nodetypes="cc" />
       </g>
       <rect
@@ -9901,7 +10061,7 @@
         <path
            style="fill:none;stroke:#000000;stroke-linejoin:round"
            d="m 576.22744,364.5 0.75,1 h 2 l 0.75,-1"
-           id="path44"
+           id="path70"
            sodipodi:nodetypes="cccc" />
         <circle
            style="fill:#000000"
@@ -10266,7 +10426,7 @@
          height="100%"
          transform="translate(682,-73)" />
       <path
-         id="path36"
+         id="path71"
          style="fill:none;stroke:#000000"
          d="m 677.5,371 v 7 m -3.5,-3.5 h 7"
          sodipodi:nodetypes="cccc" />
@@ -10625,7 +10785,7 @@
          width="100%"
          height="100%" />
       <path
-         id="rect13"
+         id="path72"
          style="fill:#000000"
          d="m 343,368 h 3 v 3 h -3 z m -16,4 h 17 c 1.5,0 2.38,-0.26 3.5,-1 -1,-1.5 -0.5,-4.5 0.5,-6 1.5,1 2,2.5 2,4 1,-0.5 3,-0.5 4,0.5 -1,2 -2.5,2.5 -4.5,2.5 -1,3 -5,10 -13,10 -8,-0 -9.5,-8 -9.5,-10 z m 12,-12 h 3 v 3 h -3 z m 0,4 h 3 v 3 h -3 z m -4,0 h 3 v 3 h -3 z m -4,0 h 3 v 3 h -3 z m 8,4 h 3 v 3 h -3 z m -4,0 h 3 v 3 h -3 z m -4,0 h 3 v 3 h -3 z m -4,0 h 3 v 3 h -3 z"
          sodipodi:nodetypes="ccccccscccccsccccccccccccccccccccccccccccccccccccccccc" />
