@@ -2665,6 +2665,16 @@ OpenProjectResult ProjectExplorerPlugin::openProjects(const FilePaths &filePaths
         if (ProjectManager::canOpenProjectForMimeType(mt)) {
             if (ProjectManager::ensurePluginForProjectIsLoaded(mt) ) {
                 if (Project *pro = ProjectManager::openProject(mt, filePath)) {
+                    // The project may have mapped the opened file to a different project
+                    // file, e.g. a CMakeCache.txt to its CMakeLists.txt.
+                    if (Project *found = Utils::findOrDefault(
+                            ProjectManager::projects(),
+                            Utils::equal(&Project::projectFilePath, pro->projectFilePath()))) {
+                        delete pro;
+                        alreadyOpen.append(found);
+                        SessionManager::sessionLoadingProgress();
+                        continue;
+                    }
                     ProjectManager::loadCustomProjectSettings(*pro);
                     QString restoreError;
                     Project::RestoreResult restoreResult = pro->restoreSettings(&restoreError);

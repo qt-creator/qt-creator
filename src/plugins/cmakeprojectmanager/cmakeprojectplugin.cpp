@@ -218,6 +218,7 @@ class CMakeProjectPlugin final : public ExtensionSystem::IPlugin
         addTestCreator(createCMakeUsagesTest);
         addTestCreator(createCMakeCodeStyleTest);
         addTestCreator(createTestPresetsInheritanceTest);
+        addTestCreator(createOpenCMakeCacheTest);
 #endif
 
         FileIconProvider::registerIconOverlayForSuffix(Constants::Icons::FILE_OVERLAY, "cmake");

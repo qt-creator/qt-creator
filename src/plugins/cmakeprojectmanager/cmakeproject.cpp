@@ -19,7 +19,9 @@
 #include <coreplugin/icontext.h>
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/kitmanager.h>
+#include <projectexplorer/projectexplorer.h>
 #include <projectexplorer/projectexplorerconstants.h>
+#include <projectexplorer/projectmanager.h>
 #include <projectexplorer/projectnodes.h>
 #include <projectexplorer/target.h>
 #include <projectexplorer/taskhub.h>
@@ -852,6 +854,47 @@ private slots:
 QObject *createTestPresetsInheritanceTest()
 {
     return new TestPresetsInheritance();
+}
+
+class OpenCMakeCacheTest final : public QObject
+{
+    Q_OBJECT
+private slots:
+    // QTCREATORBUG-35062
+    void testOpeningCacheOfOpenProject()
+    {
+        QTemporaryDir tempDir;
+        QVERIFY(tempDir.isValid());
+        const FilePath root = FilePath::fromString(tempDir.path());
+        const FilePath cmakeLists = root / "src" / Constants::CMAKE_LISTS_TXT;
+        QVERIFY(cmakeLists.parentDir().ensureWritableDir());
+        QVERIFY(cmakeLists.writeFileContents("project(CacheTest)\n"));
+        const FilePath cmakeCache = root / "build" / Constants::CMAKE_CACHE_TXT;
+        QVERIFY(cmakeCache.parentDir().ensureWritableDir());
+        QVERIFY(cmakeCache.writeFileContents(
+            "CMAKE_HOME_DIRECTORY:INTERNAL=" + cmakeLists.parentDir().path().toUtf8() + "\n"));
+
+        const OpenProjectResult opened = ProjectExplorerPlugin::openProject(cmakeLists);
+        QVERIFY2(opened, qPrintable(opened.errorMessage()));
+        Project * const project = opened.project();
+        const auto closeProject = qScopeGuard([project] {
+            ProjectManager::removeProject(project);
+        });
+        const int projectCount = ProjectManager::projects().size();
+
+        const OpenProjectResult reopened = ProjectExplorerPlugin::openProject(cmakeCache);
+        const auto closeReopened = qScopeGuard([reopened] {
+            ProjectManager::removeProjects(reopened.projects());
+        });
+        QVERIFY(reopened.projects().isEmpty());
+        QCOMPARE(reopened.alreadyOpen(), QList<Project *>{project});
+        QCOMPARE(ProjectManager::projects().size(), projectCount);
+    }
+};
+
+QObject *createOpenCMakeCacheTest()
+{
+    return new OpenCMakeCacheTest();
 }
 #include "cmakeproject.moc"
 

@@ -59,6 +59,7 @@ private:
 
 #ifdef WITH_TESTS
 QObject *createTestPresetsInheritanceTest();
+QObject *createOpenCMakeCacheTest();
 #endif
 
 } // namespace CMakeProjectManager
