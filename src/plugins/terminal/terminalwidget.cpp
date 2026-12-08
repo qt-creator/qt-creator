@@ -327,6 +327,27 @@ void TerminalWidget::setupPty()
         emit started(m_process->processId());
     });
 
+    m_waitingForSize = true;
+    startShellIfSized();
+}
+
+// A shell draws its prompt for the size it starts with and draws it again on a
+// new line when the size changes. A terminal can be shown before the layout
+// has given it any height, so wait for a size and start the shell with it.
+void TerminalWidget::startShellIfSized()
+{
+    if (!m_waitingForSize || !m_process)
+        return;
+
+    const std::optional<QSize> size = liveSizeForViewport();
+    if (!size)
+        return;
+
+    m_waitingForSize = false;
+    if (std::optional<Pty::Data> data = m_process->ptyData()) {
+        data->resize(*size);
+        m_process->setPtyData(*data);
+    }
     m_process->start();
 }
 
@@ -904,6 +925,12 @@ void TerminalWidget::showEvent(QShowEvent *event)
         setupPty();
 
     TerminalView::showEvent(event);
+}
+
+void TerminalWidget::resizeEvent(QResizeEvent *event)
+{
+    TerminalView::resizeEvent(event);
+    startShellIfSized();
 }
 
 void TerminalWidget::handleEscKey(QKeyEvent *event)

@@ -273,6 +273,7 @@ protected:
 
     TextAndOffsets textAt(const QPoint &pos) const;
 
+    std::optional<QSize> liveSizeForViewport() const;
     void applySizeChange();
     void applyDebouncedSize();
     void updateScrollBars();

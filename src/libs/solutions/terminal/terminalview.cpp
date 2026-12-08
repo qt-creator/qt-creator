@@ -1310,24 +1310,35 @@ void TerminalView::keyReleaseEvent(QKeyEvent *event)
     }
 }
 
-void TerminalView::applySizeChange()
+// The grid the viewport has room for, or nothing while it has no room for a
+// single row.
+std::optional<QSize> TerminalView::liveSizeForViewport() const
 {
-    QSize newLiveSize = {
+    QSize liveSize = {
         qFloor((qreal) (viewport()->size().width()) / (qreal) d->m_cellSize.width()),
         qFloor((qreal) (viewport()->size().height()) / d->m_cellSize.height()),
     };
 
-    if (newLiveSize.height() <= 0)
+    if (liveSize.height() <= 0)
+        return std::nullopt;
+
+    if (liveSize.width() <= 0)
+        liveSize.setWidth(1);
+
+    return liveSize;
+}
+
+void TerminalView::applySizeChange()
+{
+    const std::optional<QSize> newLiveSize = liveSizeForViewport();
+    if (!newLiveSize)
         return;
 
-    if (newLiveSize.width() <= 0)
-        newLiveSize.setWidth(1);
-
-    if (d->m_surface->liveSize() == newLiveSize)
+    if (d->m_surface->liveSize() == *newLiveSize)
         return;
 
-    if (resizePty(newLiveSize)) {
-        d->m_surface->resize(newLiveSize);
+    if (resizePty(*newLiveSize)) {
+        d->m_surface->resize(*newLiveSize);
         flushVTerm(true);
     }
 }

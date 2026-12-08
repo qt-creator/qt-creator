@@ -63,12 +63,14 @@ signals:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void focusInEvent(QFocusEvent *event) override;
     bool event(QEvent *event) override;
 
     void onReadyRead(bool forceFlush);
     void setupFont();
     void setupPty();
+    void startShellIfSized();
     void setupColors();
     void setupActions();
 
@@ -97,6 +99,7 @@ protected:
 private:
     Core::Context m_context;
     std::unique_ptr<Utils::Process> m_process;
+    bool m_waitingForSize = false;
     std::unique_ptr<ShellIntegration> m_shellIntegration;
 
     QString m_shellName;
