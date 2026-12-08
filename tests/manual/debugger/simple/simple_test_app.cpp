@@ -385,7 +385,7 @@ public:
 
 public:
     int a, b;
-    char x[6];
+    char x[6] = {'a', 'b', 'c', 'd', 'e', 'f'};
 
 private:
     typedef QMap<QString, QString> Map;
