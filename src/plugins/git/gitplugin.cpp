@@ -96,6 +96,7 @@
 #include <QVBoxLayout>
 
 #ifdef WITH_TESTS
+#include "branchadddialog.h"
 #include "gerrit/gerritdialog.h"
 #include "gerrit/gerritmodel.h"
 #include "gerrit/gerritparameters.h"
@@ -107,6 +108,7 @@
 #include <QSortFilterProxyModel>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 #include <QTreeView>
 #endif
 
@@ -2484,6 +2486,8 @@ private slots:
     void testGraphModelRepositorySwitch();
     void testBranchModelDetachedHead_data();
     void testBranchModelDetachedHead();
+    void testBranchViewModelResetDuringAddAndCheckout();
+    void testBranchViewModelResetDuringRemove();
     void testWorkingDirectoryForShow();
     void testFileLinkResolution();
     void testFileLinkContextMenu();
@@ -3221,6 +3225,170 @@ void GitTest::testBranchModelDetachedHead()
     QVERIFY(runGit({"checkout", "--detach", "main"}));
     refresh();
     QVERIFY(model.isHead(model.currentBranch()));
+}
+
+class WindowShowHandler : public QObject
+{
+public:
+    explicit WindowShowHandler(const std::function<void(QWidget *)> &handler)
+        : m_handler(handler)
+    {
+        qApp->installEventFilter(this);
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        auto window = qobject_cast<QWidget *>(watched);
+        if (event->type() == QEvent::Show && window && window->isWindow()) {
+            // Run the handler from within the event loop of the shown window.
+            QMetaObject::invokeMethod(this, [this, window = QPointer<QWidget>(window)] {
+                if (window)
+                    m_handler(window);
+            }, Qt::QueuedConnection);
+        }
+        return false;
+    }
+
+private:
+    std::function<void(QWidget *)> m_handler;
+};
+
+class BranchViewTester
+{
+public:
+    bool init()
+    {
+        if (!m_temporaryDir.isValid())
+            return false;
+        repo = FilePath::fromString(m_temporaryDir.path());
+        if (!runGit({"init", "-b", "main"}) || !runGit({"config", "user.email", "test@test"})
+            || !runGit({"config", "user.name", "test"})
+            || !runGit({"config", "commit.gpgsign", "false"})
+            || !(repo / "file.txt").writeFileContents("initial\n") || !runGit({"add", "file.txt"})
+            || !runGit({"commit", "-m", "initial"})) {
+            return false;
+        }
+
+        view.show();
+        auto treeView = view.findChild<QTreeView *>();
+        if (!treeView)
+            return false;
+        filterModel = qobject_cast<QSortFilterProxyModel *>(treeView->model());
+        if (!filterModel)
+            return false;
+        model = static_cast<BranchModel *>(filterModel->sourceModel());
+        resetSpy.emplace(model, &QAbstractItemModel::modelReset);
+        return true;
+    }
+
+    bool runGit(const QStringList &arguments) const
+    {
+        return gitClient().vcsSynchronousExec(repo, arguments).result()
+               == ProcessResult::FinishedWithSuccess;
+    }
+
+    QString currentBranch() const
+    {
+        return gitClient().vcsSynchronousExec(repo, {"symbolic-ref", "--short", "HEAD"})
+            .cleanedStdOut().trimmed();
+    }
+
+    // Deletes all branch nodes, like a refresh that completes in a nested event loop.
+    void resetModel()
+    {
+        const qsizetype resets = resetSpy->count();
+        model->refresh(repo);
+        QTRY_VERIFY(resetSpy->count() > resets);
+    }
+
+    QTemporaryDir m_temporaryDir;
+    FilePath repo;
+    BranchView view;
+    QSortFilterProxyModel *filterModel = nullptr;
+    BranchModel *model = nullptr;
+    std::optional<QSignalSpy> resetSpy;
+};
+
+void GitTest::testBranchViewModelResetDuringAddAndCheckout()
+{
+    BranchViewTester tester;
+    QVERIFY(tester.init());
+    const QList<QToolButton *> toolButtons = tester.view.createToolButtons();
+    const QScopeGuard deleteToolButtons([toolButtons] { qDeleteAll(toolButtons); });
+
+    tester.view.refresh(tester.repo, true);
+    QTRY_COMPARE(tester.model->fullName(tester.model->currentBranch()), QString("main"));
+
+    QAction *addAction = nullptr;
+    for (QToolButton *button : toolButtons) {
+        if (button->defaultAction() && button->defaultAction()->toolTip() == Tr::tr("Add Branch..."))
+            addAction = button->defaultAction();
+    }
+    QVERIFY(addAction);
+    QVERIFY((tester.repo / "file.txt").writeFileContents("modified\n"));
+
+    bool addDialogShown = false;
+    bool checkoutDialogShown = false;
+    const WindowShowHandler handler([&](QWidget *window) {
+        // The dialogs lack Q_OBJECT, so identify them by their titles.
+        if (window->windowTitle() == Tr::tr("Add Branch")) {
+            addDialogShown = true;
+            tester.resetModel();
+            auto dialog = static_cast<BranchAddDialog *>(window);
+            dialog->setBranchName("feature");
+            dialog->accept();
+        } else if (window->windowTitle() == Tr::tr("Checkout branch \"%1\"").arg("feature")) {
+            checkoutDialogShown = true;
+            tester.resetModel();
+            static_cast<QDialog *>(window)->accept();
+        }
+    });
+    addAction->trigger();
+
+    QVERIFY(addDialogShown);
+    QVERIFY(checkoutDialogShown);
+    QTRY_COMPARE(tester.currentBranch(), QString("feature"));
+}
+
+void GitTest::testBranchViewModelResetDuringRemove()
+{
+    BranchViewTester tester;
+    QVERIFY(tester.init());
+    QVERIFY(tester.runGit({"branch", "topic"}));
+
+    const auto topicIndex = [&tester] {
+        const QModelIndexList found = tester.filterModel->match(
+            tester.filterModel->index(0, 0), Qt::EditRole, "topic", 1,
+            Qt::MatchExactly | Qt::MatchRecursive);
+        return found.isEmpty() ? QModelIndex() : found.first();
+    };
+    tester.view.refresh(tester.repo, true);
+    QTRY_VERIFY(topicIndex().isValid());
+
+    auto treeView = tester.view.findChild<QTreeView *>();
+    QVERIFY(treeView);
+    const QModelIndex index = topicIndex();
+    treeView->selectionModel()->select(index, QItemSelectionModel::ClearAndSelect);
+
+    bool questionShown = false;
+    const WindowShowHandler handler([&](QWidget *window) {
+        if (auto menu = qobject_cast<QMenu *>(window)) {
+            const QList<QAction *> actions = menu->actions();
+            for (QAction *action : actions) {
+                if (action->text() == Tr::tr("Rem&ove..."))
+                    action->trigger();
+            }
+            menu->close();
+        } else if (auto box = qobject_cast<QMessageBox *>(window)) {
+            questionShown = true;
+            tester.resetModel();
+            box->button(QMessageBox::Yes)->click();
+        }
+    });
+    emit treeView->customContextMenuRequested(treeView->visualRect(index).center());
+
+    QVERIFY(questionShown);
+    QVERIFY(!tester.runGit({"rev-parse", "--verify", "--quiet", "refs/heads/topic"}));
 }
 
 void GitTest::testWorkingDirectoryForShow()

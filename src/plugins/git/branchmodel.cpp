@@ -185,6 +185,17 @@ public:
         return ref;
     }
 
+    BranchNode *leafForRef(const QString &ref) const
+    {
+        if (isLeaf())
+            return fullRef(true) == ref ? const_cast<BranchNode *>(this) : nullptr;
+        for (BranchNode *child : children) {
+            if (BranchNode *leaf = child->leafForRef(ref))
+                return leaf;
+        }
+        return nullptr;
+    }
+
     void insert(const QStringList &path, BranchNode *n)
     {
         QTC_ASSERT(n, return);
@@ -772,6 +783,17 @@ QModelIndex BranchModel::currentBranch() const
     return nodeToIndex(d->currentBranch, ColumnBranch);
 }
 
+QModelIndex BranchModel::indexForRef(const QString &ref) const
+{
+    qCDebug(modelLog) << "indexForRef() called: ref=" << ref;
+    if (ref.isEmpty())
+        return {};
+    BranchNode *node = ref == "HEAD" ? d->headNode : d->rootNode->leafForRef(ref);
+    if (!node)
+        return {};
+    return nodeToIndex(node, ColumnBranch);
+}
+
 QString BranchModel::fullName(const QModelIndex &idx, bool includePrefix) const
 {
     if (!idx.isValid())
@@ -934,22 +956,6 @@ void BranchModel::removeTag(const QModelIndex &idx)
     }
     if (d->workingDirectory == workingDirectory)
         refresh(workingDirectory);
-}
-
-void BranchModel::checkoutBranch(const QModelIndex &idx,
-                                 const CommandHandler &handler)
-{
-    qCDebug(modelLog) << "checkoutBranch() called: idx=" << idx;
-    const QString branch = fullName(idx, !isLocal(idx));
-    if (branch.isEmpty()) {
-        qCWarning(modelLog) << "checkoutBranch: branch name is empty for idx=" << idx;
-        return;
-    }
-
-    qCDebug(modelLog) << "checkoutBranch: checking out branch:" << branch;
-    // No StashGuard since this function for now is only used with clean working dir.
-    // If it is ever used from another place, please add StashGuard here
-    gitClient().checkout(d->workingDirectory, branch, GitClient::StashMode::NoStash, handler);
 }
 
 bool BranchModel::branchIsMerged(const QModelIndex &idx)

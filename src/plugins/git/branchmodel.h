@@ -9,10 +9,6 @@
 
 #include <optional>
 
-namespace VcsBase {
-class CommandResult;
-}
-
 namespace Git::Internal {
 
 class BranchNode;
@@ -42,6 +38,7 @@ public:
     Utils::FilePath workingDirectory() const;
 
     QModelIndex currentBranch() const;
+    QModelIndex indexForRef(const QString &ref) const;
     QString fullName(const QModelIndex &idx, bool includePrefix = false) const;
     QString tracking(const QModelIndex &idx) const;
     QStringList localBranchNames() const;
@@ -54,8 +51,6 @@ public:
 
     void removeBranch(const QModelIndex &idx);
     void removeTag(const QModelIndex &idx);
-    void checkoutBranch(const QModelIndex &idx,
-                        const std::function<void(const VcsBase::CommandResult &)> &handler = {});
     bool branchIsMerged(const QModelIndex &idx);
     QModelIndex addBranch(const QString &name, bool track, const QModelIndex &trackedBranch);
     void setRemoteTracking(const QModelIndex &trackingIndex);

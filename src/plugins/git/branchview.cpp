@@ -367,6 +367,8 @@ bool BranchView::add()
         trackedIndex = m_model->currentBranch();
         trackedBranch = m_model->fullName(trackedIndex);
     }
+    const QString trackedRef = m_model->fullName(trackedIndex, true);
+    const FilePath repository = m_model->workingDirectory();
     const bool isLocal = m_model->isLocal(trackedIndex);
     const bool isTracked = !m_model->isHead(trackedIndex) && !m_model->isTag(trackedIndex);
 
@@ -382,8 +384,14 @@ bool BranchView::add()
     branchAddDialog.setCheckoutVisible(true);
 
     if (branchAddDialog.exec() == QDialog::Accepted) {
-        QModelIndex idx = m_model->addBranch(branchAddDialog.branchName(), branchAddDialog.track(),
-                                             trackedIndex);
+        // The model may have been refreshed while the dialog was open.
+        if (m_model->workingDirectory() != repository)
+            return false;
+        trackedIndex = m_model->indexForRef(trackedRef);
+        if (!trackedRef.isEmpty() && !trackedIndex.isValid())
+            return false;
+        const QString branchName = branchAddDialog.branchName();
+        QModelIndex idx = m_model->addBranch(branchName, branchAddDialog.track(), trackedIndex);
         if (!idx.isValid())
             return false;
         QModelIndex mappedIdx = m_filterModel->mapFromSource(idx);
@@ -393,7 +401,7 @@ bool BranchView::add()
                                              | QItemSelectionModel::Current);
         m_branchView->scrollTo(mappedIdx);
         if (branchAddDialog.checkout())
-            return checkout();
+            return checkoutBranch(branchName, branchName);
     }
 
     return false;
@@ -401,21 +409,30 @@ bool BranchView::add()
 
 bool BranchView::checkout()
 {
+    const QModelIndex selected = selectedIndex();
+    return checkoutBranch(m_model->fullName(selected),
+                          m_model->fullName(selected, !m_model->isLocal(selected)));
+}
+
+bool BranchView::checkoutBranch(const QString &nextBranch, const QString &ref)
+{
+    if (ref.isEmpty())
+        return false;
+
     if (!Core::DocumentManager::saveAllModifiedDocuments())
         return false;
 
-    const QModelIndex selected = selectedIndex();
+    const FilePath repository = m_repository;
     const QString currentBranch = m_model->fullName(m_model->currentBranch());
-    const QString nextBranch = m_model->fullName(selected);
     const QString popMessageStart = QCoreApplication::applicationName() +
             ' ' + nextBranch + "-AutoStash ";
 
     BranchCheckoutDialog branchCheckoutDialog(this, currentBranch, nextBranch);
 
-    if (gitClient().gitStatus(m_repository, StatusModes(NoUntracked | NoSubmodules)) != StatusResult::Changed)
+    if (gitClient().gitStatus(repository, StatusModes(NoUntracked | NoSubmodules)) != StatusResult::Changed)
         branchCheckoutDialog.foundNoLocalChanges();
 
-    const QList<Stash> stashes = gitClient().synchronousStashList(m_repository);
+    const QList<Stash> stashes = gitClient().synchronousStashList(repository);
     for (const Stash &stash : stashes) {
         if (stash.message.startsWith(popMessageStart)) {
             branchCheckoutDialog.foundStashForNextBranch();
@@ -426,42 +443,42 @@ bool BranchView::checkout()
     if (!branchCheckoutDialog.hasLocalChanges() &&
         !branchCheckoutDialog.hasStashForNextBranch()) {
         // No local changes and no Auto Stash - no need to open dialog
-        m_model->checkoutBranch(selected);
+        gitClient().checkout(repository, ref, GitClient::StashMode::NoStash);
     } else if (branchCheckoutDialog.exec() == QDialog::Accepted) {
 
         if (branchCheckoutDialog.makeStashOfCurrentBranch()) {
-            if (gitClient().synchronousStash(m_repository, currentBranch + "-AutoStash").isEmpty())
+            if (gitClient().synchronousStash(repository, currentBranch + "-AutoStash").isEmpty())
                 return false;
         } else if (branchCheckoutDialog.moveLocalChangesToNextBranch()) {
-            if (!gitClient().beginStashScope(m_repository, "Checkout", NoPrompt))
+            if (!gitClient().beginStashScope(repository, "Checkout", NoPrompt))
                 return false;
         } else if (branchCheckoutDialog.discardLocalChanges()) {
-            if (!gitClient().synchronousReset(m_repository))
+            if (!gitClient().synchronousReset(repository))
                 return false;
         }
 
-        const auto commandHandler = [this,
+        const auto commandHandler = [repository,
                                      moveChanges = branchCheckoutDialog.moveLocalChangesToNextBranch(),
                                      popStash = branchCheckoutDialog.popStashOfNextBranch(),
                                      popMessageStart
                                     ](const CommandResult &) {
             if (moveChanges) {
-                gitClient().endStashScope(m_repository);
+                gitClient().endStashScope(repository);
             } else if (popStash) {
                 QString stashName;
-                const QList<Stash> stashes = gitClient().synchronousStashList(m_repository);
+                const QList<Stash> stashes = gitClient().synchronousStashList(repository);
                 for (const Stash &stash : stashes) {
                     if (stash.message.startsWith(popMessageStart)) {
                         stashName = stash.name;
                         break;
                     }
                 }
-                gitClient().synchronousStashRestore(m_repository, stashName, true);
+                gitClient().synchronousStashRestore(repository, stashName, true);
             }
         };
-        m_model->checkoutBranch(selected, commandHandler);
+        gitClient().checkout(repository, ref, GitClient::StashMode::NoStash, commandHandler);
     } else if (branchCheckoutDialog.diffRequested()) {
-        gitClient().diffRepository(m_repository, {}, {});
+        gitClient().diffRepository(repository, {}, {});
     }
 
     if (QTC_GUARD(m_branchView))
@@ -479,6 +496,8 @@ bool BranchView::remove()
     if (branchName.isEmpty())
         return false;
 
+    const QString ref = m_model->fullName(selected, true);
+    const FilePath repository = m_model->workingDirectory();
     const bool isTag = m_model->isTag(selected);
     const bool wasMerged = isTag ? true : m_model->branchIsMerged(selected);
     QString message;
@@ -492,10 +511,14 @@ bool BranchView::remove()
     if (QMessageBox::question(this, isTag ? Tr::tr("Delete Tag") : Tr::tr("Delete Branch"),
                               message, QMessageBox::Yes | QMessageBox::No,
                               wasMerged ? QMessageBox::Yes : QMessageBox::No) == QMessageBox::Yes) {
+        // The model may have been refreshed while the question was shown.
+        if (m_model->workingDirectory() != repository)
+            return false;
+        const QModelIndex current = m_model->indexForRef(ref);
         if (isTag)
-            m_model->removeTag(selected);
+            m_model->removeTag(current);
         else
-            m_model->removeBranch(selected);
+            m_model->removeBranch(current);
     }
 
     return true;

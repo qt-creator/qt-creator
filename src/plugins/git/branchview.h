@@ -53,6 +53,7 @@ private:
     QModelIndex selectedIndex();
     bool add();
     bool checkout();
+    bool checkoutBranch(const QString &nextBranch, const QString &ref);
     bool remove();
     bool rename();
     void reset(const QByteArray &resetType);
