@@ -243,6 +243,13 @@
     For \c hdc to install them, the device must be in developer mode, and
     the profiles that the packages are signed with must list the device.
 
+    \c qtcreator.hap carries the display name, publisher, version, and icon of
+    the \QC build. Its version name is the display version of \QC with each
+    character that a version name cannot contain replaced by an underscore.
+    For the allowed characters, see the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/app-configuration-file}
+    {HarmonyOS documentation on the app configuration}.
+
     \section1 Starting \QC on the Device
 
     To start \QC from \c hdc, enter:

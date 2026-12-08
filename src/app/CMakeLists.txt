@@ -70,6 +70,25 @@ if (OHOS)
     USED_SCENE_WHEN always
   )
 
+  # The device refuses to replace an installed package with one of a lower version code.
+  # The project version is IDE_VERSION.
+  math(EXPR _harmonyos_version_code "${PROJECT_VERSION_MAJOR} * 1000000 \
++ ${PROJECT_VERSION_MINOR} * 1000 + ${PROJECT_VERSION_PATCH}")
+  if (PROJECT_VERSION_MINOR GREATER_EQUAL 1000
+      OR PROJECT_VERSION_PATCH GREATER_EQUAL 1000
+      OR _harmonyos_version_code GREATER 2147483647)
+    message(FATAL_ERROR "The version ${PROJECT_VERSION} has no HarmonyOS version code: \
+minor and patch versions must be below 1000, and the code below 2^31")
+  endif()
+  # A version name consists of letters, digits, '_', '.', '{' and '}' only.
+  string(REGEX REPLACE "[^A-Za-z0-9_.{}]" "_" _harmonyos_version_name "${IDE_VERSION_DISPLAY}")
+  set_target_properties(qtcreator PROPERTIES
+    QT_HARMONYOS_APP_LABEL "${IDE_DISPLAY_NAME}"
+    QT_HARMONYOS_APP_VENDOR "${IDE_PUBLISHER}"
+    QT_HARMONYOS_APP_VERSION_NAME "${_harmonyos_version_name}"
+    QT_HARMONYOS_APP_VERSION_CODE ${_harmonyos_version_code}
+    QT_HARMONYOS_APP_ICON "${IDE_LOGO_PATH}/images/logo/256/QtProject-${IDE_ID}.png")
+
   set(QTC_HARMONYOS_TARGET_SDK_VERSION "" CACHE STRING
     "targetSdkVersion of Qt Creator's HarmonyOS package, as build-profile.json5 names it, \
 for example 6.1.0(23) or 26.0.0")
