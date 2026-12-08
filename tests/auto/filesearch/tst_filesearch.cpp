@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include <utils/filesearch.h>
+#include <utils/mimeutils.h>
 
 #include <QFutureWatcher>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 using namespace Utils;
@@ -13,6 +15,7 @@ class tst_FileSearch : public QObject
 {
     Q_OBJECT
 private slots:
+    void initTestCase();
     void multipleResults();
     void caseSensitive();
     void caseInSensitive();
@@ -23,6 +26,14 @@ private slots:
     void acrossLines();
     void acrossLines_data();
     void acrossLinesCapturedTexts();
+    void binaryFileBytes_data();
+    void binaryFileBytes();
+    void binaryFileContext();
+    void binaryFileIgnoresCase();
+    void binaryFileTermNotInEncoding();
+    void manyMatchesOnOneLine();
+    void textFileHasNoBytes();
+    void textFileWithoutSuffixHasNoBytes();
 
 private:
     const FilePath m_filePath = FilePath::fromString(":/tst_filesearch/testfile.txt");
@@ -99,6 +110,17 @@ static QList<Hit> searchAcross(const QString &term, FindFlags flags, const QStri
             hits.append({item.mainRange().begin, item.mainRange().end, item.lineText()});
     }
     return hits;
+}
+
+void tst_FileSearch::initTestCase()
+{
+    // As the plugin manager does
+    for (MimeStartupPhase phase : {MimeStartupPhase::PluginsLoading,
+                                   MimeStartupPhase::PluginsInitializing,
+                                   MimeStartupPhase::PluginsDelayedInitializing,
+                                   MimeStartupPhase::UpAndRunning}) {
+        Utils::setMimeStartupPhase(phase);
+    }
 }
 
 void tst_FileSearch::multipleResults()
@@ -318,6 +340,207 @@ void tst_FileSearch::acrossLinesCapturedTexts()
     QCOMPARE(userData("a;\nint", {}), (QList<QStringList>{QStringList()}));
     QCOMPARE(userData("(a);\nint", FindRegularExpression),
              (QList<QStringList>{QStringList{"a;\nint", "a"}}));
+}
+
+// The results of searching a file with the given contents for the term.
+static SearchResultItems searchFile(const QString &fileName, const QByteArray &contents,
+                                    const QString &term, FindFlags flags,
+                                    const TextEncoding &encoding)
+{
+    QTemporaryDir dir;
+    if (!dir.isValid())
+        return {};
+    const FilePath filePath = FilePath::fromString(dir.path()) / fileName;
+    if (!filePath.writeFileContents(contents))
+        return {};
+    QFuture<SearchResultItems> future
+        = Utils::findInFiles(term, FileListContainer({filePath}, {encoding}), flags, {});
+    future.waitForFinished();
+    SearchResultItems items;
+    for (const SearchResultItems &result : future.results())
+        items += result;
+    return items;
+}
+
+void tst_FileSearch::binaryFileBytes_data()
+{
+    QTest::addColumn<QByteArray>("encodingName");
+    QTest::addColumn<QByteArray>("contents");
+    QTest::addColumn<QString>("term");
+    QTest::addColumn<FindFlags>("flags");
+    QTest::addColumn<qint64>("begin");
+    QTest::addColumn<qint64>("end");
+
+    const QByteArray utf8 = "UTF-8";
+    const QString needle = "NEEDLE";
+    QTest::newRow("first line") << utf8 << QByteArray("\x01\x02NEEDLE") << needle
+                                << FindFlags() << qint64(2) << qint64(8);
+    QTest::newRow("later line") << utf8 << QByteArray("ab\ncd\r\n\x01NEEDLE") << needle
+                                << FindFlags() << qint64(8) << qint64(14);
+    QTest::newRow("carriage return") << utf8 << QByteArray("ab\rcd\x01NEEDLE") << needle
+                                     << FindFlags() << qint64(6) << qint64(12);
+    QTest::newRow("invalid UTF-8") << utf8 << QByteArray("\n\xff\x80\xc3NEEDLE") << needle
+                                   << FindFlags() << qint64(4) << qint64(10);
+    QTest::newRow("truncated sequence in front") << utf8 << QByteArray("\xe2\x82NEEDLE")
+                                                 << needle << FindFlags() << qint64(2)
+                                                 << qint64(8);
+    QTest::newRow("lead byte behind") << utf8 << QByteArray("\x01NEEDLE\xcc\x01") << needle
+                                      << FindFlags() << qint64(1) << qint64(7);
+    QTest::newRow("multi-byte UTF-8")
+        << utf8 << QByteArray("\xc3\xa4\xe2\x82\xac\xf0\x9f\x98\x80NEEDLE") << needle
+        << FindFlags() << qint64(9) << qint64(15);
+    QTest::newRow("bytes above ASCII")
+        << utf8 << QByteArray("\xff\xc3\x84x\xcc") << QString::fromUtf8("\xc3\x84x") << FindFlags()
+        << qint64(1) << qint64(4);
+    QTest::newRow("term above ASCII")
+        << utf8 << QByteArray("\x01\xe4\xc3\xa4\xff") << QString::fromUtf8("\xc3\xa4")
+        << FindFlags() << qint64(2) << qint64(4);
+    QTest::newRow("term above ASCII in Latin-1")
+        << QByteArray("ISO-8859-1") << QByteArray("\x01\xc3\xa4\xe4\xff")
+        << QString::fromUtf8("\xc3\xa4") << FindFlags() << qint64(3) << qint64(4);
+    QTest::newRow("byte order mark") << utf8 << QByteArray("\xef\xbb\xbfNEEDLE") << needle
+                                     << FindFlags() << qint64(3) << qint64(9);
+    QTest::newRow("Latin-1") << QByteArray("ISO-8859-1") << QByteArray("\xff\xc3\xa4NEEDLE")
+                             << needle << FindFlags() << qint64(3) << qint64(9);
+    QTest::newRow("UTF-16") << QByteArray("UTF-16LE")
+                            << QByteArray("\x00\xd8\x01NEEDLEN\0E\0E\0D\0L\0E\0", 21) << needle
+                            << FindFlags() << qint64(9) << qint64(21);
+    QTest::newRow("NUL before a digit") << QByteArray("UTF-16LE")
+                                        << QByteArray("\x01\x00N\0E\0E\0\n\0D\0L\0E\0" "1\0", 18)
+                                        << "NEE\nDLE1" << FindFlags() << qint64(2) << qint64(18);
+    QTest::newRow("invalid byte in the match") << utf8 << QByteArray("\xffNEEDLE") << ".NEEDLE"
+                                               << FindFlags(FindRegularExpression) << qint64(0)
+                                               << qint64(7);
+    QTest::newRow("bytes in a regular expression")
+        << utf8 << QByteArray("\x01\xe4\xc3\xa4\xff") << "\\x{c3}\\x{a4}"
+        << FindFlags(FindRegularExpression) << qint64(2) << qint64(4);
+    QTest::newRow("invalid byte after text") << utf8 << QByteArray("\x01" "bcd\xffNEEDLE")
+                                             << ".NEEDLE" << FindFlags(FindRegularExpression)
+                                             << qint64(4) << qint64(11);
+    QTest::newRow("across lines") << utf8 << QByteArray("\x01NEE\r\nDLE\xcc") << "NEE\nDLE"
+                                  << FindFlags() << qint64(1) << qint64(9);
+    QTest::newRow("up to a line break") << utf8 << QByteArray("\x01NEEDLE\n\xcc")
+                                        << "NEEDLE\\n" << FindFlags(FindRegularExpression)
+                                        << qint64(1) << qint64(8);
+    const QByteArray manyLines = QByteArray("x\n").repeated(800000);
+    QTest::newRow("many lines") << utf8 << manyLines + "\x01NEEDLE" << needle << FindFlags()
+                                << qint64(manyLines.size() + 1) << qint64(manyLines.size() + 7);
+    const QByteArray longLine = QByteArray("\x01").repeated(2 * 1024 * 1024);
+    QTest::newRow("long line") << utf8 << longLine + "NEEDLE\xcc" << needle << FindFlags()
+                               << qint64(longLine.size()) << qint64(longLine.size() + 6);
+}
+
+// A match in a file that is not text is located by the bytes it covers, whatever the encoding
+// it is read with.
+void tst_FileSearch::binaryFileBytes()
+{
+    QFETCH(QByteArray, encodingName);
+    QFETCH(QByteArray, contents);
+    QFETCH(QString, term);
+    QFETCH(FindFlags, flags);
+    QFETCH(qint64, begin);
+    QFETCH(qint64, end);
+
+    const SearchResultItems items
+        = searchFile("data.bin", contents, term, flags | FindCaseSensitively, encodingName);
+    QCOMPARE(items.size(), 1);
+    const std::optional<SearchResultItem::Bytes> bytes = items.first().bytes();
+    QVERIFY(bytes);
+    QCOMPARE(bytes->begin, begin);
+    QCOMPARE(bytes->end, end);
+}
+
+// The bytes around the match show as printable ASCII or a dot.
+void tst_FileSearch::binaryFileContext()
+{
+    const SearchResultItems items = searchFile("data.bin",
+                                               "0123456789abcdefghij\x01NEEDLE\xff\nxyz",
+                                               "NEEDLE", FindCaseSensitively, TextEncoding::Utf8);
+    QCOMPARE(items.size(), 1);
+    const std::optional<SearchResultItem::Bytes> bytes = items.first().bytes();
+    QVERIFY(bytes);
+    QCOMPARE(bytes->contextBegin, 5);
+    QCOMPARE(bytes->context, QString::fromUtf8("56789abcdefghij\xc2\xb7NEEDLE\xc2\xb7\xc2\xb7xyz"));
+}
+
+// Case is ignored for each character of the term, not for the bytes as Latin-1 characters.
+void tst_FileSearch::binaryFileIgnoresCase()
+{
+    // Upper and lower case "a" with umlaut in UTF-8, then the bytes of the lower case one with
+    // the case of the first byte as a Latin-1 character changed
+    const SearchResultItems items = searchFile(
+        "data.bin",
+        "\x01\xc3\x84\x01\xc3\xa4\x01\xe3\xa4\x01Needle",
+        QString::fromUtf8("\xc3\xa4"),
+        FindFlags(),
+        TextEncoding::Utf8);
+    QList<std::pair<qint64, qint64>> ranges;
+    for (const SearchResultItem &item : items) {
+        const std::optional<SearchResultItem::Bytes> bytes = item.bytes();
+        QVERIFY(bytes);
+        ranges.append({bytes->begin, bytes->end});
+    }
+    QCOMPARE(ranges, (QList<std::pair<qint64, qint64>>{{1, 3}, {4, 6}}));
+    // Replaced as text, not as the match of a regular expression
+    QCOMPARE(items.first().userData().toStringList(), QStringList());
+
+    // In UTF-16BE, the "1" is a NUL byte and the byte of the digit
+    const SearchResultItems utf16 = searchFile("data.bin", QByteArray("\x01\x01\x00\xc4\x00" "1", 6),
+                                               QString::fromUtf8("\xc3\xa4" "1"), FindFlags(),
+                                               QByteArray("UTF-16BE"));
+    QCOMPARE(utf16.size(), 1);
+    QVERIFY(utf16.first().bytes());
+    QCOMPARE(utf16.first().bytes()->begin, 2);
+    QCOMPARE(utf16.first().bytes()->end, 6);
+
+    const SearchResultItems ascii
+        = searchFile("data.bin", "\x01\xc3\x84\x01Needle", "nEEDLE", FindFlags(), TextEncoding::Utf8);
+    QCOMPARE(ascii.size(), 1);
+    QVERIFY(ascii.first().bytes());
+    QCOMPARE(ascii.first().bytes()->begin, 4);
+}
+
+// A file can not hold a term that its encoding cannot represent, whatever the encoding puts in
+// its place.
+void tst_FileSearch::binaryFileTermNotInEncoding()
+{
+    const SearchResultItems items = searchFile(
+        "data.bin",
+        "\x01?\x80\xa4\xff",
+        QString::fromUtf8("\xe2\x82\xac"),
+        FindCaseSensitively,
+        QByteArray("ISO-8859-1"));
+    QCOMPARE(items.size(), 0);
+}
+
+void tst_FileSearch::manyMatchesOnOneLine()
+{
+    const int count = 200000;
+    const SearchResultItems items = searchFile("data.bin", QByteArray("\x01\xff" "A").repeated(count),
+                                               "A", FindCaseSensitively, TextEncoding::Utf8);
+    QCOMPARE(items.size(), count);
+    for (int i = 0; i < count; ++i) {
+        const std::optional<SearchResultItem::Bytes> bytes = items.at(i).bytes();
+        QVERIFY(bytes);
+        QCOMPARE(bytes->begin, 3 * i + 2);
+        QCOMPARE(bytes->end, 3 * i + 3);
+    }
+}
+
+void tst_FileSearch::textFileHasNoBytes()
+{
+    const SearchResultItems items = searchFile("data.txt", "some text\nwith a NEEDLE\n",
+                                               "NEEDLE", FindCaseSensitively, TextEncoding::Utf8);
+    QCOMPARE(items.size(), 1);
+    QVERIFY(!items.first().bytes());
+}
+
+void tst_FileSearch::textFileWithoutSuffixHasNoBytes()
+{
+    const SearchResultItems items = searchFile("notes", "some text\nwith a NEEDLE\n",
+                                               "NEEDLE", FindCaseSensitively, TextEncoding::Utf8);
+    QCOMPARE(items.size(), 1);
+    QVERIFY(!items.first().bytes());
 }
 
 QTEST_GUILESS_MAIN(tst_FileSearch)

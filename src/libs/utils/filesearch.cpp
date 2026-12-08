@@ -6,6 +6,7 @@
 #include "algorithm.h"
 #include "async.h"
 #include "mimeutils.h"
+#include "mimetypes2/mimedatabase.h"
 #include "qtcassert.h"
 #include "stringutils.h"
 #include "utilstr.h"
@@ -338,8 +339,72 @@ static QString msgFound(const QString &searchTerm, int numMatches, int numFilesS
                   nullptr, numMatches).arg(searchTerm).arg(numFilesSearched);
 }
 
+// In a file that is not text, line and column say little about where a match is, and the line
+// around it is no more readable than the bytes, so add those. Such a file is read as Latin-1,
+// so the bytes are the characters of contents.
+static void addBytes(const QFuture<void> &future, SearchResultItems &items,
+                     const QString &contents)
+{
+    const qint64 contextSize = 16;
+
+    QList<qint64> lineStarts{0};
+    for (qsizetype i = contents.indexOf('\n'); i >= 0; i = contents.indexOf('\n', i + 1))
+        lineStarts.append(i + 1);
+    const auto positionOf = [&](const Text::Position &position) -> std::optional<qint64> {
+        if (position.line < 1 || position.line > lineStarts.size())
+            return {};
+        const qint64 offset = lineStarts.at(position.line - 1) + position.column;
+        if (offset > contents.size())
+            return {};
+        return offset;
+    };
+
+    for (SearchResultItem &item : items) {
+        if (future.isCanceled())
+            return;
+        const Text::Range range = item.mainRange();
+        const std::optional<qint64> begin = positionOf(range.begin);
+        const std::optional<qint64> end = positionOf(range.end);
+        if (!begin || !end || *end <= *begin)
+            continue;
+
+        SearchResultItem::Bytes match;
+        match.begin = *begin;
+        match.end = *end;
+        match.contextBegin = qMax(qint64(0), match.begin - contextSize);
+        const qint64 contextEnd = qMin(qint64(contents.size()), match.end + contextSize);
+        for (qint64 i = match.contextBegin; i < contextEnd; ++i) {
+            const ushort byte = contents.at(i).unicode();
+            match.context += byte >= 0x20 && byte < 0x7f ? QChar(byte) : QChar(0x00b7);
+        }
+        item.setBytes(match);
+    }
+}
+
+// Whether a file is not text. A name that only text types match settles it: the bytes are then
+// not looked at, which would match them against the magic of every type, under the lock of the
+// MIME database that all search threads share.
+static bool isBinaryFile(const FilePath &filePath, const QByteArray &content)
+{
+    if (content.isEmpty())
+        return false;
+    const MimeDatabase mimeDatabase;
+    const QList<MimeType> byName = mimeDatabase.mimeTypesForFileName(filePath.fileName());
+    if (!byName.isEmpty()
+        && allOf(byName, [](const MimeType &type) { return type.inherits("text/plain"); })) {
+        return false;
+    }
+    // The bytes are at hand, so this does not depend on the file name only, as it would for
+    // a file on another device.
+    return !mimeDatabase.mimeTypeForFileNameAndData(filePath.fileName(), content)
+                .inherits("text/plain");
+}
+
+// A file that is not text is read as Latin-1, whatever its encoding is set to, so that every
+// byte is a character of its own and a match can be located by its bytes.
 static bool getFileContent(const FilePath &filePath, const TextEncoding &encoding,
-                           QString *tempString, const QMap<FilePath, QString> &fileToContentsMap)
+                           QString *tempString, bool *isBinary,
+                           const QMap<FilePath, QString> &fileToContentsMap)
 {
     if (fileToContentsMap.contains(filePath)) {
         *tempString = fileToContentsMap.value(filePath);
@@ -347,11 +412,80 @@ static bool getFileContent(const FilePath &filePath, const TextEncoding &encodin
         const Result<QByteArray> content = filePath.fileContents();
         if (!content)
             return false;
-        QTC_CHECK(encoding.isValid());
-        TextEncoding enc = encoding.isValid() ? encoding : TextEncoding::encodingForLocale();
-        *tempString = enc.decode(*content);
+        *isBinary = isBinaryFile(filePath, *content);
+        if (*isBinary) {
+            *tempString = QString::fromLatin1(*content);
+        } else {
+            QTC_CHECK(encoding.isValid());
+            TextEncoding enc = encoding.isValid() ? encoding : TextEncoding::encodingForLocale();
+            *tempString = enc.decode(*content);
+        }
     }
     return true;
+}
+
+// The bytes of text in an encoding, one Latin-1 character for each, as a file that is not text is
+// read. None if the encoding cannot represent the text.
+static std::optional<QString> encodedAsLatin1(const QString &text, const TextEncoding &encoding)
+{
+    QStringEncoder encoder(encoding.name());
+    const QByteArray bytes = encoder.encode(text);
+    if (encoder.hasError())
+        return {};
+    return QString::fromLatin1(bytes);
+}
+
+// A pattern that matches bytes, one Latin-1 character for each, as they are. A NUL byte is not
+// written as "\\0", as QRegularExpression::escape() does, because a digit after it would extend
+// that to an octal escape.
+static QString escapedBytes(const QString &bytes)
+{
+    QString pattern;
+    for (const QChar byte : bytes)
+        pattern += byte.isNull() ? QString("\\x{0}") : QRegularExpression::escape(QString(byte));
+    return pattern;
+}
+
+// What to search the contents of a file that is not text for: the bytes the term has in the
+// encoding of the file. A regular expression is matched against the bytes as they are, with
+// one character for each, so "." matches a byte and "\x{c3}\x{a4}" a UTF-8 "a" with umlaut.
+// None if the file cannot hold the term.
+static std::optional<std::pair<QString, FindFlags>>
+termForBytes(const QString &term, FindFlags flags, const TextEncoding &encoding)
+{
+    if (flags & FindRegularExpression)
+        return std::pair(term, flags);
+
+    QString text = term;
+    text.replace("\r\n", "\n");
+    const TextEncoding enc = encoding.isValid() ? encoding : TextEncoding::encodingForLocale();
+    const std::optional<QString> bytes = encodedAsLatin1(text, enc);
+    if (!bytes)
+        return {};
+    const auto isAscii = [](QChar c) { return c.unicode() < 0x80; };
+    if ((flags & FindCaseSensitively) || allOf(*bytes, isAscii)) {
+        // A term that spans lines would be escaped as a regular expression, NUL bytes included.
+        if (bytes->contains(QChar::Null))
+            return std::pair(escapedBytes(*bytes), flags | FindRegularExpression);
+        return std::pair(*bytes, flags);
+    }
+
+    // The bytes of a character outside ASCII do not change with its case the way they do as
+    // Latin-1 characters, so match the bytes of either case of each character instead.
+    QString pattern;
+    for (const char32_t codePoint : text.toUcs4()) {
+        const QString character = QString::fromUcs4(&codePoint, 1);
+        QStringList alternatives;
+        for (const QString &variant : {character, character.toLower(), character.toUpper()}) {
+            if (const std::optional<QString> variantBytes = encodedAsLatin1(variant, enc)) {
+                const QString escaped = escapedBytes(*variantBytes);
+                if (!alternatives.contains(escaped))
+                    alternatives.append(escaped);
+            }
+        }
+        pattern += "(?:" + alternatives.join('|') + ')';
+    }
+    return std::pair(pattern, flags | FindRegularExpression | FindCaseSensitively);
 }
 
 static void fileSearch(QPromise<SearchResultItems> &promise,
@@ -364,15 +498,26 @@ static void fileSearch(QPromise<SearchResultItems> &promise,
     promise.setProgressRange(0, 1);
     promise.setProgressValue(0);
     QString contents;
-    if (!getFileContent(item.filePath, item.encoding, &contents, fileToContentsMap)) {
+    bool isBinary = false;
+    if (!getFileContent(item.filePath, item.encoding, &contents, &isBinary, fileToContentsMap)) {
         qCDebug(searchLog) << "- failed to get content for" << item.filePath;
         promise.future().cancel(); // failure
         return;
     }
 
     const QFuture<void> future(promise.future());
-    const SearchResultItems results = searchInContents(future, searchTerm, flags, item.filePath,
-                                                       contents);
+    SearchResultItems results;
+    if (!isBinary) {
+        results = searchInContents(future, searchTerm, flags, item.filePath, contents);
+    } else if (const auto term = termForBytes(searchTerm, flags, item.encoding)) {
+        results = searchInContents(future, term->first, term->second, item.filePath, contents);
+        // Only the results of a regular expression search are replaced as such
+        if (!(flags & FindRegularExpression)) {
+            for (SearchResultItem &result : results)
+                result.setUserData(QStringList());
+        }
+        addBytes(future, results, contents);
+    }
     if (!promise.isCanceled()) {
         promise.addResult(results);
         promise.setProgressValue(1);

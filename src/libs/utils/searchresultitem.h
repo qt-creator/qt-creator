@@ -45,6 +45,19 @@ using SearchResultColors = QHash<SearchResultColor::Style, SearchResultColor>;
 class QTCREATOR_UTILS_EXPORT SearchResultItem
 {
 public:
+    // A match in a file that is not text: the bytes it covers, from begin up to end, and the
+    // bytes around it, one character for each, starting at contextBegin.
+    class Bytes
+    {
+    public:
+        qint64 begin = 0;
+        qint64 end = 0;
+        qint64 contextBegin = 0;
+        QString context;
+
+        friend bool operator==(const Bytes &, const Bytes &) = default;
+    };
+
     QStringList path() const { return m_path; }
     void setPath(const QStringList &path) { m_path = path; }
     void setFilePath(const Utils::FilePath &filePath)
@@ -85,6 +98,9 @@ public:
         m_containingFunctionName = containingFunctionName;
     }
 
+    std::optional<Bytes> bytes() const { return m_bytes; }
+    void setBytes(const std::optional<Bytes> &bytes) { m_bytes = bytes; }
+
     bool operator==(const SearchResultItem &other) const;
 
 private:
@@ -103,6 +119,7 @@ private:
     bool m_selectForReplacement = true;
     SearchResultColor::Style m_style = SearchResultColor::Style::Default;
     std::optional<QString> m_containingFunctionName;
+    std::optional<Bytes> m_bytes;
 };
 
 using SearchResultItems = QList<SearchResultItem>;

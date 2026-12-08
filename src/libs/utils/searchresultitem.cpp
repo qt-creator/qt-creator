@@ -41,7 +41,8 @@ bool SearchResultItem::operator==(const SearchResultItem &other) const
         && m_userData == other.m_userData && m_mainRange == other.m_mainRange
         && m_useTextEditorFont == other.m_useTextEditorFont
         && m_selectForReplacement == other.m_selectForReplacement && m_style == other.m_style
-        && m_containingFunctionName == other.m_containingFunctionName;
+        && m_containingFunctionName == other.m_containingFunctionName
+        && m_bytes == other.m_bytes;
 }
 
 } // namespace Utils
