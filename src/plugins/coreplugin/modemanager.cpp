@@ -84,13 +84,16 @@ struct ModeManagerPrivate
     void extensionsInitializedHelper();
     void saveSettings();
 
-    QList<QPointer<IMode>> modesInPriorityOrder();
-    QList<QPointer<IMode>> modesInPreferenceOrder();
+    void addPendingMode(IMode *mode);
+
+    static QList<QPointer<IMode>> modesInPriorityOrder(const QList<QPointer<IMode>> &modes);
+    static QList<QPointer<IMode>> modesInPreferenceOrder(const QList<QPointer<IMode>> &modes);
 
     Internal::FancyTabWidget *m_modeStack;
     Internal::FancyActionBar *m_actionBar;
     QHash<QAction *, int> m_actions;
-    QList<QPointer<IMode>> m_modes;
+    QList<QPointer<IMode>> m_modes; // One per tab of m_modeStack, in the same order.
+    QList<QPointer<IMode>> m_pendingModes; // Added, but without a tab yet.
     QList<QPointer<Command>> m_modeCommands;
     Context m_addedContexts;
     QPointer<IMode> m_previousMode;
@@ -102,11 +105,16 @@ struct ModeManagerPrivate
     QList<Id> m_previousModes; // Includes current.
 
     bool m_startingUp = true;
-    Id m_pendingFirstActiveMode; // Valid before extentionsInitialized.
+    Id m_pendingActiveMode; // Activated while still in m_pendingModes.
 };
 
 static ModeManagerPrivate *d;
 static ModeManager *m_instance = nullptr;
+
+static auto hasId(Id id)
+{
+    return [id](const QPointer<IMode> &mode) { return mode && mode->id() == id; };
+}
 
 static int indexOf(Id id)
 {
@@ -200,11 +208,9 @@ Id ModeManager::currentModeId()
 */
 IMode *ModeManager::findMode(Id id)
 {
-    for (const QPointer<IMode> &mode : std::as_const(d->m_modes)) {
-        if (mode && mode->id() == id)
-            return mode;
-    }
-    return nullptr;
+    if (IMode *mode = Utils::findOrDefault(d->m_modes, hasId(id)))
+        return mode;
+    return Utils::findOrDefault(d->m_pendingModes, hasId(id));
 }
 
 /*!
@@ -232,9 +238,10 @@ void ModeManagerPrivate::activateModeHelper(Id id)
 {
     if (ExtensionSystem::PluginManager::isShuttingDown())
         return;
-    if (m_startingUp) {
-        m_pendingFirstActiveMode = id;
+    if (m_startingUp || (id.isValid() && Utils::anyOf(m_pendingModes, hasId(id)))) {
+        m_pendingActiveMode = id;
     } else {
+        m_pendingActiveMode = {};
         const int currentIndex = m_modeStack->currentIndex();
         const int newIndex = id.isValid() ? indexOf(id) : -1;
         if (newIndex >= 0 && newIndex != currentIndex) {
@@ -319,26 +326,27 @@ void ModeManager::extensionsInitialized()
     d->extensionsInitializedHelper();
 }
 
-QList<QPointer<IMode>> ModeManagerPrivate::modesInPriorityOrder()
+QList<QPointer<IMode>> ModeManagerPrivate::modesInPriorityOrder(const QList<QPointer<IMode>> &modes)
 {
-    QList<QPointer<IMode>> result = filtered(m_modes, [](QPointer<IMode> m) { return !m.isNull(); });
+    QList<QPointer<IMode>> result = filtered(modes, [](QPointer<IMode> m) { return !m.isNull(); });
     Utils::sort(result, &IMode::priority);
     std::reverse(result.begin(), result.end());
     return result;
 }
 
-QList<QPointer<IMode>> ModeManagerPrivate::modesInPreferenceOrder()
+QList<QPointer<IMode>> ModeManagerPrivate::modesInPreferenceOrder(
+    const QList<QPointer<IMode>> &modes)
 {
     const auto ids
         = Utils::transform(ICore::settings()->value(kModeOrderKey).toList(), &Id::fromSetting);
     if (ids.isEmpty())
-        return modesInPriorityOrder();
-    QSet<IMode *> toAdd = Utils::transform<QSet>(m_modes, [](const QPointer<IMode> &m) {
+        return modesInPriorityOrder(modes);
+    QSet<IMode *> toAdd = Utils::transform<QSet>(modes, [](const QPointer<IMode> &m) {
         return m.data();
     });
     QList<QPointer<IMode>> result;
     for (const Id &id : ids) {
-        IMode *mode = ModeManager::findMode(id);
+        IMode *mode = Utils::findOrDefault(modes, hasId(id));
         if (!mode)
             continue;
         result.append(mode);
@@ -364,20 +372,22 @@ void ModeManagerPrivate::extensionsInitializedHelper()
     m_startingUp = false;
     registerModeSelectorStyleActions();
 
-    const QList<QPointer<IMode>> originalOrder = modesInPriorityOrder();
-    m_modes = modesInPreferenceOrder();
-    for (const QPointer<IMode> &mode : std::as_const(m_modes)) {
-        QTC_ASSERT(mode, continue);
+    const QList<QPointer<IMode>> modes = std::exchange(m_pendingModes, {});
+    const QList<QPointer<IMode>> originalOrder = modesInPriorityOrder(modes);
+    const QList<QPointer<IMode>> preferenceOrder = modesInPreferenceOrder(modes);
+    for (const QPointer<IMode> &mode : preferenceOrder) {
+        if (!mode)
+            continue;
         appendMode(mode, originalOrder.indexOf(mode));
     }
 
-    if (m_pendingFirstActiveMode.isValid())
-        activateModeHelper(m_pendingFirstActiveMode);
+    if (m_pendingActiveMode.isValid())
+        activateModeHelper(m_pendingActiveMode);
 }
 
 void ModeManagerPrivate::saveSettings()
 {
-    if (m_modes == modesInPriorityOrder()) {
+    if (m_modes == modesInPriorityOrder(m_modes)) {
         ICore::settings()->remove(kModeOrderKey);
     } else {
         ICore::settings()
@@ -390,7 +400,7 @@ void ModeManagerPrivate::saveSettings()
 void ModeManager::addMode(IMode *mode)
 {
     QTC_ASSERT(mode, return);
-    d->m_modes.append(mode);
+    d->m_pendingModes.append(mode);
     if (d->m_startingUp)
         return;
 
@@ -401,19 +411,28 @@ void ModeManager::addMode(IMode *mode)
     // turn, by which time the mode is fully configured. removeMode() undoes it.
     const QPointer<IMode> guarded(mode);
     QMetaObject::invokeMethod(
-        ICore::instance(),
-        [guarded] {
-            QTC_ASSERT(guarded, return);
-            const int index = d->m_modes.indexOf(guarded);
-            QTC_ASSERT(index >= 0, return);
-            d->appendMode(guarded, index);
-        },
-        Qt::QueuedConnection);
+        ICore::instance(), [guarded] { d->addPendingMode(guarded); }, Qt::QueuedConnection);
+}
+
+void ModeManagerPrivate::addPendingMode(IMode *mode)
+{
+    m_pendingModes.removeIf([](const QPointer<IMode> &m) { return m.isNull(); });
+    if (!mode || !m_pendingModes.removeOne(mode))
+        return; // Removed in the meantime.
+
+    appendMode(mode, m_modes.size());
+
+    if (m_pendingActiveMode.isValid() && m_pendingActiveMode == mode->id()) {
+        m_pendingActiveMode = {};
+        activateModeHelper(mode->id());
+    }
 }
 
 void ModeManagerPrivate::appendMode(IMode *mode, int originalIndex)
 {
     const int index = m_modeCommands.count();
+
+    m_modes.append(mode);
 
     m_modeStack->insertTab(index, mode->widget(), mode->icon(), mode->displayName(), mode->hasMenu());
     m_modeStack->setTabEnabled(index, mode->isEnabled());
@@ -463,12 +482,14 @@ void ModeManagerPrivate::appendMode(IMode *mode, int originalIndex)
 
 void ModeManager::removeMode(IMode *mode)
 {
-    const int index = d->m_modes.indexOf(mode);
-    QTC_ASSERT(index >= 0, return);
-    if (d->m_startingUp) {
-        d->m_modes.remove(index);
+    if (d->m_pendingModes.removeOne(mode)) {
+        if (d->m_pendingActiveMode.isValid() && d->m_pendingActiveMode == mode->id())
+            d->m_pendingActiveMode = {};
         return;
     }
+
+    const int index = d->m_modes.indexOf(mode);
+    QTC_ASSERT(index >= 0, return);
 
     // Any other mode stays current. Otherwise the closest usable one takes over,
     // preferring the ones before.
@@ -717,7 +738,7 @@ public:
     ~TestModes()
     {
         for (IMode *mode : std::as_const(m_modes)) {
-            if (d->m_modes.contains(mode))
+            if (ModeManager::findMode(mode->id()) == mode)
                 ModeManager::removeMode(mode);
             delete mode;
         }
@@ -734,13 +755,9 @@ public:
     }
 
     // The tabs of modes added at runtime come with the next event loop turn.
-    bool waitForTabs() const
+    static bool waitForTabs()
     {
-        return QTest::qWaitFor([this] {
-            return Utils::allOf(m_modes, [](IMode *mode) {
-                return mode->widget()->parentWidget() != nullptr;
-            });
-        });
+        return QTest::qWaitFor([] { return d->m_pendingModes.isEmpty(); });
     }
 
 private:
@@ -821,6 +838,44 @@ private slots:
         ModeManager::removeMode(current);
         QCOMPARE(ModeManager::currentMode(), before);
         QVERIFY(isShown(before));
+    }
+
+    void testRemovingAModeBeforeItHasATab()
+    {
+        TestModes modes;
+        IMode * const removed = modes.add("Test.Pending.RemovedMode");
+        const int tabCount = d->m_modes.size();
+        QCOMPARE(ModeManager::findMode(removed->id()), removed);
+
+        ModeManager::removeMode(removed);
+        QCOMPARE(ModeManager::findMode(removed->id()), nullptr);
+        IMode * const later = modes.add("Test.Pending.LaterMode");
+        QVERIFY(modes.waitForTabs());
+        QCOMPARE(d->m_modes.size(), tabCount + 1);
+        QCOMPARE(d->m_modes.last(), later);
+    }
+
+    void testActivatingAModeBeforeItHasATab()
+    {
+        TestModes modes;
+        IMode * const mode = modes.add("Test.Pending.ActivatedMode");
+
+        ModeManager::activateMode(mode->id());
+        QVERIFY(modes.waitForTabs());
+        QCOMPARE(ModeManager::currentMode(), mode);
+        QVERIFY(isShown(mode));
+    }
+
+    void testAModeAddedAtRuntimeGetsItsOwnShortcut()
+    {
+        TestModes modes;
+        modes.add("Test.Shortcut.Mode");
+        QVERIFY(modes.waitForTabs());
+
+        const QList<QKeySequence> keys = d->m_modeCommands.last()->defaultKeySequences();
+        QCOMPARE(keys.size(), 1);
+        for (int i = 0; i < d->m_modeCommands.size() - 1; ++i)
+            QVERIFY(!d->m_modeCommands.at(i)->defaultKeySequences().contains(keys.first()));
     }
 };
 
