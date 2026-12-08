@@ -20,10 +20,12 @@ public:
     CheckableDecider(const Key &settingsSubKey);
     CheckableDecider(bool *doNotAskAgain);
     enum AskAgainScope { OnAcceptButton, OnAnyButton };
-    CheckableDecider(const std::function<bool()> &should, const std::function<void()> &doNot,
+    // Work around GCC bug 122029: copying a std::function made from a
+    // captureless lambda triggers a false -Wmaybe-uninitialized.
+    CheckableDecider(std::function<bool()> should, std::function<void()> doNot,
                      AskAgainScope scope = OnAcceptButton)
-        : shouldAskAgain(should)
-        , doNotAskAgain(doNot)
+        : shouldAskAgain(std::move(should))
+        , doNotAskAgain(std::move(doNot))
         , askAgainScope(scope)
     {}
 
