@@ -93,6 +93,8 @@ SaveItemsDialog::SaveItemsDialog(QWidget *parent, const QList<IDocument *> &item
         FilePath filePath = document->filePath();
         if (filePath.isEmpty()) {
             visibleName = document->fallbackSaveAsFileName();
+            if (visibleName.isEmpty())
+                visibleName = document->displayName();
         } else {
             directory = filePath.absolutePath();
             visibleName = filePath.fileName();
