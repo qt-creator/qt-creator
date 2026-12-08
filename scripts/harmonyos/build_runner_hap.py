@@ -38,7 +38,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from build_hap import (absolute, check_profile_acls, check_profile_bundle, check_sdk, desktop_qt,
+from build_hap import (absolute, check_profile, check_profile_acls, check_sdk, desktop_qt,
                        existing_project, java_home, openharmony_path, run, sdk_version, sign,
                        without_daemon)
 
@@ -153,7 +153,7 @@ def main() -> int:
         raise SystemExit("Signing needs --profile, --certificate, --keystore, --key-alias "
                          "and --keystore-password-file")
     if args.profile:
-        check_profile_bundle(args.profile, args.bundle)
+        check_profile(args.profile, args.bundle, with_mcp_options=False)
     source = args.source or Path(__file__).resolve().parents[2]
     host_path = args.host_path or desktop_qt(args.qt)
     openharmony = openharmony_path(args.sdk)

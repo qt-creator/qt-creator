@@ -111,7 +111,7 @@ def main() -> int:
                              "The one of --keystore-password-file by default")
     parser.add_argument("--runner-bundle",
                         help="bundle name of the runner, the one its profile is for")
-    parser.add_argument("--mcp-port", type=int,
+    parser.add_argument("--mcp-port", type=build_hap.port,
                         help="start the MCP server on this port. For development packages")
     parser.add_argument("--mcp-token-file", type=absolute,
                         help="file with the token the MCP server requires. Without it, "
@@ -131,10 +131,12 @@ def main() -> int:
         build_qt_tools.check_version(args.qt)
     # A wrong profile would otherwise only show when the last stages sign.
     if args.profile and "hap" in stages:
-        build_hap.check_profile_bundle(args.profile, args.bundle or build_hap.BUNDLE)
+        build_hap.check_profile(args.profile, args.bundle or build_hap.BUNDLE,
+                                with_mcp_options=build_hap.has_mcp_options(args))
     if args.runner_profile and "runner" in stages:
-        build_hap.check_profile_bundle(args.runner_profile,
-                                       args.runner_bundle or build_runner_hap.BUNDLE)
+        build_hap.check_profile(args.runner_profile,
+                                args.runner_bundle or build_runner_hap.BUNDLE,
+                                with_mcp_options=False)
     args.path.mkdir(parents=True, exist_ok=True)
 
     mounts = {"/scripts": HERE, "/qt": args.qt.parent, "/source": args.source}
@@ -185,7 +187,7 @@ def main() -> int:
                           ("--keystore", args.keystore),
                           ("--keystore-password-file", args.keystore_password_file),
                           ("--mcp-token-file", args.mcp_token_file)]:
-        if value:
+        if value is not None:
             inside = "/inputs/{}/{}".format(option.lstrip("-"), value.name)
             mounts[inside] = value
             commands["hap"] += [option, inside]
@@ -209,7 +211,7 @@ def main() -> int:
         commands["runner"] += ["--bundle", args.runner_bundle]
     if args.bundle:
         commands["hap"] += ["--bundle", args.bundle]
-    if args.mcp_port:
+    if args.mcp_port is not None:
         commands["hap"] += ["--mcp-port", str(args.mcp_port)]
     commands["hap"] += ["--output", "/out/qtcreator.hap" if args.keystore
                         else "/out/qtcreator-unsigned.hap"]

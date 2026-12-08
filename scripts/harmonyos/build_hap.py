@@ -52,6 +52,14 @@ def absolute(path: str) -> Path:
     return Path(path).expanduser().resolve()
 
 
+def port(value: str) -> int:
+    """A port that the MCP server listens on and that hdc can forward, so not 0."""
+    number = int(value)
+    if not 0 < number < 65536:
+        raise argparse.ArgumentTypeError("{} is not a port from 1 to 65535".format(value))
+    return number
+
+
 def run(command: list, cwd: Path | None = None, env: dict | None = None,
         shown: list | None = None, log: Path | None = None) -> None:
     command = [str(part) for part in command]
@@ -337,12 +345,28 @@ def profile_contents(profile: Path) -> dict:
     return contents
 
 
-def check_profile_bundle(profile: Path, bundle: str) -> None:
-    """A device refuses a package whose profile is for another bundle."""
-    named = profile_contents(profile).get("bundle-info", {}).get("bundle-name")
+def has_mcp_options(args: argparse.Namespace) -> bool:
+    return args.mcp_port is not None or args.mcp_token_file is not None
+
+
+def check_profile(profile: Path, bundle: str, with_mcp_options: bool) -> None:
+    """Stops on a profile that does not fit the bundle, is neither for debug nor for release,
+    or is for release while the MCP options are given."""
+    contents = profile_contents(profile)
+    # A device refuses a package whose profile is for another bundle.
+    named = contents.get("bundle-info", {}).get("bundle-name")
     if named != bundle:
         raise SystemExit("The signing profile {} is for the bundle {}, not for {}".format(
             profile, named, bundle))
+    profile_type = contents.get("type")
+    # A misread type would let the MCP options into a release package.
+    if profile_type not in ["debug", "release"]:
+        raise SystemExit("The signing profile {} has the type {}, neither debug nor "
+                         "release".format(profile, profile_type))
+    if profile_type == "release" and with_mcp_options:
+        raise SystemExit("The signing profile {} is for release, and the MCP options put "
+                         "the token where everyone on the device can read it. Leave out "
+                         "--mcp-port and --mcp-token-file".format(profile))
 
 
 def check_profile_acls(profile: Path, module: Path, toolchains: Path) -> None:
@@ -400,7 +424,7 @@ def main() -> int:
     parser.add_argument("--key-alias", help="alias of the key in the keystore")
     parser.add_argument("--keystore-password-file", type=absolute,
                         help="file holding the passphrase of the keystore and the key")
-    parser.add_argument("--mcp-port", type=int,
+    parser.add_argument("--mcp-port", type=port,
                         help="start the MCP server on this port, with its ui_* tools on. "
                              "For development packages")
     parser.add_argument("--mcp-token-file", type=absolute,
@@ -418,7 +442,7 @@ def main() -> int:
         raise SystemExit("Signing needs --profile, --certificate, --keystore, --key-alias "
                          "and --keystore-password-file")
     if args.profile:
-        check_profile_bundle(args.profile, args.bundle)
+        check_profile(args.profile, args.bundle, with_mcp_options=has_mcp_options(args))
     application_build = args.build / "src/app"
     output = args.output or application_build / ("qtcreator.hap" if args.keystore
                                                  else "qtcreator-unsigned.hap")
@@ -457,7 +481,7 @@ def main() -> int:
                  ["-load", "HarmonyOS"]]
     if args.load_all:
         arguments.append(["-load", "all"])
-    if args.mcp_port:
+    if args.mcp_port is not None:
         arguments.append(["-load", "McpServer", "-mcp-port", str(args.mcp_port)])
         # The install settings are the defaults the user settings fall back to, so the
         # ui_* tools are on from the first run.
@@ -469,9 +493,9 @@ def main() -> int:
             "[McpServer]\n" + "".join("EnabledTools\\{}=true\n".format(tool)
                                       for tool in sorted(tools)))
     token_file = None
-    if args.mcp_token_file:
+    if args.mcp_token_file is not None:
         arguments.append(["-mcp-token", args.mcp_token_file.read_text().strip()])
-    elif args.mcp_port:
+    elif args.mcp_port is not None:
         # The server would make up a token of its own on every start, which no client knows.
         # A rebuilt package keeps the token of the earlier one, so its clients still work.
         token_file = output.with_suffix(".mcp-token")
