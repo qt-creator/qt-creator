@@ -253,7 +253,7 @@ signals:
     /// Project data might be locked while this is emitted.
     void aboutToRemoveFiles(const Utils::FilePaths &files);
 
-    void documentUpdated(const DocumentPtr &doc);
+    void documentUpdated(const CPlusPlus::DocumentPtr &doc);
     void sourceFilesRefreshed(const QSet<Utils::FilePath> &files);
 
     void projectPartsUpdated(ProjectExplorer::Project *project);
