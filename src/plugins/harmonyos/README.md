@@ -173,7 +173,11 @@ Written and built, but never yet watched doing its job from within Qt Creator:
   below). Qt Creator puts the one `JAVA_HOME` names first.
 - For Qt Creator on the device: the SDK Huawei publishes as "native-ohos-x64"
   (its payload is for arm64 despite the name) set as the device-hosted SDK
-  when Qt Creator's own package is built.
+  when Qt Creator's own package is built in Qt Creator. That SDK has no
+  packaging tools, so such a Qt Creator cannot package applications on the
+  device. `scripts/harmonyos/build_creator_for_harmonyos.py` takes the
+  command-line tools for HarmonyOS hosts instead, which also carry es2abc,
+  restool, the packing tool and the signer built for the device.
 
 ## Not possible
 

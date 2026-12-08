@@ -80,6 +80,36 @@ def run(command: list, cwd: Path | None = None, env: dict | None = None,
                                               ", see {}".format(log) if log else ""))
 
 
+DEVICE_TRIPLE = "aarch64-linux-ohos"
+CLANG_VERSIONS = "llvm/lib/clang"
+
+
+def version_key(path: Path) -> list[tuple[int, int, str]]:
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part)
+            for part in re.split(r"(\d+)", path.name) if part]
+
+
+def clang_version(native: Path, wanted: str | None = None) -> str:
+    versions = [path for path in (native / CLANG_VERSIONS).glob("*") if path.is_dir()]
+    if wanted:
+        if not any(path.name == wanted for path in versions):
+            raise SystemExit("No clang {} in {}, which has {}".format(
+                wanted, native, ", ".join(sorted(path.name for path in versions)) or "none"))
+        return wanted
+    if not versions:
+        raise SystemExit("No clang version directory in {}".format(native / CLANG_VERSIONS))
+    return max(versions, key=version_key).name
+
+
+def lldb_server(sdk_root: Path, wanted_clang: str | None = None) -> Path:
+    native = sdk_root / "native"
+    server = (native / CLANG_VERSIONS / clang_version(native, wanted_clang) / "bin"
+              / DEVICE_TRIPLE / "lldb-server")
+    if not server.is_file():
+        raise SystemExit("No lldb-server for the device at {}".format(server))
+    return server
+
+
 def openharmony_path(sdk: Path) -> Path:
     for candidate in ["sdk/default/openharmony", "default/openharmony", "openharmony", ""]:
         root = sdk / candidate if candidate else sdk

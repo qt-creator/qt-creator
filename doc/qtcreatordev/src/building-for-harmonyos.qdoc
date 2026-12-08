@@ -55,9 +55,9 @@
             the \l {https://developer.huawei.com/consumer/en/download/}
             {HUAWEI Developer download page}. The scripts take the downloaded
             zip file as it is and unpack it into the output directory once.
-        \li Optionally, the device-hosted native SDK, which is published as
-            \c native-ohos-x64. Without it, the scripts download a pinned
-            OpenHarmony SDK build that contains it.
+        \li Optionally, the command-line tools for HarmonyOS hosts, whose
+            native SDK and packaging tools run on the device. Without them,
+            the scripts download a pinned version.
         \li The material for signing the packages: a keystore, a file that
             holds the passphrase of the keystore and its key, and a profile
             and a certificate for each package. The two packages have
@@ -216,8 +216,9 @@
         \li \c toolchain
         \li \c build_device_toolchain.py
         \li The compiler, CMake, Ninja, and debugger that \QC builds and
-            debugs with on the device, in \c toolchain. Without this stage,
-            \QC runs on the device but cannot build there.
+            debugs with on the device, and the tools that package what it
+            builds, in \c toolchain. Without this stage, \QC runs on the
+            device but cannot build there.
     \row
         \li \c hap
         \li \c build_hap.py

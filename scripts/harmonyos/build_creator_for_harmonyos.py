@@ -12,8 +12,8 @@ host tools only and is built locally. The inputs are mounted read-only:
 - the HarmonyOS command-line tools, of the SDK version that Qt's application
   template names or a later one, unpacked or as the zip they are downloaded as, which is
   unpacked into --path once,
-- optionally the device-hosted native SDK, for the toolchain that lets the
-  device build: the command-line tools for HarmonyOS hosts as a tarball or
+- optionally the device-hosted SDK, for the toolchain that lets the
+  device build and package: the command-line tools for HarmonyOS hosts as a tarball or
   unpacked. Without it, the toolchain stage downloads a pinned version,
 - optionally the signing profile, certificate and keystore, and a file with
   the passphrase of the keystore, and the profile and certificate for the
@@ -79,7 +79,7 @@ def main() -> int:
                         help="HarmonyOS command-line tools, the directory or the zip they "
                              "are downloaded as")
     parser.add_argument("--device-sdk", type=absolute,
-                        help="the device-hosted native SDK, the tarball of the command-line "
+                        help="the device-hosted SDK, the tarball of the command-line "
                              "tools for HarmonyOS hosts or the directory it was unpacked "
                              "into. Downloaded by default")
     parser.add_argument("--path", type=absolute, required=True,

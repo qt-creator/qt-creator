@@ -8,7 +8,8 @@ Qt Creator running on a HarmonyOS device builds with what its package brings
 in qtctools.hnp: clang, lld, cmake and ninja, the sysroot and the libc++ of
 the device-hosted native SDK, bmake as the make that runs qmake's Makefiles,
 and lldb with the Python it embeds, beside the lldb-server of the SDK given
-as --sdk.
+as --sdk, and es2abc, restool, the packing tool and the signer of the
+device-hosted SDK, which make an application package without hvigor.
 
 The device-hosted native SDK is the "native" directory of the command-line
 tools for HarmonyOS hosts. Without --device-sdk, those are downloaded in a
@@ -48,12 +49,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from build_hap import check_host_archiver
+from build_hap import DEVICE_TRIPLE, check_host_archiver, clang_version, lldb_server
 
 HERE = Path(__file__).resolve().parent
 
 DEVICE_PREFIX = "/data/app/qtctools.org/qtctools_1.0"
-TRIPLE = "aarch64-linux-ohos"
+TRIPLE = DEVICE_TRIPLE
 
 SOURCES = {
     "bmake": ("https://www.crufty.net/ftp/pub/sjg/bmake-20260912.tar.gz",
@@ -72,11 +73,20 @@ SOURCES = {
              "llvm-project-7283f48a05de46fe8721ee6c29b1b6427e7d1a33"),
 }
 
-# The command-line tools for HarmonyOS hosts, which carry the device-hosted native SDK.
 DEVICE_SDK = ("https://hunyuan.ci.qt.io/huawei_download/commandlinetools/"
               "commandline-tools-harmonyos-26.0.0.201.tar.gz",
               "60929c00ae486cc038ea48145497ad34dbd4ac6a25c3f2fa895ce74afb4607f5")
-DEVICE_NATIVE = "command-line-tools/sdk/default/openharmony/native"
+DEVICE_OPENHARMONY = "command-line-tools/sdk/default/openharmony"
+DEVICE_NATIVE = DEVICE_OPENHARMONY + "/native"
+GIVE_DEVICE_SDK = ("Give the command-line tools for HarmonyOS hosts, which carry the "
+                   "packaging tools beside the native SDK.")
+
+PACKAGING_TOOLS = {
+    "es2abc": "ets/build-tools/ets-loader/bin/ark/build/bin/es2abc",
+    "restool": "toolchains/restool",
+    "ohos_packing_tool": "toolchains/lib/ohos_packing_tool",
+    "hap-sign-tool": "toolchains/lib/hap-sign-tool",
+}
 
 PYTHON = "python3.10"
 
@@ -165,13 +175,6 @@ def openharmony_path(sdk: Path) -> Path:
     raise SystemExit("No OpenHarmony SDK with a native/sysroot under {}".format(sdk))
 
 
-def only_directory(pattern: str, parent: Path) -> Path:
-    found = sorted(parent.glob(pattern))
-    if len(found) != 1:
-        raise SystemExit("Expected one {} in {}, found {}".format(pattern, parent, len(found)))
-    return found[0]
-
-
 def retrieve(url: str, target: Path) -> None:
     """Download, waiting out rate limits and server errors.
 
@@ -208,13 +211,17 @@ def download(url: str, sha256: str, work: Path) -> Path:
         partial = archive.with_name(archive.name + ".part")
         retrieve(url, partial)
         partial.rename(archive)
-    digest = hashlib.sha256()
-    with open(archive, "rb") as data:
-        for chunk in iter(lambda: data.read(1 << 20), b""):
-            digest.update(chunk)
-    if digest.hexdigest() != sha256:
+    if file_sha256(archive) != sha256:
         raise SystemExit("Checksum mismatch for {}".format(archive))
     return archive
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as data:
+        for chunk in iter(lambda: data.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def source(name: str, work: Path) -> Path:
@@ -238,45 +245,103 @@ def has_clang(native: Path) -> bool:
     return (native / "llvm" / "bin" / "clang").is_file()
 
 
-def device_native(device_sdk: Path | None, work: Path) -> Path:
-    """The "native" directory of the device-hosted SDK, unpacked from its archive if need be."""
+def sdk_problem(sdk_root: Path) -> str:
+    native = sdk_root / "native"
+    if native.is_symlink():
+        return "{} is a link".format(native)
+    if not has_clang(native):
+        return "{} has no llvm/bin/clang".format(native)
+    for name, path in PACKAGING_TOOLS.items():
+        tool = sdk_root / path
+        if not tool.is_file():
+            return "{} has no {}".format(sdk_root, path)
+        if tool.is_symlink() or sdk_root.resolve() not in tool.resolve().parents:
+            return "{} of {} is a link or lies outside it".format(name, sdk_root)
+    return stray_link(native)
+
+
+def stray_link(root: Path) -> str:
+    resolved_root = root.resolve()
+
+    def unreadable(error: OSError) -> None:
+        raise SystemExit("Cannot check {}: {}".format(root, error))
+
+    for directory, names, files in os.walk(root, onerror=unreadable):
+        for entry in names + files:
+            link = Path(directory) / entry
+            if not link.is_symlink():
+                continue
+            try:
+                target = link.resolve(strict=True)
+            except (OSError, RuntimeError):
+                return "{} leads nowhere".format(link)
+            if target != resolved_root and resolved_root not in target.parents:
+                return "{} links out of {}".format(link, root)
+            directory_of_link = link.parent.resolve()
+            if target == directory_of_link or target in directory_of_link.parents:
+                return "{} links to a directory it is in".format(link)
+    return ""
+
+
+def device_sdk_root(device_sdk: Path | None, work: Path) -> Path:
+    if device_sdk and not device_sdk.exists():
+        raise SystemExit("{} does not exist".format(device_sdk))
     if device_sdk and device_sdk.is_dir():
-        for candidate in [device_sdk / DEVICE_NATIVE,
-                          device_sdk / DEVICE_NATIVE.split("/", 1)[1],
-                          device_sdk / "native", device_sdk]:
-            if has_clang(candidate):
+        for candidate in [device_sdk / DEVICE_OPENHARMONY,
+                          device_sdk / DEVICE_OPENHARMONY.split("/", 1)[1],
+                          device_sdk / "openharmony", device_sdk]:
+            if (candidate / "native").is_dir():
+                problem = sdk_problem(candidate)
+                if problem:
+                    raise SystemExit("{}. {}".format(problem, GIVE_DEVICE_SDK))
                 return candidate
-        raise SystemExit("No native SDK with llvm/bin/clang in {}".format(device_sdk))
-    downloaded = not device_sdk
-    if downloaded:
-        device_sdk = work / "downloads" / DEVICE_SDK[0].rsplit("/", 1)[1]
-    native = work / "device-sdk" / "native"
+        raise SystemExit("No native SDK in {}. {}".format(device_sdk, GIVE_DEVICE_SDK))
+    if device_sdk and not tarfile.is_tarfile(device_sdk):
+        raise SystemExit("{} is no tarball. {}".format(device_sdk, GIVE_DEVICE_SDK))
+    # What is unpacked is reused only from an archive with the same content: its tools
+    # go into the package that signs applications.
+    sha256 = file_sha256(device_sdk) if device_sdk else DEVICE_SDK[1]
+    # Unpacked where it stays: a relative link that the filter found inside the tree
+    # would point elsewhere once the tree moved.
+    unpacked = work / "device-sdk" / "unpacked"
+    sdk_root = unpacked / DEVICE_OPENHARMONY
     origin = work / "device-sdk" / "origin"
-    if has_clang(native) and origin.is_file() and origin.read_text() == device_sdk.name:
-        return native
-    shutil.rmtree(native.parent, ignore_errors=True)
+    if (origin.is_file() and origin.read_text() == sha256
+            and not sdk_problem(sdk_root)):
+        return sdk_root
+    if unpacked.parent.exists():
+        shutil.rmtree(unpacked.parent)
+    downloaded = not device_sdk
     if downloaded:
         device_sdk = download(*DEVICE_SDK, work)
     print("Unpacking {}".format(device_sdk), flush=True)
-    if device_sdk.suffix == ".zip":
-        # zipfile drops the permission bits, unzip keeps them.
-        run(["unzip", "-q", device_sdk, "-d", native.parent])
-    else:
-        staging = work / "device-sdk" / "unpacking"
-        with tarfile.open(device_sdk) as tar:
-            members = [member for member in tar
-                       if (member.name + "/").startswith(DEVICE_NATIVE + "/")]
-            tar.extractall(staging, members=members, filter="tar")
-        if (staging / DEVICE_NATIVE).is_dir():
-            (staging / DEVICE_NATIVE).rename(native)
-        shutil.rmtree(staging)
-    if not has_clang(native):
-        raise SystemExit("{} has no native/llvm/bin/clang".format(device_sdk))
-    origin.write_text(device_sdk.name)
+    wanted = ["{}/{}".format(DEVICE_OPENHARMONY, path) for path in PACKAGING_TOOLS.values()]
+    with tarfile.open(device_sdk) as tar:
+        if any(".." in member.name.split("/") for member in tar):
+            raise SystemExit("{} has a member named with \"..\"".format(device_sdk))
+        members = [member for member in tar
+                   if (member.name + "/").startswith(DEVICE_NATIVE + "/")
+                   or member.name in wanted]
+        if not members:
+            raise SystemExit("{} has no {}. {}".format(device_sdk, DEVICE_NATIVE,
+                                                        GIVE_DEVICE_SDK))
+        for member in members:
+            if member.islnk() or (member.name in wanted and not member.isreg()):
+                raise SystemExit("{} has {} as a link, not a file".format(device_sdk,
+                                                                          member.name))
+        # No link may point out of the tree: what it points at would go into the package.
+        try:
+            tar.extractall(unpacked, members=members, filter="data")
+        except tarfile.FilterError as error:
+            raise SystemExit("{} has a member that leaves the SDK: {}".format(device_sdk, error))
+    problem = sdk_problem(sdk_root)
+    if problem:
+        raise SystemExit("{}: {}. {}".format(device_sdk, problem, GIVE_DEVICE_SDK))
+    origin.write_text(sha256)
     # The rest of the tools are not needed.
     if downloaded:
         device_sdk.unlink()
-    return native
+    return sdk_root
 
 
 def clang_wrappers(work: Path, sdk_native: Path) -> tuple[Path, Path]:
@@ -424,10 +489,15 @@ def copy_tree(source_dir: Path, target: Path, ignore=None) -> None:
     shutil.copytree(source_dir, target, symlinks=True, ignore=ignore, dirs_exist_ok=True)
 
 
-def lay_out(out: Path, native: Path, llvm_bin: Path, bmake: Path, lldb_build: Path,
-            python_prefix: Path) -> None:
-    version = only_directory("llvm/lib/clang/*", native).name
-    shutil.rmtree(out, ignore_errors=True)
+def lay_out(out: Path, sdk_root: Path, llvm_bin: Path, server: Path, version: str,
+            bmake: Path, lldb_build: Path, python_prefix: Path) -> None:
+    # Checked again, since hours of building passed since it was unpacked or given.
+    problem = sdk_problem(sdk_root)
+    if problem:
+        raise SystemExit(problem)
+    native = sdk_root / "native"
+    if out.exists():
+        shutil.rmtree(out)
     for directory in ["bin", "include", "lib/clang/{}".format(version), "share", "build/cmake"]:
         (out / directory).mkdir(parents=True, exist_ok=True)
     bin = out / "bin"
@@ -439,12 +509,18 @@ def lay_out(out: Path, native: Path, llvm_bin: Path, bmake: Path, lldb_build: Pa
         shutil.copy2(native / "llvm/bin" / tool, bin / tool)
     for tool in ["cmake", "ninja"]:
         shutil.copy2(native / "build-tools/cmake/bin" / tool, bin / tool)
+    for name, path in PACKAGING_TOOLS.items():
+        shutil.copy2(sdk_root / path, bin / name)
 
     # ld.lld needs libxml2.
     readelf = subprocess.run([str(llvm_bin / "llvm-readelf"), "-d", str(bin / "ld.lld")],
                              capture_output=True, text=True, check=True).stdout
     for name in re.findall(r"\(NEEDED\).*\[(libxml2[^]]*)\]", readelf):
-        shutil.copy2(native / "llvm/lib" / name, out / "lib")
+        library = native / "llvm/lib" / name
+        if Path(name).name != name or library.is_symlink() or not library.is_file():
+            raise SystemExit("ld.lld of {} needs {}, which is no library beside it"
+                             .format(native, name))
+        shutil.copy2(library, out / "lib")
     # cmake and ninja have no runpath, so they would get the system's libc++.
     shutil.copy2(native / "llvm/lib" / TRIPLE / "libc++_shared.so", out / "lib")
     run(["patchelf", "--set-rpath", "$ORIGIN/../lib", bin / "cmake", bin / "ninja"])
@@ -478,7 +554,6 @@ def lay_out(out: Path, native: Path, llvm_bin: Path, bmake: Path, lldb_build: Pa
 
     run([strip, "--strip-all", "-o", bin / "lldb", lldb_build / "bin/lldb"])
     # The debugged program runs under the server of the host SDK, which is static.
-    server = only_directory("lib/clang/*", llvm_bin.parent) / "bin" / TRIPLE / "lldb-server"
     shutil.copy2(server, bin / "lldb-server")
     run([strip, "--strip-all", "-o", out / "lib/liblldb.so.15git",
          lldb_build / "lib/liblldb.so.15git"])
@@ -498,6 +573,11 @@ def lay_out(out: Path, native: Path, llvm_bin: Path, bmake: Path, lldb_build: Pa
     copy_tree(lldb_build / "lib" / PYTHON / "site-packages", out / "lib" / PYTHON / "site-packages",
               ignore=lambda directory, names: {"_lldb.so", "lldb-argdumper"} & set(names))
 
+    # A link that stayed inside the SDK can leave the toolchain once its tree moved up.
+    problem = stray_link(out)
+    if problem:
+        raise SystemExit(problem)
+
     for directory in [bin, out / "lib"]:
         for entry in directory.iterdir():
             if not entry.is_symlink():
@@ -510,10 +590,14 @@ def main() -> int:
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS SDK for the host, whose clang cross-builds bmake, "
                              "Python and lldb")
+    parser.add_argument("--clang-version",
+                        help="version of the clang resource directory to take from the "
+                             "device-hosted SDK (default: the newest). The lldb-server is "
+                             "the newest one of the SDK given as --sdk")
     parser.add_argument("--device-sdk", type=absolute,
-                        help="the device-hosted native SDK: the tarball of the command-line "
-                             "tools for HarmonyOS hosts, a native-ohos-x64 zip, or the "
-                             "directory either was unpacked into. Downloaded by default")
+                        help="the device-hosted SDK: the tarball of the command-line "
+                             "tools for HarmonyOS hosts, or the directory it was unpacked "
+                             "into. Downloaded by default")
     parser.add_argument("--path", type=absolute, required=True,
                         help="directory to lay the toolchain out in, replaced")
     parser.add_argument("--work-path", type=absolute,
@@ -531,8 +615,11 @@ def main() -> int:
     work = args.work_path or args.path.with_name(args.path.name + "-work")
     work.mkdir(parents=True, exist_ok=True)
     jobs = str(args.jobs)
-    sdk_native = openharmony_path(args.sdk) / "native"
-    native = device_native(args.device_sdk, work)
+    host_root = openharmony_path(args.sdk)
+    sdk_native = host_root / "native"
+    device_root = device_sdk_root(args.device_sdk, work)
+    server = lldb_server(host_root)
+    version = clang_version(device_root / "native", args.clang_version)
     cc, cxx = clang_wrappers(work, sdk_native)
 
     bmake = build_bmake(work, cc, jobs)
@@ -543,7 +630,8 @@ def main() -> int:
     lldb_build = build_lldb(work, llvm, cc, cxx, sdk_native / "llvm" / "bin", tablegen, swig,
                             host_python, python_prefix)
 
-    lay_out(args.path, native, sdk_native / "llvm" / "bin", bmake, lldb_build, python_prefix)
+    lay_out(args.path, device_root, sdk_native / "llvm" / "bin", server, version, bmake,
+            lldb_build, python_prefix)
     print("\nLaid out the device toolchain in {}".format(args.path))
     return 0
 

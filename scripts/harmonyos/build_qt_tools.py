@@ -329,7 +329,7 @@ def main() -> int:
                          "--qtdeclarative-sha".format(args.qt))
     if not (args.packages / "include" / "napi.h").is_file():
         raise SystemExit("No include/napi.h in {}".format(args.packages))
-    openharmony = openharmony_path(args.sdk)
+    sdk_root = openharmony_path(args.sdk)
 
     work = args.work_path or Path(str(args.path) + "-work")
     source = work / "qtbase"
@@ -342,7 +342,7 @@ def main() -> int:
     configure([args.cmake, "-S", source, "-B", build, "-GNinja",
                "-DQT_HOST_PATH={}".format(host_path),
                "-DQT_HOST_PATH_CMAKE_DIR={}".format(host_path / "lib" / "cmake"),
-               "-DOHOS_SDK_ROOT={}".format(openharmony),
+               "-DOHOS_SDK_ROOT={}".format(sdk_root),
                "-DNodeAddonApi_INCLUDE_DIR={}".format(args.packages / "include")]
               + CONFIGURE_ARGUMENTS, build)
     build_targets(args, build, TOOLS)
@@ -352,7 +352,7 @@ def main() -> int:
                    "-DCMAKE_TOOLCHAIN_FILE={}".format(
                        args.qt / "lib" / "cmake" / "Qt6" / "qt.toolchain.cmake"),
                    "-DQT_CHAINLOAD_TOOLCHAIN_FILE={}".format(
-                       openharmony / "native" / "build" / "cmake" / "ohos.toolchain.cmake"),
+                       sdk_root / "native" / "build" / "cmake" / "ohos.toolchain.cmake"),
                    "-DQT_ADDITIONAL_PACKAGES_PREFIX_PATH={}".format(
                        ";".join(str(prefix) for prefix in prefixes)),
                    "-DQT_HOST_PATH={}".format(host_path),
