@@ -16572,10 +16572,12 @@ void tst_backends::fetchesQmlLocals()
         threadsRequest.kind = RefreshKind::Threads;
         threadsRequest.requestId = 22;
         engine->refresh(threadsRequest);
-        QTest::qWaitFor([&] { return responses.contains(int(RefreshKind::Threads)); },
-                        s_timeout);
+        const bool gotThreads = QTest::qWaitFor(
+            [&] { return responses.contains(int(RefreshKind::Threads)); }, s_timeout);
         return "stack: " + responses.value(int(RefreshKind::FullStack)).toString()
-               + "\nthreads: " + responses.value(int(RefreshKind::Threads)).toString()
+               + "\nthreads: "
+               + (gotThreads ? responses.value(int(RefreshKind::Threads)).toString()
+                             : QString("(no answer within %1 s)").arg(s_timeout.count()))
                + "\ntriggered on thread: "
                + debuggerBackend->triggeredThread(debuggerBackend->breakpointResponseId())
                + '\n' + debuggerBackend->lastMessages(40);
