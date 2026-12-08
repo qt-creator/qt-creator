@@ -164,8 +164,9 @@ QObject *createModeAreaTest()
     return new ModeAreaTest;
 }
 
-// Records what qDebug()/qWarning() emit while it is alive, so that a test can
-// assert that a code path stays quiet. QTC_ASSERT reports through qDebug().
+// Records the QTC_ASSERT reports that are emitted while it is alive, so that a
+// test can assert that a code path stays quiet. QTC_ASSERT reports through
+// qDebug(); other messages, such as warnings of the platform plugin, are ignored.
 class MessageLog
 {
 public:
@@ -177,7 +178,7 @@ public:
 private:
     static void handler(QtMsgType type, const QMessageLogContext &context, const QString &message)
     {
-        if (s_instance)
+        if (s_instance && message.startsWith("SOFT ASSERT"))
             s_instance->m_messages.append(message);
         if (s_instance && s_instance->m_previous)
             s_instance->m_previous(type, context, message);
