@@ -1354,10 +1354,13 @@ inline void sort(Container &container, R (S::*function)() const)
 {
     auto f = std::mem_fn(function);
     using const_ref = typename Container::const_reference;
+    QT_WARNING_PUSH
+    QT_WARNING_DISABLE_GCC("-Warray-bounds") // Work around GCC bug 111750.
     std::stable_sort(std::begin(container), std::end(container),
               [&f](const_ref a, const_ref b) {
         return f(a) < f(b);
     });
+    QT_WARNING_POP
 }
 
 // const lvalue
