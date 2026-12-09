@@ -611,7 +611,7 @@ static std::optional<quint16> readUInt16(QByteArrayView data, qsizetype offset)
 
 static std::optional<quint32> readUInt32(QByteArrayView data, qsizetype offset)
 {
-    if (offset < 0 || offset > data.size() - 4)
+    if (offset < 0 || offset > data.size() - qsizetype(sizeof(quint32)))
         return {};
     return qFromLittleEndian<quint32>(data.data() + offset);
 }
@@ -640,16 +640,16 @@ private:
 QByteArray MsfReader::readBlocks(QByteArrayView blockList, quint32 size) const
 {
     const quint32 count = (quint64(size) + m_blockSize - 1) / m_blockSize;
-    if (quint64(count) * 4 > quint64(blockList.size()))
+    if (quint64(count) * sizeof(quint32) > quint64(blockList.size()))
         return {};
     QByteArray result;
     result.reserve(size);
     // Linkers mostly write a stream in consecutive blocks. Reading those in one go
     // saves the round trips on a remote device.
     for (quint32 first = 0, next = 0; first < count; first = next) {
-        const quint32 block = *readUInt32(blockList, first * 4);
+        const quint32 block = *readUInt32(blockList, first * sizeof(quint32));
         for (next = first + 1; next < count; ++next) {
-            if (*readUInt32(blockList, next * 4) != block + (next - first))
+            if (*readUInt32(blockList, next * sizeof(quint32)) != block + (next - first))
                 break;
         }
         if (quint64(block) + (next - first) > m_blockCount)
@@ -684,15 +684,19 @@ bool MsfReader::readDirectory()
     const QByteArray blockMap = readBlocks(QByteArrayView(*super).sliced(52), m_blockSize);
     const QByteArray directory = readBlocks(blockMap, directorySize);
     const std::optional<quint32> streamCount = readUInt32(directory, 0);
-    if (!streamCount || *streamCount > (directorySize - 4) / 4)
+    if (!streamCount)
         return false;
 
-    qsizetype offset = 4 + qsizetype(*streamCount) * 4;
+    // After the number of streams come the size of each, then the list of blocks of each.
+    qsizetype offset = (1 + qsizetype(*streamCount)) * sizeof(quint32);
+    if (offset > directory.size())
+        return false;
     for (quint32 i = 0; i < *streamCount; ++i) {
-        quint32 size = *readUInt32(directory, 4 + i * 4);
+        quint32 size = *readUInt32(directory, (1 + i) * sizeof(quint32));
         if (size == 0xffffffff) // A deleted stream.
             size = 0;
-        const qsizetype listSize = ((quint64(size) + m_blockSize - 1) / m_blockSize) * 4;
+        const qsizetype listSize
+            = ((quint64(size) + m_blockSize - 1) / m_blockSize) * sizeof(quint32);
         if (offset + listSize > directory.size())
             return false;
         m_streamSizes.append(size);
@@ -778,6 +782,14 @@ static QStringList pdbQtBuildSourceRoots(const QtSupport::QtVersion *qt)
     return {};
 }
 
+// https://learn.microsoft.com/windows/win32/debug/pe-format
+constexpr int kPeOffsetLocation = 0x3c;
+constexpr int kPeSignatureSize = 4;
+constexpr int kCoffHeaderSize = 20;
+constexpr int kSectionHeaderSize = 40;
+constexpr int kSymbolRecordSize = 18;
+constexpr int kMaxSectionNameSize = 256;
+
 struct PeSection
 {
     QByteArray name;
@@ -789,29 +801,36 @@ struct PeSection
 // "/<offset>" into the COFF string table.
 static QList<PeSection> peSections(const FilePath &file)
 {
-    const Result<QByteArray> dos = file.fileContents(64);
-    const std::optional<quint32> peOffset = dos ? readUInt32(*dos, 0x3c) : std::nullopt;
+    const Result<QByteArray> dos = file.fileContents(kPeOffsetLocation + sizeof(quint32));
+    const std::optional<quint32> peOffset
+        = dos ? readUInt32(*dos, kPeOffsetLocation) : std::nullopt;
     if (!peOffset || !dos->startsWith("MZ"))
         return {};
 
-    // The signature, then the COFF file header.
-    const Result<QByteArray> header = file.fileContents(24, *peOffset);
-    if (!header || header->size() != 24 || !header->startsWith(QByteArray("PE\0\0", 4)))
+    // The signature, then the COFF file header:
+    // https://learn.microsoft.com/windows/win32/debug/pe-format#coff-file-header-object-and-image
+    const int headerSize = kPeSignatureSize + kCoffHeaderSize;
+    const Result<QByteArray> header = file.fileContents(headerSize, *peOffset);
+    if (!header || header->size() != headerSize
+        || !header->startsWith(QByteArray("PE\0\0", kPeSignatureSize))) {
         return {};
-    const quint16 sectionCount = *readUInt16(*header, 6);
-    const quint32 symbolTable = *readUInt32(*header, 12);
-    const quint32 symbolCount = *readUInt32(*header, 16);
-    const quint16 optionalHeaderSize = *readUInt16(*header, 20);
+    }
+    const QByteArrayView coffHeader = QByteArrayView(*header).sliced(kPeSignatureSize);
+    const quint16 sectionCount = *readUInt16(coffHeader, 2);
+    const quint32 symbolTable = *readUInt32(coffHeader, 8);
+    const quint32 symbolCount = *readUInt32(coffHeader, 12);
+    const quint16 optionalHeaderSize = *readUInt16(coffHeader, 16);
 
-    const qint64 tableSize = qint64(sectionCount) * 40;
+    // https://learn.microsoft.com/windows/win32/debug/pe-format#section-table-section-headers
+    const qint64 tableSize = qint64(sectionCount) * kSectionHeaderSize;
     const Result<QByteArray> table
-        = file.fileContents(tableSize, qint64(*peOffset) + 24 + optionalHeaderSize);
+        = file.fileContents(tableSize, qint64(*peOffset) + headerSize + optionalHeaderSize);
     if (!table || table->size() != tableSize)
         return {};
 
     QList<PeSection> sections;
     QList<quint32> longNames;
-    for (qsizetype entry = 0; entry < tableSize; entry += 40) {
+    for (qsizetype entry = 0; entry < tableSize; entry += kSectionHeaderSize) {
         PeSection section;
         section.name = table->mid(entry, 8);
         if (const qsizetype nul = section.name.indexOf('\0'); nul >= 0)
@@ -834,14 +853,15 @@ static QList<PeSection> peSections(const FilePath &file)
 
     // Depending on the linker, the section names come before or after those of
     // the symbols, so only the range they span is read.
-    const qint64 stringTable = qint64(symbolTable) + qint64(symbolCount) * 18;
+    // https://learn.microsoft.com/windows/win32/debug/pe-format#coff-string-table
+    const qint64 stringTable = qint64(symbolTable) + qint64(symbolCount) * kSymbolRecordSize;
     const Result<QByteArray> stringTableHeader = file.fileContents(4, stringTable);
     const std::optional<quint32> stringTableSize
         = stringTableHeader ? readUInt32(*stringTableHeader, 0) : std::nullopt;
     const auto [first, last] = std::minmax_element(longNames.cbegin(), longNames.cend());
     if (!stringTableSize || *last >= *stringTableSize)
         return sections;
-    const qint64 end = qMin(qint64(*last) + 256, qint64(*stringTableSize));
+    const qint64 end = qMin(qint64(*last) + kMaxSectionNameSize, qint64(*stringTableSize));
     const Result<QByteArray> names = file.fileContents(end - *first, stringTable + *first);
     if (!names)
         return sections;
