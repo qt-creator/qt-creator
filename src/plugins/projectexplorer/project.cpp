@@ -2688,7 +2688,7 @@ private slots:
         QTest::newRow("unmodified-primary-encoding")
             << false << Utils::TextEncoding(Utils::TextEncoding::Utf8).name();
         QTest::newRow("modified-different-project-encoding")
-            << true << Utils::TextEncoding("Windows-1251").name();
+            << true << Utils::TextEncoding(QStringConverter::Utf16LE).name();
     }
 
     void testProjectEncodingKeepsFallback()

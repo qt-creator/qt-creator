@@ -58,7 +58,7 @@ void EditorConfigurationTest::testProjectEncodingReplacesFallbackEncoding()
     TemporaryDirectory directory("project-editor-fallback-encoding");
     QVERIFY(directory.isValid());
     const FilePath path = directory.filePath("input.txt");
-    QVERIFY(path.writeFileContents(QByteArray::fromHex("ff")));
+    QVERIFY(path.writeFileContents(QByteArray::fromHex("ff00")));
 
     Core::IEditor *editor = Core::EditorManager::openEditor(path);
     QVERIFY(editor);
@@ -75,14 +75,14 @@ void EditorConfigurationTest::testProjectEncodingReplacesFallbackEncoding()
 
     EditorConfiguration configuration;
     configuration.useGlobalSettings.setValue(false);
-    configuration.setTextEncoding(TextEncoding("Windows-1251"));
+    configuration.setTextEncoding(TextEncoding(QStringConverter::Utf16LE));
     QSignalSpy reloadSpy(document, &Core::IDocument::reloadFinished);
     configuration.configureEditor(editor);
 
     QCOMPARE(reloadSpy.count(), 1);
-    QCOMPARE(document->encoding(), TextEncoding("Windows-1251"));
+    QCOMPARE(document->encoding(), TextEncoding(QStringConverter::Utf16LE));
     QVERIFY(!document->decodedWithFallback());
-    QCOMPARE(document->plainText(), QString(QChar(0x044f)));
+    QCOMPARE(document->plainText(), QString(QChar(0x00ff)));
     QVERIFY(!document->isModified());
 }
 
