@@ -576,6 +576,25 @@ bool isThisDeviceDeployment(const BuildConfiguration *bc)
            && deploy->id() == Constants::HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID;
 }
 
+static Result<uint> applicationOwnerId(uint owner)
+{
+    constexpr uint failedLookup = 0;
+    constexpr uint unknownOwner = uint(-2);
+    constexpr uint firstApplicationOwner = 10000;
+    if (owner == failedLookup || owner == unknownOwner)
+        return ResultError(Tr::tr("Cannot tell which user owns Qt Creator's files."));
+    if (owner < firstApplicationOwner) {
+        return ResultError(Tr::tr("Qt Creator must run as a HarmonyOS application, but its "
+                                  "files belong to system user %1.").arg(owner));
+    }
+    return owner;
+}
+
+static Result<uint> directoryOwnerId(const FilePath &directory)
+{
+    return applicationOwnerId(directory.ownerId());
+}
+
 static bool requireThisDeviceDeployment(BuildStep *step, const BuildConfiguration *bc)
 {
     if (isThisDeviceDeployment(bc)
@@ -587,9 +606,39 @@ static bool requireThisDeviceDeployment(BuildStep *step, const BuildConfiguratio
     return false;
 }
 
+static FilePath installedPackagesDir()
+{
+    return Core::ICore::userResourcePath("harmonyos/installed-packages");
+}
+
 static FilePath packageDir(const BuildConfiguration *bc)
 {
+    if (isThisDeviceDeployment(bc)) {
+        return installedPackagesDir().pathAppended(
+            QString::fromLatin1(sha256Hex(bc->buildDirectory().path().toUtf8())));
+    }
     return bc->buildDirectory().pathAppended("harmonyos-package");
+}
+
+static FilePath buildDirectoryRecord(const FilePath &packages)
+{
+    return packages.pathAppended("build-dir");
+}
+
+// The directories are named by a hash of the build directory, so the one that records a
+// build directory that is gone is the only sign that nothing will use it again.
+static Result<> removeStalePackageDirs(const FilePath &root)
+{
+    const FilePaths directories
+        = root.dirEntries(DirFilterFlag::Dirs | DirFilterFlag::NoDotAndDotDot);
+    for (const FilePath &packages : directories) {
+        const Result<QByteArray> recorded = buildDirectoryRecord(packages).fileContents();
+        if (!recorded || FilePath::fromString(QString::fromUtf8(*recorded)).exists())
+            continue;
+        if (const Result<> removed = packages.removeRecursively(); !removed)
+            return removed;
+    }
+    return ResultOk;
 }
 
 static FilePath unsignedPackagePath(const BuildConfiguration *bc, const QString &buildKey)
@@ -600,6 +649,51 @@ static FilePath unsignedPackagePath(const BuildConfiguration *bc, const QString 
 static FilePath signedPackagePath(const BuildConfiguration *bc, const QString &buildKey)
 {
     return packageDir(bc).pathAppended(buildKey + ".hap");
+}
+
+static FilePath packageWorkDir(const FilePath &signedPackage)
+{
+    return signedPackage.parentDir().pathAppended("on-device")
+        .pathAppended(signedPackage.fileName().chopped(QByteArray(".hap").size()));
+}
+
+static Result<> writeOwnerOnlyFile(const FilePath &file, const QByteArray &contents)
+{
+    if (const Result<qint64> written = file.writeFileContents(contents); !written)
+        return ResultError(written.error());
+    return file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+}
+
+static FilePath installedRunNote(const FilePath &hap)
+{
+    return hap.stringAppended(".installed");
+}
+
+static FilePath packageRunInfo(const FilePath &hap)
+{
+    return hap.stringAppended(".run-info");
+}
+
+Result<InstalledRunInfo> installedRunInfo(const BuildConfiguration *bc)
+{
+    const FilePath hap = signedPackagePath(bc, bc->activeBuildKey());
+    if (!hap.exists())
+        return ResultError(Tr::tr("Deploy the application before running it."));
+    const FilePath note = installedRunNote(hap);
+    if (!note.exists()) {
+        return ResultError(Tr::tr("The installed application cannot report to Qt Creator. "
+                                  "Deploy it with Qt tools that support starting an "
+                                  "installed application."));
+    }
+    const Result<QByteArray> contents = note.fileContents();
+    if (!contents)
+        return ResultError(contents.error());
+    const std::optional<InstalledRunInfo> info = parseInstalledRunInfo(*contents);
+    if (!info) {
+        return ResultError(Tr::tr("The launch information of the installed application is "
+                                  "not valid. Deploy the application again."));
+    }
+    return *info;
 }
 
 // harmonydeployqt generates into a directory beside the application target, which is the
@@ -2292,6 +2386,7 @@ private:
             emit addOutput(Tr::tr("No active build target."), OutputFormat::ErrorMessage);
             return false;
         }
+        m_buildDirectory = bc->buildDirectory();
         m_settings = deploymentSettings(bc->buildDirectory(), m_buildKey);
         m_library = applicationLibrary(bc->buildDirectory(), m_buildKey);
         if (m_library.isEmpty()) {
@@ -2333,9 +2428,9 @@ private:
             return false;
         }
         m_template = *packageTemplate;
-        m_work = packageDir(bc).pathAppended("on-device");
         m_unsignedPackage = unsignedPackagePath(bc, m_buildKey);
         m_signedPackage = signedPackagePath(bc, m_buildKey);
+        m_work = packageWorkDir(m_signedPackage);
         m_extras = harmonyOsExtras(bc->buildDirectory(), m_buildKey);
 
         const Result<QStringList> beyond = permissionsBeyondTemplate(
@@ -2378,7 +2473,8 @@ private:
     bool removeEarlierOutput()
     {
         for (const FilePath &file :
-             {m_unsignedPackage, m_signedPackage, packageNote(m_signedPackage)}) {
+             {m_unsignedPackage, m_signedPackage, packageNote(m_signedPackage),
+              packageRunInfo(m_signedPackage)}) {
             if (!file.exists())
                 continue;
             if (const Result<> removed = file.removeFile(); !removed) {
@@ -2386,9 +2482,29 @@ private:
                 return false;
             }
         }
+        return removeWorkDir();
+    }
+
+    bool removeWorkDir()
+    {
         if (!m_work.exists())
             return true;
         if (const Result<> removed = m_work.removeRecursively(); !removed) {
+            emit addOutput(removed.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        return true;
+    }
+
+    bool keepTrackOfPackageDirs(const FilePath &packages)
+    {
+        const Result<qint64> recorded = buildDirectoryRecord(packages).writeFileContents(
+            m_buildDirectory.path().toUtf8());
+        if (!recorded) {
+            emit addOutput(recorded.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> removed = removeStalePackageDirs(installedPackagesDir()); !removed) {
             emit addOutput(removed.error(), OutputFormat::ErrorMessage);
             return false;
         }
@@ -2405,6 +2521,19 @@ private:
             return false;
         }
         if (!removeEarlierOutput())
+            return false;
+        const FilePath packages = m_signedPackage.parentDir();
+        if (const Result<> created = packages.ensureWritableDir(); !created) {
+            emit addOutput(created.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> restricted = packages.setPermissions(
+                QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+            !restricted) {
+            emit addOutput(restricted.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (!keepTrackOfPackageDirs(packages))
             return false;
         if (const Result<> copied = m_template.directory.copyRecursively(m_work); !copied) {
             emit addOutput(copied.error(), OutputFormat::ErrorMessage);
@@ -2428,6 +2557,28 @@ private:
         };
         if (!dropUnallowedPermissions(this, m_template.restrictedPermissions, m_profile, drop))
             return false;
+        if (m_template.installedRun) {
+            const Result<uint> callerUid = directoryOwnerId(m_work);
+            if (!callerUid) {
+                emit addOutput(callerUid.error(), OutputFormat::ErrorMessage);
+                return false;
+            }
+            const QByteArray key = randomHex(installedRunKeyBytes);
+            const Result<> enabled = enableInstalledRun(layout, *m_template.installedRun,
+                                                        packageRunScheme(m_names.bundleName), key,
+                                                        *callerUid);
+            if (!enabled) {
+                emit addOutput(enabled.error(), OutputFormat::ErrorMessage);
+                return false;
+            }
+            const Result<> saved = writeOwnerOnlyFile(
+                packageRunInfo(m_signedPackage),
+                installedRunInfoContents(m_names.bundleName, key));
+            if (!saved) {
+                emit addOutput(saved.error(), OutputFormat::ErrorMessage);
+                return false;
+            }
+        }
         emit addOutput(Tr::tr("Packaging %1 as %2.").arg(m_names.libraryName,
                                                          m_names.bundleName),
                        OutputFormat::NormalMessage);
@@ -2517,7 +2668,8 @@ private:
             QSyncTask(wasWritten(layout.resourceOutput().pathAppended("module.json"))),
             toolTask(packCommand(deviceTool("ohos_packing_tool"), layout, m_unsignedPackage),
                      m_work),
-            QSyncTask(wasWritten(m_unsignedPackage))
+            QSyncTask(wasWritten(m_unsignedPackage)),
+            QSyncTask([this] { return removeWorkDir(); })
         };
     }
 
@@ -2528,6 +2680,7 @@ private:
     }
 
     QString m_buildKey;
+    FilePath m_buildDirectory;
     FilePath m_settings;
     FilePath m_library;
     FilePath m_platformPlugin;
@@ -2596,6 +2749,18 @@ private:
         const auto onSetup = [this](Process &process) {
             if (!hasBuilt(this, m_hap))
                 return SetupResult::StopWithError;
+            m_output.clear();
+            m_runInfo.clear();
+            const FilePath runInfo = packageRunInfo(m_hap);
+            if (runInfo.exists()) {
+                const Result<QByteArray> contents = runInfo.fileContents();
+                if (!contents || !parseInstalledRunInfo(*contents)) {
+                    emit addOutput(Tr::tr("The package has invalid launch information."),
+                                   OutputFormat::ErrorMessage);
+                    return SetupResult::StopWithError;
+                }
+                m_runInfo = *contents;
+            }
             if (!setupProcess(process))
                 return SetupResult::StopWithError;
             captureOutput(this, process, &m_output);
@@ -2609,6 +2774,21 @@ private:
                                OutputFormat::ErrorMessage);
                 return false;
             }
+            const FilePath note = installedRunNote(m_hap);
+            if (note.exists()) {
+                const Result<> removed = note.removeFile();
+                if (!removed) {
+                    emit addOutput(removed.error(), OutputFormat::ErrorMessage);
+                    return false;
+                }
+            }
+            if (!m_runInfo.isEmpty()) {
+                const Result<> written = writeOwnerOnlyFile(note, m_runInfo);
+                if (!written) {
+                    emit addOutput(written.error(), OutputFormat::ErrorMessage);
+                    return false;
+                }
+            }
             return true;
         };
         return ProcessTask(onSetup, onDone);
@@ -2616,6 +2796,7 @@ private:
 
     FilePath m_hap;
     QString m_output;
+    QByteArray m_runInfo;
 };
 
 class InstallOnDeviceStepFactory final : public BuildStepFactory
@@ -2704,6 +2885,49 @@ class HarmonyOsManifestTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void testApplicationOwnerId()
+    {
+        const Result<uint> failed = applicationOwnerId(0);
+        QVERIFY(!failed);
+        QVERIFY(!failed.error().contains("user 0"));
+        QVERIFY(!applicationOwnerId(1));
+        QVERIFY(!applicationOwnerId(9999));
+        QVERIFY(!applicationOwnerId(uint(-2)));
+        QCOMPARE(*applicationOwnerId(10000), 10000u);
+        QCOMPARE(*applicationOwnerId(20010042), 20010042u);
+    }
+
+    void testPackageWorkDirPerTarget()
+    {
+        const FilePath packages = FilePath::fromString("/packages");
+        const FilePath first = packageWorkDir(packages.pathAppended("first.hap"));
+        const FilePath second = packageWorkDir(packages.pathAppended("second.hap"));
+        QCOMPARE(first, packages.pathAppended("on-device/first"));
+        QCOMPARE(second, packages.pathAppended("on-device/second"));
+    }
+
+    void testRemovesStalePackageDirs()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath buildDirectory = root.pathAppended("build");
+        QVERIFY(buildDirectory.ensureWritableDir());
+        const FilePath live = root.pathAppended("packages/live");
+        const FilePath stale = root.pathAppended("packages/stale");
+        const FilePath unrecorded = root.pathAppended("packages/unrecorded");
+        for (const FilePath &packages : {live, stale, unrecorded})
+            QVERIFY(packages.pathAppended("on-device/a").ensureWritableDir());
+        QVERIFY(buildDirectoryRecord(live).writeFileContents(buildDirectory.path().toUtf8()));
+        QVERIFY(buildDirectoryRecord(stale).writeFileContents(
+            root.pathAppended("removed").path().toUtf8()));
+
+        QVERIFY(removeStalePackageDirs(root.pathAppended("packages")));
+        QVERIFY(live.exists());
+        QVERIFY(!stale.exists());
+        QVERIFY(unrecorded.exists());
+    }
+
     void testDeclareHnpPackage()
     {
         QTemporaryDir dir;

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "harmonyospackager.h"
+
 #include <QString>
 
 namespace ProjectExplorer { class BuildConfiguration; }
@@ -16,6 +18,7 @@ namespace Utils { class FilePath; }
 namespace HarmonyOs::Internal {
 
 bool isThisDeviceDeployment(const ProjectExplorer::BuildConfiguration *bc);
+Utils::Result<InstalledRunInfo> installedRunInfo(const ProjectExplorer::BuildConfiguration *bc);
 
 void setupHarmonyOsDeployStep();
 void setupHarmonyOsDeployConfiguration();
