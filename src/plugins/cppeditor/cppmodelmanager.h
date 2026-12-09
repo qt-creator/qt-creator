@@ -98,6 +98,10 @@ public:
     static void updateCppEditorDocuments(bool projectsUpdated = false);
     static WorkingCopy workingCopy();
     static QByteArray codeModelConfiguration();
+    static QByteArray configurationFor(const ProjectPart &part);
+    static bool isForeignConfiguration(const Utils::FilePath &filePath,
+                                       const QByteArray &configuration,
+                                       QHash<ProjectPart::ConstPtr, bool> &partHasConfiguration);
     static CppLocatorData &locatorData();
 
     static bool setExtraDiagnostics(const Utils::FilePath &filePath,
@@ -226,6 +230,8 @@ public:
     static QSet<Utils::FilePath> timeStampModifiedFiles(const QList<DocumentPtr> &documentsToCheck);
 
     static Internal::CppSourceProcessor *createSourceProcessor();
+    static Internal::CppSourceProcessor *createSourceProcessor(
+        const std::function<bool(const Utils::FilePath &)> &readsWithForeignConfiguration);
     static const Utils::FilePath &configurationFileName();
     static const Utils::FilePath &editorConfigurationFileName();
 

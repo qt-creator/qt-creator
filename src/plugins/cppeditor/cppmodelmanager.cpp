@@ -173,6 +173,9 @@ public:
     mutable QMutex m_snapshotMutex;
     Snapshot m_snapshot;
 
+    enum class Replacement { Replaced, Outdated, OwnReadingKept };
+    Replacement replaceDocument(const Document::Ptr &newDoc);
+
     mutable QMutex m_unannouncedMutex;
     QSet<FilePath> m_unannounced;
 
@@ -318,13 +321,27 @@ QSet<FilePath> CppModelManager::timeStampModifiedFiles(const QList<Document::Ptr
  */
 CppSourceProcessor *CppModelManager::createSourceProcessor()
 {
-    return new CppSourceProcessor(snapshot(), [](const Document::Ptr &doc) {
+    return createSourceProcessor({});
+}
+
+/*!
+ * Like createSourceProcessor(), but marks the documents for which
+ * \a readsWithForeignConfiguration returns \c true as read with a foreign configuration,
+ * unless \a readsWithForeignConfiguration is null.
+ */
+CppSourceProcessor *CppModelManager::createSourceProcessor(
+    const std::function<bool(const FilePath &)> &readsWithForeignConfiguration)
+{
+    return new CppSourceProcessor(snapshot(), [readsWithForeignConfiguration](
+                                                  const Document::Ptr &doc) {
         const Document::Ptr previousDocument
             = document(doc->filePath(), DocumentLookup::SnapshotOnly);
         const unsigned newRevision = previousDocument.isNull()
                 ? 1U
                 : previousDocument->revision() + 1;
         doc->setRevision(newRevision);
+        doc->setReadWithForeignConfiguration(
+            readsWithForeignConfiguration && readsWithForeignConfiguration(doc->filePath()));
         emitDocumentUpdated(doc);
         doc->releaseSourceAndAST();
     });
@@ -1098,10 +1115,14 @@ Document::Ptr CppModelManager::document(const FilePath &filePath, DocumentLookup
         return {};
 
     // Not createSourceProcessor(), which announces what it reads.
+    const QByteArray configuration = configurationFor(*part);
+    QHash<ProjectPart::ConstPtr, bool> partHasConfiguration{{part, true}};
     QList<Document::Ptr> read;
-    CppSourceProcessor processor(snapshot(), [&read](const Document::Ptr &doc) {
+    CppSourceProcessor processor(snapshot(), [&](const Document::Ptr &doc) {
         // Like a first reading, so that every later one replaces it.
         doc->setRevision(1U);
+        doc->setReadWithForeignConfiguration(
+            isForeignConfiguration(doc->filePath(), configuration, partHasConfiguration));
         read.append(doc);
         doc->releaseSourceAndAST();
     });
@@ -1109,7 +1130,11 @@ Document::Ptr CppModelManager::document(const FilePath &filePath, DocumentLookup
     processor.setHeaderPaths(part->headerPaths);
     processor.setLanguageFeatures(part->languageFeatures);
     // Only the configuration file, not the editors' unsaved contents.
-    processor.setWorkingCopy(configurationWorkingCopy());
+    WorkingCopy workingCopy;
+    workingCopy.insert(configurationFileName(), configuration);
+    processor.setWorkingCopy(workingCopy);
+    // The snapshot may hold another part's configuration, which would be taken as is.
+    processor.removeFromCache(configurationFileName());
     processor.run(configurationFileName());
     processor.run(filePath);
 
@@ -1127,20 +1152,38 @@ Document::Ptr CppModelManager::document(const FilePath &filePath, DocumentLookup
     return d->m_snapshot.document(filePath);
 }
 
+// The caller holds m_snapshotMutex.
+CppModelManagerPrivate::Replacement CppModelManagerPrivate::replaceDocument(
+    const Document::Ptr &newDoc)
+{
+    Document::Ptr previous = m_snapshot.document(newDoc->filePath());
+    if (previous && (newDoc->revision() != 0 && newDoc->revision() < previous->revision()))
+        // the new document is outdated
+        return Replacement::Outdated;
+    // A file has no reading of its own: it means something only in the translation units
+    // that include it. Preferring the reading with the configuration of a part that lists it
+    // keeps the index stable and in line with the file's editor. The own reading of a changed
+    // file comes in the same pass. One that document() read is not in the index yet, so the
+    // new reading takes its place there.
+    if (previous && newDoc->isReadWithForeignConfiguration()
+        && !previous->isReadWithForeignConfiguration()) {
+        QMutexLocker unannounced(&m_unannouncedMutex);
+        if (!m_unannounced.contains(newDoc->filePath()))
+            return Replacement::OwnReadingKept;
+    }
+
+    m_snapshot.insert(newDoc);
+    return Replacement::Replaced;
+}
+
 /// Replace the document in the snapshot.
 ///
-/// Returns true if successful, false if the new document is out-dated.
+/// Returns true if successful, false if the new document is out-dated or was read with a
+/// foreign configuration and the index holds a reading with the file's own.
 bool CppModelManager::replaceDocument(Document::Ptr newDoc)
 {
     QMutexLocker locker(&d->m_snapshotMutex);
-
-    Document::Ptr previous = d->m_snapshot.document(newDoc->filePath());
-    if (previous && (newDoc->revision() != 0 && newDoc->revision() < previous->revision()))
-        // the new document is outdated
-        return false;
-
-    d->m_snapshot.insert(newDoc);
-    return true;
+    return d->replaceDocument(newDoc) == CppModelManagerPrivate::Replacement::Replaced;
 }
 
 void CppModelManagerPrivate::ensureUpdated(SyncedProjectData &ld)
@@ -1365,6 +1408,60 @@ WorkingCopy CppModelManager::workingCopy()
 QByteArray CppModelManager::codeModelConfiguration()
 {
     return QByteArray::fromRawData(pp_configuration, qstrlen(pp_configuration));
+}
+
+static QByteArray overwrittenToolchainDefines(const ProjectPart &projectPart)
+{
+    QByteArray defines;
+
+    // MSVC's predefined macros like __FUNCSIG__ expand to itself.
+    // We can't parse this, so redefine to the empty string literal.
+    if (projectPart.toolchainType == ProjectExplorer::Constants::MSVC_TOOLCHAIN_TYPEID) {
+        defines += "#define __FUNCSIG__ \"void __cdecl "
+                   "someLegalAndLongishFunctionNameThatWorksAroundQTCREATORBUG-24580(void)\"\n"
+                   "#define __FUNCDNAME__ "
+                   "\"?someLegalAndLongishFunctionNameThatWorksAroundQTCREATORBUG-24580@@YAXXZ\"\n"
+                   "#define __FUNCTION__ "
+                   "\"someLegalAndLongishFunctionNameThatWorksAroundQTCREATORBUG-24580\"\n";
+    }
+
+    return defines;
+}
+
+/*!
+    Returns the contents of the configuration file that the files of \a part are read with:
+    the code model's own macros, followed by those of the part's toolchain and project.
+*/
+QByteArray CppModelManager::configurationFor(const ProjectPart &part)
+{
+    QByteArray configuration = codeModelConfiguration();
+    configuration += ProjectExplorer::Macro::toByteArray(part.toolchainMacros);
+    configuration += overwrittenToolchainDefines(part);
+    configuration += ProjectExplorer::Macro::toByteArray(part.projectMacros);
+    if (!part.projectConfigFile.isEmpty())
+        configuration += ProjectPart::readProjectConfigFile(part.projectConfigFile);
+    return configuration;
+}
+
+/*!
+ * Returns whether parts list \a filePath and none of them has \a configuration, as when a file
+ * of another part includes it. \a partHasConfiguration remembers the answer per part.
+ */
+bool CppModelManager::isForeignConfiguration(const FilePath &filePath,
+                                             const QByteArray &configuration,
+                                             QHash<ProjectPart::ConstPtr, bool> &partHasConfiguration)
+{
+    const QList<ProjectPart::ConstPtr> parts = projectPart(filePath);
+    if (parts.isEmpty())
+        return false;
+    for (const ProjectPart::ConstPtr &part : parts) {
+        auto known = partHasConfiguration.constFind(part);
+        if (known == partHasConfiguration.cend())
+            known = partHasConfiguration.insert(part, configurationFor(*part) == configuration);
+        if (*known)
+            return false;
+    }
+    return true;
 }
 
 CppLocatorData &CppModelManager::locatorData()
@@ -1877,8 +1974,20 @@ bool CppModelManager::isClangCodeModelActive()
 
 void CppModelManager::emitDocumentUpdated(Document::Ptr doc)
 {
-    if (!replaceDocument(doc))
-        return;
+    {
+        QMutexLocker locker(&d->m_snapshotMutex);
+        switch (d->replaceDocument(doc)) {
+        case CppModelManagerPrivate::Replacement::Outdated:
+            return;
+        case CppModelManagerPrivate::Replacement::OwnReadingKept:
+            // A reader such as an editor keeps its reading and compares its revision with
+            // the snapshot's to notice a newer one.
+            doc->setRevision(d->m_snapshot.document(doc->filePath())->revision());
+            return;
+        case CppModelManagerPrivate::Replacement::Replaced:
+            break;
+        }
+    }
     {
         QMutexLocker locker(&d->m_unannouncedMutex);
         d->m_unannounced.remove(doc->filePath());

@@ -107,6 +107,11 @@ public:
     const QDateTime &lastModified() const { return _lastModified; }
     void setLastModified(const QDateTime &lastModified);
 
+    // Read with macros other than those of the file's own project, as when another project
+    // includes it.
+    bool isReadWithForeignConfiguration() const { return _readWithForeignConfiguration; }
+    void setReadWithForeignConfiguration(bool foreign) { _readWithForeignConfiguration = foreign; }
+
     const Utils::FilePath &filePath() const { return _filePath; }
 
     void appendMacro(const Macro &macro);
@@ -388,6 +393,7 @@ private:
     unsigned _revision;
     unsigned _editorRevision;
     quint8 _checkMode;
+    bool _readWithForeignConfiguration;
 
     friend class Snapshot;
 };

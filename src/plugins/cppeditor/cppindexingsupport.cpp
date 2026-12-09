@@ -20,6 +20,8 @@
 #include <QLoggingCategory>
 #include <QRegularExpression>
 
+#include <algorithm>
+
 using namespace Utils;
 
 namespace CppEditor::Internal {
@@ -151,13 +153,100 @@ static void indexFindErrors(QPromise<QSet<FilePath>> &promise, const ParseParams
 
 static void index(QPromise<QSet<FilePath>> &promise, const ParseParams params)
 {
-    QScopedPointer<Internal::CppSourceProcessor> sourceProcessor(CppModelManager::createSourceProcessor());
-    sourceProcessor->setHeaderPaths(params.headerPaths);
-    sourceProcessor->setWorkingCopy(params.workingCopy);
-
     ProjectFiles sources;
     ProjectFiles headers;
     classifyFiles(params.sourceFiles, &headers, &sources);
+
+    const FilePath &conf = CppModelManager::configurationFileName();
+    // The source processor reuses a document of its global snapshot instead of announcing
+    // another revision where a reading comes out the same. Only for the configuration: the
+    // files of the pass must be announced. A configuration read before in this pass is given
+    // as its own reading.
+    CPlusPlus::Snapshot globalConfiguration;
+    if (const CPlusPlus::Document::Ptr doc = CppModelManager::snapshot().document(conf))
+        globalConfiguration.insert(doc);
+    QHash<int, CPlusPlus::Document::Ptr> configurationsRead;
+
+    // Each file is read with the configuration of its own project part. The sources come
+    // before the headers, and both are grouped by configuration, so that each configuration
+    // is read once per phase and the headers of a configuration can share an environment.
+    struct File
+    {
+        ProjectFile projectFile;
+        ProjectPart::ConstPtr part;  // null for a file no part lists
+        int configuration;           // index into configurations
+        bool isSource;
+    };
+    QList<File> files;
+    files.reserve(sources.size() + headers.size());
+    QByteArrayList configurations;
+    QHash<QByteArray, int> indexOfConfiguration;
+    QHash<ProjectPart::ConstPtr, int> configurationOfPart;
+    // A file that no part lists keeps the working copy's configuration, which has the macros of
+    // all projects as they are now. The fallback part is updated only some time later.
+    const QByteArray unlistedConfiguration = params.workingCopy.source(conf).value_or(
+        QByteArray());
+    const auto configurationOf = [&](const ProjectPart::ConstPtr &part) {
+        auto known = configurationOfPart.constFind(part);
+        if (known == configurationOfPart.cend()) {
+            const QByteArray configuration = part ? CppModelManager::configurationFor(*part)
+                                                  : unlistedConfiguration;
+            int index = indexOfConfiguration.value(configuration, -1);
+            if (index < 0) {
+                index = configurations.size();
+                configurations.append(configuration);
+                indexOfConfiguration.insert(configuration, index);
+            }
+            known = configurationOfPart.insert(part, index);
+        }
+        return *known;
+    };
+    const auto add = [&](const ProjectFiles &projectFiles, bool isSource) {
+        for (const ProjectFile &projectFile : projectFiles) {
+            const QList<ProjectPart::ConstPtr> parts = CppModelManager::projectPart(
+                projectFile.path);
+            const ProjectPart::ConstPtr part = parts.isEmpty() ? ProjectPart::ConstPtr()
+                                                               : parts.first();
+            files.append({projectFile, part, configurationOf(part), isSource});
+        }
+    };
+    add(sources, true);
+    add(headers, false);
+    std::stable_sort(files.begin(), files.end(), [](const File &a, const File &b) {
+        if (a.isSource != b.isSource)
+            return a.isSource;
+        return a.configuration < b.configuration;
+    });
+
+    bool processingHeaders = false;
+    int currentConfiguration = -1;
+
+    // A file that a part lists and that is read with another part's configuration, as when
+    // a file of that part includes it, is marked as such, so that the model manager keeps the
+    // file's own reading. The reading is also kept per configuration of the file's own parts.
+    // When the pass gets to one of them, it is dropped, so that no file of that configuration
+    // takes it as is instead of reading the file with its own configuration.
+    QHash<int, FilePaths> foreignReadingsFor;
+    const auto readsWithForeignConfiguration = [&](const FilePath &filePath) {
+        const QList<ProjectPart::ConstPtr> parts = CppModelManager::projectPart(filePath);
+        if (parts.isEmpty())
+            return false;
+        QList<int> ownConfigurations;
+        for (const ProjectPart::ConstPtr &part : parts) {
+            const int configuration = configurationOf(part);
+            if (configuration == currentConfiguration)
+                return false;
+            ownConfigurations.append(configuration);
+        }
+        for (const int configuration : std::as_const(ownConfigurations))
+            foreignReadingsFor[configuration].append(filePath);
+        return true;
+    };
+    QScopedPointer<Internal::CppSourceProcessor> sourceProcessor(
+        CppModelManager::createSourceProcessor(readsWithForeignConfiguration));
+    sourceProcessor->setHeaderPaths(params.headerPaths);
+    WorkingCopy workingCopy = params.workingCopy;
+    sourceProcessor->setWorkingCopy(workingCopy);
 
     for (const FilePath &file : std::as_const(params.sourceFiles))
         sourceProcessor->removeFromCache(file);
@@ -168,13 +257,7 @@ static void index(QPromise<QSet<FilePath>> &promise, const ParseParams params)
     for (const FilePath &file : unannounced)
         sourceProcessor->removeFromCache(file);
 
-    const int sourceCount = sources.size();
-    ProjectFiles files = sources + headers;
-
     sourceProcessor->setTodo(params.sourceFiles);
-
-    const FilePath &conf = CppModelManager::configurationFileName();
-    bool processingHeaders = false;
 
     const ProjectExplorer::HeaderPaths fallbackHeaderPaths = CppModelManager::headerPaths();
     const CPlusPlus::LanguageFeatures defaultFeatures =
@@ -186,33 +269,51 @@ static void index(QPromise<QSet<FilePath>> &promise, const ParseParams params)
         if (promise.isCanceled())
             break;
 
-        const ProjectFile &projectFile = files.at(i);
-        const FilePath &filePath = projectFile.path;
-        const QList<ProjectPart::ConstPtr> parts = CppModelManager::projectPart(filePath);
-        const CPlusPlus::LanguageFeatures languageFeatures = parts.isEmpty()
-            ? projectFile.isC() ? cFeatures : defaultFeatures
-            : parts.first()->languageFeatures;
+        const File &file = files.at(i);
+        const FilePath &filePath = file.projectFile.path;
+        const CPlusPlus::LanguageFeatures languageFeatures = !file.part
+            ? file.projectFile.isC() ? cFeatures : defaultFeatures
+            : file.part->languageFeatures;
         sourceProcessor->setLanguageFeatures(languageFeatures);
 
-        const bool isSourceFile = i < sourceCount;
-        if (isSourceFile) {
-            sourceProcessor->run(conf);
-        } else if (!processingHeaders) {
-            sourceProcessor->run(conf);
+        if (file.configuration != currentConfiguration) {
+            currentConfiguration = file.configuration;
+            workingCopy.insert(conf, configurations.at(currentConfiguration));
+            sourceProcessor->setWorkingCopy(workingCopy);
+            CPlusPlus::Snapshot global = globalConfiguration;
+            if (const CPlusPlus::Document::Ptr read
+                = configurationsRead.value(currentConfiguration)) {
+                global.insert(read);
+            }
+            sourceProcessor->setGlobalSnapshot(global);
+            // The snapshot may hold another part's configuration, which would be taken as is.
+            sourceProcessor->removeFromCache(conf);
+            for (const FilePath &foreignReading : foreignReadingsFor.take(currentConfiguration))
+                sourceProcessor->removeFromCache(foreignReading);
+            // The headers share an environment while their configuration stays the same.
+            if (processingHeaders)
+                sourceProcessor->resetEnvironment();
+            processingHeaders = false;
+        }
 
-            processingHeaders = true;
+        if (file.isSource || !processingHeaders) {
+            sourceProcessor->run(conf);
+            processingHeaders = !file.isSource;
+            if (!configurationsRead.contains(currentConfiguration)) {
+                configurationsRead.insert(currentConfiguration,
+                                          sourceProcessor->snapshot().document(conf));
+            }
         }
 
         qCDebug(indexerLog) << "  Indexing" << i + 1 << "of" << files.size() << ":" << filePath;
-        ProjectExplorer::HeaderPaths headerPaths = parts.isEmpty()
-                                                       ? fallbackHeaderPaths
-                                                       : parts.first()->headerPaths;
+        ProjectExplorer::HeaderPaths headerPaths = !file.part ? fallbackHeaderPaths
+                                                              : file.part->headerPaths;
         sourceProcessor->setHeaderPaths(headerPaths);
         sourceProcessor->run(filePath);
 
         promise.setProgressValue(files.size() - sourceProcessor->todo().size());
 
-        if (isSourceFile)
+        if (file.isSource)
             sourceProcessor->resetEnvironment();
     }
     qCDebug(indexerLog) << "Indexing finished.";

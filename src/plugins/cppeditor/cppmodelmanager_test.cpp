@@ -2062,6 +2062,440 @@ void ModelManagerTest::testAFileSeveralProjectsListIsReadWithOneOfThem()
     QCOMPARE(parts.first()->topLevelProject, projectDir / "p0.pro");
 }
 
+void ModelManagerTest::testAFileIsReadWithItsOwnPartsMacros_data()
+{
+    QTest::addColumn<bool>("onRequest");
+    QTest::addColumn<bool>("headers");
+
+    QTest::newRow("indexing sources") << false << false;
+    // Headers share an environment, which must be reset between configurations.
+    QTest::newRow("indexing headers") << false << true;
+    QTest::newRow("reading sources on request") << true << false;
+    QTest::newRow("reading headers on request") << true << true;
+}
+
+// Each project defines a macro that the other one does not. Each file must see only its
+// own project's macros, as in the editor.
+void ModelManagerTest::testAFileIsReadWithItsOwnPartsMacros()
+{
+    QFETCH(bool, onRequest);
+    QFETCH(bool, headers);
+
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+
+    FilePaths sources;
+    const QString suffix = headers ? QString("h") : QString("cpp");
+    for (const int flavor : {1, 2}) {
+        const FilePath source = projectDir / QString("flavor%1.%2").arg(flavor).arg(suffix);
+        QVERIFY(source.writeFileContents(
+            QString("#if defined(FLAVOR_%1) && !defined(FLAVOR_%2)\nclass Flavor%1 {};\n#endif\n")
+                .arg(flavor)
+                .arg(3 - flavor)
+                .toUtf8()));
+        const auto project = helper.createProject(QString("flavor%1").arg(flavor),
+                                                  projectDir / QString("flavor%1.pro").arg(flavor));
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros({Macro(QByteArray("FLAVOR_" + QByteArray::number(flavor)))});
+        const ProjectFile::Kind kind = headers ? ProjectFile::CXXHeader : ProjectFile::CXXSource;
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {},
+                                              {{source, kind}});
+        helper.updateProjectInfo(
+            ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+        sources.append(source);
+    }
+
+    // Both again, now that both projects are open.
+    if (onRequest) {
+        helper.removeFromSnapshot(Utils::toSet(sources));
+    } else {
+        CppModelManager::updateSourceFiles(Utils::toSet(sources)).waitForFinished();
+        QCoreApplication::processEvents();
+    }
+
+    for (int i = 0; i < sources.size(); ++i) {
+        const Document::Ptr doc = CppModelManager::document(
+            sources.at(i), onRequest ? DocumentLookup::ReadIfNeeded : DocumentLookup::SnapshotOnly);
+        QVERIFY(doc);
+        QCOMPARE(doc->globalSymbolCount(), 1);
+        QCOMPARE(QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars()),
+                 QString("Flavor%1").arg(i + 1).toUtf8());
+    }
+}
+
+// Every open editor reads its configuration again once the global one changes.
+void ModelManagerTest::testAnUnchangedConfigurationIsNotAnnouncedAgain()
+{
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath source = projectDir / "configured.cpp";
+    QVERIFY(source.writeFileContents("int x;\n"));
+
+    const auto project = helper.createProject("configured", projectDir / "configured.pro");
+    RawProjectPart rpp;
+    rpp.setQtVersion(Utils::QtMajorVersion::None);
+    rpp.setMacros({Macro("CONFIGURED")});
+    const auto part = ProjectPart::create(project->projectFilePath(), rpp, {},
+                                          {{source, ProjectFile::CXXSource}});
+    helper.updateProjectInfo(ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+    QVERIFY(CppModelManager::document(CppModelManager::configurationFileName(),
+                                      DocumentLookup::SnapshotOnly));
+
+    QSignalSpy announced(CppModelManager::instance(), &CppModelManager::documentUpdated);
+    CppModelManager::updateSourceFiles({source}).waitForFinished();
+    const auto announcedFiles
+        = Utils::transform<QList<FilePath>>(announced, [](const QVariantList &args) {
+              return args.first().value<Document::Ptr>()->filePath();
+          });
+    QCOMPARE(announcedFiles, QList<FilePath>{source});
+}
+
+// Right after a project update, before the fallback part has caught up.
+void ModelManagerTest::testAFileNoPartListsIsReadWithTheCurrentMacros()
+{
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath source = projectDir / "listed.cpp";
+    const FilePath unlisted = projectDir / "unlisted.h";
+    QVERIFY(source.writeFileContents("int x;\n"));
+    QVERIFY(unlisted.writeFileContents(
+        "#ifdef DEFINED_BY_THE_NEW_PROJECT\nclass Unlisted {};\n#endif\n"));
+
+    const auto project = helper.createProject("unlisted", projectDir / "unlisted.pro");
+    RawProjectPart rpp;
+    rpp.setQtVersion(Utils::QtMajorVersion::None);
+    rpp.setMacros({Macro("DEFINED_BY_THE_NEW_PROJECT")});
+    const auto part = ProjectPart::create(project->projectFilePath(), rpp, {},
+                                          {{source, ProjectFile::CXXSource}});
+    helper.updateProjectInfo(ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+    QVERIFY(CppModelManager::projectPart(unlisted).isEmpty());
+
+    CppModelManager::updateSourceFiles({unlisted}).waitForFinished();
+    const Document::Ptr doc = CppModelManager::document(unlisted, DocumentLookup::SnapshotOnly);
+    QVERIFY(doc);
+    QCOMPARE(doc->globalSymbolCount(), 1);
+}
+
+// The global snapshot holds a third configuration, so each reading of the other two is
+// announced.
+void ModelManagerTest::testEachConfigurationIsReadOncePerPass()
+{
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+
+    QSet<FilePath> reread;
+    for (const QString &name : QStringList{"first", "second", "third"}) {
+        const FilePath source = projectDir / (name + ".cpp");
+        const FilePath header = projectDir / (name + ".h");
+        QVERIFY(source.writeFileContents("int x;\n"));
+        QVERIFY(header.writeFileContents("int y;\n"));
+        const auto project = helper.createProject(name, projectDir / (name + ".pro"));
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros({Macro(name.toUpper().toUtf8())});
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {},
+                                              {{source, ProjectFile::CXXSource},
+                                               {header, ProjectFile::CXXHeader}});
+        helper.updateProjectInfo(
+            ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+        if (name != "third")
+            reread << source << header;
+    }
+
+    QSignalSpy announced(CppModelManager::instance(), &CppModelManager::documentUpdated);
+    CppModelManager::updateSourceFiles(reread).waitForFinished();
+    const int configurationReadings
+        = Utils::count(announced, [](const QVariantList &args) {
+              return args.first().value<Document::Ptr>()->filePath()
+                     == CppModelManager::configurationFileName();
+          });
+    QCOMPARE(configurationReadings, 2);
+}
+
+void ModelManagerTest::testAListedHeaderEndsUpReadWithItsOwnPartsMacros_data()
+{
+    QTest::addColumn<bool>("includedByHeader");
+    QTest::addColumn<bool>("includerReadLater");
+
+    QTest::newRow("source in the same pass") << false << false;
+    QTest::newRow("source in a later pass") << false << true;
+    QTest::newRow("header in the same pass") << true << false;
+    QTest::newRow("header in a later pass") << true << true;
+}
+
+// A file of another part reads the header again with that part's macros.
+void ModelManagerTest::testAListedHeaderEndsUpReadWithItsOwnPartsMacros()
+{
+    QFETCH(bool, includedByHeader);
+    QFETCH(bool, includerReadLater);
+
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath header = projectDir / "shared.h";
+    const FilePath ownSource = projectDir / "one.cpp";
+    const FilePath includer = projectDir / (includedByHeader ? QString("two.h")
+                                                             : QString("two.cpp"));
+    QVERIFY(header.writeFileContents(
+        "#ifdef DEFINED_IN_ONE\nclass InOne {};\n#else\nclass NotInOne {};\n#endif\n"));
+    QVERIFY(ownSource.writeFileContents("int one;\n"));
+    QVERIFY(includer.writeFileContents("#include \"shared.h\"\nint two;\n"));
+
+    const auto addProject = [&](const QString &name, const Macros &macros,
+                                const ProjectFiles &projectFiles) {
+        const auto project = helper.createProject(name, projectDir / (name + ".pro"));
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros(macros);
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {}, projectFiles);
+        helper.updateProjectInfo(
+            ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+    };
+    addProject("one", {Macro("DEFINED_IN_ONE")},
+               {{ownSource, ProjectFile::CXXSource}, {header, ProjectFile::CXXHeader}});
+    addProject("two", {},
+               {{includer, includedByHeader ? ProjectFile::CXXHeader : ProjectFile::CXXSource}});
+
+    if (includerReadLater) {
+        CppModelManager::updateSourceFiles({header, ownSource}).waitForFinished();
+        CppModelManager::updateSourceFiles({includer}).waitForFinished();
+    } else {
+        CppModelManager::updateSourceFiles({header, ownSource, includer}).waitForFinished();
+    }
+    QCoreApplication::processEvents();
+
+    const Document::Ptr doc = CppModelManager::document(header, DocumentLookup::SnapshotOnly);
+    QVERIFY(doc);
+    QCOMPARE(doc->globalSymbolCount(), 1);
+    QCOMPARE(QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars()),
+             QByteArray("InOne"));
+}
+
+// The editor of another part's source reads the header with that part's macros. It keeps that
+// reading until the header's own reading changes.
+void ModelManagerTest::testAnEditorKeepsAListedHeadersOwnReading()
+{
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath header = projectDir / "shared.h";
+    const FilePath ownSource = projectDir / "one.cpp";
+    const FilePath otherSource = projectDir / "two.cpp";
+    QVERIFY(header.writeFileContents(
+        "#ifdef DEFINED_IN_ONE\nclass InOne {};\n#else\nclass NotInOne {};\n#endif\n"));
+    QVERIFY(ownSource.writeFileContents("int one;\n"));
+    QVERIFY(otherSource.writeFileContents("#include \"shared.h\"\nint two;\n"));
+
+    const auto addProject = [&](const QString &name, const Macros &macros,
+                                const ProjectFiles &projectFiles) {
+        const auto project = helper.createProject(name, projectDir / (name + ".pro"));
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros(macros);
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {}, projectFiles);
+        helper.updateProjectInfo(
+            ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+    };
+    addProject("one", {Macro("DEFINED_IN_ONE")},
+               {{ownSource, ProjectFile::CXXSource}, {header, ProjectFile::CXXHeader}});
+    addProject("two", {}, {{otherSource, ProjectFile::CXXSource}});
+
+    Core::IEditor * const editor = Core::EditorManager::openEditor(otherSource);
+    QVERIFY(editor);
+    EditorCloser closer(editor);
+    QVERIFY(TestCase::waitForProcessedEditorDocument(otherSource));
+    QCoreApplication::processEvents();
+
+    const Document::Ptr doc = CppModelManager::document(header, DocumentLookup::SnapshotOnly);
+    QVERIFY(doc);
+    QCOMPARE(doc->globalSymbolCount(), 1);
+    QCOMPARE(QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars()),
+             QByteArray("InOne"));
+
+    QVERIFY(header.writeFileContents(
+        "#ifdef DEFINED_IN_ONE\nclass InOne {};\n#else\nclass NotInOneAnyMore {};\n#endif\n"));
+    CppModelManager::updateSourceFiles({header}).waitForFinished();
+    QCoreApplication::processEvents();
+    EditorDocumentProcessorPrivate::get(
+        CppModelManager::cppEditorDocument(otherSource)->processor())
+        ->run(false);
+    const auto editorReading = [&] {
+        const Document::Ptr doc
+            = BuiltinEditorDocumentParser::get(otherSource)->snapshot().document(header);
+        if (!doc || doc->globalSymbolCount() != 1)
+            return QByteArray();
+        return QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars());
+    };
+    QTRY_COMPARE(editorReading(), QByteArray("NotInOneAnyMore"));
+}
+
+// A source of another part reads the header first, and the index keeps the header's own
+// reading instead. The header's own reading comes out the same, as it uses none of the macros.
+void ModelManagerTest::testAChangedHeaderReadFirstByAnotherPartIsAnnounced()
+{
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath header = projectDir / "shared.h";
+    const FilePath ownSource = projectDir / "one.cpp";
+    const FilePath otherSource = projectDir / "two.cpp";
+    QVERIFY(header.writeFileContents("class Old {};\n"));
+    QVERIFY(ownSource.writeFileContents("int one;\n"));
+    QVERIFY(otherSource.writeFileContents("#include \"shared.h\"\nint two;\n"));
+
+    const auto addProject = [&](const QString &name, const Macros &macros,
+                                const ProjectFiles &projectFiles) {
+        const auto project = helper.createProject(name, projectDir / (name + ".pro"));
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros(macros);
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {}, projectFiles);
+        helper.updateProjectInfo(
+            ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+    };
+    addProject("one", {Macro("DEFINED_IN_ONE")},
+               {{ownSource, ProjectFile::CXXSource}, {header, ProjectFile::CXXHeader}});
+    addProject("two", {}, {{otherSource, ProjectFile::CXXSource}});
+
+    QVERIFY(header.writeFileContents("class New {};\n"));
+    CppModelManager::updateSourceFiles({header, otherSource}).waitForFinished();
+    QCoreApplication::processEvents();
+
+    const Document::Ptr doc = CppModelManager::document(header, DocumentLookup::SnapshotOnly);
+    QVERIFY(doc);
+    QCOMPARE(doc->globalSymbolCount(), 1);
+    QCOMPARE(QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars()),
+             QByteArray("New"));
+}
+
+void ModelManagerTest::testAHeaderOnlyAnotherPartReadsStaysInTheIndex_data()
+{
+    QTest::addColumn<bool>("reconfigureIncluder");
+
+    QTest::newRow("its includer's project changes") << true;
+    QTest::newRow("the index has no reading") << false;
+}
+
+// Only another part's reading can bring the header back into the index.
+void ModelManagerTest::testAHeaderOnlyAnotherPartReadsStaysInTheIndex()
+{
+    QFETCH(bool, reconfigureIncluder);
+
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath header = projectDir / "shared.h";
+    const FilePath ownSource = projectDir / "one.cpp";
+    const FilePath otherSource = projectDir / "two.cpp";
+    QVERIFY(header.writeFileContents(
+        "#ifdef DEFINED_IN_ONE\nclass InOne {};\n#else\nclass NotInOne {};\n#endif\n"));
+    QVERIFY(ownSource.writeFileContents("int one;\n"));
+    QVERIFY(otherSource.writeFileContents("#include \"shared.h\"\nint two;\n"));
+
+    const auto projectInfo = [&](ModelManagerTestHelper::Project *project, const Macros &macros,
+                                 const ProjectFiles &projectFiles) {
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros(macros);
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {}, projectFiles);
+        return ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part});
+    };
+    const auto one = helper.createProject("one", projectDir / "one.pro");
+    const auto two = helper.createProject("two", projectDir / "two.pro");
+    helper.updateProjectInfo(
+        projectInfo(one, {Macro("DEFINED_IN_ONE")},
+                    {{ownSource, ProjectFile::CXXSource}, {header, ProjectFile::CXXHeader}}));
+    helper.updateProjectInfo(projectInfo(two, {}, {{otherSource, ProjectFile::CXXSource}}));
+
+    if (reconfigureIncluder) {
+        helper.updateProjectInfo(
+            projectInfo(two, {Macro("DEFINED_IN_TWO")}, {{otherSource, ProjectFile::CXXSource}}));
+    } else {
+        helper.removeFromSnapshot({header});
+        CppModelManager::updateSourceFiles({otherSource}).waitForFinished();
+    }
+    QCoreApplication::processEvents();
+
+    const Document::Ptr doc = CppModelManager::document(header, DocumentLookup::SnapshotOnly);
+    QVERIFY(doc);
+    QCOMPARE(doc->globalSymbolCount(), 1);
+    QCOMPARE(QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars()),
+             QByteArray("NotInOne"));
+}
+
+// The header's own reading was never announced, so it is not in the index yet. The other
+// part's reading takes its place there.
+void ModelManagerTest::testAHeaderReadOnRequestIsAnnouncedWhenAnotherPartReadsIt()
+{
+    ModelManagerTestHelper helper;
+
+    TemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+    const FilePath projectDir = tmpDir.filePath();
+    const FilePath header = projectDir / "shared.h";
+    const FilePath ownSource = projectDir / "one.cpp";
+    const FilePath otherSource = projectDir / "two.cpp";
+    QVERIFY(header.writeFileContents(
+        "#ifdef DEFINED_IN_ONE\nclass InOne {};\n#else\nclass NotInOne {};\n#endif\n"));
+    QVERIFY(ownSource.writeFileContents("int one;\n"));
+    QVERIFY(otherSource.writeFileContents("#include \"shared.h\"\nint two;\n"));
+
+    const auto addProject = [&](const QString &name, const Macros &macros,
+                                const ProjectFiles &projectFiles) {
+        const auto project = helper.createProject(name, projectDir / (name + ".pro"));
+        RawProjectPart rpp;
+        rpp.setQtVersion(Utils::QtMajorVersion::None);
+        rpp.setMacros(macros);
+        const auto part = ProjectPart::create(project->projectFilePath(), rpp, {}, projectFiles);
+        helper.updateProjectInfo(
+            ProjectInfo::create({project, KitInfo(nullptr), {}, {}}, {part}));
+    };
+    addProject("one", {Macro("DEFINED_IN_ONE")},
+               {{ownSource, ProjectFile::CXXSource}, {header, ProjectFile::CXXHeader}});
+    addProject("two", {}, {{otherSource, ProjectFile::CXXSource}});
+
+    helper.removeFromSnapshot({header});
+    QVERIFY(CppModelManager::document(header, DocumentLookup::ReadIfNeeded));
+    QVERIFY(CppModelManager::unannouncedDocuments().contains(header));
+
+    QSignalSpy announced(CppModelManager::instance(), &CppModelManager::documentUpdated);
+    CppModelManager::updateSourceFiles({otherSource}).waitForFinished();
+    QCoreApplication::processEvents();
+
+    QVERIFY(!CppModelManager::unannouncedDocuments().contains(header));
+    const QList<Document::Ptr> announcedDocuments
+        = Utils::transform<QList<Document::Ptr>>(announced, [](const QVariantList &args) {
+              return args.first().value<Document::Ptr>();
+          });
+    const Document::Ptr doc = CppModelManager::document(header, DocumentLookup::SnapshotOnly);
+    QVERIFY(doc);
+    QVERIFY(announcedDocuments.contains(doc));
+    QCOMPARE(doc->globalSymbolCount(), 1);
+    QCOMPARE(QByteArray(doc->globalSymbolAt(0)->name()->identifier()->chars()),
+             QByteArray("NotInOne"));
+}
+
 void ModelManagerTest::testAHeaderAppearingBetweenSessionsIsNoticed_data()
 {
     QTest::addColumn<bool>("listedInProject");

@@ -8,9 +8,6 @@
 #include <cplusplus/CppDocument.h>
 #include <cplusplus/Token.h>
 
-#include <projectexplorer/projectexplorerconstants.h>
-#include <projectexplorer/projectmacro.h>
-
 #include <utils/algorithm.h>
 #include <utils/qtcassert.h>
 
@@ -20,24 +17,6 @@ using namespace CPlusPlus;
 using namespace Utils;
 
 namespace CppEditor {
-
-static QByteArray overwrittenToolchainDefines(const ProjectPart &projectPart)
-{
-    QByteArray defines;
-
-    // MSVC's predefined macros like __FUNCSIG__ expand to itself.
-    // We can't parse this, so redefine to the empty string literal.
-    if (projectPart.toolchainType == ProjectExplorer::Constants::MSVC_TOOLCHAIN_TYPEID) {
-        defines += "#define __FUNCSIG__ \"void __cdecl "
-                   "someLegalAndLongishFunctionNameThatWorksAroundQTCREATORBUG-24580(void)\"\n"
-                   "#define __FUNCDNAME__ "
-                   "\"?someLegalAndLongishFunctionNameThatWorksAroundQTCREATORBUG-24580@@YAXXZ\"\n"
-                   "#define __FUNCTION__ "
-                   "\"someLegalAndLongishFunctionNameThatWorksAroundQTCREATORBUG-24580\"\n";
-    }
-
-    return defines;
-}
 
 class BuiltinEditorDocumentParser::Private
 {
@@ -143,11 +122,7 @@ void BuiltinEditorDocumentParser::updateImpl(const QPromise<void> &promise,
     }
 
     if (const ProjectPart::ConstPtr part = baseState.projectPartInfo.projectPart) {
-        configFile += ProjectExplorer::Macro::toByteArray(part->toolchainMacros);
-        configFile += overwrittenToolchainDefines(*part.data());
-        configFile += ProjectExplorer::Macro::toByteArray(part->projectMacros);
-        if (!part->projectConfigFile.isEmpty())
-            configFile += ProjectPart::readProjectConfigFile(part->projectConfigFile);
+        configFile = CppModelManager::configurationFor(*part);
         headerPaths = part->headerPaths;
         projectConfigFile = part->projectConfigFile;
         includedFiles = part->includedFiles;
@@ -233,6 +208,9 @@ void BuiltinEditorDocumentParser::updateImpl(const QPromise<void> &promise,
             workingCopy.insert(configurationFileName, state.configFile);
         state.snapshot.remove(filePath());
 
+        QHash<ProjectPart::ConstPtr, bool> partHasConfiguration;
+        if (const ProjectPart::ConstPtr part = baseState.projectPartInfo.projectPart)
+            partHasConfiguration.insert(part, true);
         Internal::CppSourceProcessor sourceProcessor(state.snapshot, [&](const Document::Ptr &doc) {
             const bool isInEditor = doc->filePath() == filePath();
             Document::Ptr otherDoc
@@ -241,6 +219,8 @@ void BuiltinEditorDocumentParser::updateImpl(const QPromise<void> &promise,
             if (isInEditor)
                 newRev = qMax(rev + 1, newRev);
             doc->setRevision(newRev);
+            doc->setReadWithForeignConfiguration(CppModelManager::isForeignConfiguration(
+                doc->filePath(), state.configFile, partHasConfiguration));
             CppModelManager::emitDocumentUpdated(doc);
             if (releaseSourceAndAST_)
                 doc->releaseSourceAndAST();

@@ -256,7 +256,8 @@ Document::Document(const FilePath &filePath)
       _globalNamespace(nullptr),
       _revision(0),
       _editorRevision(0),
-      _checkMode(0)
+      _checkMode(0),
+      _readWithForeignConfiguration(false)
 {
     _control = new Control();
 

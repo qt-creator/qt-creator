@@ -50,6 +50,18 @@ private slots:
     void testTheHeaderPathsOfSeveralProjectsComeInOneOrder();
     void testTheMacrosOfSeveralProjectsComeInOneOrder();
     void testAFileSeveralProjectsListIsReadWithOneOfThem();
+    void testAFileIsReadWithItsOwnPartsMacros_data();
+    void testAFileIsReadWithItsOwnPartsMacros();
+    void testAnUnchangedConfigurationIsNotAnnouncedAgain();
+    void testAFileNoPartListsIsReadWithTheCurrentMacros();
+    void testEachConfigurationIsReadOncePerPass();
+    void testAListedHeaderEndsUpReadWithItsOwnPartsMacros_data();
+    void testAListedHeaderEndsUpReadWithItsOwnPartsMacros();
+    void testAnEditorKeepsAListedHeadersOwnReading();
+    void testAChangedHeaderReadFirstByAnotherPartIsAnnounced();
+    void testAHeaderOnlyAnotherPartReadsStaysInTheIndex_data();
+    void testAHeaderOnlyAnotherPartReadsStaysInTheIndex();
+    void testAHeaderReadOnRequestIsAnnouncedWhenAnotherPartReadsIt();
     void testAHeaderAppearingBetweenSessionsIsNoticed_data();
     void testAHeaderAppearingBetweenSessionsIsNoticed();
     void testAHeaderShadowingAnotherBetweenSessionsIsNoticed();
