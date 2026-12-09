@@ -9,7 +9,26 @@
 
 #include <QStringList>
 
+#include <optional>
+
 namespace HarmonyOs::Internal {
+
+class InstalledRunTemplate
+{
+public:
+    QString record;
+    QString keyMarker;
+    QString uidMarker;
+};
+
+inline constexpr qsizetype installedRunKeyBytes = 32;
+
+class InstalledRunInfo
+{
+public:
+    QString scheme;
+    QByteArray key;
+};
 
 class PackageTemplate
 {
@@ -21,6 +40,7 @@ public:
     QStringList substitutedFiles;
     QStringList restrictedPermissions;
     int apiVersion = 0;
+    std::optional<InstalledRunTemplate> installedRun;
 };
 
 class PackageNames
@@ -61,6 +81,15 @@ Utils::Result<> substitutePlaceholders(const Utils::FilePath &directory,
                                        const PackageNames &names);
 Utils::Result<> checkNoLinks(const Utils::FilePath &directory);
 Utils::Result<> checkPackageNames(const PackageNames &names);
+QByteArray sha256Hex(const QByteArray &data);
+QByteArray randomHex(qsizetype byteCount);
+QByteArray installedRunInfoContents(const QString &bundleName, const QByteArray &key);
+std::optional<InstalledRunInfo> parseInstalledRunInfo(const QByteArray &contents);
+QString packageRunScheme(const QString &bundleName);
+Utils::Result<> enableInstalledRun(const PackageLayout &layout,
+                                    const InstalledRunTemplate &installedRun,
+                                    const QString &scheme, const QByteArray &key,
+                                    uint callerUid);
 Utils::Result<QStringList> permissionsBeyondTemplate(const Utils::FilePath &deploymentSettings,
                                                      const Utils::FilePath &templateModuleJson);
 Utils::Result<QStringList> dropRequestedPermissions(const Utils::FilePath &moduleJson,

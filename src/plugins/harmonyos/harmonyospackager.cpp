@@ -7,10 +7,14 @@
 
 #include <utils/algorithm.h>
 
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRandomGenerator>
 #include <QRegularExpression>
+
+#include <algorithm>
 
 #ifdef WITH_TESTS
 #include <utils/hostosinfo.h>
@@ -84,6 +88,18 @@ Result<PackageTemplate> readPackageTemplate(const FilePath &qtPrefix)
     result.libraryName = object->value("libraryName").toString();
     result.applicationName = object->value("applicationName").toString();
     result.apiVersion = object->value("apiVersion").toInt();
+    if (object->contains("installedRun")) {
+        const QJsonObject installedRun = object->value("installedRun").toObject();
+        InstalledRunTemplate run{installedRun.value("record").toString(),
+                                 installedRun.value("keyMarker").toString(),
+                                 installedRun.value("uidMarker").toString()};
+        if (!isInside(run.record) || run.keyMarker.isEmpty() || run.uidMarker.isEmpty()
+            || run.keyMarker == run.uidMarker) {
+            return ResultError(Tr::tr("\"%1\" does not describe how to start the application "
+                                      "from Qt Creator.").arg(description.toUserOutput()));
+        }
+        result.installedRun = run;
+    }
     result.substitutedFiles = stringList(object->value("substitutedFiles"));
     result.restrictedPermissions = stringList(object->value("restrictedPermissions"));
     if (result.bundleName.isEmpty() || result.libraryName.isEmpty()
@@ -222,6 +238,104 @@ Result<> checkPackageNames(const PackageNames &names)
                                   "on the device.").arg(names.applicationName));
     }
     return ResultOk;
+}
+
+QByteArray sha256Hex(const QByteArray &data)
+{
+    return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex();
+}
+
+QByteArray randomHex(qsizetype byteCount)
+{
+    QByteArray bytes(byteCount, Qt::Uninitialized);
+    std::generate(bytes.begin(), bytes.end(),
+                  [] { return char(QRandomGenerator::system()->generate()); });
+    return bytes.toHex();
+}
+
+static bool isInstalledRunKey(const QByteArray &key)
+{
+    const QByteArray decodedKey = QByteArray::fromHex(key);
+    return decodedKey.size() == installedRunKeyBytes && decodedKey.toHex() == key;
+}
+
+QString packageRunScheme(const QString &bundleName)
+{
+    if (!isValidBundleName(bundleName))
+        return {};
+    constexpr qsizetype schemeHexLength = 32;
+    return "qtcreator-run-"
+           + QString::fromLatin1(sha256Hex(bundleName.toUtf8()).first(schemeHexLength));
+}
+
+Result<> enableInstalledRun(const PackageLayout &layout, const InstalledRunTemplate &installedRun,
+                            const QString &scheme, const QByteArray &key, uint callerUid)
+{
+    if (!isInstalledRunKey(key))
+        return ResultError(Tr::tr("The key for starting the application is not valid."));
+    const FilePath record = layout.work.pathAppended(installedRun.record);
+    auto source = record.fileContents();
+    if (!source)
+        return ResultError(source.error());
+    const QByteArray keyMarker = installedRun.keyMarker.toUtf8();
+    const QByteArray uidMarker = installedRun.uidMarker.toUtf8();
+    if (source->count(keyMarker) != 1 || source->count(uidMarker) != 1)
+        return ResultError(Tr::tr("The application template has invalid launch placeholders."));
+    source->replace(keyMarker, key).replace(uidMarker, QByteArray::number(callerUid));
+    const Result<qint64> patched = record.writeFileContents(*source);
+    if (!patched)
+        return ResultError(patched.error());
+
+    const FilePath moduleJson = layout.work.pathAppended("module.json");
+    auto root = readJsonObject(moduleJson);
+    if (!root)
+        return ResultError(root.error());
+
+    QJsonObject module = root->value("module").toObject();
+    QJsonArray abilities = module.value("abilities").toArray();
+    const QString mainElement = module.value("mainElement").toString();
+    if (mainElement.isEmpty())
+        return ResultError(Tr::tr("The application template names no main ability."));
+
+    for (qsizetype i = 0; i < abilities.size(); ++i) {
+        QJsonObject ability = abilities.at(i).toObject();
+        if (ability.value("name").toString() != mainElement)
+            continue;
+
+        QJsonArray skills = ability.value("skills").toArray();
+        skills.append(QJsonObject{
+            {"actions", QJsonArray{"ohos.want.action.viewData"}},
+            {"entities", QJsonArray{"entity.system.browsable"}},
+            {"uris", QJsonArray{QJsonObject{{"scheme", scheme}, {"host", "run"}}}}
+        });
+        ability.insert("skills", skills);
+        abilities.replace(i, ability);
+        module.insert("abilities", abilities);
+        root->insert("module", module);
+        const Result<qint64> written = moduleJson.writeFileContents(QJsonDocument(*root).toJson());
+        return written ? ResultOk : ResultError(written.error());
+    }
+    return ResultError(Tr::tr("The application template is missing its main ability."));
+}
+
+QByteArray installedRunInfoContents(const QString &bundleName, const QByteArray &key)
+{
+    return QJsonDocument(QJsonObject{{"bundleName", bundleName},
+                                     {"key", QString::fromLatin1(key)}})
+        .toJson(QJsonDocument::Compact);
+}
+
+std::optional<InstalledRunInfo> parseInstalledRunInfo(const QByteArray &contents)
+{
+    const QJsonDocument document = QJsonDocument::fromJson(contents);
+    if (!document.isObject())
+        return {};
+    const QJsonObject object = document.object();
+    const QString scheme = packageRunScheme(object.value("bundleName").toString());
+    const QByteArray key = object.value("key").toString().toLatin1();
+    if (scheme.isEmpty() || !isInstalledRunKey(key))
+        return {};
+    return InstalledRunInfo{scheme, key};
 }
 
 static QStringList permissionNames(const QJsonArray &permissions)
@@ -384,6 +498,40 @@ private slots:
                  QStringList({"ohos.permission.READ_PASTEBOARD"}));
     }
 
+    void testReadsInstalledRunDescription()
+    {
+        QVERIFY(write("template.json", description("debug")));
+        const Result<PackageTemplate> without = readPackageTemplate(m_prefix);
+        QVERIFY(without);
+        QVERIFY(!without->installedRun);
+
+        QJsonObject object = QJsonDocument::fromJson(description("debug")).object();
+        object.insert("installedRun", installedRunDescription());
+        QVERIFY(write("template.json", QJsonDocument(object).toJson()));
+        const Result<PackageTemplate> read = readPackageTemplate(m_prefix);
+        if (!read)
+            QFAIL(qPrintable(read.error()));
+        QVERIFY(read->installedRun);
+        QCOMPARE(read->installedRun->record, QString("records/QAbility.ts"));
+        QCOMPARE(read->installedRun->keyMarker, QString("KEY_MARKER"));
+        QCOMPARE(read->installedRun->uidMarker, QString("UID_MARKER"));
+    }
+
+    void testRefusesBadInstalledRunDescription()
+    {
+        const QList<std::pair<QString, QJsonValue>> changes{
+            {"record", "../QAbility.ts"}, {"record", ""}, {"keyMarker", ""}, {"uidMarker", ""},
+            {"uidMarker", "KEY_MARKER"}};
+        for (const auto &[name, value] : changes) {
+            QJsonObject run = installedRunDescription();
+            run.insert(name, value);
+            QJsonObject object = QJsonDocument::fromJson(description("debug")).object();
+            object.insert("installedRun", run);
+            QVERIFY(write("template.json", QJsonDocument(object).toJson()));
+            QVERIFY2(!readPackageTemplate(m_prefix), qPrintable(name + "=" + value.toString()));
+        }
+    }
+
     void testRefusesFilesOutsideTemplate()
     {
         const QStringList outside{"../outside.ts", "records/../../outside.ts", "/etc/hosts"};
@@ -536,6 +684,109 @@ private slots:
                      qPrintable(application));
     }
 
+    void testEnablesInstalledRun()
+    {
+        const InstalledRunTemplate installedRun = installedRunTemplate();
+        const QString record = installedRun.record;
+        QVERIFY(write(record, "startOutput(uri, 'KEY_MARKER');Number('UID_MARKER');"));
+        QVERIFY(write("module.json", R"({"module":{"mainElement":"QAbility","abilities":[)"
+                                     R"({"name":"OtherAbility"},{"name":"QAbility","skills":[{})"
+                                     R"(]}],"requestPermissions":)"
+                                     R"([{"name":"ohos.permission.INTERNET"}]}})"));
+        const QString scheme = packageRunScheme("com.example.Hello");
+        QVERIFY(scheme.startsWith("qtcreator-run-"));
+        QVERIFY(scheme != packageRunScheme("com.example.hello"));
+        QVERIFY(packageRunScheme("bad name").isEmpty());
+        const QByteArray key = randomHex(installedRunKeyBytes);
+        const Result<> enabled = enableInstalledRun(PackageLayout(m_template), installedRun,
+                                                    scheme, key, 20010001);
+        if (!enabled)
+            QFAIL(qPrintable(enabled.error()));
+        QCOMPARE(read(record), "startOutput(uri, '" + key + "');Number('20010001');");
+
+        const QJsonObject module = QJsonDocument::fromJson(read("module.json"))
+                                       .object().value("module").toObject();
+        QCOMPARE(module.value("requestPermissions").toArray().size(), 1);
+        const QJsonArray abilities = module.value("abilities").toArray();
+        QVERIFY(!abilities.first().toObject().contains("skills"));
+        const QJsonArray skills = abilities.last().toObject().value("skills").toArray();
+        QCOMPARE(skills.size(), 2);
+        QCOMPARE(skills.last().toObject().value("uris").toArray().first().toObject()
+                     .value("scheme").toString(), scheme);
+    }
+
+    void testRefusesWrongLaunchMarkers()
+    {
+        const InstalledRunTemplate installedRun = installedRunTemplate();
+        const QByteArray module = R"({"module":{"mainElement":"QAbility","abilities":[)"
+                                  R"({"name":"QAbility"}]}})";
+        const QByteArray key = randomHex(installedRunKeyBytes);
+        const QByteArrayList sources{
+            "Number('UID_MARKER');",
+            "'KEY_MARKER''KEY_MARKER';Number('UID_MARKER');",
+            "'KEY_MARKER';Number('UID_MARKER');Number('UID_MARKER');"};
+        for (const QByteArray &source : sources) {
+            QVERIFY(write(installedRun.record, source));
+            QVERIFY(write("module.json", module));
+            QVERIFY2(!enableInstalledRun(PackageLayout(m_template), installedRun, "scheme", key,
+                                         20010001),
+                     source.constData());
+            QCOMPARE(read(installedRun.record), source);
+        }
+    }
+
+    void testRefusesBadInstalledRunKey()
+    {
+        const InstalledRunTemplate installedRun = installedRunTemplate();
+        const QByteArray source = "'KEY_MARKER';Number('UID_MARKER');";
+        const QByteArray key = randomHex(installedRunKeyBytes);
+        const QByteArrayList badKeys{{}, "k'ey\n", key.toUpper(), key.first(key.size() - 2)};
+        for (const QByteArray &badKey : badKeys) {
+            QVERIFY(write(installedRun.record, source));
+            QVERIFY2(!enableInstalledRun(PackageLayout(m_template), installedRun, "scheme",
+                                         badKey, 20010001),
+                     badKey.constData());
+            QCOMPARE(read(installedRun.record), source);
+        }
+    }
+
+    void testRunInfoRoundTrip()
+    {
+        const QByteArray key = randomHex(installedRunKeyBytes);
+        QCOMPARE(key.size(), installedRunKeyBytes * 2);
+        const QByteArray contents = installedRunInfoContents("com.example.hello", key);
+        const std::optional<InstalledRunInfo> info = parseInstalledRunInfo(contents);
+        QVERIFY(info);
+        QCOMPARE(info->key, key);
+        QCOMPARE(info->scheme, packageRunScheme("com.example.hello"));
+    }
+
+    void testRefusesBadRunInfo()
+    {
+        const QByteArray key = randomHex(installedRunKeyBytes);
+        QVERIFY(!parseInstalledRunInfo({}));
+        QVERIFY(!parseInstalledRunInfo("com.example.hello\n" + key));
+        QVERIFY(!parseInstalledRunInfo(installedRunInfoContents("bad name", key)));
+        QVERIFY(!parseInstalledRunInfo(installedRunInfoContents("com.example.hello",
+                                                                key.first(key.size() - 2))));
+        QVERIFY(!parseInstalledRunInfo(installedRunInfoContents("com.example.hello",
+                                                                key.toUpper())));
+        QVERIFY(!parseInstalledRunInfo(installedRunInfoContents("com.example.hello",
+                                                                QByteArray(key.size(), 'g'))));
+    }
+
+    void testRandomHexIsNotRepeated()
+    {
+        QVERIFY(randomHex(16) != randomHex(16));
+        QCOMPARE(randomHex(0), QByteArray());
+    }
+
+    void testSha256Hex()
+    {
+        QCOMPARE(sha256Hex("abc"),
+                 QByteArray("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+    }
+
     void testDropsRequestedPermissions()
     {
         const QByteArray module = R"({"app": {"bundleName": "b"}, "module": {)"
@@ -673,6 +924,17 @@ private:
     static constexpr char bundle[] = "org.qtproject.qtcreator.harmonyostemplate";
     static constexpr char library[] = "libQtcHarmonyOsTemplate.so";
     static constexpr char application[] = "QtcHarmonyOsTemplate";
+
+    static InstalledRunTemplate installedRunTemplate()
+    {
+        return {"records/QAbility.ts", "KEY_MARKER", "UID_MARKER"};
+    }
+
+    static QJsonObject installedRunDescription()
+    {
+        const InstalledRunTemplate run = installedRunTemplate();
+        return {{"record", run.record}, {"keyMarker", run.keyMarker}, {"uidMarker", run.uidMarker}};
+    }
 
     static QByteArray description(const QString &buildMode)
     {
