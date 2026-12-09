@@ -4,6 +4,7 @@
 #include "harmonyosrunconfiguration.h"
 
 #include "harmonyosconstants.h"
+#include "harmonyosdeploystep.h"
 #include "harmonyosdevice.h"
 #include "harmonyossdk.h"
 #include "harmonyossettings.h"
@@ -11,6 +12,7 @@
 
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
+#include <projectexplorer/deployconfiguration.h>
 #include <projectexplorer/runconfigurationaspects.h>
 #include <projectexplorer/projectexplorerconstants.h>
 #include <projectexplorer/runconfiguration.h>
@@ -36,13 +38,24 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMessageAuthenticationCode>
 #include <QPointer>
 #include <QRegularExpression>
+#include <QStringDecoder>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 
+#ifdef WITH_TESTS
+#include <QSignalSpy>
+#include <QTest>
+#endif
+
+#include <memory>
 #include <optional>
+#include <utility>
+#include <vector>
 
 using namespace ProjectExplorer;
 using namespace QtTaskTree;
@@ -600,7 +613,7 @@ static auto stopEarlierRun(RunControl *runControl)
         RunControl * const earlier = channelHolder();
         if (!earlier || earlier == runControl || earlier->isStopped())
             return SetupResult::StopWithSuccess;
-        runControl->postMessage(Tr::tr("Stopping \"%1\", which holds the channel.")
+        runControl->postMessage(Tr::tr("Stopping \"%1\" before starting this run.")
                                     .arg(earlier->displayName()), NormalMessageFormat);
         QObject::connect(earlier, &RunControl::stopped, &barrier, &QBarrier::advance);
         QObject::connect(earlier, &QObject::destroyed, &barrier, &QBarrier::advance);
@@ -723,6 +736,313 @@ static Group handoverRecipe(RunControl *runControl, const FilePath &library,
     });
 }
 
+/*!
+    \internal
+    The end of the connection with an installed application that stays in Qt Creator.
+
+    An installed application cannot be started with output and Stop the way a process is:
+    Qt Creator is a sandboxed application itself, so it opens a listener on the device's own
+    loopback and starts the package through the URI scheme it declares,
+    \c{<scheme>://run/<port>/<token>}.
+    The template's ability hands the URI and a key to a native helper, which connects to
+    the port and answers with an HMAC-SHA256 proof over \c{app:<port>/<token>}. Qt Creator
+    verifies it, replies with its own proof over \c{creator:<port>/<token>} followed by the
+    launch arguments as a JSON array and a NUL, and the helper then sends \c R and relays the
+    application's standard output and error. A \c S from Qt Creator ends the application.
+
+    The key is 32 random bytes made at deployment and held in hex, which is what the package
+    carries. Another process on the device can reach the port, so nothing is trusted before
+    the proof: the listener serves one peer, closes after it, and keeps at most a few
+    connections that have not proven anything, dropping the oldest for a new one.
+
+    A run through the runner stays on its fixed, unauthenticated port, since the runner is
+    a package that Qt Creator ships itself, and it cannot carry a key per deployment.
+*/
+class InstalledRunChannel final : public QTcpServer
+{
+    Q_OBJECT
+
+public:
+    InstalledRunChannel(const QByteArray &key, const QByteArray &arguments,
+                        std::chrono::milliseconds authenticationTimeout = 2s)
+        : m_key(key), m_arguments(arguments), m_authenticationTimeout(authenticationTimeout)
+    {
+        connect(this, &QTcpServer::newConnection, this, [this] {
+            while (QTcpSocket *socket = nextPendingConnection())
+                accept(socket);
+        });
+    }
+
+    static constexpr int maxUnauthenticatedPeers = 64;
+
+    bool listenOnLoopback()
+    {
+        if (!QTcpServer::listen(QHostAddress::LocalHost))
+            return false;
+        m_port = serverPort();
+        return true;
+    }
+
+    quint16 port() const { return m_port; }
+    QByteArray token() const { return m_token; }
+    bool ready() const { return m_ready; }
+
+    QByteArray proof(const QByteArray &role) const
+    {
+        const QByteArray message = role + QByteArray::number(port()) + '/' + m_token;
+        return QMessageAuthenticationCode::hash(message, QByteArray::fromHex(m_key),
+                                                QCryptographicHash::Sha256);
+    }
+
+    void stop()
+    {
+        if (!m_peer || !m_ready) {
+            close();
+            if (m_peer)
+                m_peer->abort();
+            const QList<QPointer<QTcpSocket>> pending = m_unauthenticated;
+            for (const QPointer<QTcpSocket> &socket : pending) {
+                if (socket)
+                    socket->abort();
+            }
+            return;
+        }
+
+        m_peer->write(&stopCommand, sizeof(stopCommand));
+        m_peer->flush();
+        QTimer::singleShot(stopTimeout, m_peer.data(), [this, peer = m_peer] {
+            if (peer && peer->state() != QAbstractSocket::UnconnectedState) {
+                emit stopTimedOut();
+                peer->abort();
+            }
+        });
+    }
+
+signals:
+    void peerReady();
+    void peerDisconnected();
+    void output(const QByteArray &bytes);
+    void stopTimedOut();
+
+private:
+    void accept(QTcpSocket *socket)
+    {
+        if (m_peer) {
+            socket->abort();
+            socket->deleteLater();
+            return;
+        }
+        while (m_unauthenticated.size() >= maxUnauthenticatedPeers) {
+            if (const QPointer<QTcpSocket> oldest = m_unauthenticated.takeFirst())
+                oldest->abort();
+        }
+        m_unauthenticated.append(socket);
+
+        auto timeout = new QTimer(socket);
+        timeout->setSingleShot(true);
+        timeout->start(m_authenticationTimeout);
+        connect(timeout, &QTimer::timeout, socket, &QTcpSocket::abort);
+        connect(socket, &QTcpSocket::disconnected, this, [this, socket] {
+            m_unauthenticated.removeAll(socket);
+            if (m_peer == socket)
+                emit peerDisconnected();
+            socket->deleteLater();
+        });
+        connect(socket, &QTcpSocket::readyRead, this, [this, socket, timeout] {
+            read(socket, timeout);
+        });
+    }
+
+    static bool sameProof(const QByteArray &received, const QByteArray &expected)
+    {
+        unsigned difference = 0;
+        for (qsizetype i = 0; i < expected.size(); ++i)
+            difference |= uchar(received.at(i)) ^ uchar(expected.at(i));
+        return difference == 0;
+    }
+
+    void read(QTcpSocket *socket, QTimer *timeout)
+    {
+        if (m_peer != socket) {
+            const QByteArray expected = proof("app:");
+            if (socket->bytesAvailable() < expected.size())
+                return;
+            if (m_peer || !sameProof(socket->read(expected.size()), expected)) {
+                socket->abort();
+                return;
+            }
+            m_unauthenticated.removeAll(socket);
+            m_peer = socket;
+            close();
+            socket->write(proof("creator:") + m_arguments + '\0');
+        }
+        if (!m_ready) {
+            if (socket->bytesAvailable() == 0)
+                return;
+            if (socket->read(1) != "R") {
+                socket->abort();
+                return;
+            }
+            timeout->stop();
+            m_ready = true;
+            emit peerReady();
+        }
+        const QByteArray bytes = socket->readAll();
+        if (!bytes.isEmpty())
+            emit output(bytes);
+    }
+
+    static constexpr auto stopTimeout = 3s;
+    static constexpr char stopCommand = 'S';
+    const QByteArray m_token = randomHex(16);
+    const QByteArray m_key;
+    const QByteArray m_arguments;
+    const std::chrono::milliseconds m_authenticationTimeout;
+    QPointer<QTcpSocket> m_peer;
+    QList<QPointer<QTcpSocket>> m_unauthenticated;
+    quint16 m_port = 0;
+    bool m_ready = false;
+};
+
+static Group installedRunRecipe(RunControl *runControl)
+{
+    const Storage<std::unique_ptr<InstalledRunChannel>> channel;
+    const Storage<QStringDecoder> decoder;
+    const Storage<bool> canceled;
+    const Storage<QObject> cancelScope;
+    const QStoredBarrier connected;
+    const QStoredBarrier disconnected;
+
+    return Group {
+        channel, decoder, canceled, cancelScope, connected, disconnected,
+        onGroupSetup([=] {
+            bool *const cancelRequested = canceled.activeStorage();
+            auto *const server = channel.activeStorage();
+            QBarrier *const started = connected.activeStorage();
+            QObject::connect(runControl, &RunControl::canceled, cancelScope.activeStorage(),
+                             [cancelRequested, server, started] {
+                if (std::exchange(*cancelRequested, true) || !*server)
+                    return;
+                (*server)->stop();
+                if (!(*server)->ready()) {
+                    QMetaObject::invokeMethod(server->get(), [started] { started->advance(); },
+                                              Qt::QueuedConnection);
+                }
+            });
+        }),
+        QBarrierTask(stopEarlierRun(runControl)),
+        Group {
+            onGroupSetup([canceled] {
+                return *canceled ? SetupResult::StopWithSuccess : SetupResult::Continue;
+            }),
+            QSyncTask([=] {
+                BuildConfiguration *const current = runControl->buildConfiguration();
+                if (!current) {
+                    runControl->postMessage(Tr::tr("The run has no build configuration."),
+                                            ErrorMessageFormat);
+                    return false;
+                }
+                const Result<InstalledRunInfo> launch = installedRunInfo(current);
+                if (!launch) {
+                    runControl->postMessage(launch.error(), ErrorMessageFormat);
+                    return false;
+                }
+                const QStringList arguments
+                    = harmonyOsExtras(current->buildDirectory(), current->activeBuildKey())
+                          .launchArguments
+                      + runControl->commandLine().splitArguments();
+                const QByteArray argumentJson
+                    = QJsonDocument(QJsonArray::fromStringList(arguments))
+                          .toJson(QJsonDocument::Compact);
+
+                constexpr qsizetype maxArgumentBytes = 64 * 1024;
+                if (argumentJson.size() >= maxArgumentBytes) {
+                    runControl->postMessage(
+                        Tr::tr("The application's launch arguments are too long."),
+                        ErrorMessageFormat);
+                    return false;
+                }
+                auto server = std::make_unique<InstalledRunChannel>(launch->key, argumentJson);
+                if (!server->listenOnLoopback()) {
+                    runControl->postMessage(Tr::tr("Cannot listen for application output: %1.")
+                                                .arg(server->errorString()), ErrorMessageFormat);
+                    return false;
+                }
+                QBarrier *const started = connected.activeStorage();
+                QBarrier *const ended = disconnected.activeStorage();
+                InstalledRunChannel *const receiver = server.get();
+                QObject::connect(receiver, &InstalledRunChannel::peerReady, receiver,
+                                 [started] { started->advance(); }, Qt::QueuedConnection);
+                QObject::connect(receiver, &InstalledRunChannel::peerDisconnected, receiver,
+                                 [receiver, started, ended] {
+                    if (receiver->ready())
+                        ended->advance();
+                    else
+                        started->advance();
+                }, Qt::QueuedConnection);
+                QObject::connect(receiver, &InstalledRunChannel::stopTimedOut, receiver,
+                                 [runControl] {
+                    runControl->postMessage(
+                        Tr::tr("The installed application did not stop in time."),
+                        ErrorMessageFormat);
+                });
+                *decoder = QStringDecoder(QStringDecoder::Utf8);
+                auto *const outputDecoder = decoder.activeStorage();
+                QObject::connect(receiver, &InstalledRunChannel::output, receiver,
+                                 [runControl, outputDecoder](const QByteArray &bytes) {
+                    runControl->postMessage((*outputDecoder)(bytes), StdOutFormat, false);
+                });
+
+                QUrl url;
+                url.setScheme(launch->scheme);
+                url.setHost("run");
+                url.setPath(QString("/%1/%2").arg(server->port())
+                                .arg(QString::fromLatin1(server->token())));
+                *channel = std::move(server);
+                channelHolder() = runControl;
+                if (!QDesktopServices::openUrl(url)) {
+                    runControl->postMessage(Tr::tr("The device did not accept \"%1://run\".")
+                                                .arg(launch->scheme), ErrorMessageFormat);
+                    return false;
+                }
+                return true;
+            }),
+            Group {
+                parallel,
+                stopOnSuccessOrError,
+                barrierAwaiterTask(connected),
+                timeoutTask(10s),
+                onGroupDone([runControl](DoneWith result) {
+                    if (result == DoneWith::Error) {
+                        runControl->postMessage(
+                            Tr::tr("The installed application did not connect. Close any running "
+                                   "instance, check that the application starts on the device, "
+                                   "and deploy it again if another package or another "
+                                   "installation of Qt Creator replaced it on the device."),
+                            ErrorMessageFormat);
+                    }
+                })
+            },
+            Group {
+                onGroupSetup([=] {
+                    if (!(*channel)->ready()) {
+                        if (*canceled)
+                            return SetupResult::StopWithSuccess;
+                        runControl->postMessage(Tr::tr("The installed application could not start "
+                                                       "with output and Stop enabled."),
+                                                ErrorMessageFormat);
+                        return SetupResult::StopWithError;
+                    }
+                    if (!*canceled)
+                        runControl->reportStarted();
+                    return SetupResult::Continue;
+                }),
+                barrierAwaiterTask(disconnected)
+            }
+        }
+    };
+}
+
 std::optional<Group> buildDeviceRunRecipe(RunControl *runControl,
                                           const std::optional<RunnerDebugging> &debugging)
 {
@@ -731,6 +1051,8 @@ std::optional<Group> buildDeviceRunRecipe(RunControl *runControl,
     BuildConfiguration * const bc = runControl->buildConfiguration();
     const FilePath library
         = bc ? applicationLibrary(bc->buildDirectory(), bc->activeBuildKey()) : FilePath();
+    if (!library.isEmpty() && !debugging && isThisDeviceDeployment(bc))
+        return installedRunRecipe(runControl);
     if (!library.isEmpty()) {
         const QStringList launchArguments
             = harmonyOsExtras(bc->buildDirectory(), bc->activeBuildKey()).launchArguments;
@@ -1259,4 +1581,188 @@ void setupHarmonyOsRunSupport()
     static HarmonyOsBuildDeviceRunWorkerFactory theBuildDeviceRunWorkerFactory;
 }
 
+#ifdef WITH_TESTS
+class HarmonyOsInstalledRunTest final : public QObject
+{
+    Q_OBJECT
+
+private:
+    static constexpr std::chrono::milliseconds slowAuthenticationTimeout = 1min;
+
+private slots:
+    void testProofUsesTheRawKeyBytes()
+    {
+        const QByteArray keyBytes = QByteArray::fromHex(
+            "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f");
+        InstalledRunChannel channel(keyBytes.toHex(), R"([])");
+        QVERIFY(channel.listenOnLoopback());
+
+        const QByteArray challenge = QByteArray::number(channel.port()) + '/' + channel.token();
+        const QByteArray appMessage = QByteArray("app:") + challenge;
+        const QByteArray creatorMessage = QByteArray("creator:") + challenge;
+        QCOMPARE(channel.proof("app:"),
+                 QMessageAuthenticationCode::hash(appMessage, keyBytes,
+                                                  QCryptographicHash::Sha256));
+        QCOMPARE(channel.proof("creator:"),
+                 QMessageAuthenticationCode::hash(creatorMessage, keyBytes,
+                                                  QCryptographicHash::Sha256));
+    }
+
+    void testOutputAndStop()
+    {
+        InstalledRunChannel channel("packaged key", R"(["argument"])", slowAuthenticationTimeout);
+        QVERIFY(channel.listenOnLoopback());
+        QByteArray output;
+        bool connected = false;
+        connect(&channel, &InstalledRunChannel::peerReady, &channel, [&] { connected = true; });
+        connect(&channel, &InstalledRunChannel::output, &channel,
+                [&](const QByteArray &bytes) { output += bytes; });
+
+        QTcpSocket stranger;
+        stranger.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(stranger.state(), QAbstractSocket::ConnectedState);
+        const QByteArray invalidProof(channel.proof("app:").size(), 'x');
+        QCOMPARE(stranger.write(invalidProof), invalidProof.size());
+        QTRY_COMPARE(stranger.state(), QAbstractSocket::UnconnectedState);
+        QVERIFY(!connected);
+        QVERIFY(output.isEmpty());
+
+        QTcpSocket app;
+        app.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(app.state(), QAbstractSocket::ConnectedState);
+        const auto connectedChild = [&channel]() -> QTcpSocket * {
+            for (QTcpSocket *const child : channel.findChildren<QTcpSocket *>()) {
+                if (child->state() == QAbstractSocket::ConnectedState)
+                    return child;
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(connectedChild());
+        const auto peer = connectedChild();
+        QSignalSpy fragment(peer, &QTcpSocket::readyRead);
+        const QByteArray proof = channel.proof("app:");
+        const QByteArray first = proof.left(proof.size() / 2);
+        QCOMPARE(app.write(first), first.size());
+        QTRY_COMPARE(fragment.size(), 1);
+        const QByteArray rest = proof.sliced(first.size());
+        QCOMPARE(app.write(rest), rest.size());
+        const QByteArray reply = channel.proof("creator:") + R"(["argument"])" + '\0';
+        QTRY_COMPARE(app.bytesAvailable(), reply.size());
+        QCOMPARE(app.readAll(), reply);
+        QVERIFY(!connected);
+        QCOMPARE(app.write("Rhello\n"), qint64(7));
+        QTRY_COMPARE(output, QByteArray("hello\n"));
+        QVERIFY(connected);
+
+        channel.stop();
+        QTRY_VERIFY(app.bytesAvailable() > 0);
+        QCOMPARE(app.readAll(), QByteArray("S"));
+    }
+
+    void testReadyAndOutputInOneChunk()
+    {
+        InstalledRunChannel channel("packaged key", R"([])", slowAuthenticationTimeout);
+        QVERIFY(channel.listenOnLoopback());
+        QSignalSpy ready(&channel, &InstalledRunChannel::peerReady);
+        QByteArray output;
+        connect(&channel, &InstalledRunChannel::output, &channel,
+                [&](const QByteArray &bytes) { output += bytes; });
+
+        QTcpSocket app;
+        app.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(app.state(), QAbstractSocket::ConnectedState);
+        const QByteArray request = channel.proof("app:") + "Rfirst\nsecond\n";
+        QCOMPARE(app.write(request), request.size());
+        QTRY_COMPARE(ready.size(), 1);
+        QTRY_COMPARE(output, QByteArray("first\nsecond\n"));
+    }
+
+    void testServesOnePeer()
+    {
+        InstalledRunChannel channel("packaged key", R"([])", slowAuthenticationTimeout);
+        QVERIFY(channel.listenOnLoopback());
+        QTcpSocket app;
+        app.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(app.state(), QAbstractSocket::ConnectedState);
+        QCOMPARE(app.write(channel.proof("app:")), channel.proof("app:").size());
+        QTRY_VERIFY(app.bytesAvailable() > 0);
+
+        QTcpSocket second;
+        second.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(second.state(), QAbstractSocket::UnconnectedState);
+        QCOMPARE(second.error(), QAbstractSocket::ConnectionRefusedError);
+    }
+
+    void testStopBeforeReadyEndsThePeer()
+    {
+        InstalledRunChannel channel("packaged key", R"([])", slowAuthenticationTimeout);
+        QVERIFY(channel.listenOnLoopback());
+        QSignalSpy disconnected(&channel, &InstalledRunChannel::peerDisconnected);
+        QTcpSocket app;
+        app.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(app.state(), QAbstractSocket::ConnectedState);
+        QCOMPARE(app.write(channel.proof("app:")), channel.proof("app:").size());
+        QTRY_VERIFY(app.bytesAvailable() > 0);
+
+        channel.stop();
+        QTRY_COMPARE(disconnected.size(), 1);
+        QVERIFY(!channel.ready());
+        QTRY_COMPARE(app.state(), QAbstractSocket::UnconnectedState);
+    }
+
+    void testStopBeforeAuthenticationEndsPendingPeers()
+    {
+        InstalledRunChannel channel("packaged key", R"([])", slowAuthenticationTimeout);
+        QVERIFY(channel.listenOnLoopback());
+        QTcpSocket app;
+        app.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(app.state(), QAbstractSocket::ConnectedState);
+        QTRY_COMPARE(channel.findChildren<QTcpSocket *>().size(), 1);
+
+        channel.stop();
+        QTRY_COMPARE(app.state(), QAbstractSocket::UnconnectedState);
+        QVERIFY(!channel.ready());
+    }
+
+    void testSilentPeerIsDroppedAfterTheAuthenticationTimeout()
+    {
+        InstalledRunChannel channel("packaged key", R"([])", 50ms);
+        QVERIFY(channel.listenOnLoopback());
+        QTcpSocket silent;
+        silent.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(silent.state(), QAbstractSocket::ConnectedState);
+        QTRY_COMPARE(silent.state(), QAbstractSocket::UnconnectedState);
+        QVERIFY(!channel.ready());
+    }
+
+    void testOldestUnauthenticatedPeerIsDropped()
+    {
+        InstalledRunChannel channel("packaged key", R"([])", slowAuthenticationTimeout);
+        QVERIFY(channel.listenOnLoopback());
+        std::vector<std::unique_ptr<QTcpSocket>> silent;
+        for (int i = 0; i < InstalledRunChannel::maxUnauthenticatedPeers; ++i) {
+            silent.push_back(std::make_unique<QTcpSocket>());
+            silent.back()->connectToHost(QHostAddress::LocalHost, channel.port());
+            QTRY_COMPARE(silent.back()->state(), QAbstractSocket::ConnectedState);
+            QTRY_COMPARE(channel.findChildren<QTcpSocket *>().size(), i + 1);
+        }
+
+        QTcpSocket app;
+        app.connectToHost(QHostAddress::LocalHost, channel.port());
+        QTRY_COMPARE(app.state(), QAbstractSocket::ConnectedState);
+        QTRY_COMPARE(silent.front()->state(), QAbstractSocket::UnconnectedState);
+        QCOMPARE(silent.back()->state(), QAbstractSocket::ConnectedState);
+        QCOMPARE(app.write(channel.proof("app:")), channel.proof("app:").size());
+        QTRY_VERIFY(app.bytesAvailable() > 0);
+    }
+};
+
+QObject *createHarmonyOsInstalledRunTest()
+{
+    return new HarmonyOsInstalledRunTest;
+}
+#endif
+
 } // namespace HarmonyOs::Internal
+
+#include "harmonyosrunconfiguration.moc"

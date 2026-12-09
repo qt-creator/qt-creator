@@ -79,6 +79,7 @@ class HarmonyOsPlugin final : public ExtensionSystem::IPlugin
 #ifdef WITH_TESTS
         addTestCreator(createHarmonyOsDebugSupportTest);
         addTestCreator(createHarmonyOsDeviceTest);
+        addTestCreator(createHarmonyOsInstalledRunTest);
         addTestCreator(createHarmonyOsManifestTest);
         addTestCreator(createHarmonyOsPackagerTest);
         addTestCreator(createHarmonyOsRunConfigurationTest);

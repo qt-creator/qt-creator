@@ -154,9 +154,25 @@ thing.
   breakpoint in `main()` of a project built on the device, 4 seconds after the
   start, with `main()` of `qtchost` above it.
 
-## Implemented but not confirmed
-
-Written and built, but never yet watched doing its job from within Qt Creator:
+- **Running an installed package.** With Qt tools that support it, Run
+  starts the installed application and shows its standard output and
+  standard error together in Application Output; Stop ends it, and a new Run
+  stops the current one. Qt Creator listens on the device's loopback and
+  opens the application through a URI scheme the package declares. The
+  application proves that it holds the key made at deployment before Qt
+  Creator hands over the arguments, and the ability checks the caller's user
+  id. Watched on a HarmonyOS 2-in-1 device running 7.0.0.130 (API 26) with
+  SDK 26.0.0: an argument passed, output shown, a second Run replacing the
+  first, Stop; a launch from `hdc shell`, with or without a forged caller id
+  and `io.qt` parameters, made no connection and ended the application.
+  Close any instance opened outside Qt Creator before launching from the IDE.
+  Standard output and standard error arrive on one stream and no exit code is
+  reported, since the helper does not see how the application ends. The key
+  is the main protection: another application can reach the loopback port and
+  the package's URI scheme, and can keep a Run from connecting by flooding the
+  port, but cannot answer the proof. The template requests
+  `ohos.permission.INTERNET` for the connection, so every package made from it
+  can use the network.
 
 - **Installing on the device.** The device's kit has a deploy configuration,
   "Install on this device", beside the default "Run without installing". It
@@ -169,11 +185,13 @@ Written and built, but never yet watched doing its job from within Qt Creator:
   mode). The template is for an application that links Qt Gui and Qt Widgets
   and sets no HarmonyOS target property but its bundle name; QML applications,
   applications that ask for permissions the template does not request, and
-  release builds are refused. Run still hands the build over to the runner,
-  after deploying with the active configuration. Observed on a 2-in-1
-  (HarmonyOS 7.0.0.130, API 26): a package made by the same recipe with the
-  host SDK's tools installs and starts; not yet run from Qt Creator on the
-  device.
+  release builds are refused. Deployment keeps the signed package in Qt
+  Creator's app data directory. Debugging still uses the runner. Watched from
+  Qt Creator on the same 2-in-1: packaging, signing and installing, then Run.
+
+## Implemented but not confirmed
+
+Written and built, but never yet watched doing its job from within Qt Creator:
 
 - **Installing Qt through the maintenance tool.** Where there is one, the
   settings page installs Qt for HarmonyOS through it rather than from a Qt

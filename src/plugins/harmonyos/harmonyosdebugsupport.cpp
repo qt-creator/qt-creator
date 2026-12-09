@@ -947,7 +947,11 @@ static std::optional<Group> buildDeviceRunnerDebugRecipe(RunControl *runControl)
         rp.setCommandsAfterConnect(commands.join('\n'));
     };
     const auto kicker = [runControl, hold](const QStoredBarrier &held) {
-        return *buildDeviceRunRecipe(runControl, RunnerDebugging{hold, held});
+        if (const std::optional<Group> recipe
+            = buildDeviceRunRecipe(runControl, RunnerDebugging{hold, held})) {
+            return *recipe;
+        }
+        return runControl->errorTask(Tr::tr("The application cannot be started for debugging."));
     };
 
     return Group {

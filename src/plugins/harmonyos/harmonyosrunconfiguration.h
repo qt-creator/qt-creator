@@ -174,4 +174,8 @@ void setupHostedProcess(
 
 void setupHarmonyOsRunSupport();
 
+#ifdef WITH_TESTS
+QObject *createHarmonyOsInstalledRunTest();
+#endif
+
 } // namespace HarmonyOs::Internal

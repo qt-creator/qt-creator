@@ -415,9 +415,25 @@
     the signing material in the HarmonyOS preferences, and installs it under
     the bundle name of the provisioning profile. The template covers
     applications that use Qt GUI and Qt Widgets, and \QC refuses
-    applications that import QML modules. Start the installed application
-    from the launcher. \uicontrol Run still hands the build over to the
-    runner, after deploying it with the active deploy configuration.
+    applications that import QML modules. You can start the installed
+    application from the launcher.
+
+    \uicontrol Run with this deploy configuration starts the installed
+    application, passes it the command line arguments of the run
+    configuration, and shows what it writes to standard output and standard
+    error in \uicontrol {Application Output}. Both streams appear together,
+    and \QC does not report an exit code. \uicontrol Stop ends the
+    application, and starting another run stops the one that is running.
+    Close an instance of the application that you opened from the launcher
+    before you run it from \QC. \uicontrol Debug still hands the build over
+    to the runner.
+
+    \QC and the application agree on a key when \QC makes the package, and
+    the application connects to a port that \QC opens on the loopback of the
+    device only after proving that it holds the key. A package that another
+    installation of \QC made therefore cannot show its output; deploy it again.
+    The template asks for the \c ohos.permission.INTERNET permission for the
+    connection, so every package made from it has network access.
 
     \section1 Controlling \QC over MCP
 

@@ -2458,8 +2458,6 @@ private:
             unpackaged.append(Tr::tr("native package files"));
         if (!m_extras.launchSchemes.isEmpty())
             unpackaged.append(Tr::tr("launch schemes"));
-        if (!m_extras.launchArguments.isEmpty())
-            unpackaged.append(Tr::tr("launch arguments"));
         if (unpackaged.isEmpty())
             return;
         emit addTask(DeploymentTask(
