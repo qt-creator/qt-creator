@@ -210,11 +210,14 @@ Result<> checkPackageNames(const PackageNames &names)
         return ResultError(Tr::tr("The provisioning profile names no bundle."));
     if (!isValidBundleName(names.bundleName))
         return ResultError(Tr::tr("\"%1\" is not a valid bundle name.").arg(names.bundleName));
-    if (!plain.match(names.libraryName).hasMatch() || !names.libraryName.endsWith(".so")) {
+    if (!plain.match(names.libraryName).hasMatch() || !names.libraryName.endsWith(".so")
+        || names.libraryName.startsWith(".") || names.libraryName.startsWith("-")) {
         return ResultError(Tr::tr("The application library \"%1\" has a name that cannot be "
                                   "packaged on the device.").arg(names.libraryName));
     }
-    if (!plain.match(names.applicationName).hasMatch()) {
+    if (!plain.match(names.applicationName).hasMatch()
+        || names.applicationName.endsWith(".") || names.applicationName.startsWith(".")
+        || names.applicationName.startsWith("-")) {
         return ResultError(Tr::tr("The build target \"%1\" has a name that cannot be packaged "
                                   "on the device.").arg(names.applicationName));
     }
@@ -523,10 +526,12 @@ private slots:
     {
         QVERIFY(checkPackageNames(newNames()));
         QVERIFY(checkPackageNames({"com.example.hello", "libhello-1.2_x+y.so", "hello-1.2"}));
-        for (const QString &library : QStringList{"lib'x.so", "libx", "lib/../x.so", "lib\"x.so"})
+        for (const QString &library :
+             QStringList{"lib'x.so", "libx", "lib/../x.so", "lib\"x.so", ".so", "-x.so"})
             QVERIFY2(!checkPackageNames({"com.example.hello", library, "Hello"}),
                      qPrintable(library));
-        for (const QString &application : QStringList{"a'b", "a\"b", "a/b", "a b", ""})
+        for (const QString &application :
+             QStringList{"a'b", "a\"b", "a/b", "a b", "", ".", "..", ".hidden", "name.", "-x"})
             QVERIFY2(!checkPackageNames({"com.example.hello", "libhello.so", application}),
                      qPrintable(application));
     }
