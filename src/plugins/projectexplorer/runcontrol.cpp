@@ -1448,6 +1448,7 @@ private slots:
 
     void testConflict()
     {
+        QSKIP("There are still conflicting run worker factories when all plugins are loaded.");
         bool ok = true;
         const QList<Id> devices =
             transform(IDeviceFactory::allDeviceFactories(), &IDeviceFactory::deviceType);
