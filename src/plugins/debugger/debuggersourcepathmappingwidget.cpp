@@ -602,6 +602,13 @@ FilePath debugInfoDirectory(const DebuggerRunParameters &sp)
     return location.isEmpty() ? sp.sysRoot() / "/usr/lib/debug" : location;
 }
 
+static std::optional<quint16> readUInt16(QByteArrayView data, qsizetype offset)
+{
+    if (offset < 0 || offset > data.size() - qsizetype(sizeof(quint16)))
+        return {};
+    return qFromLittleEndian<quint16>(data.data() + offset);
+}
+
 static std::optional<quint32> readUInt32(QByteArrayView data, qsizetype offset)
 {
     if (offset < 0 || offset > data.size() - 4)
@@ -791,10 +798,10 @@ static QList<PeSection> peSections(const FilePath &file)
     const Result<QByteArray> header = file.fileContents(24, *peOffset);
     if (!header || header->size() != 24 || !header->startsWith(QByteArray("PE\0\0", 4)))
         return {};
-    const quint16 sectionCount = qFromLittleEndian<quint16>(header->constData() + 6);
+    const quint16 sectionCount = *readUInt16(*header, 6);
     const quint32 symbolTable = *readUInt32(*header, 12);
     const quint32 symbolCount = *readUInt32(*header, 16);
-    const quint16 optionalHeaderSize = qFromLittleEndian<quint16>(header->constData() + 20);
+    const quint16 optionalHeaderSize = *readUInt16(*header, 20);
 
     const qint64 tableSize = qint64(sectionCount) * 40;
     const Result<QByteArray> table
