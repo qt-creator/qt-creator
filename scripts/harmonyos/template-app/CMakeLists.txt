@@ -20,3 +20,4 @@ set_target_properties(QtcHarmonyOsTemplate PROPERTIES
     QT_HARMONYOS_APP_BUNDLE_NAME "${QTC_HARMONYOS_TEMPLATE_BUNDLE}"
     QT_HARMONYOS_TARGET_SDK_VERSION "${QTC_HARMONYOS_TARGET_SDK_VERSION}")
 target_link_libraries(QtcHarmonyOsTemplate PRIVATE Qt6::Gui)
+qt_add_harmonyos_permission(QtcHarmonyOsTemplate NAME ohos.permission.INTERNET)

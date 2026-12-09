@@ -55,14 +55,17 @@ run. It is what hvigor makes of the HAP project that harmonydeployqt generates
 for the application in template-app, in a debug build: the ArkTS sources as
 hvigor hands them to es2abc ("records"), the inputs of restool, module.json,
 the pack.info, source map and module entries of pkgContextInfo.json of the
-package, and the native module of Qt's template, libentry.so. The records name
-modules without the bundle name, so that they compile for any bundle once the
-names in them are replaced. The template stands for an application that links
-Qt Gui and no Qt module that asks for more permissions, such as Qt Network, and
-that sets none of Qt's HarmonyOS target properties but its bundle name and
-target SDK version: its version, vendor, icon, label, device types,
-compatible SDK version and orientation are the defaults, and it has no
-package sources of its own.
+package, and the native module of Qt's template, libentry.so. The template
+adds startOutput to that module, which links libohcrypto and hilog for it: on a
+run started from Qt Creator it sends the application's output to Qt Creator
+over a loopback connection. The records name modules without the bundle name,
+so that they compile for any bundle once the names in them are replaced. The
+template stands for an application that links Qt Gui and no Qt module that
+asks for more permissions than ohos.permission.INTERNET, which the template
+asks for itself for that connection. It sets none of Qt's HarmonyOS target
+properties but its bundle name and target SDK version: its version, vendor,
+icon, label, device types, compatible SDK version and orientation are the
+defaults, and it has no package sources of its own.
 
 template.json names what stands in for the packaged application: the bundle
 name (in the records, module.json and pack.info), the library name (in the
@@ -71,7 +74,11 @@ of the library name). It lists the files that name them, which are the only
 ones to substitute, the restricted permissions the template asks for, which
 the provisioning profile has to allow, the SDK version and API level that
 compiled the records, which the toolchain's oh-uni-package.json is to match,
-and the build mode. Building the template needs the hvigor and Node.js of
+and the build mode. Under installedRun it names the record that starts a run
+from Qt Creator and the two placeholders in it, for the key and for the UID of
+the caller, which occur once each and which deployment replaces. The record
+accepts only launch URIs with the scheme prefix and proofs that Qt Creator
+uses, so the two have to change together. Building the template needs the hvigor and Node.js of
 the command-line tools, and a Java that hvigor runs with.
 """
 
@@ -120,6 +127,26 @@ QML_TOOLS = {
 TEMPLATE_TARGET = "QtcHarmonyOsTemplate"
 TEMPLATE_BUNDLE = "org.qtproject.qtcreator.harmonyostemplate"
 TEMPLATE_DIR = "harmonyos/template"
+
+INSTALLED_RUN_RECORD = "records/entry/src/main/ets/qability/QAbility.ts"
+INSTALLED_RUN_KEY_MARKER = "QT_CREATOR_INSTALLED_RUN_KEY"
+INSTALLED_RUN_UID_MARKER = "QT_CREATOR_INSTALLED_RUN_UID"
+INSTALLED_RUN_SCHEME_PREFIX = "qtcreator-run-"
+TEMPLATE_APP_SOURCES = Path(__file__).parent / "template-app"
+TEMPLATE_NATIVE_SOURCE = "hello.cpp"
+METHOD_START = r"^(?=  (?:(?:private|public|protected|static|async|override)\s+)*\w+\()"
+ABILITY_STOPPED_RETURNS = {
+    "onDestroy": "return;",
+    "onPrepareToTerminate": "return false;",
+    "onPrepareToTerminateAsync": "return Promise.resolve(false);",
+    "onWindowStageCreate": "return;",
+    "onWindowStageRestore": "return;",
+    "onNewWant": "return;",
+    "onForeground": "return;",
+    "onBackground": "return;",
+    "onWindowStageDestroy": "return;",
+    "onContinue": "return AbilityConstant.OnContinueResult.REJECT;",
+}
 
 RECORDS = "entry/build/default/cache/default/default@CompileArkTS/esmodule/debug"
 TEMPLATE_NATIVE_MODULE = "libs/arm64-v8a/libentry.so"
@@ -356,6 +383,7 @@ def template_entries(project: Path, hap: Path, sdk_root: Path, staging: Path,
 
     library = "lib{}.so".format(TEMPLATE_TARGET)
     substituted = check_placeholders(staging, library)
+    check_installed_run_markers(staging)
     module = json.loads((staging / "module.json").read_text())["module"]
     requested = {permission["name"] for permission in module.get("requestPermissions", [])}
     (staging / "template.json").write_text(json.dumps(
@@ -363,7 +391,10 @@ def template_entries(project: Path, hap: Path, sdk_root: Path, staging: Path,
          "applicationName": TEMPLATE_TARGET, "substitutedFiles": substituted,
          "restrictedPermissions": sorted(
              requested & restricted_permissions(sdk_root / "toolchains")),
-         "sdkVersion": version, "apiVersion": api_level(version), "buildMode": "debug"},
+         "sdkVersion": version, "apiVersion": api_level(version), "buildMode": "debug",
+         "installedRun": {"record": INSTALLED_RUN_RECORD,
+                          "keyMarker": INSTALLED_RUN_KEY_MARKER,
+                          "uidMarker": INSTALLED_RUN_UID_MARKER}},
         indent=4) + "\n")
 
     return {"{}/{}".format(TEMPLATE_DIR, path.relative_to(staging).as_posix()): path
@@ -411,6 +442,141 @@ def configure_against_qt(args: argparse.Namespace, sdk_root: Path, host_path: Pa
               + arguments, build)
 
 
+def require_once(count: int, what: str, where: Path) -> None:
+    if count != 1:
+        raise SystemExit("Expected exactly one {} in {}, found {}".format(what, where, count))
+
+
+def replace_once(source: str, old: str, new: str, where: Path) -> str:
+    require_once(source.count(old), repr(old), where)
+    return source.replace(old, new)
+
+
+def read_ability_snippet(name: str, **placeholders: str) -> str:
+    snippet = (TEMPLATE_APP_SOURCES / name).read_text()
+    for placeholder, value in placeholders.items():
+        snippet = snippet.replace("@{}@".format(placeholder), value)
+    return snippet
+
+
+def require_dropped_before_logging(method: str, name: str, where: Path) -> None:
+    if "qtcDropQtParameters" not in method:
+        raise SystemExit("{} in {} does not drop Qt's parameters".format(name, where))
+    if "hilog" in method and method.index("qtcDropQtParameters") > method.index("hilog"):
+        raise SystemExit("{} in {} logs the parameters before dropping Qt's".format(name, where))
+
+
+def drop_stage_parameters(stage: Path) -> None:
+    source = stage.read_text()
+    source = replace_once(
+        source, "  onNewProcessRequest(want: Want): string {\n",
+        "  onNewProcessRequest(want: Want): string {\n"
+        "    QAbilityStage.qtcDropQtParameters(want);\n", stage)
+    source = replace_once(
+        source, "  onAcceptWant(want: Want): string {\n",
+        "  onAcceptWant(want: Want): string {\n"
+        "    QAbilityStage.qtcDropQtParameters(want);\n", stage)
+    stage_class = "export default class QAbilityStage extends AbilityStage {"
+    source = replace_once(
+        source, stage_class,
+        stage_class + "\n\n" + read_ability_snippet(
+            "qtcdropparameters.ets.in", MODIFIER="private static",
+            SCHEME_PREFIX=INSTALLED_RUN_SCHEME_PREFIX), stage)
+    for name in ("onNewProcessRequest", "onAcceptWant"):
+        method = source.split("  " + name + "(", 1)[1].split("\n  }\n", 1)[0]
+        require_dropped_before_logging(method, name, stage)
+    stage.write_text(source)
+
+
+def guard_stopped_ability(source: str, ability: Path) -> str:
+    for method, result in ABILITY_STOPPED_RETURNS.items():
+        pattern = re.compile(r"^(  {}\([^\n]*\{{\n)".format(method), re.MULTILINE)
+        require_once(len(pattern.findall(source)), "{} method".format(method), ability)
+        source = pattern.sub(
+            lambda match: match.group(1) + "    if (this.qtcLaunchFailed) {\n      "
+            + result + "\n    }\n", source)
+    return source
+
+
+def check_guarded_ability(source: str, ability: Path) -> None:
+    for declaration in ("private qtcLaunchFailed: boolean", "private qtcDropQtParameters("):
+        require_once(source.count(declaration), repr(declaration), ability)
+    methods = re.split(METHOD_START, source, flags=re.MULTILINE)
+    for method in methods:
+        name = method.split("(", 1)[0].strip()
+        if "qpa.handleAbility" not in method:
+            continue
+        if name == "onCreate":
+            continue
+        if "this.qtcLaunchFailed" not in method:
+            raise SystemExit("{} in {} calls Qt without checking for a failed launch".format(
+                name, ability))
+    for name in ("onCreate", "onNewWant"):
+        method = next((m for m in methods if m.strip().startswith(name + "(")), None)
+        if method is None:
+            raise SystemExit("Cannot find {} in {}".format(name, ability))
+        require_dropped_before_logging(method, name, ability)
+
+
+def check_installed_run_markers(staging: Path) -> None:
+    record = staging / INSTALLED_RUN_RECORD
+    if not record.is_file():
+        raise SystemExit("The template has no {}".format(INSTALLED_RUN_RECORD))
+    contents = record.read_bytes()
+    for marker in (INSTALLED_RUN_KEY_MARKER, INSTALLED_RUN_UID_MARKER):
+        require_once(contents.count(marker.encode()), marker, record)
+
+
+def add_installed_run_support(project: Path) -> None:
+    main = project / "entry/src/main"
+    cpp = main / "cpp"
+    if not (cpp / TEMPLATE_NATIVE_SOURCE).is_file():
+        raise SystemExit("The template has no {}".format(cpp / TEMPLATE_NATIVE_SOURCE))
+    shutil.copyfile(TEMPLATE_APP_SOURCES / "qtcoutput.cpp", cpp / TEMPLATE_NATIVE_SOURCE)
+    helpers = sorted(path for path in TEMPLATE_APP_SOURCES.glob("qtcoutput_*")
+                     if path.suffix in (".cpp", ".h"))
+    for helper in helpers:
+        shutil.copyfile(helper, cpp / helper.name)
+    helper_sources = " ".join(helper.name for helper in helpers if helper.suffix == ".cpp")
+    cmake = cpp / "CMakeLists.txt"
+    with cmake.open("a") as out:
+        out.write("\ntarget_sources(entry PRIVATE {})\n"
+                  "target_compile_features(entry PRIVATE cxx_std_20)\n"
+                  "target_link_libraries(entry PRIVATE libohcrypto.so libhilog_ndk.z.so)\n"
+                  .format(helper_sources))
+    (cpp / "types/libentry/index.d.ts").write_text(
+        "export const startOutput: (url: string, key: string) => string | undefined;\n")
+    ability = main / "ets/qability/QAbility.ets"
+    source = ability.read_text()
+    anchor = "    QAbilityStage.initQtAppContextIfNeeded(this.context.getApplicationContext());"
+    source = replace_once(
+        source, "  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {\n",
+        "  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam) {\n"
+        "    this.qtcDropQtParameters(want);\n"
+        "    this.qtcDropQtParameters(this.launchWant);\n", ability)
+    source = replace_once(
+        source, anchor,
+        read_ability_snippet(
+            "qtclaunch.ets.in", UID_MARKER=INSTALLED_RUN_UID_MARKER,
+            KEY_MARKER=INSTALLED_RUN_KEY_MARKER, SCHEME_PREFIX=INSTALLED_RUN_SCHEME_PREFIX)
+        + anchor, ability)
+    source = replace_once(
+        source, "  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {\n",
+        "  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {\n"
+        "    this.qtcDropQtParameters(want);\n", ability)
+    ability_class = "export default class QAbility extends UIAbility {"
+    source = replace_once(
+        source, ability_class,
+        ability_class + "\n  private qtcLaunchFailed: boolean = false;\n\n"
+        + read_ability_snippet(
+            "qtcdropparameters.ets.in", MODIFIER="private",
+            SCHEME_PREFIX=INSTALLED_RUN_SCHEME_PREFIX), ability)
+    source = guard_stopped_ability(source, ability)
+    check_guarded_ability(source, ability)
+    ability.write_text("import { startOutput } from 'libentry.so';\n" + source)
+    drop_stage_parameters(main / "ets/qabilitystage/QAbilityStage.ets")
+
+
 def build_template(args: argparse.Namespace, sdk_root: Path, host_path: Path,
                    work: Path) -> dict:
     build = work / "build-template"
@@ -424,6 +590,7 @@ def build_template(args: argparse.Namespace, sdk_root: Path, host_path: Path,
     project = make_hap_project(args.cmake, build, build, TEMPLATE_TARGET, args.sdk,
                                work / "hvigor", work / "template-make-hap.log")
     normalize_module_urls(project / "build-profile.json5")
+    add_installed_run_support(project)
     if (project / "entry" / "build").exists():
         shutil.rmtree(project / "entry" / "build")
     hap = assemble_hap(args.sdk, project, work / "template-hvigor.log",

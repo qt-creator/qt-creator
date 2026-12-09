@@ -1,0 +1,16 @@
+  @MODIFIER@ qtcDropQtParameters(want: Want): void {
+    if (!want.uri?.toLowerCase().startsWith('@SCHEME_PREFIX@')) {
+      return;
+    }
+    const kept: Record<string, Object> = {};
+    const parameters: Record<string, Object> = want.parameters ?? {};
+    for (const name of Object.keys(parameters)) {
+      if (name === '__proto__' || name === 'constructor' || name === 'prototype') {
+        continue;
+      }
+      if (!name.startsWith('io.qt.') || name === 'io.qt.private.abilityInstanceId' || name === 'io.qt.private.appProcessId' || name === 'io.qt.private.internalRequestId') {
+        kept[name] = parameters[name];
+      }
+    }
+    want.parameters = kept;
+  }

@@ -1,0 +1,12 @@
+    if (want.uri?.toLowerCase().startsWith('@SCHEME_PREFIX@')) {
+      const caller = want.parameters?.['ohos.aafwk.param.callerUid'];
+      const argumentsJson: string | undefined = caller === Number('@UID_MARKER@')
+        ? startOutput(want.uri.toLowerCase(), '@KEY_MARKER@') : undefined;
+      if (argumentsJson === undefined) {
+        this.qtcLaunchFailed = true;
+        this.context.terminateSelf();
+        return;
+      }
+      want.parameters = want.parameters ?? {};
+      want.parameters['io.qt.appArgsJson'] = argumentsJson;
+    }
