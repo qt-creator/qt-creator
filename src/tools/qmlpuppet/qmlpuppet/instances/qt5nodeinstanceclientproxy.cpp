@@ -16,6 +16,8 @@
 #include "quickitemnodeinstance.h"
 
 #if defined(Q_OS_UNIX)
+#include <cerrno>
+#include <cstdio>
 #include <unistd.h>
 #elif defined(Q_OS_WIN)
 #include <windows.h>
@@ -25,7 +27,11 @@ namespace QmlDesigner {
 static void prioritizeDown()
 {
 #if defined(Q_OS_UNIX)
-    nice(19);
+    // Cannot fail, but a (void) cast does not silence warn_unused_result.
+    // Work around GCC bug 66425 as in ProcessHelper::enableChildProcessModifier().
+    errno = 0;
+    if (nice(19) == -1 && errno != 0)
+        perror("Failed to set nice value");
 #elif defined(Q_OS_WIN)
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 #endif
