@@ -19,6 +19,7 @@
 #include <utils/variablechooser.h>
 
 #include <QDebug>
+#include <QHash>
 
 using namespace Utils;
 
@@ -135,6 +136,9 @@ BuildSystem *DeployConfiguration::buildSystem() const
 ///
 
 static QList<DeployConfigurationFactory *> g_deployConfigurationFactories;
+// TODO: Add a member to the DeployConfigurationFactory after 21.0
+static QHash<const DeployConfigurationFactory *, DeployConfigurationFactory::IsPreferred>
+    g_isPreferred;
 
 DeployConfigurationFactory::DeployConfigurationFactory()
 {
@@ -144,6 +148,7 @@ DeployConfigurationFactory::DeployConfigurationFactory()
 DeployConfigurationFactory::~DeployConfigurationFactory()
 {
     g_deployConfigurationFactories.removeOne(this);
+    g_isPreferred.remove(this);
 }
 
 Id DeployConfigurationFactory::creationId() const
@@ -173,6 +178,25 @@ bool DeployConfigurationFactory::canHandle(Target *target) const
     }
 
     return true;
+}
+
+/*!
+    Sets a function that decides whether a deploy configuration that is newly
+    created by this factory for \a bc becomes the active one.
+
+    If this is not set, configurations from factories that support specific
+    device types are preferred over the generic default deploy configuration.
+*/
+void DeployConfigurationFactory::setIsPreferred(const IsPreferred &isPreferred)
+{
+    g_isPreferred.insert(this, isPreferred);
+}
+
+bool DeployConfigurationFactory::isPreferred(BuildConfiguration *bc) const
+{
+    if (const IsPreferred isPreferred = g_isPreferred.value(this))
+        return isPreferred(bc);
+    return !m_supportedTargetDeviceTypes.isEmpty();
 }
 
 void DeployConfigurationFactory::setConfigWidgetCreator(const DeployConfiguration::WidgetCreator &configWidgetCreator)

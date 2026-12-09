@@ -683,7 +683,7 @@ void BuildConfiguration::updateDefaultDeployConfigurations()
                     addDeployConfiguration(dc);
                     // Prefer a deploy configuration that specifically supports the target
                     // over the generic DefaultDeployConfiguration:
-                    if (!preferredDc && !dcFactory->supportedTargetDeviceTypes().isEmpty()) {
+                    if (!preferredDc && dcFactory->isPreferred(this)) {
                         preferredDc = dc;
                     }
                 }

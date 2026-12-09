@@ -86,6 +86,10 @@ public:
 
     bool canHandle(ProjectExplorer::Target *target) const;
 
+    using IsPreferred = std::function<bool(BuildConfiguration *)>;
+    void setIsPreferred(const IsPreferred &isPreferred);
+    bool isPreferred(BuildConfiguration *bc) const;
+
     void setConfigWidgetCreator(const DeployConfiguration::WidgetCreator &configWidgetCreator);
     void setUseDeploymentDataView();
 
