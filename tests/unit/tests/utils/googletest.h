@@ -9,6 +9,12 @@
 
 #include "conditionally-disabled-tests.h"
 
+// Work around GCC bug 109299: GCC 14 warns about a std::string copy in
+// gmock's ON_CALL that cannot happen.
+QT_WARNING_PUSH
+QT_WARNING_DISABLE_GCC("-Warray-bounds")
+QT_WARNING_DISABLE_GCC("-Wstringop-overflow") // Work around GCC bug 103534.
+
 #include "../printers/gtest-std-printing.h"
 
 #include "../printers/gtest-qt-printing.h"
@@ -26,5 +32,7 @@
 #include <gtest/gtest-printers.h>
 #include <gtest/gtest-typed-test.h>
 #include <gtest/gtest.h>
+
+QT_WARNING_POP
 
 QT_WARNING_DISABLE_CLANG("-Wpadded")
