@@ -14,9 +14,11 @@
 #include <QCompleter>
 #include <QCoreApplication>
 #include <QFocusEvent>
+#include <QFocusFrame>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QScrollBar>
 #include <QStyleOptionFrame>
 #include <QStylePainter>
@@ -45,10 +47,38 @@ namespace Utils {
 
 static const int horizontalMargin = 2;
 
+// On macOS, the style draws the focus ring around the widget that has the focus. Here that is
+// the inner edit, which leaves out the buttons, so the field has a focus frame of its own.
+// A focus frame is larger than its widget by a margin on each side. The style draws the ring of
+// a line edit at the inner edge of that margin, directly around the field, but the ring of any
+// other widget at the outer edge, which would leave a gap. So pass it the inner rect.
+class FocusRing : public QFocusFrame
+{
+public:
+    using QFocusFrame::QFocusFrame;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        if (!widget())
+            return;
+        QStylePainter painter(this);
+        QStyleOption option;
+        initStyleOption(&option);
+        const int hMargin = style()->pixelMetric(QStyle::PM_FocusFrameHMargin, &option, this);
+        const int vMargin = style()->pixelMetric(QStyle::PM_FocusFrameVMargin, &option, this);
+        painter.setClipRect(widget()->visibleRegion().boundingRect().adjusted(
+            0, 0, 2 * hMargin, 2 * vMargin));
+        option.rect = option.rect.adjusted(hMargin, vMargin, -hMargin, -vMargin);
+        painter.drawControl(QStyle::CE_FocusFrame, option);
+    }
+};
+
 class FancyTextEditPrivate : public QObject
 {
 public:
     FancyTextEditPrivate(FancyTextEdit *parent);
+    ~FancyTextEditPrivate() override { delete m_focusRing; }
 
     bool eventFilter(QObject *obj, QEvent *event) override;
 
@@ -64,12 +94,14 @@ public:
     int heightForLines(int lines) const;
     void updateLayout();
     void updateClearButton();
+    void updateFocusRing(bool hasFocus);
 
     FancyTextEdit *q;
     QPlainTextEdit *m_edit;
     FancyIconButton *m_buttons[2];
     bool m_buttonEnabled[2] = {false, false};
     QCompleter *m_completer = nullptr;
+    QPointer<FocusRing> m_focusRing; // Lives in the parent of the field
     FancyTextEdit::ValidationFunction m_validationFunction;
     int m_maximumVisibleLines = 6;
     mutable int m_singleLineHeight = -1;
@@ -98,6 +130,7 @@ FancyTextEditPrivate::FancyTextEditPrivate(FancyTextEdit *parent)
     m_edit->document()->setDocumentMargin(horizontalMargin);
     m_edit->installEventFilter(this);
     q->setFocusProxy(m_edit);
+    q->setAttribute(Qt::WA_MacShowFocusRect);
 
     for (int i = 0; i < 2; ++i) {
         m_buttons[i] = new FancyIconButton(parent);
@@ -176,6 +209,23 @@ void FancyTextEditPrivate::updateLayout()
     m_buttons[FancyTextEdit::Left]->setGeometry(0, 0, leftMargin + 4, buttonHeight);
     m_buttons[FancyTextEdit::Right]->setGeometry(width - rightMargin - 4, 0,
                                                  rightMargin + 4, buttonHeight);
+}
+
+void FancyTextEditPrivate::updateFocusRing(bool hasFocus)
+{
+    if (!HostOsInfo::isMacHost())
+        return;
+    if (hasFocus && q->testAttribute(Qt::WA_MacShowFocusRect)) {
+        if (!m_focusRing)
+            m_focusRing = new FocusRing(q);
+        m_focusRing->setWidget(q);
+        // The frame hides itself if the field seems to be outside of its parent, as it does
+        // while the layout of a pane that is just being opened is pending.
+        if (q->isVisible())
+            m_focusRing->show();
+    } else if (m_focusRing) {
+        m_focusRing->setWidget(nullptr);
+    }
 }
 
 void FancyTextEditPrivate::updateClearButton()
@@ -322,9 +372,11 @@ bool FancyTextEditPrivate::eventFilter(QObject *obj, QEvent *event)
         return handleShortcutOverride(static_cast<QKeyEvent *>(event));
     case QEvent::FocusIn:
         q->update();
+        updateFocusRing(true);
         break;
     case QEvent::FocusOut: {
         q->update();
+        updateFocusRing(false);
         const Qt::FocusReason reason = static_cast<QFocusEvent *>(event)->reason();
         if (reason != Qt::PopupFocusReason) {
             if (m_completer)

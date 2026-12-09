@@ -61,6 +61,7 @@ FindToolBar::FindToolBar(CurrentDocumentFind *currentDocumentFind)
     m_findEdit = new FancyTextEdit;
     m_findEdit->setObjectName("findEdit");
     m_findEdit->setMinimumWidth(100);
+    m_findEdit->setAttribute(Qt::WA_MacShowFocusRect, false);
 
     m_findPreviousButton = new QToolButton;
 
@@ -87,6 +88,7 @@ FindToolBar::FindToolBar(CurrentDocumentFind *currentDocumentFind)
     m_replaceEdit = new FancyTextEdit(this);
     m_replaceEdit->setObjectName("replaceEdit");
     m_replaceEdit->setMinimumWidth(100);
+    m_replaceEdit->setAttribute(Qt::WA_MacShowFocusRect, false);
     m_replaceEdit->setClearButtonEnabled(true);
 
     m_replaceLabel = new QLabel;

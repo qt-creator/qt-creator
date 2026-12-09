@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include <utils/fancytextedit.h>
+#include <utils/hostosinfo.h>
 
 #include <QAbstractItemView>
 #include <QAction>
 #include <QCompleter>
+#include <QFocusFrame>
+#include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QSignalSpy>
 #include <QStringListModel>
+#include <QStyleFactory>
 #include <QTest>
 #include <QVBoxLayout>
 
@@ -32,6 +36,10 @@ private slots:
     void keysAreNotDroppedAfterReturnOnThePopup();
     void completingEmitsTextChangedOnce();
     void validationSeesAllLinesAndReportsChanges();
+    void showsTheFocusRingAroundTheWholeField();
+    void showsNoFocusRingWhenSwitchedOff();
+    void showsTheFocusRingWhenItsParentIsLaidOutLater();
+    void showsTheFocusInItsFrameWithOtherStyles();
 };
 
 // The edit that has the keyboard focus is the one inside the widget.
@@ -300,6 +308,106 @@ void tst_FancyTextEdit::validationSeesAllLinesAndReportsChanges()
     QVERIFY(edit.isValid());
     QCOMPARE(validSpy.size(), 2);
     QCOMPARE(validSpy.last().at(0).toBool(), true);
+}
+
+// The focus frame that is drawn around the field, if there is one.
+static QFocusFrame *focusRingOf(FancyTextEdit *edit)
+{
+    const QList<QFocusFrame *> frames = edit->window()->findChildren<QFocusFrame *>();
+    for (QFocusFrame *frame : frames) {
+        if (frame->widget() == edit && frame->isVisible())
+            return frame;
+    }
+    return nullptr;
+}
+
+static void focusInWindow(QWidget &window, FancyTextEdit *edit)
+{
+    window.show();
+    window.activateWindow();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    inputOf(*edit)->setFocus();
+    QTRY_VERIFY(inputOf(*edit)->hasFocus());
+}
+
+void tst_FancyTextEdit::showsTheFocusRingAroundTheWholeField()
+{
+    if (!HostOsInfo::isMacHost())
+        QSKIP("Only macOS draws a focus ring around text fields");
+    QWidget window;
+    auto layout = new QVBoxLayout(&window);
+    auto edit = new FancyTextEdit;
+    edit->setButtonVisible(FancyTextEdit::Left, true); // The inner edit is narrower then
+    layout->addWidget(edit);
+    QVERIFY(edit->testAttribute(Qt::WA_MacShowFocusRect)); // As for a line edit
+
+    focusInWindow(window, edit);
+
+    QTRY_VERIFY(focusRingOf(edit));
+    QVERIFY(focusRingOf(edit)->geometry().contains(edit->geometry()));
+
+    auto other = new QLineEdit;
+    layout->addWidget(other);
+    other->setFocus();
+
+    QTRY_VERIFY(!focusRingOf(edit));
+}
+
+void tst_FancyTextEdit::showsNoFocusRingWhenSwitchedOff()
+{
+    QWidget window;
+    auto layout = new QVBoxLayout(&window);
+    auto edit = new FancyTextEdit;
+    edit->setAttribute(Qt::WA_MacShowFocusRect, false);
+    layout->addWidget(edit);
+
+    focusInWindow(window, edit);
+
+    QVERIFY(!focusRingOf(edit)); // The ring would be shown with the focus
+}
+
+void tst_FancyTextEdit::showsTheFocusRingWhenItsParentIsLaidOutLater()
+{
+    if (!HostOsInfo::isMacHost())
+        QSKIP("Only macOS draws a focus ring around text fields");
+    // As in a pane that is just being opened: the field gets the focus while its parent still
+    // has an outdated size, and the field itself does not move when the parent gets its size.
+    QWidget window;
+    window.resize(400, 200);
+    auto parent = new QWidget(&window);
+    auto edit = new FancyTextEdit(parent);
+    edit->setGeometry(20, 20, 200, edit->sizeHint().height());
+    parent->resize(0, 0);
+    focusInWindow(window, edit);
+
+    parent->resize(300, 100);
+
+    QTRY_VERIFY(focusRingOf(edit));
+}
+
+void tst_FancyTextEdit::showsTheFocusInItsFrameWithOtherStyles()
+{
+    // Fusion is the style on Linux. Other styles than the one of macOS draw the focus as part of
+    // the frame of a line edit.
+    const std::unique_ptr<QStyle> fusion(QStyleFactory::create("Fusion"));
+    QVERIFY(fusion);
+    QWidget window;
+    window.setStyle(fusion.get());
+    auto layout = new QVBoxLayout(&window);
+    auto edit = new FancyTextEdit;
+    edit->setStyle(fusion.get());
+    auto other = new QLineEdit;
+    other->setStyle(fusion.get());
+    layout->addWidget(edit);
+    layout->addWidget(other);
+    const auto frame = [edit] { return edit->grab(QRect(0, 0, edit->width(), 2)).toImage(); };
+    focusInWindow(window, edit);
+    const QImage focused = frame();
+
+    other->setFocus();
+
+    QTRY_VERIFY(!inputOf(*edit)->hasFocus());
+    QTRY_VERIFY(frame() != focused);
 }
 
 QTEST_MAIN(tst_FancyTextEdit)
