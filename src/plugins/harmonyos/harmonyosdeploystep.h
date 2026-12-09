@@ -5,6 +5,8 @@
 
 #include <QString>
 
+namespace ProjectExplorer { class BuildConfiguration; }
+
 #ifdef WITH_TESTS
 class QObject;
 #endif
@@ -12,6 +14,8 @@ class QObject;
 namespace Utils { class FilePath; }
 
 namespace HarmonyOs::Internal {
+
+bool isThisDeviceDeployment(const ProjectExplorer::BuildConfiguration *bc);
 
 void setupHarmonyOsDeployStep();
 void setupHarmonyOsDeployConfiguration();

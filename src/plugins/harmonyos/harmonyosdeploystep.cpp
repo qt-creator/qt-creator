@@ -569,6 +569,24 @@ static Result<> dropPackagedQt(const FilePath &libraries)
     return ResultOk;
 }
 
+bool isThisDeviceDeployment(const BuildConfiguration *bc)
+{
+    const DeployConfiguration *const deploy = bc->activeDeployConfiguration();
+    return HostOsInfo::isHarmonyHost() && deploy
+           && deploy->id() == Constants::HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID;
+}
+
+static bool requireThisDeviceDeployment(BuildStep *step, const BuildConfiguration *bc)
+{
+    if (isThisDeviceDeployment(bc)
+        && step->stepList()->projectConfiguration() == bc->activeDeployConfiguration()) {
+        return true;
+    }
+    emit step->addOutput(Tr::tr("Use the \"Install on this device\" deployment configuration."),
+                         BuildStep::OutputFormat::ErrorMessage);
+    return false;
+}
+
 static FilePath packageDir(const BuildConfiguration *bc)
 {
     return bc->buildDirectory().pathAppended("harmonyos-package");
@@ -2238,6 +2256,8 @@ private:
 
         BuildConfiguration *const bc = buildConfiguration();
         QTC_ASSERT(bc, return false);
+        if (!requireThisDeviceDeployment(this, bc))
+            return false;
 
         if (bc->buildType() != BuildConfiguration::Debug) {
             emit addOutput(Tr::tr("Only debug builds can be packaged on the device, since the "
@@ -2527,6 +2547,7 @@ public:
     {
         registerStep<PackageOnDeviceStep>(Constants::HARMONYOS_PACKAGE_ON_DEVICE_STEP_ID);
         setSupportedStepList(ProjectExplorer::Constants::BUILDSTEPS_DEPLOY);
+        setSupportedConfiguration(Constants::HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID);
         setSupportedDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
         setRepeatable(false);
         setDisplayName(Tr::tr("Package HarmonyOS application on this device"));
@@ -2553,6 +2574,8 @@ private:
 
         BuildConfiguration *const bc = buildConfiguration();
         QTC_ASSERT(bc, return false);
+        if (!requireThisDeviceDeployment(this, bc))
+            return false;
         const QString buildKey = bc->activeBuildKey();
         if (buildKey.isEmpty()) {
             emit addOutput(Tr::tr("No active build target."), OutputFormat::ErrorMessage);
@@ -2602,6 +2625,7 @@ public:
     {
         registerStep<InstallOnDeviceStep>(Constants::HARMONYOS_INSTALL_ON_DEVICE_STEP_ID);
         setSupportedStepList(ProjectExplorer::Constants::BUILDSTEPS_DEPLOY);
+        setSupportedConfiguration(Constants::HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID);
         setSupportedDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
         setRepeatable(false);
         setDisplayName(Tr::tr("Install HarmonyOS package on this device"));
