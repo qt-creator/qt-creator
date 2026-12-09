@@ -212,7 +212,7 @@ FilePaths qmlPlugins(const FilePath &deploymentSettings)
     if (!contents)
         return {};
     static const QRegularExpression entry(
-        R"re(set\(qml_import_scanner_import_\d+ "([^"]*)"\))re");
+        "set\\(qml_import_scanner_import_\\d+ \"([^\"]*)\"\\)");
     FilePaths plugins;
     for (const QRegularExpressionMatch &match : entry.globalMatch(QString::fromUtf8(*contents))) {
         const QStringList fields = match.captured(1).split(';');
