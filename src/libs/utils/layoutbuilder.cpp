@@ -47,6 +47,7 @@
 #endif
 
 #include <memory>
+#include <optional>
 
 using namespace Layouting::Tools;
 
@@ -136,8 +137,9 @@ public:
             // Last item doesn't have spacing to the right
             int spaceX = i < itemList.size() - 1 ? horizontalSpacing() : 0;
             if (spaceX < 0) {
-                if (i < itemList.size() - 1) {
-                    spaceX = wid->style()->combinedLayoutSpacing(
+                QStyle *style = styleOf(wid);
+                if (i < itemList.size() - 1 && style) {
+                    spaceX = style->combinedLayoutSpacing(
                         item->controlTypes(), itemList.at(i + 1)->controlTypes(), Qt::Horizontal);
                 }
                 if (spaceX < 0)
@@ -170,6 +172,14 @@ public:
     }
 
 private:
+    // Nested layouts and spacers have no widget to ask for its style.
+    QStyle *styleOf(QWidget *widget) const
+    {
+        if (widget)
+            return widget->style();
+        return parentWidget() ? parentWidget()->style() : nullptr;
+    }
+
     int doLayout(const QRect &rect, bool testOnly) const
     {
         int left, top, right, bottom;
@@ -200,7 +210,7 @@ private:
         QList<QRect> geometries;
         geometries.resize(itemList.size());
         const auto setItemGeometries =
-            [this, &geometries, effectiveRect](int count, int beforeIndex, int lineHeight) {
+            [this, &geometries, effectiveRect](int count, int beforeIndex, int y, int lineHeight) {
                 QTC_ASSERT(count > 0, return);
                 QTC_ASSERT(beforeIndex - count >= 0, return);
                 // Move to the right edge if alignment is Right.
@@ -212,19 +222,43 @@ private:
                     QLayoutItem *currentItem = itemList.at(beforeIndex - count + j);
                     const QRect geom = geometries.at(j);
                     currentItem->setGeometry(QRect(
-                        QPoint(geom.x() + xd, geom.y() + (lineHeight - geom.height()) / 2),
+                        QPoint(geom.x() + xd, y + (lineHeight - geom.height()) / 2),
                         geom.size()));
                 }
             };
         int indexInRow = 0;
+        QSizePolicy::ControlTypes rowControlTypes;
+        QStyle *rowStyle = nullptr;
+        std::optional<int> previousRowBottom;
+        QSizePolicy::ControlTypes previousRowControlTypes;
+        // The spacing to the row above depends on all controls of a row, so a row only gets
+        // its y position once it is complete.
+        const auto finishRow = [&](int beforeIndex) {
+            if (previousRowBottom) {
+                int spaceY = verticalSpacing();
+                QStyle *style = rowStyle ? rowStyle : styleOf(nullptr);
+                if (spaceY < 0 && style) {
+                    spaceY = style->combinedLayoutSpacing(
+                        previousRowControlTypes, rowControlTypes, Qt::Vertical);
+                }
+                if (spaceY < 0)
+                    spaceY = 0;
+                y = *previousRowBottom + spaceY;
+            }
+            if (!testOnly)
+                setItemGeometries(/*count=*/indexInRow, beforeIndex, y, lineHeight);
+            previousRowBottom = y + lineHeight;
+            previousRowControlTypes = rowControlTypes;
+        };
         for (int i = 0; i < itemList.size(); ++i) {
             QLayoutItem *item = itemList.at(i);
             QWidget *wid = item->widget();
             // Last item doesn't have spacing to the right
             int spaceX = i < itemList.size() - 1 ? horizontalSpacing() : 0;
             if (spaceX < 0) {
-                if (i < itemList.size() - 1) {
-                    spaceX = wid->style()->combinedLayoutSpacing(
+                QStyle *style = styleOf(wid);
+                if (i < itemList.size() - 1 && style) {
+                    spaceX = style->combinedLayoutSpacing(
                         item->controlTypes(), itemList.at(i + 1)->controlTypes(), Qt::Horizontal);
                 }
                 if (spaceX < 0)
@@ -235,31 +269,26 @@ private:
             // The "right-most x-coordinate" of item is x + width - 1
             if (nextX - spaceX - 1 > effectiveRect.right() && lineHeight > 0) {
                 // The item doesn't fit and it isn't the only one, finish the row.
-                if (!testOnly)
-                    setItemGeometries(/*count=*/indexInRow, /*beforeIndex=*/i, lineHeight);
-
-                int spaceY = verticalSpacing();
-                if (spaceY < 0) {
-                    spaceY = wid->style()->layoutSpacing(
-                        QSizePolicy::PushButton, QSizePolicy::PushButton, Qt::Vertical);
-                }
-                if (spaceY < 0)
-                    spaceY = 0;
+                finishRow(/*beforeIndex=*/i);
                 x = effectiveRect.x();
-                y = y + lineHeight + spaceY;
                 nextX = x + itemSizeHint.width() + spaceX;
                 lineHeight = 0;
                 indexInRow = 0;
+                rowControlTypes = {};
+                rowStyle = nullptr;
             }
-            geometries[indexInRow] = QRect(QPoint(x, y), itemSizeHint);
+            if (wid && !rowStyle)
+                rowStyle = wid->style();
+            geometries[indexInRow] = QRect(QPoint(x, 0), itemSizeHint);
 
             x = nextX;
             lineHeight = qMax(lineHeight, itemSizeHint.height());
+            rowControlTypes |= item->controlTypes();
             ++indexInRow;
         }
         // Finish the last row.
-        if (!testOnly && !itemList.isEmpty())
-            setItemGeometries(/*count=*/indexInRow, /*beforeIndex=*/itemList.size(), lineHeight);
+        if (!itemList.isEmpty())
+            finishRow(/*beforeIndex=*/itemList.size());
 
         return y + lineHeight - rect.y() + bottom;
     }

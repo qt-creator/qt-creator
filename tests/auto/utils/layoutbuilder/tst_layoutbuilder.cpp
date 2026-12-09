@@ -6,11 +6,15 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QApplication>
+#include <QCheckBox>
+#include <QComboBox>
 #include <QGridLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QStyleFactory>
 #include <QTest>
 
 #include <memory>
@@ -37,6 +41,9 @@ private slots:
     void existingWidgetIsSingleUse();
     void existingDialogButtonIsSingleUse();
     void deletedExistingWidgetIsSkipped();
+    void flowSpacesRowsLikeTheirControls();
+    void flowSpacesRowsLikeAllControlsOfTheNextRow();
+    void flowRowCanStartWithALayout();
 };
 
 void tst_LayoutBuilder::blueprintEmergesTwice()
@@ -205,6 +212,114 @@ void tst_LayoutBuilder::deletedExistingWidgetIsSkipped()
     delete existing;
     const std::unique_ptr<QWidget> w(column.emerge());
     QCOMPARE(w->findChildren<QLabel *>().size(), 1);
+}
+
+// A vertical spacing for each pair of control types, so that a test can tell which
+// controls a layout asked for.
+class SpacingStyle final : public QProxyStyle
+{
+public:
+    SpacingStyle()
+        : QProxyStyle(QStyleFactory::create("Fusion"))
+    {}
+
+    int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget)
+        const override
+    {
+        if (metric == PM_LayoutHorizontalSpacing || metric == PM_LayoutVerticalSpacing)
+            return -1;
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+
+    int layoutSpacing(QSizePolicy::ControlType control1, QSizePolicy::ControlType control2,
+                      Qt::Orientation orientation, const QStyleOption *, const QWidget *)
+        const override
+    {
+        if (orientation == Qt::Horizontal)
+            return 2;
+        const QSizePolicy::ControlTypes pair = control1 | control2;
+        if (pair == QSizePolicy::CheckBox)
+            return 3;
+        if (pair == (QSizePolicy::CheckBox | QSizePolicy::ComboBox))
+            return 7;
+        if (pair == QSizePolicy::PushButton)
+            return 11;
+        return 0;
+    }
+};
+
+static void setUpForFlow(QWidget *widget, QStyle *style, int width)
+{
+    widget->setStyle(style);
+    widget->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    widget->setFixedSize(width, 20);
+}
+
+static int gapBetween(const QWidget *above, const QWidget *below)
+{
+    return below->y() - (above->y() + above->height());
+}
+
+void tst_LayoutBuilder::flowSpacesRowsLikeTheirControls()
+{
+    SpacingStyle style;
+    QWidget w;
+    w.setStyle(&style);
+    auto a = new QCheckBox("a");
+    auto b = new QCheckBox("b");
+    setUpForFlow(a, &style, 50);
+    setUpForFlow(b, &style, 50);
+    Flow{noMargin, a, b}.attachTo(&w);
+
+    w.resize(60, 200); // Room for one check box per row
+    w.layout()->activate();
+
+    QCOMPARE(b->x(), a->x());
+    QCOMPARE(gapBetween(a, b), 3);
+    QCOMPARE(w.layout()->heightForWidth(60), 20 + 3 + 20);
+}
+
+void tst_LayoutBuilder::flowSpacesRowsLikeAllControlsOfTheNextRow()
+{
+    SpacingStyle style;
+    QWidget w;
+    w.setStyle(&style);
+    auto a = new QCheckBox("a");
+    auto b = new QCheckBox("b");
+    auto c = new QComboBox;
+    setUpForFlow(a, &style, 100);
+    setUpForFlow(b, &style, 50);
+    setUpForFlow(c, &style, 50);
+    Flow{noMargin, a, b, c}.attachTo(&w);
+
+    w.resize(105, 200); // a alone in the first row, b and c in the second
+    w.layout()->activate();
+
+    QCOMPARE(b->x(), a->x());
+    QCOMPARE(c->y(), b->y());
+    // The combo box after the first control of the row counts, too
+    QCOMPARE(gapBetween(a, b), 7);
+    QCOMPARE(w.layout()->heightForWidth(105), 20 + 7 + 20);
+}
+
+void tst_LayoutBuilder::flowRowCanStartWithALayout()
+{
+    SpacingStyle style;
+    QWidget w;
+    w.setStyle(&style);
+    auto a = new QCheckBox("a");
+    auto b = new QCheckBox("b");
+    setUpForFlow(a, &style, 50);
+    setUpForFlow(b, &style, 50);
+    Flow{noMargin, Row{noMargin, a}, Row{noMargin, b}}.attachTo(&w);
+
+    w.resize(60, 200); // Room for one row of the flow per row
+    w.layout()->activate();
+
+    QCOMPARE(b->x(), a->x());
+    // Without a widget of its own, a row is spaced like the style of the flow says
+    QCOMPARE(gapBetween(a, b), 3);
+    QCOMPARE(w.layout()->heightForWidth(60), 20 + 3 + 20);
 }
 
 QTEST_MAIN(tst_LayoutBuilder)
