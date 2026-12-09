@@ -44,6 +44,7 @@
 #include <QAction>
 #include <QDateTime>
 #include <QFuture>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLayout>
 #include <QLoggingCategory>
@@ -52,6 +53,7 @@
 #include <QPromise>
 #include <QScopeGuard>
 #include <QTimer>
+#include <QToolButton>
 
 #include <memory>
 #include <optional>
@@ -60,6 +62,7 @@
 #ifdef WITH_TESTS
 #include <QApplication>
 #include <QClipboard>
+#include <QGridLayout>
 #include <QMetaObject>
 #include <QTemporaryDir>
 #include <QHelpEvent>
@@ -250,6 +253,18 @@ private:
 
 static QString blameToolTipText(const CommitInfo &info);
 
+static QAction *createCopyHashAction(const QString &hash)
+{
+    QAction *copyToClipboardAction = new QAction;
+    copyToClipboardAction->setIcon(Icon::fromTheme("edit-copy"));
+    copyToClipboardAction->setToolTip(Tr::tr("Copy Hash to Clipboard"));
+    QObject::connect(copyToClipboardAction, &QAction::triggered, [hash] {
+        if (!hash.isEmpty())
+            Utils::setClipboardAndSelection(hash);
+    });
+    return copyToClipboardAction;
+}
+
 BlameMark::BlameMark(TextEditor::TextDocument *document, int lineNumber, const CommitInfo &info)
     : TextEditor::TextMark(document,
                            lineNumber,
@@ -268,17 +283,11 @@ BlameMark::BlameMark(TextEditor::TextDocument *document, int lineNumber, const C
     setToolTipProvider([this] { return blameToolTipText(m_info); });
     setLineAnnotation(text);
     setSettingsPage(VcsBase::Constants::VCS_ID_GIT);
-    setActionsProvider([info = m_info] {
-        QAction *copyToClipboardAction = new QAction;
-        copyToClipboardAction->setIcon(Icon::fromTheme("edit-copy"));
-        copyToClipboardAction->setToolTip(Tr::tr("Copy Hash to Clipboard"));
-        QObject::connect(copyToClipboardAction, &QAction::triggered, [info] {
-            const QString hash = info.modified ? info.previousCommit->info.hash : info.hash;
-            if (!hash.isEmpty())
-                Utils::setClipboardAndSelection(hash);
+    if (!info.modified) {
+        setActionsProvider([hash = info.hash] {
+            return QList<QAction *>{createCopyHashAction(hash)};
         });
-        return QList<QAction *>{copyToClipboardAction};
-    });
+    }
 }
 
 static void addBlameToolTipContent(QLayout *layout, const CommitInfo &info)
@@ -301,7 +310,7 @@ static void addBlameToolTipContent(QLayout *layout, const CommitInfo &info)
                 link[0] = link.at(0).toLower();
             }
             const CommitInfo &target = usePrevious ? info.previousCommit->info : info;
-            if (link == "copyHash") {
+            if (usePrevious && link == "copyHash") {
                 Utils::setClipboardAndSelection(target.hash);
                 return;
             }
@@ -386,41 +395,49 @@ bool BlameMark::addToolTipContent(QLayout *target) const
     return true;
 }
 
+static QString blameActionLink(const QString &action, const QString &label)
+{
+    return QString("<a href=\"%1\">%2</a>").arg(action, label.toHtmlEscaped());
+}
+
+static QString blameCommitDetails(const CommitInfo &info,
+                                  const QString &showAction,
+                                  const ColorNames &colors)
+{
+    return QString(
+               "<table>"
+               "<tr><td>commit</td><td><a style=\"color: %1;\" href=\"%2\">%3</a></td></tr>"
+               "<tr><td>Author:</td><td style=\"color: %4;\">%5 &lt;%6&gt;</td></tr>"
+               "<tr><td>Date:</td><td style=\"color: %7;\">%8</td></tr>"
+               "</table><p style=\"color: %9;\">%10</p>")
+        .arg(colors.hash, showAction, info.hash,
+             colors.author, info.author.toHtmlEscaped(), info.authorMail.toHtmlEscaped(),
+             colors.date, info.authorDate.toString("yyyy-MM-dd hh:mm:ss"),
+             colors.subject, info.subject.toHtmlEscaped());
+}
+
 static QString blameToolTipText(const CommitInfo &info)
 {
     const ColorNames colors = GitClient::colorNames();
 
-    QString actions;
+    QString actions = "<table cellspacing=\"10\"><tr>";
+    const auto addAction = [&actions](const QString &action, const QString &description) {
+        actions += "<td>" + blameActionLink(action, description) + "</td>";
+    };
+
     if (!info.modified) {
-        const QString blameRevision = Tr::tr("Blame %1").arg(info.hash.left(8));
-        const QString blameParent = Tr::tr("Blame Parent");
-        const QString showFile = Tr::tr("File at %1").arg(info.hash.left(8));
-        const QString revert = Tr::tr("Revert %1").arg(info.hash.left(8));
-        const QString logForLine = Tr::tr("Log for line %1").arg(info.line);
-        const QString diffParent = Tr::tr("Diff Against Parent");
-        actions = QString(
-                      "<table cellspacing=\"10\"><tr>"
-                      "  <td><a href=\"blame\">%1</a></td>"
-                      "  <td><a href=\"blameParent\">%2</a></td>"
-                      "  <td><a href=\"showFile\">%3</a></td>"
-                      "  <td><a href=\"revert\">%4</a></td>"
-                      "  <td><a href=\"logLine\">%5</a></td>"
-                      "  <td><a href=\"diffParent\">%6</a></td>"
-                      "  <td><a href=\"copyHash\">%7</a></td>"
-                      "</tr></table>"
-                      "<p></p>")
-                      .arg(blameRevision, blameParent, showFile, revert, logForLine,
-                           diffParent, Tr::tr("Copy Hash"));
+        addAction("blame", Tr::tr("Blame %1").arg(info.hash.left(8)));
+        addAction("blameParent", Tr::tr("Blame Parent"));
+        addAction("showFile", Tr::tr("File at %1").arg(info.hash.left(8)));
+        addAction("revert", Tr::tr("Revert %1").arg(info.hash.left(8)));
+        addAction("logLine", Tr::tr("Log for line %1").arg(info.line));
+        addAction("diffParent", Tr::tr("Diff Against Parent"));
     } else {
         // uncommitted lines (changed or staged) can still be diffed against
         // the last committed state
-        actions = QString(
-                      "<table cellspacing=\"10\"><tr>"
-                      "  <td><a href=\"diffParent\">%1</a></td>"
-                      "</tr></table>"
-                      "<p></p>")
-                      .arg(Tr::tr("Diff"));
+        addAction("diffParent", Tr::tr("Diff"));
     }
+    actions.append("</tr></table><p></p>");
 
     QString diff;
     if (!info.oldLines.isEmpty()) {
@@ -454,36 +471,19 @@ static QString blameToolTipText(const CommitInfo &info)
         case PreviousCommitLookup::State::Found: {
             const CommitInfo &previous = info.previousCommit->info;
             result += "<p><b>" + Tr::tr("Last committed version") + "</b></p>";
-            result += QString(
-                          "<table>"
-                          "  <tr><td>commit</td><td><a style=\"color: %1;\" "
-                          "href=\"previousShow\">%2</a></td></tr>"
-                          "  <tr><td>Author:</td><td style=\"color: %3;\">%4 &lt;%5&gt;</td></tr>"
-                          "  <tr><td>Date:</td><td style=\"color: %6;\">%7</td></tr>"
-                          "</table>"
-                          "<p style=\"color: %8;\">%9</p>")
-                          .arg(colors.hash, previous.hash,
-                               colors.author, previous.author.toHtmlEscaped(),
-                               previous.authorMail.toHtmlEscaped(),
-                               colors.date,
-                               previous.authorDate.toString("yyyy-MM-dd hh:mm:ss"),
-                               colors.subject, previous.subject.toHtmlEscaped());
+            result += blameCommitDetails(previous, "previousShow", colors);
             result += "<p><b>"
                       + Tr::tr("Actions for last committed version").toHtmlEscaped()
                       + "</b></p>";
-            result += QString(
-                          "<p><a href=\"previousBlame\">%1</a> | "
-                          "<a href=\"previousBlameParent\">%2</a> | "
-                          "<a href=\"previousShowFile\">%3</a> | "
-                          "<a href=\"previousLogLine\">%4</a> | "
-                          "<a href=\"previousDiffParent\">%5</a> | "
-                          "<a href=\"previousCopyHash\">%6</a></p>")
-                          .arg(Tr::tr("Blame").toHtmlEscaped(),
-                               Tr::tr("Blame Parent").toHtmlEscaped(),
-                               Tr::tr("File at Commit").toHtmlEscaped(),
-                               Tr::tr("Log for Line").toHtmlEscaped(),
-                               Tr::tr("Diff Against Parent").toHtmlEscaped(),
-                               Tr::tr("Copy Hash").toHtmlEscaped());
+            const QStringList previousActions{
+                blameActionLink("previousBlame", Tr::tr("Blame")),
+                blameActionLink("previousBlameParent", Tr::tr("Blame Parent")),
+                blameActionLink("previousShowFile", Tr::tr("File at Commit")),
+                blameActionLink("previousLogLine", Tr::tr("Log for Line")),
+                blameActionLink("previousDiffParent", Tr::tr("Diff Against Parent")),
+                blameActionLink("previousCopyHash", Tr::tr("Copy Hash")),
+            };
+            result += "<p>" + previousActions.join(" | ") + "</p>";
             break;
         }
         case PreviousCommitLookup::State::Pending:
@@ -497,20 +497,7 @@ static QString blameToolTipText(const CommitInfo &info)
             break;
         }
     } else {
-        const QString header = QString(
-                                   "<table>"
-                                   "  <tr><td>commit</td><td><a style=\"color: %1;\" href=\"show\">%2</a></td></tr>"
-                                   "  <tr><td>Author:</td><td style=\"color: %3;\">%4 &lt;%5&gt;</td></tr>"
-                                   "  <tr><td>Date:</td><td style=\"color: %6;\">%7</td></tr>"
-                                   "</table>"
-                                   "<p style=\"color: %8;\">%9</p>")
-                                   .arg(colors.hash, info.hash,
-                                        colors.author, info.author.toHtmlEscaped(),
-                                        info.authorMail.toHtmlEscaped(),
-                                        colors.date,
-                                        info.authorDate.toString("yyyy-MM-dd hh:mm:ss"),
-                                        colors.subject, info.subject.toHtmlEscaped());
-        result += header;
+        result += blameCommitDetails(info, "show", colors);
         if (!diff.isEmpty())
             result += "<pre>" + diff + "</pre>";
     }
@@ -1123,7 +1110,22 @@ private:
                 info.previousCommit->state = PreviousCommitLookup::State::Found;
             }
         }
-        addBlameToolTipContent(layout, info);
+        if (info.modified) {
+            addBlameToolTipContent(layout, info);
+        } else {
+            auto *content = new QWidget;
+            auto *row = new QHBoxLayout(content);
+            row->setContentsMargins(0, 0, 0, 0);
+            layout->addWidget(content);
+            addBlameToolTipContent(row, info);
+            row->setStretch(0, 1);
+            auto *button = new QToolButton;
+            QAction *action = createCopyHashAction(info.hash);
+            action->setParent(button);
+            button->setDefaultAction(action);
+            connect(action, &QAction::triggered, button, [] { ToolTip::hideImmediately(); });
+            row->addWidget(button, 0, Qt::AlignTop);
+        }
         return true;
     }
 
@@ -1939,14 +1941,27 @@ void InstantBlameTest::testBlameGutterEditor()
     QVERIFY(gutter);
     QTRY_COMPARE(gutter->m_data.lineItems.value(2, -1), 0);
     {
-        QWidget toolTip;
-        auto *layout = new QVBoxLayout(&toolTip);
+        const auto dismissToolTip = qScopeGuard([] { ToolTip::hideImmediately(); });
+        auto toolTip = std::make_unique<QWidget>();
+        auto *layout = new QVBoxLayout(toolTip.get());
         QVERIFY(gutter->addLineToolTip(2, layout));
-        const auto label = toolTip.findChild<QLabel *>();
+        const auto label = toolTip->findChild<QLabel *>();
         QVERIFY(label);
         QVERIFY(label->text().contains("Log for line 3"));
+        QVERIFY(label->text().contains("href=\"logLine\""));
         QVERIFY(label->text().contains("href=\"diffParent\""));
-        QVERIFY(label->text().contains("href=\"copyHash\""));
+        QVERIFY(!label->text().contains("href=\"copyHash\""));
+        const auto button = toolTip->findChild<QToolButton *>();
+        QVERIFY(button);
+        ToolTip::hideImmediately();
+        ToolTip::show(widget->mapToGlobal(QPoint()), toolTip.release(), widget);
+        QVERIFY(ToolTip::isVisible());
+        QCOMPARE(button->geometry().top(), label->geometry().top());
+        QVERIFY(button->geometry().left() > label->geometry().right());
+        QApplication::clipboard()->clear();
+        button->click();
+        QCOMPARE(QApplication::clipboard()->text(), gutter->m_data.commits.first().hash);
+        QVERIFY(!ToolTip::isVisible());
     }
     {
         const bool oldMode = settings().blameGutterHeatmapOnly();
@@ -2193,10 +2208,14 @@ void InstantBlameTest::testBlameDocumentContents()
     }
     QVERIFY(modifiedMark);
     QWidget toolTipWidget;
-    QVBoxLayout toolTipLayout(&toolTipWidget);
-    QVERIFY(modifiedMark->addToolTipContent(&toolTipLayout));
+    QGridLayout toolTipLayout(&toolTipWidget);
+    modifiedMark->addToToolTipLayout(&toolTipLayout);
+    QVERIFY(!Utils::anyOf(toolTipWidget.findChildren<QToolButton *>(), [](QToolButton *button) {
+        return button->toolTip() == "Copy Hash to Clipboard";
+    }));
     QLabel *toolTipLabel = toolTipWidget.findChild<QLabel *>();
     QVERIFY(toolTipLabel);
+    QApplication::clipboard()->clear();
     QVERIFY(QMetaObject::invokeMethod(toolTipLabel, "linkActivated", Qt::DirectConnection,
                                       Q_ARG(QString, QString("previousCopyHash"))));
     QCOMPARE(QApplication::clipboard()->text(), committedHash);
