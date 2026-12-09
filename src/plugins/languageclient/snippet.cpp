@@ -814,6 +814,8 @@ SnippetParser snippetParser(TextEditorWidget *editorWidget)
 
 const char NOMANGLER_ID[] = "TextEditor::NoMangler";
 
+namespace LanguageClient {
+
 struct SnippetPart
 {
     SnippetPart() = default;
@@ -832,7 +834,10 @@ struct SnippetPart
     QList<SnippetPart> nested;
     QStringList choices;
 };
-Q_DECLARE_METATYPE(SnippetPart);
+
+} // namespace LanguageClient
+
+Q_DECLARE_METATYPE(LanguageClient::SnippetPart);
 
 namespace LanguageClient {
 

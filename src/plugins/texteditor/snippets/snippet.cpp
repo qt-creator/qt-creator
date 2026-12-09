@@ -287,6 +287,8 @@ SnippetParseResult Snippet::parse(const QString &snippet)
 
 const char NOMANGLER_ID[] = "TextEditor::NoMangler";
 
+namespace TextEditor::Internal {
+
 struct SnippetPart
 {
     SnippetPart() = default;
@@ -301,7 +303,10 @@ struct SnippetPart
     int variableIndex = -1; // if variable index is >= 0 the text is interpreted as a variable
     Utils::Id manglerId;
 };
-Q_DECLARE_METATYPE(SnippetPart);
+
+} // namespace TextEditor::Internal
+
+Q_DECLARE_METATYPE(TextEditor::Internal::SnippetPart);
 
 namespace TextEditor::Internal {
 
