@@ -53,12 +53,13 @@ namespace Internal {
             setFrameStyle(QFrame::NoFrame);
             setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
             setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+            setWidgetResizable(true);
         }
 
         QSize sizeHint() const override
         {
             if (widget())
-                return widget()->size();
+                return widget()->sizeHint();
             return QScrollArea::sizeHint();
         }
     };

@@ -132,15 +132,21 @@ FindToolWindow::FindToolWindow(QWidget *parent)
     sizePolicy2.setHorizontalStretch(0);
     sizePolicy2.setVerticalStretch(10);
     m_uiConfigWidget->setSizePolicy(sizePolicy2);
-    m_uiConfigWidget->setMinimumSize(QSize(800, 0));
 
     setFocusProxy(m_searchTerm);
+
+    // A flow layout reserves no room for the parts of a widget outside its layout item
+    // rect, which would cut off the bottom of the last row of check boxes on macOS
+    for (QCheckBox *checkBox :
+         {m_matchCase, m_wholeWords, m_regExp, m_ignoreBinaryFiles, m_ignoreGeneratedFiles}) {
+        checkBox->setAttribute(Qt::WA_LayoutUsesWidgetRect);
+    }
 
     using namespace Layouting;
 
     Column {
-        Row { m_matchCase, m_wholeWords, m_regExp, st, },
-        Row { m_ignoreBinaryFiles, m_ignoreGeneratedFiles, st, },
+        Flow { m_matchCase, m_wholeWords, m_regExp },
+        Flow { m_ignoreBinaryFiles, m_ignoreGeneratedFiles },
         noMargin,
     }.attachTo(m_optionsWidget);
 
@@ -152,7 +158,10 @@ FindToolWindow::FindToolWindow(QWidget *parent)
         Span(2, Row { st, m_searchButton, m_replaceButton }), br,
     }.attachTo(this);
 
-    layout()->setSizeConstraint(QLayout::SetFixedSize);
+    layout()->setSizeConstraint(QLayout::SetMinimumSize);
+    setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    const QMargins margins = layout()->contentsMargins();
+    setMaximumWidth(800 + margins.left() + margins.right());
 
     connect(m_searchButton, &QAbstractButton::clicked, this, &FindToolWindow::search);
     connect(m_replaceButton, &QAbstractButton::clicked, this, &FindToolWindow::replace);
