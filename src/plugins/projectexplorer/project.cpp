@@ -2274,10 +2274,10 @@ private slots:
 
     void testMultipleBuildConfigs()
     {
-        // Find suitable kit.
-        Kit * const kit = findOr(KitManager::kits(), nullptr, [](const Kit *k) {
-            return k->isValid();
-        });
+        // Find suitable kit. Opening the project sets it up for the default kit.
+        Kit *kit = KitManager::defaultKit();
+        if (!kit || !kit->isValid())
+            kit = KitManager::kit([](const Kit *k) { return k->isValid(); });
         if (!kit)
             QSKIP("The test requires at least one valid kit.");
 
