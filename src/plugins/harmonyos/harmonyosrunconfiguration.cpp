@@ -594,6 +594,22 @@ static QPointer<RunControl> &channelHolder()
     return holder;
 }
 
+static auto stopEarlierRun(RunControl *runControl)
+{
+    return [runControl](QBarrier &barrier) {
+        RunControl * const earlier = channelHolder();
+        if (!earlier || earlier == runControl || earlier->isStopped())
+            return SetupResult::StopWithSuccess;
+        runControl->postMessage(Tr::tr("Stopping \"%1\", which holds the channel.")
+                                    .arg(earlier->displayName()), NormalMessageFormat);
+        QObject::connect(earlier, &RunControl::stopped, &barrier, &QBarrier::advance);
+        QObject::connect(earlier, &QObject::destroyed, &barrier, &QBarrier::advance);
+        // After the barrier has started, which a stop that ends at once would precede.
+        QMetaObject::invokeMethod(earlier, &RunControl::initiateStop, Qt::QueuedConnection);
+        return SetupResult::Continue;
+    };
+}
+
 // Building for the platform produces an application module rather than a program, and the
 // only thing that loads one is the runner in an installed package. So a run offers it over
 // the same channel a run from a host does, and needs no forward for it: an application's
@@ -666,24 +682,11 @@ static Group handoverRecipe(RunControl *runControl, const FilePath &library,
         return true;
     };
 
-    const auto stopEarlierRun = [runControl](QBarrier &barrier) {
-        RunControl * const earlier = channelHolder();
-        if (!earlier || earlier == runControl || earlier->isStopped())
-            return SetupResult::StopWithSuccess;
-        runControl->postMessage(Tr::tr("Stopping \"%1\", which holds the channel.")
-                                    .arg(earlier->displayName()), NormalMessageFormat);
-        QObject::connect(earlier, &RunControl::stopped, &barrier, &QBarrier::advance);
-        QObject::connect(earlier, &QObject::destroyed, &barrier, &QBarrier::advance);
-        // After the barrier has started, which a stop that ends at once would precede.
-        QMetaObject::invokeMethod(earlier, &RunControl::initiateStop, Qt::QueuedConnection);
-        return SetupResult::Continue;
-    };
-
     return Group {
         channelStorage,
         answeredBarrier,
         finishedBarrier,
-        QBarrierTask(stopEarlierRun),
+        QBarrierTask(stopEarlierRun(runControl)),
         QSyncTask(openChannel),
         QSyncTask(askForTheRunner),
         Group {
