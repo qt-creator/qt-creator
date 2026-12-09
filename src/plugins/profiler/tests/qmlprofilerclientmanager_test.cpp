@@ -4,6 +4,8 @@
 #include "qmlprofilerclientmanager_test.h"
 #include "fakedebugserver.h"
 
+#include <qmldebug/qpacketprotocol.h>
+
 #include <utils/url.h>
 
 #include <QTcpServer>
@@ -14,6 +16,7 @@
 #include <QSignalSpy>
 
 using namespace ProjectExplorer;
+using namespace QmlDebug;
 
 namespace Profiler::Internal {
 
@@ -425,6 +428,51 @@ void QmlProfilerClientManagerTest::testConnectionDrop()
     }
 
     QTRY_VERIFY(!stateManager.serverRecording());
+}
+
+void QmlProfilerClientManagerTest::testDeleteWithBufferedEvents()
+{
+    const quint64 debugMessages = 1ULL << ProfileDebugMessages;
+    QUrl socketUrl = Utils::urlFromLocalSocket();
+    QmlProfilerStateManager stateManager;
+    stateManager.setRequestedFeatures(debugMessages);
+    QmlProfilerModelManager modelManager;
+    int loadedEvents = 0;
+    modelManager.qmlLoaders.append({debugMessages, [&loadedEvents](const QmlEvent &,
+                                                                    const QmlEventType &) {
+        ++loadedEvents;
+    }});
+    modelManager.registerFeatures(debugMessages);
+
+    auto clientManager = std::make_unique<QmlProfilerClientManager>();
+    clientManager->setRetryInterval(10);
+    clientManager->setMaximumRetries(10);
+    clientManager->setProfilerStateManager(&stateManager);
+    clientManager->setModelManager(&modelManager);
+    clientManager->setServer(socketUrl);
+    clientManager->connectToServer();
+
+    QScopedPointer<QLocalSocket> socket(new QLocalSocket(this));
+    socket->connectToServer(socketUrl.path());
+    QVERIFY(socket->isOpen());
+    fakeDebugServer(socket.data());
+    QTRY_VERIFY(clientManager->isConnected());
+
+    // The client holds debug messages back until a later profiler event arrives.
+    QByteArray message;
+    QDataStream messageStream(&message, QIODevice::WriteOnly);
+    messageStream << QByteArray("MESSAGE") << int(QtDebugMsg) << QByteArray("tick")
+                  << QByteArray("main.qml") << 1 << QByteArray("onTriggered")
+                  << QByteArray("default") << qint64(1);
+    QPacket packet(QDataStream::Qt_DefaultCompiledVersion);
+    packet << QString("DebugMessages") << message;
+    QPacketProtocol protocol(socket.data());
+    protocol.send(packet.data());
+    QTRY_VERIFY(stateManager.recordedFeatures() & debugMessages);
+
+    // The models may already be gone when the connection goes away with the trace.
+    clientManager.reset();
+    QCOMPARE(loadedEvents, 0);
 }
 
 } // namespace Profiler::Internal
