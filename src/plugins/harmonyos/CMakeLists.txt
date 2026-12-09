@@ -7,6 +7,7 @@ add_qtc_plugin(HarmonyOS
     harmonyosconstants.h
     harmonyosdeploystep.cpp harmonyosdeploystep.h
     harmonyosdevice.cpp harmonyosdevice.h
+    harmonyospackager.cpp harmonyospackager.h
     harmonyosplugin.cpp
     harmonyosqtversion.cpp harmonyosqtversion.h
     harmonyosrunconfiguration.cpp harmonyosrunconfiguration.h

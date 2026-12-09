@@ -5,6 +5,7 @@
 
 #include "harmonyosconstants.h"
 #include "harmonyosdevice.h"
+#include "harmonyospackager.h"
 #include "harmonyosrunconfiguration.h"
 #include "harmonyossdk.h"
 #include "harmonyossettings.h"
@@ -572,6 +573,16 @@ static FilePath packageDir(const BuildConfiguration *bc)
     return bc->buildDirectory().pathAppended("harmonyos-package");
 }
 
+static FilePath unsignedPackagePath(const BuildConfiguration *bc, const QString &buildKey)
+{
+    return packageDir(bc).pathAppended(buildKey + "-unsigned.hap");
+}
+
+static FilePath signedPackagePath(const BuildConfiguration *bc, const QString &buildKey)
+{
+    return packageDir(bc).pathAppended(buildKey + ".hap");
+}
+
 // harmonydeployqt generates into a directory beside the application target, which is the
 // top of the build directory only when the application is the whole project. Qt Creator's
 // own application lives in src/app, so the settings file is what says where to look.
@@ -668,9 +679,8 @@ static bool packageIsCurrent(const FilePath &hap, const QString &content, const 
     return noted && QString::fromUtf8(*noted) == packageNoteFor(content, signing);
 }
 
-static QSet<QString> deviceLibraries(const FilePath &sdkRoot)
+static QSet<QString> deviceLibraries(const FilePath &sysroot)
 {
-    const FilePath sysroot = Sdk::sysrootPath(sdkRoot);
     if (sysroot.isEmpty())
         return {};
     const FilePaths files = sysroot.pathAppended("usr/lib/aarch64-linux-ohos")
@@ -732,6 +742,104 @@ static LibraryWalk completeLibraries(const FilePath &libraries, const FilePaths 
         }
     }
     return walk;
+}
+
+// A device refuses to install a package that asks for a restricted permission its
+// provisioning profile does not allow, so those are left out, and said so.
+static bool dropUnallowedPermissions(
+    BuildStep *step, const QStringList &restricted, const ProvisioningProfile &profile,
+    const std::function<Result<QStringList>(const QStringList &)> &drop)
+{
+    const QStringList unwanted = Utils::filtered(restricted, [&profile](const QString &name) {
+        return !profile.allowedAcls.contains(name);
+    });
+    if (unwanted.isEmpty())
+        return true;
+    const Result<QStringList> dropped = drop(unwanted);
+    if (!dropped) {
+        emit step->addOutput(dropped.error(), BuildStep::OutputFormat::ErrorMessage);
+        return false;
+    }
+    if (!dropped->isEmpty()) {
+        DeploymentTask task(Task::Warning,
+                            Tr::tr("Dropped %1, which the provisioning profile does not allow.")
+                                .arg(dropped->join(", ")));
+        task.setDetails({Tr::tr("The device grants a restricted permission only to an "
+                                "application whose profile lists it under \"allowed-acls\".")});
+        emit step->addTask(task);
+    }
+    return true;
+}
+
+static FilePath deviceTool(const QString &name)
+{
+    return FilePath::fromString(Constants::HARMONYOS_NATIVE_PACKAGE_BIN).pathAppended(name);
+}
+
+static bool hasDeviceTool(BuildStep *step, const QString &name)
+{
+    if (deviceTool(name).isExecutableFile())
+        return true;
+    emit step->addOutput(Tr::tr("The toolchain on this device has no %1.").arg(name),
+                         BuildStep::OutputFormat::ErrorMessage);
+    return false;
+}
+
+// Checked when the step runs rather than in init(), which runs before the steps that
+// build what is checked.
+static bool hasBuilt(BuildStep *step, const FilePath &file)
+{
+    if (file.exists())
+        return true;
+    emit step->addOutput(Tr::tr("\"%1\" was not built.").arg(file.toUserOutput()),
+                         BuildStep::OutputFormat::ErrorMessage);
+    return false;
+}
+
+// What an installer prints is kept to judge its outcome by, since it may exit with
+// success when it installed nothing.
+static void captureOutput(BuildStep *step, Process &process, QString *output)
+{
+    output->clear();
+    process.setStdOutCallback([step, output](const QString &text) {
+        *output += text;
+        emit step->addOutput(text, BuildStep::OutputFormat::Stdout, BuildStep::DontAppendNewline);
+    });
+}
+
+static bool completePackagedLibraries(BuildStep *step, const FilePath &libraries,
+                                      const FilePaths &directories, const QSet<QString> &provided)
+{
+    const LibraryWalk walk = completeLibraries(libraries, directories, provided);
+    if (!walk.error.isEmpty()) {
+        emit step->addOutput(walk.error, BuildStep::OutputFormat::ErrorMessage);
+        return false;
+    }
+    if (!walk.added.isEmpty()) {
+        emit step->addOutput(Tr::tr("Added %1, which the packaged binaries need.")
+                                 .arg(walk.added.join(", ")),
+                             BuildStep::OutputFormat::Stdout);
+    }
+    if (!walk.missing.isEmpty()) {
+        QStringList names;
+        QStringList details;
+        for (const MissingLibrary &library : walk.missing) {
+            names.append(library.name);
+            details.append(Tr::tr("%1 is needed by %2.")
+                               .arg(library.name, library.neededBy));
+        }
+        DeploymentTask task(
+            Task::Warning,
+            Tr::tr("Missing from the package: %1.").arg(names.join(", ")));
+        details.append(Tr::tr("The device does not provide them either, so whatever "
+                              "needs them will fail to load. Name the prefix they are "
+                              "installed under - the directory their \"lib\" is in - "
+                              "in QT_ADDITIONAL_PACKAGES_PREFIX_PATH, and configure the "
+                              "project again."));
+        task.setDetails(details);
+        emit step->addTask(task);
+    }
+    return true;
 }
 
 // What a native package is made of: the toolchain by the stamp its layout carries, which
@@ -963,7 +1071,7 @@ private:
 
         m_buildKey = bc->activeBuildKey();
         m_project = projectDir(bc);
-        m_package = packageDir(bc).pathAppended(m_buildKey + "-unsigned.hap");
+        m_package = unsignedPackagePath(bc, m_buildKey);
         m_serial.clear();
         if (const auto device = std::dynamic_pointer_cast<const HarmonyOsDevice>(
                 RunDeviceKitAspect::device(kit()))) {
@@ -1187,7 +1295,7 @@ private:
 
     bool completeStagedLibraries()
     {
-        const QSet<QString> provided = deviceLibraries(settings().sdkLocation());
+        const QSet<QString> provided = deviceLibraries(Sdk::sysrootPath(settings().sdkLocation()));
         if (provided.isEmpty()) {
             emit addOutput(Tr::tr("No sysroot in the HarmonyOS SDK; the libraries the "
                                   "package needs were not checked."), OutputFormat::Stdout);
@@ -1195,36 +1303,8 @@ private:
         }
         const FilePaths directories = libraryDirectories(
             deploymentSettings(buildConfiguration()->buildDirectory(), m_buildKey));
-        const LibraryWalk walk = completeLibraries(
-            m_project.pathAppended("entry/libs/arm64-v8a"), directories, provided);
-        if (!walk.error.isEmpty()) {
-            emit addOutput(walk.error, OutputFormat::ErrorMessage);
-            return false;
-        }
-        if (!walk.added.isEmpty()) {
-            emit addOutput(Tr::tr("Added %1, which the packaged binaries need.")
-                               .arg(walk.added.join(", ")), OutputFormat::Stdout);
-        }
-        if (!walk.missing.isEmpty()) {
-            QStringList names;
-            QStringList details;
-            for (const MissingLibrary &library : walk.missing) {
-                names.append(library.name);
-                details.append(Tr::tr("%1 is needed by %2.")
-                                   .arg(library.name, library.neededBy));
-            }
-            DeploymentTask task(
-                Task::Warning,
-                Tr::tr("Missing from the package: %1.").arg(names.join(", ")));
-            details.append(Tr::tr("The device does not provide them either, so whatever "
-                                  "needs them will fail to load. Name the prefix they are "
-                                  "installed under - the directory their \"lib\" is in - "
-                                  "in QT_ADDITIONAL_PACKAGES_PREFIX_PATH, and configure the "
-                                  "project again."));
-            task.setDetails(details);
-            emit addTask(task);
-        }
-        return true;
+        return completePackagedLibraries(this, m_project.pathAppended("entry/libs/arm64-v8a"),
+                                         directories, provided);
     }
 
     // Qt's project templates are copied from its source tree, which in an in-source build
@@ -1435,11 +1515,8 @@ private:
     {
         const FilePath built = m_project.pathAppended(
             "entry/build/default/outputs/default/entry-default-unsigned.hap");
-        if (!built.exists()) {
-            emit addOutput(Tr::tr("The package \"%1\" was not built.").arg(built.toUserOutput()),
-                           OutputFormat::ErrorMessage);
+        if (!hasBuilt(this, built))
             return false;
-        }
         m_package.parentDir().ensureWritableDir();
         m_package.removeFile();
         if (const Result<> copied = built.copyFile(m_package); !copied) {
@@ -1551,37 +1628,18 @@ private:
                 }
             }
 
-            QStringList unwanted;
-            for (const QString &name : aclPermissions(settings().sdkLocation())) {
-                if (!profile.allowedAcls.contains(name))
-                    unwanted.append(name);
-            }
-            if (!unwanted.isEmpty()) {
-                const FilePath moduleJson = m_project.pathAppended(
-                    "entry/src/main/module.json5");
-                const Result<QStringList> dropped = dropPermissions(moduleJson, unwanted);
-                if (!dropped) {
-                    emit addOutput(dropped.error(), OutputFormat::ErrorMessage);
-                    return SetupResult::StopWithError;
-                }
-                if (!dropped->isEmpty()) {
-                    // The names are the answer to "what has to be in the profile", which is
-                    // worth more than a line in the output the deploy scrolls past.
-                    DeploymentTask task(
-                        Task::Warning,
-                        Tr::tr("Dropped %1, which the provisioning profile does not allow.")
-                            .arg(dropped->join(", ")));
-                    task.setDetails({Tr::tr("The device grants a restricted permission only to an "
-                                            "application whose profile lists it under "
-                                            "\"allowed-acls\".")});
-                    emit addTask(task);
-                }
+            const FilePath moduleJson = m_project.pathAppended("entry/src/main/module.json5");
+            const auto drop = [moduleJson](const QStringList &names) {
+                return dropPermissions(moduleJson, names);
+            };
+            if (!dropUnallowedPermissions(this, aclPermissions(settings().sdkLocation()), profile,
+                                          drop)) {
+                return SetupResult::StopWithError;
             }
 
             // Everything above patches the generated project, so what goes into the package
             // is only settled now.
-            const FilePath signedPackage = packageDir(buildConfiguration())
-                                               .pathAppended(m_buildKey + ".hap");
+            const FilePath signedPackage = signedPackagePath(buildConfiguration(), m_buildKey);
             if (packageIsCurrent(signedPackage, packagedContentFingerprint(m_project),
                                  signingFingerprint())) {
                 emit addOutput(Tr::tr("The package is already built from this content, so it "
@@ -1642,6 +1700,24 @@ public:
     }
 };
 
+static QStringList hapSignArguments(const SigningConfig &config, const QString &keyPassword,
+                                    const QString &storePassword, const FilePath &input,
+                                    const FilePath &output)
+{
+    return {"sign-app",
+            "-mode", "localSign",
+            "-signAlg", config.value(Constants::SIGNING_ALG_ENV_VAR, "SHA256withECDSA"),
+            "-signCode", "1",
+            "-keyAlias", config.value(Constants::SIGNING_KEY_ALIAS_ENV_VAR),
+            "-keyPwd", keyPassword,
+            "-keystorePwd", storePassword,
+            "-keystoreFile", config.value(Constants::SIGNING_STORE_FILE_ENV_VAR),
+            "-appCertFile", config.value(Constants::SIGNING_CERT_PATH_ENV_VAR),
+            "-profileFile", config.value(Constants::SIGNING_PROFILE_ENV_VAR),
+            "-inFile", input.nativePath(),
+            "-outFile", output.nativePath()};
+}
+
 // Unlike hvigor, hap-sign-tool takes the signing material as it is issued.
 class SignHapStep final : public AbstractProcessStep
 {
@@ -1672,53 +1748,56 @@ private:
             return false;
         }
 
+        if (!findSigner())
+            return false;
+
+        const QString buildKey = bc->activeBuildKey();
+        m_project = projectDir(bc);
+        m_unsignedPackage = unsignedPackagePath(bc, buildKey);
+        m_signedPackage = signedPackagePath(bc, buildKey);
+        m_config = config;
+
+        // The passwords are filled in once they are read from the keychain.
+        processParameters()->setCommandLine({m_signer, signArguments({}, {})});
+        processParameters()->setWorkingDirectory(packageDir(bc));
+
+        // The step prints the command line it starts, and these two are secrets.
+        setupProcessParameters(&m_concealedParams);
+        m_concealedParams.setWorkingDirectory(packageDir(bc));
+        m_concealedParams.setCommandLine({m_signer, signArguments("******", "******")});
+        setDisplayedParameters(&m_concealedParams);
+        return true;
+    }
+
+    bool findSigner()
+    {
+        if (HostOsInfo::isHarmonyHost()) {
+            const QString signer = "hap-sign-tool";
+            m_signer = deviceTool(signer);
+            m_signerArguments.clear();
+            return hasDeviceTool(this, signer);
+        }
         const FilePath jar = Sdk::hapSignToolJar(settings().sdkLocation());
         if (jar.isEmpty()) {
             emit addOutput(Tr::tr("hap-sign-tool.jar was not found in the HarmonyOS SDK."),
                            OutputFormat::ErrorMessage);
             return false;
         }
-        const FilePath java = bc->environment().searchInPath("java");
-        if (java.isEmpty()) {
+        m_signer = buildConfiguration()->environment().searchInPath("java");
+        if (m_signer.isEmpty()) {
             emit addOutput(Tr::tr("No Java runtime was found; hap-sign-tool needs one."),
                            OutputFormat::ErrorMessage);
             return false;
         }
-
-        const QString buildKey = bc->activeBuildKey();
-        m_project = projectDir(bc);
-        m_unsignedPackage = packageDir(bc).pathAppended(buildKey + "-unsigned.hap");
-        m_signedPackage = packageDir(bc).pathAppended(buildKey + ".hap");
-        m_config = config;
-        m_jar = jar;
-        m_java = java;
-
-        // The passwords are filled in once they are read from the keychain.
-        processParameters()->setCommandLine({java, signArguments({}, {})});
-        processParameters()->setWorkingDirectory(packageDir(bc));
-
-        // The step prints the command line it starts, and these two are secrets.
-        setupProcessParameters(&m_concealedParams);
-        m_concealedParams.setWorkingDirectory(packageDir(bc));
-        m_concealedParams.setCommandLine({java, signArguments("******", "******")});
-        setDisplayedParameters(&m_concealedParams);
+        m_signerArguments = {"-jar", jar.nativePath()};
         return true;
     }
 
     QStringList signArguments(const QString &keyPassword, const QString &storePassword) const
     {
-        return {"-jar", m_jar.nativePath(), "sign-app",
-                "-mode", "localSign",
-                "-signAlg", m_config.value(Constants::SIGNING_ALG_ENV_VAR, "SHA256withECDSA"),
-                "-signCode", "1",
-                "-keyAlias", m_config.value(Constants::SIGNING_KEY_ALIAS_ENV_VAR),
-                "-keyPwd", keyPassword,
-                "-keystorePwd", storePassword,
-                "-keystoreFile", m_config.value(Constants::SIGNING_STORE_FILE_ENV_VAR),
-                "-appCertFile", m_config.value(Constants::SIGNING_CERT_PATH_ENV_VAR),
-                "-profileFile", m_config.value(Constants::SIGNING_PROFILE_ENV_VAR),
-                "-inFile", m_unsignedPackage.nativePath(),
-                "-outFile", m_signedPackage.nativePath()};
+        return m_signerArguments
+               + hapSignArguments(m_config, keyPassword, storePassword, m_unsignedPackage,
+                                  m_signedPackage);
     }
 
     QtTaskTree::GroupItem runRecipe() final
@@ -1733,13 +1812,8 @@ private:
             if (packageIsCurrent(m_signedPackage, m_content, m_signing))
                 return SetupResult::StopWithSuccess;
 
-            // Checked here rather than in init(), which runs before the step that packages.
-            if (!m_unsignedPackage.exists()) {
-                emit addOutput(Tr::tr("The package \"%1\" was not built.")
-                                   .arg(m_unsignedPackage.toUserOutput()),
-                               OutputFormat::ErrorMessage);
+            if (!hasBuilt(this, m_unsignedPackage))
                 return SetupResult::StopWithError;
-            }
             return SetupResult::Continue;
         };
         const Storage<SigningPasswords> passwords;
@@ -1764,7 +1838,7 @@ private:
                 return false;
             }
             processParameters()->setCommandLine(
-                {m_java, signArguments(keyPassword, storePassword)});
+                {m_signer, signArguments(keyPassword, storePassword)});
             return true;
         };
         const auto onSetup = [this](Process &process) {
@@ -1808,8 +1882,8 @@ private:
     FilePath m_project;
     FilePath m_unsignedPackage;
     FilePath m_signedPackage;
-    FilePath m_jar;
-    FilePath m_java;
+    FilePath m_signer;
+    QStringList m_signerArguments;
     SigningConfig m_config;
     QString m_content;
     QString m_signing;
@@ -1823,7 +1897,12 @@ public:
     {
         registerStep<SignHapStep>(Constants::HARMONYOS_SIGN_HAP_STEP_ID);
         setSupportedStepList(ProjectExplorer::Constants::BUILDSTEPS_DEPLOY);
-        setSupportedDeviceType(Constants::HARMONYOS_DEVICE_TYPE);
+        if (HostOsInfo::isHarmonyHost()) {
+            setSupportedDeviceTypes(
+                {Constants::HARMONYOS_DEVICE_TYPE, Constants::HARMONYOS_BUILD_DEVICE_TYPE});
+        } else {
+            setSupportedDeviceType(Constants::HARMONYOS_DEVICE_TYPE);
+        }
         setRepeatable(false);
         setDisplayName(Tr::tr("Sign HarmonyOS package"));
     }
@@ -1923,7 +2002,7 @@ private:
             return false;
         }
 
-        m_hap = packageDir(bc).pathAppended(buildKey + ".hap");
+        m_hap = signedPackagePath(bc, buildKey);
         m_project = projectDir(bc);
         m_bundle = bundleName(bc->buildDirectory(), bc->activeBuildKey());
         m_serial.clear();
@@ -1955,14 +2034,8 @@ private:
         using namespace QtTaskTree;
 
         const auto onSetup = [this](Process &process) {
-            // Checked here rather than in init(), which runs before the steps that
-            // build the package.
-            if (!m_hap.exists()) {
-                emit addOutput(Tr::tr("The package \"%1\" was not built.")
-                                   .arg(m_hap.toUserOutput()),
-                               OutputFormat::ErrorMessage);
+            if (!hasBuilt(this, m_hap))
                 return SetupResult::StopWithError;
-            }
             m_fingerprint = packagedContentFingerprint(m_project);
             if (!m_force() && deviceHasThisPackage()) {
                 emit addOutput(Tr::tr("The device already has this package, so it was not "
@@ -1973,11 +2046,7 @@ private:
             }
             if (!setupProcess(process))
                 return SetupResult::StopWithError;
-            m_output.clear();
-            process.setStdOutCallback([this](const QString &text) {
-                m_output += text;
-                emit addOutput(text, OutputFormat::Stdout, DontAppendNewline);
-            });
+            captureOutput(this, process, &m_output);
             return SetupResult::Continue;
         };
         const auto onDone = [this](const Process &process) {
@@ -2046,6 +2115,396 @@ public:
     }
 };
 
+class PackageOnDeviceStep final : public AbstractProcessStep
+{
+public:
+    PackageOnDeviceStep(BuildStepList *bsl, Id id)
+        : AbstractProcessStep(bsl, id)
+    {
+        setDisplayName(Tr::tr("Package HarmonyOS application on this device"));
+        setSummaryUpdater([] {
+            return QString("<b>" + Tr::tr("Package application on this device") + "</b>");
+        });
+    }
+
+private:
+    bool init() final
+    {
+        if (!AbstractProcessStep::init())
+            return false;
+
+        BuildConfiguration *const bc = buildConfiguration();
+        QTC_ASSERT(bc, return false);
+
+        if (bc->buildType() != BuildConfiguration::Debug) {
+            emit addOutput(Tr::tr("Only debug builds can be packaged on the device, since the "
+                                  "application template that comes with the Qt tools is "
+                                  "one for a debug build."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        const QtSupport::QtVersion *const qt = QtSupport::QtKitAspect::qtVersion(kit());
+        if (!qt) {
+            emit addOutput(Tr::tr("No Qt version is set in the kit."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        const Result<PackageTemplate> packageTemplate = readPackageTemplate(qt->prefix());
+        if (!packageTemplate) {
+            emit addOutput(packageTemplate.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> matches = checkApiLevel(*packageTemplate, Sdk::deviceToolchainPath());
+            !matches) {
+            emit addOutput(matches.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        for (const QString &tool : QStringList{"es2abc", "restool", "ohos_packing_tool"}) {
+            if (!hasDeviceTool(this, tool))
+                return false;
+        }
+
+        m_buildKey = bc->activeBuildKey();
+        if (m_buildKey.isEmpty()) {
+            emit addOutput(Tr::tr("No active build target."), OutputFormat::ErrorMessage);
+            return false;
+        }
+        m_settings = deploymentSettings(bc->buildDirectory(), m_buildKey);
+        m_library = applicationLibrary(bc->buildDirectory(), m_buildKey);
+        if (m_library.isEmpty()) {
+            emit addOutput(Tr::tr("The build names no application library to package. "
+                                  "Configure the project with the kit's Qt."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        m_platformPlugin = platformPlugin(m_settings);
+        if (m_platformPlugin.isEmpty()) {
+            emit addOutput(Tr::tr("The Qt of the kit has no HarmonyOS platform plugin."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (!qmlPlugins(m_settings).isEmpty()) {
+            emit addOutput(Tr::tr("Applications that import QML modules cannot be packaged on "
+                                  "the device yet: the application template only covers "
+                                  "Qt Gui and Qt Widgets."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+
+        // A package can only be installed under the bundle name its profile is for, and
+        // without a project that harmonydeployqt generated there is no other one.
+        const FilePath profile = settings().signingProfile();
+        if (!profile.isReadableFile()) {
+            emit addOutput(Tr::tr("Packaging on the device takes the bundle name from the "
+                                  "provisioning profile, and none is set in the HarmonyOS "
+                                  "preferences, or it cannot be read."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        m_profile = readProvisioningProfile(profile);
+        m_names.bundleName = m_profile.bundleName;
+        m_names.libraryName = m_library.fileName();
+        m_names.applicationName = m_buildKey;
+        if (const Result<> valid = checkPackageNames(m_names); !valid) {
+            emit addOutput(valid.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        m_template = *packageTemplate;
+        m_work = packageDir(bc).pathAppended("on-device");
+        m_unsignedPackage = unsignedPackagePath(bc, m_buildKey);
+        m_signedPackage = signedPackagePath(bc, m_buildKey);
+        m_extras = harmonyOsExtras(bc->buildDirectory(), m_buildKey);
+
+        const Result<QStringList> beyond = permissionsBeyondTemplate(
+            m_settings, m_template.directory.pathAppended("module.json"));
+        if (!beyond) {
+            emit addOutput(beyond.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (!beyond->isEmpty()) {
+            emit addOutput(Tr::tr("The application asks for %1, which the application template "
+                                  "does not request, so it cannot be packaged on the device.")
+                               .arg(beyond->join(", ")),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        return true;
+    }
+
+    void reportUnpackagedExtras()
+    {
+        QStringList unpackaged;
+        if (!m_extras.resourceDirectories.isEmpty())
+            unpackaged.append(Tr::tr("resource directories"));
+        if (!m_extras.nativePackageFiles.isEmpty())
+            unpackaged.append(Tr::tr("native package files"));
+        if (!m_extras.launchSchemes.isEmpty())
+            unpackaged.append(Tr::tr("launch schemes"));
+        if (!m_extras.launchArguments.isEmpty())
+            unpackaged.append(Tr::tr("launch arguments"));
+        if (unpackaged.isEmpty())
+            return;
+        emit addTask(DeploymentTask(
+            Task::Warning,
+            Tr::tr("The project sets %1, which packaging on the device leaves out.")
+                .arg(unpackaged.join(", "))));
+    }
+
+    // Every file the next steps write is removed, so that none of an earlier run is
+    // signed or installed in place of this one.
+    bool removeEarlierOutput()
+    {
+        for (const FilePath &file :
+             {m_unsignedPackage, m_signedPackage, packageNote(m_signedPackage)}) {
+            if (!file.exists())
+                continue;
+            if (const Result<> removed = file.removeFile(); !removed) {
+                emit addOutput(removed.error(), OutputFormat::ErrorMessage);
+                return false;
+            }
+        }
+        if (!m_work.exists())
+            return true;
+        if (const Result<> removed = m_work.removeRecursively(); !removed) {
+            emit addOutput(removed.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        return true;
+    }
+
+    bool prepare()
+    {
+        const PackageLayout layout(m_work);
+        // The template is checked before anything is removed, and its copy again, since the
+        // template may change while it is copied.
+        if (const Result<> linkless = checkNoLinks(m_template.directory); !linkless) {
+            emit addOutput(linkless.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (!removeEarlierOutput())
+            return false;
+        if (const Result<> copied = m_template.directory.copyRecursively(m_work); !copied) {
+            emit addOutput(copied.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> linkless = checkNoLinks(m_work); !linkless) {
+            emit addOutput(linkless.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> substituted = substitutePlaceholders(m_work, m_template, m_names);
+            !substituted) {
+            emit addOutput(substituted.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        reportUnpackagedExtras();
+        for (const Task &task : provisioningProblems(m_profile, {}))
+            emit addTask(task);
+        const auto drop = [moduleJson = m_work.pathAppended("module.json")](
+                              const QStringList &names) {
+            return dropRequestedPermissions(moduleJson, names);
+        };
+        if (!dropUnallowedPermissions(this, m_template.restrictedPermissions, m_profile, drop))
+            return false;
+        emit addOutput(Tr::tr("Packaging %1 as %2.").arg(m_names.libraryName,
+                                                         m_names.bundleName),
+                       OutputFormat::NormalMessage);
+        if (const Result<qint64> written = layout.resourceConfig().writeFileContents(
+                resourceConfig(layout, m_names.bundleName));
+            !written) {
+            emit addOutput(written.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> created = layout.resourceIds().ensureWritableDir(); !created) {
+            emit addOutput(created.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        return stageLibraries(layout);
+    }
+
+    bool stageLibraries(const PackageLayout &layout)
+    {
+        const FilePath libraries = layout.architectureLibraries();
+        if (const Result<> created = libraries.ensureWritableDir(); !created) {
+            emit addOutput(created.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        for (const FilePath &file : {m_library, m_platformPlugin}) {
+            const Result<> copied = file.copyFile(libraries.pathAppended(file.fileName()));
+            if (!copied) {
+                emit addOutput(copied.error(), OutputFormat::ErrorMessage);
+                return false;
+            }
+        }
+        const FilePaths directories = libraryDirectories(m_settings)
+                                      + FilePaths{Sdk::deviceToolchainPath().pathAppended(
+                                          "lib/aarch64-linux-ohos")};
+        const QSet<QString> provided
+            = deviceLibraries(Sdk::sysrootPath(Sdk::deviceToolchainPath()));
+        if (provided.isEmpty()) {
+            emit addOutput(Tr::tr("The toolchain on this device has no sysroot libraries, "
+                                  "which tell what the device provides."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (!completePackagedLibraries(this, libraries, directories, provided))
+            return false;
+
+        const QStringList names = Utils::transform(
+            libraries.dirEntries(FileFilter({}, DirFilterFlag::Files)), &FilePath::fileName);
+        const Result<QByteArray> info = packageContextInfo(layout, names);
+        if (!info) {
+            emit addOutput(info.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<qint64> written = layout.contextInfo().writeFileContents(*info);
+            !written) {
+            emit addOutput(written.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        return true;
+    }
+
+    QtTaskTree::GroupItem toolTask(const CommandLine &command, const FilePath &workingDirectory)
+    {
+        using namespace QtTaskTree;
+
+        const auto onSetup = [this, command, workingDirectory](Process &process) {
+            processParameters()->setCommandLine(command);
+            processParameters()->setWorkingDirectory(workingDirectory);
+            return setupProcess(process) ? SetupResult::Continue : SetupResult::StopWithError;
+        };
+        const auto onDone = [this](const Process &process) { return handleProcessDone(process); };
+        return ProcessTask(onSetup, onDone);
+    }
+
+    QtTaskTree::GroupItem runRecipe() final
+    {
+        using namespace QtTaskTree;
+
+        const PackageLayout layout(m_work);
+        const auto wasWritten = [this](const FilePath &file) {
+            return [this, file] { return hasBuilt(this, file); };
+        };
+        return Group {
+            QSyncTask([this] { return prepare(); }),
+            toolTask(es2abcCommand(deviceTool("es2abc"), layout, m_template.apiVersion),
+                     layout.records()),
+            QSyncTask(wasWritten(layout.compiledRecords())),
+            toolTask(restoolCommand(deviceTool("restool"), layout), m_work),
+            QSyncTask(wasWritten(layout.resourceOutput().pathAppended("module.json"))),
+            toolTask(packCommand(deviceTool("ohos_packing_tool"), layout, m_unsignedPackage),
+                     m_work),
+            QSyncTask(wasWritten(m_unsignedPackage))
+        };
+    }
+
+    void setupOutputFormatter(OutputFormatter *formatter) final
+    {
+        formatter->addLineParsers(kit()->createOutputParsers());
+        AbstractProcessStep::setupOutputFormatter(formatter);
+    }
+
+    QString m_buildKey;
+    FilePath m_settings;
+    FilePath m_library;
+    FilePath m_platformPlugin;
+    FilePath m_work;
+    FilePath m_unsignedPackage;
+    FilePath m_signedPackage;
+    PackageTemplate m_template;
+    PackageNames m_names;
+    ProvisioningProfile m_profile;
+    HarmonyOsExtras m_extras;
+};
+
+class PackageOnDeviceStepFactory final : public BuildStepFactory
+{
+public:
+    PackageOnDeviceStepFactory()
+    {
+        registerStep<PackageOnDeviceStep>(Constants::HARMONYOS_PACKAGE_ON_DEVICE_STEP_ID);
+        setSupportedStepList(ProjectExplorer::Constants::BUILDSTEPS_DEPLOY);
+        setSupportedDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
+        setRepeatable(false);
+        setDisplayName(Tr::tr("Package HarmonyOS application on this device"));
+    }
+};
+
+class InstallOnDeviceStep final : public AbstractProcessStep
+{
+public:
+    InstallOnDeviceStep(BuildStepList *bsl, Id id)
+        : AbstractProcessStep(bsl, id)
+    {
+        setDisplayName(Tr::tr("Install HarmonyOS package on this device"));
+        setSummaryUpdater([] {
+            return QString("<b>" + Tr::tr("Install .hap on this device with bm") + "</b>");
+        });
+    }
+
+private:
+    bool init() final
+    {
+        if (!AbstractProcessStep::init())
+            return false;
+
+        BuildConfiguration *const bc = buildConfiguration();
+        QTC_ASSERT(bc, return false);
+        const QString buildKey = bc->activeBuildKey();
+        if (buildKey.isEmpty()) {
+            emit addOutput(Tr::tr("No active build target."), OutputFormat::ErrorMessage);
+            return false;
+        }
+        m_hap = signedPackagePath(bc, buildKey);
+        processParameters()->setCommandLine(
+            {FilePath::fromString(Constants::HARMONYOS_BUNDLE_MANAGER),
+             {"install", "-p", m_hap.nativePath()}});
+        processParameters()->setWorkingDirectory(packageDir(bc));
+        return true;
+    }
+
+    QtTaskTree::GroupItem runRecipe() final
+    {
+        using namespace QtTaskTree;
+
+        const auto onSetup = [this](Process &process) {
+            if (!hasBuilt(this, m_hap))
+                return SetupResult::StopWithError;
+            if (!setupProcess(process))
+                return SetupResult::StopWithError;
+            captureOutput(this, process, &m_output);
+            return SetupResult::Continue;
+        };
+        const auto onDone = [this](const Process &process) {
+            if (!handleProcessDone(process))
+                return false;
+            if (!m_output.contains("install bundle successfully")) {
+                emit addOutput(Tr::tr("Installing the package on this device failed."),
+                               OutputFormat::ErrorMessage);
+                return false;
+            }
+            return true;
+        };
+        return ProcessTask(onSetup, onDone);
+    }
+
+    FilePath m_hap;
+    QString m_output;
+};
+
+class InstallOnDeviceStepFactory final : public BuildStepFactory
+{
+public:
+    InstallOnDeviceStepFactory()
+    {
+        registerStep<InstallOnDeviceStep>(Constants::HARMONYOS_INSTALL_ON_DEVICE_STEP_ID);
+        setSupportedStepList(ProjectExplorer::Constants::BUILDSTEPS_DEPLOY);
+        setSupportedDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
+        setRepeatable(false);
+        setDisplayName(Tr::tr("Install HarmonyOS package on this device"));
+    }
+};
+
 class HarmonyOsDeployConfigurationFactory final : public DeployConfigurationFactory
 {
 public:
@@ -2061,17 +2520,54 @@ public:
     }
 };
 
+// Where Qt Creator runs on the device, Run hands the application over to the runner,
+// which needs nothing deployed. Created first, this stays the active configuration, so
+// that installing is chosen rather than taken on as a step of every Run.
+class RunWithoutInstallingDeployConfigurationFactory final : public DeployConfigurationFactory
+{
+public:
+    RunWithoutInstallingDeployConfigurationFactory()
+    {
+        setConfigBaseId(Constants::HARMONYOS_RUN_WITHOUT_INSTALLING_DEPLOY_CONFIG_ID);
+        addSupportedTargetDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
+        setDefaultDisplayName(Tr::tr("Run without installing"));
+    }
+};
+
+class ThisDeviceDeployConfigurationFactory final : public DeployConfigurationFactory
+{
+public:
+    ThisDeviceDeployConfigurationFactory()
+    {
+        setConfigBaseId(Constants::HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID);
+        addSupportedTargetDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
+        setDefaultDisplayName(Tr::tr("Install on this device"));
+        addInitialStep(Constants::HARMONYOS_PACKAGE_ON_DEVICE_STEP_ID);
+        addInitialStep(Constants::HARMONYOS_SIGN_HAP_STEP_ID);
+        addInitialStep(Constants::HARMONYOS_INSTALL_ON_DEVICE_STEP_ID);
+    }
+};
+
 void setupHarmonyOsDeployStep()
 {
     static MakeHapStepFactory theMakeHapStepFactory;
     static PackageHapStepFactory thePackageHapStepFactory;
     static SignHapStepFactory theSignHapStepFactory;
     static InstallHapStepFactory theInstallHapStepFactory;
+    if (HostOsInfo::isHarmonyHost()) {
+        static PackageOnDeviceStepFactory thePackageOnDeviceStepFactory;
+        static InstallOnDeviceStepFactory theInstallOnDeviceStepFactory;
+    }
 }
 
 void setupHarmonyOsDeployConfiguration()
 {
     static HarmonyOsDeployConfigurationFactory theHarmonyOsDeployConfigurationFactory;
+    if (HostOsInfo::isHarmonyHost()) {
+        static RunWithoutInstallingDeployConfigurationFactory
+            theRunWithoutInstallingDeployConfigurationFactory;
+        static ThisDeviceDeployConfigurationFactory theThisDeviceDeployConfigurationFactory;
+    }
 }
 
 #ifdef WITH_TESTS
@@ -2303,6 +2799,43 @@ private slots:
         QVERIFY(signingPassword({}, {}, var).isEmpty());
         QVERIFY(signingPassword({}, fromEnvironment,
                                 Constants::SIGNING_PLAIN_STORE_PASSWORD_ENV_VAR).isEmpty());
+    }
+
+    void testSignArguments()
+    {
+        const SigningConfig config{
+            {QLatin1String(Constants::SIGNING_KEY_ALIAS_ENV_VAR), "alias"},
+            {QLatin1String(Constants::SIGNING_STORE_FILE_ENV_VAR), "/keys/store.p12"},
+            {QLatin1String(Constants::SIGNING_CERT_PATH_ENV_VAR), "/keys/app.cer"},
+            {QLatin1String(Constants::SIGNING_PROFILE_ENV_VAR), "/keys/app.p7b"}};
+
+        const FilePath input = FilePath::fromString("/out/a-unsigned.hap");
+        const FilePath output = FilePath::fromString("/out/a.hap");
+        QCOMPARE(hapSignArguments(config, "keypw", "storepw", input, output),
+                 QStringList({"sign-app", "-mode", "localSign", "-signAlg", "SHA256withECDSA",
+                              "-signCode", "1", "-keyAlias", "alias", "-keyPwd", "keypw",
+                              "-keystorePwd", "storepw", "-keystoreFile", "/keys/store.p12",
+                              "-appCertFile", "/keys/app.cer", "-profileFile", "/keys/app.p7b",
+                              "-inFile", input.nativePath(), "-outFile", output.nativePath()}));
+    }
+
+    void testOnDeviceStepsAreForHarmonyHostsOnly()
+    {
+        const auto isRegistered = [](const char *id) {
+            return Utils::anyOf(BuildStepFactory::allBuildStepFactories(),
+                                [id](const BuildStepFactory *factory) {
+                                    return factory->stepId() == Id::fromString(QString::fromLatin1(id));
+                                });
+        };
+
+        QVERIFY(isRegistered(Constants::HARMONYOS_MAKE_HAP_STEP_ID));
+        QVERIFY(isRegistered(Constants::HARMONYOS_PACKAGE_HAP_STEP_ID));
+        QVERIFY(isRegistered(Constants::HARMONYOS_SIGN_HAP_STEP_ID));
+        QVERIFY(isRegistered(Constants::HARMONYOS_INSTALL_HAP_STEP_ID));
+        QCOMPARE(isRegistered(Constants::HARMONYOS_PACKAGE_ON_DEVICE_STEP_ID),
+                 HostOsInfo::isHarmonyHost());
+        QCOMPARE(isRegistered(Constants::HARMONYOS_INSTALL_ON_DEVICE_STEP_ID),
+                 HostOsInfo::isHarmonyHost());
     }
 
     void testSigningPasswordsKnownUpFront()

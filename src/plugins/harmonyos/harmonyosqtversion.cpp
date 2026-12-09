@@ -82,7 +82,7 @@ void HarmonyOsQtVersion::addToBuildEnvironment(const Kit *k, Environment &env) c
         env.set("QTC_QT_HOST_LIBS", libraries);
         // The package is laid out like the native SDK the ohos mkspec expects.
         env.set("NATIVE_OHOS_SDK",
-                FilePath::fromString(Constants::HARMONYOS_NATIVE_PACKAGE_BIN).parentDir().path());
+                Sdk::deviceToolchainPath().path());
         if (const Abis abis = qtAbis(); !abis.isEmpty())
             env.set("OHOS_TARGET_ARCH", ohosAbiName(abis.first()));
     }
@@ -93,7 +93,7 @@ void HarmonyOsQtVersion::setupQmakeRunEnvironment(Environment &env) const
 {
     if (HostOsInfo::isHarmonyHost()) {
         env.set(Constants::NATIVE_OHOS_SDK_ENV_VAR,
-                FilePath::fromString(Constants::HARMONYOS_NATIVE_PACKAGE_BIN).parentDir().path());
+                Sdk::deviceToolchainPath().path());
     } else if (const FilePath native = Sdk::nativeSdkPath(settings().sdkLocation());
                !native.isEmpty()) {
         env.set(Constants::NATIVE_OHOS_SDK_ENV_VAR, native.nativePath());

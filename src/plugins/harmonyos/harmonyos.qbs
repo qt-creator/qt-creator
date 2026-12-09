@@ -28,6 +28,8 @@ QtcPlugin {
         "harmonyosdeploystep.h",
         "harmonyosdevice.cpp",
         "harmonyosdevice.h",
+        "harmonyospackager.cpp",
+        "harmonyospackager.h",
         "harmonyosplugin.cpp",
         "harmonyosqtversion.cpp",
         "harmonyosqtversion.h",

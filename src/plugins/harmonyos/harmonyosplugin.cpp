@@ -7,6 +7,7 @@
 #include "harmonyosdebugsupport.h"
 #include "harmonyosdeploystep.h"
 #include "harmonyosdevice.h"
+#include "harmonyospackager.h"
 #include "harmonyosqtversion.h"
 #include "harmonyosrunconfiguration.h"
 #include "harmonyossdk.h"
@@ -79,6 +80,7 @@ class HarmonyOsPlugin final : public ExtensionSystem::IPlugin
         addTestCreator(createHarmonyOsDebugSupportTest);
         addTestCreator(createHarmonyOsDeviceTest);
         addTestCreator(createHarmonyOsManifestTest);
+        addTestCreator(createHarmonyOsPackagerTest);
         addTestCreator(createHarmonyOsRunConfigurationTest);
         addTestCreator(Sdk::createHarmonyOsSdkTest);
         addTestCreator(createHarmonyOsSettingsTest);

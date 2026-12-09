@@ -204,7 +204,7 @@ static FilePath sdkRootFromToolchain(const Toolchain *toolchain)
     // provide. An entry there may be executed but neither read nor followed, so a compiler
     // detected under that name tells nothing about where its sysroot is. The package Qt
     // Creator carries it in does.
-    candidates.append(FilePath::fromString(Constants::HARMONYOS_NATIVE_PACKAGE_BIN).parentDir());
+    candidates.append(Sdk::deviceToolchainPath());
     for (const FilePath &sdkRoot : candidates) {
         if (!Sdk::sysrootPath(sdkRoot).isEmpty())
             return sdkRoot;

@@ -137,6 +137,11 @@
         \li Pasting text that was copied in another application into the
             editor.
     \row
+        \li \c ohos.permission.ALLOW_USE_BM
+        \li \c qtcreator.hap
+        \li Installing the applications that \QC packages on the device
+            with \c bm.
+    \row
         \li \c ohos.permission.READ_PASTEBOARD
         \li \c qtcrunner.hap
         \li Pasting text that was copied in another application into the
@@ -156,7 +161,11 @@
     the user can deny it in the privacy settings. On other devices,
     applications can request it only in listed scenarios, among them document
     editing and applications that use an open-source framework that cannot
-    use the paste control.
+    use the paste control. \c ohos.permission.ALLOW_USE_BM lets IDE and shell
+    applications on PC/2-in-1 devices call the \c bm tool in developer mode,
+    from API 26. The processes that \QC starts, such as the CMake
+    configuration of a project, run with the permissions of \QC and can call
+    \c bm as well.
 
     For a release, the restricted permissions have to be applied for when you
     create the release profile. AppGallery Connect reviews them before it
@@ -398,6 +407,17 @@
     When you run or debug an application, \QC hands it over to the runner, so
     \c qtcrunner.hap must be installed on the device as well. To stop the
     application, stop it in \QC as usual.
+
+    To install a debug build of an application as a package of its own,
+    select the \uicontrol {Install on this device} deploy configuration
+    instead of \uicontrol {Run without installing}, and deploy. \QC makes
+    the package from the application template of the Qt tools, signs it with
+    the signing material in the HarmonyOS preferences, and installs it under
+    the bundle name of the provisioning profile. The template covers
+    applications that use Qt GUI and Qt Widgets, and \QC refuses
+    applications that import QML modules. Start the installed application
+    from the launcher. \uicontrol Run still hands the build over to the
+    runner, after deploying it with the active deploy configuration.
 
     \section1 Controlling \QC over MCP
 

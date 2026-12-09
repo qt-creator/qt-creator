@@ -67,6 +67,10 @@ public:
 // being found. The platform plugin is that, and for now it is all of it.
 Utils::FilePaths qtPlugins(const Utils::FilePath &deploymentSettings);
 
+Utils::FilePath platformPlugin(const Utils::FilePath &deploymentSettings);
+
+Utils::FilePaths qmlPlugins(const Utils::FilePath &deploymentSettings);
+
 // The transitive DT_NEEDED closure of the application and of the plugins, as far as the
 // directories can answer it. What they cannot is the device's own business, exactly as in
 // packaging. The tag covers what the files are as well as which, so a Qt that was rebuilt

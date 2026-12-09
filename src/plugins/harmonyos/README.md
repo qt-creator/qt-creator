@@ -156,6 +156,23 @@ thing.
 
 Written and built, but never yet watched doing its job from within Qt Creator:
 
+- **Installing on the device.** The device's kit has a deploy configuration,
+  "Install on this device", beside the default "Run without installing". It
+  packages a debug build of an application from the application template of
+  the Qt tools (`harmonyos/template` in the Qt), compiles its ArkTS records
+  with es2abc and its resources with restool from the toolchain, packs it with
+  the libraries the application needs, signs it with the signing material set
+  in the preferences and installs it with `bm`, which
+  `ohos.permission.ALLOW_USE_BM` allows (2-in-1 and PC, API 26, developer
+  mode). The template is for an application that links Qt Gui and Qt Widgets
+  and sets no HarmonyOS target property but its bundle name; QML applications,
+  applications that ask for permissions the template does not request, and
+  release builds are refused. Run still hands the build over to the runner,
+  after deploying with the active configuration. Observed on a 2-in-1
+  (HarmonyOS 7.0.0.130, API 26): a package made by the same recipe with the
+  host SDK's tools installs and starts; not yet run from Qt Creator on the
+  device.
+
 - **Installing Qt through the maintenance tool.** Where there is one, the
   settings page installs Qt for HarmonyOS through it rather than from a Qt
   repository. Not run, because it changes the installation on the machine.

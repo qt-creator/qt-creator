@@ -70,6 +70,10 @@ if (OHOS)
     USED_SCENE_WHEN always
   )
 
+  # Qt Creator packages what it builds on the device and installs it there with bm, which
+  # an application may call with this permission. The profile has to allow it as well.
+  qt_add_harmonyos_permission(qtcreator NAME ohos.permission.ALLOW_USE_BM)
+
   # The device refuses to replace an installed package with one of a lower version code.
   # The project version is IDE_VERSION.
   math(EXPR _harmonyos_version_code "${PROJECT_VERSION_MAJOR} * 1000000 \

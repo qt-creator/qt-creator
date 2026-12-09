@@ -220,6 +220,11 @@ FilePath platformDebugServer(const FilePath &sdkRoot)
     return server.exists() ? server : FilePath();
 }
 
+FilePath deviceToolchainPath()
+{
+    return FilePath::fromString(Constants::HARMONYOS_NATIVE_PACKAGE_BIN).parentDir();
+}
+
 FilePath sysrootPath(const FilePath &sdkRoot)
 {
     const FilePath native = nativeSdkPath(sdkRoot);

@@ -31,6 +31,7 @@ inline constexpr char HARMONYOS_NATIVE_PACKAGE_VERSION[] = "1.0";
 inline constexpr char HARMONYOS_DEBUG_PLUGIN[] = "qtcdebug";
 inline constexpr char HARMONYOS_USER_DOCUMENTS[] = "/storage/Users/currentUser/Documents";
 inline constexpr char HARMONYOS_NATIVE_PACKAGE_BIN[] = "/data/app/qtctools.org/qtctools_1.0/bin";
+inline constexpr char HARMONYOS_BUNDLE_MANAGER[] = "/bin/bm";
 inline constexpr char HARMONYOS_DEBUG_SERVER_PATH[]
     = "/data/app/qtctools.org/qtctools_1.0/bin/lldb-server";
 // What hosts a binary built on the device in a process the debugger may trace. It reports
@@ -63,6 +64,12 @@ inline constexpr char HARMONYOS_MAKE_HAP_STEP_ID[] = "HarmonyOS.MakeHapStep";
 inline constexpr char HARMONYOS_PACKAGE_HAP_STEP_ID[] = "HarmonyOS.PackageHapStep";
 inline constexpr char HARMONYOS_SIGN_HAP_STEP_ID[] = "HarmonyOS.SignHapStep";
 inline constexpr char HARMONYOS_INSTALL_HAP_STEP_ID[] = "HarmonyOS.InstallHapStep";
+inline constexpr char HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID[]
+    = "HarmonyOS.BuildDevice.DeployConfiguration";
+inline constexpr char HARMONYOS_RUN_WITHOUT_INSTALLING_DEPLOY_CONFIG_ID[]
+    = "HarmonyOS.BuildDevice.RunWithoutInstalling";
+inline constexpr char HARMONYOS_PACKAGE_ON_DEVICE_STEP_ID[] = "HarmonyOS.PackageOnDeviceStep";
+inline constexpr char HARMONYOS_INSTALL_ON_DEVICE_STEP_ID[] = "HarmonyOS.InstallOnDeviceStep";
 inline constexpr char HARMONYOS_RUNCONFIG_ID[] = "HarmonyOS.RunConfiguration";
 inline constexpr char HARMONYOS_BUILD_RUNCONFIG_ID[]
     = "HarmonyOS.BuildDevice.RunConfiguration";

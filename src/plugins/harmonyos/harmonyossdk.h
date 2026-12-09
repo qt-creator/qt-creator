@@ -74,6 +74,8 @@ Utils::FilePath platformDebugServer(const Utils::FilePath &sdkRoot);
 // The sysroot of the native SDK.
 Utils::FilePath sysrootPath(const Utils::FilePath &sdkRoot);
 
+Utils::FilePath deviceToolchainPath();
+
 // A compiler, a CMake and a sysroot laid out as one installation, taken from a
 // device-hosted SDK, for Qt Creator to carry in its own package and build with once it
 // runs on a device. Assembled in the given directory, and again when the SDK it came from
