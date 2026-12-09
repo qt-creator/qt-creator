@@ -43,6 +43,7 @@
 #include <QJsonObject>
 #include <QDir>
 #include <QFileInfo>
+#include <QInputMethodEvent>
 #include <QKeyEvent>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -829,6 +830,7 @@ private slots:
     void test_vim_command_line_paste();
     void test_vim_tab_out();
     void test_vim_iso_level5_shift();
+    void test_vim_committed_text();
 
     void test_vim_motion_nowhere_to_go();
     void test_vim_marks_follow_the_text();
@@ -45018,6 +45020,34 @@ void FakeVimTester::test_vim_iso_level5_shift()
     passKeys.setValue(savedPassKeys);
 
     QCOMPARE(text, QString("abc"));
+}
+
+void FakeVimTester::test_vim_committed_text()
+{
+    // An input method that commits letters as text instead of sending key presses
+    // must not bypass FakeVim (QTCREATORBUG-35341).
+    FvBoolAspect &useFakeVim = FakeVim::Internal::settings().useFakeVim;
+    const bool savedUseFakeVim = useFakeVim.value();
+    useFakeVim.setValue(true);
+    const auto restore = qScopeGuard([&] { useFakeVim.setValue(savedUseFakeVim); });
+
+    TestData data;
+    setup(&data);
+    data.setText("a|bc");
+    data.doKeys("<esc>"); // installs the event filter
+
+    const auto commit = [&](const QString &text) {
+        QInputMethodEvent e;
+        e.setCommitString(text);
+        QApplication::sendEvent(data.editor(), &e);
+        return data.editor()->toPlainText();
+    };
+
+    QCOMPARE(commit("x"), QString("ac"));
+    QCOMPARE(commit("u"), QString("abc"));
+    // "i" enters Insert mode, where a commit is text again.
+    QCOMPARE(commit("iX"), QString("aXbc"));
+    QCOMPARE(commit("Y"), QString("aXYbc"));
 }
 
 void FakeVimTester::test_vim_motion_nowhere_to_go()

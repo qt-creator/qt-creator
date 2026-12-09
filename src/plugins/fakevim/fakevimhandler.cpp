@@ -42430,6 +42430,33 @@ bool FakeVimHandler::eventFilter(QObject *ob, QEvent *ev)
         return res == EventHandled || res == EventCancelled;
     }
 
+    // An input method may commit what was typed as text rather than send key presses,
+    // as the one on HarmonyOS does for letters (QTCREATORBUG-35341). Outside Insert and
+    // Replace mode, such text is a command.
+    if (ev->type() == QEvent::InputMethod
+        && Private::g.mode != InsertMode && Private::g.mode != ReplaceMode
+        && (ob == d->editor()
+            || (Private::g.mode == ExMode || Private::g.subsubmode == SearchSubSubMode))) {
+        auto imev = static_cast<QInputMethodEvent *>(ev);
+        if (!imev->commitString().isEmpty() && imev->preeditString().isEmpty()
+            && imev->replacementLength() == 0) {
+            QString passed;
+            for (const char32_t c : imev->commitString().toUcs4()) {
+                const QString text = QString::fromUcs4(&c, 1);
+                const bool upper = QChar::isUpper(c);
+                QKeyEvent kev(QEvent::KeyPress, int(QChar::toUpper(c)),
+                              upper ? Qt::ShiftModifier : Qt::NoModifier, text);
+                KEY_DEBUG("COMMITTED" << text);
+                const EventResult res = d->handleEvent(&kev);
+                if (res != EventHandled && res != EventCancelled)
+                    passed += text;
+            }
+            // What FakeVim did not take still reaches the editor.
+            imev->setCommitString(passed);
+        }
+        return false;
+    }
+
     if (ev->type() == QEvent::ShortcutOverride && (ob == d->editor()
          || (Private::g.mode == ExMode || Private::g.subsubmode == SearchSubSubMode))) {
         auto kev = static_cast<QKeyEvent *>(ev);
