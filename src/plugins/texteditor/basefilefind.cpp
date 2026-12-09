@@ -412,7 +412,7 @@ static QComboBox *createCombo(QAbstractItemModel *model)
 static QLabel *createLabel(const QString &text)
 {
     auto filePatternLabel = new QLabel(text);
-    filePatternLabel->setMinimumWidth(80);
+    filePatternLabel->setMinimumWidth(std::max(80, filePatternLabel->sizeHint().width()));
     filePatternLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
     filePatternLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     return filePatternLabel;

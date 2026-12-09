@@ -123,7 +123,7 @@ FindToolWindow::FindToolWindow(QWidget *parent)
     auto label = new QLabel;
     label->setText(Tr::tr("Sco&pe:", nullptr));
     label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
-    label->setMinimumSize(QSize(80, 0));
+    label->setMinimumWidth(std::max(80, label->sizeHint().width()));
     label->setAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
     label->setBuddy(m_filterList);
 
