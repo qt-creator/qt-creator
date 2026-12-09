@@ -11,6 +11,8 @@
 #include "layoutbuilder.h"
 #include "qtcassert.h"
 #include "qtcsettings.h"
+#include "qtdesignpainter.h"
+#include "qtdesignstyle.h"
 #include "qtdesignwidgets.h"
 #include "stylehelper.h"
 #include "tooltip/tooltip.h"
@@ -244,14 +246,18 @@ void DetailsButton::paintEvent(QPaintEvent *e)
     Q_UNUSED(e)
 
     QPainter p(this);
-    if (isEnabled() && (isChecked() || (!HostOsInfo::isMacHost() && underMouse()))) {
+    const bool designStyle = qobject_cast<const QtDesignStyle *>(style());
+    if (designStyle) {
+        Internal::QtDesign::drawButtonBackground(&p, rect(), Internal::QtDesign::ButtonKind::List,
+                                                 Internal::QtDesign::widgetState(this));
+    } else if (isEnabled() && (isChecked() || (!HostOsInfo::isMacHost() && underMouse()))) {
         p.save();
         p.setOpacity(0.125);
         p.fillRect(rect(), palette().color(QPalette::Text));
         p.restore();
     }
 
-    if (!creatorTheme()->flag(Theme::FlatProjectsMode))
+    if (!designStyle && !creatorTheme()->flag(Theme::FlatProjectsMode))
         qDrawPlainRect(&p, rect(), outlineColor());
 
     const QRect textRect(spacing + 3, 0, width(), height());

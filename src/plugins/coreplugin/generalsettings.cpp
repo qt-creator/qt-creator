@@ -13,10 +13,12 @@
 #include <utils/checkablemessagebox.h>
 #include <utils/infobar.h>
 #include <utils/layoutbuilder.h>
+#include <utils/qtdesignstyle.h>
 #include <utils/shutdownguard.h>
 #include <utils/stylehelper.h>
 #include <utils/textcodec.h>
 
+#include <QAbstractScrollArea>
 #include <QApplication>
 #include <QComboBox>
 #include <QCoreApplication>
@@ -24,6 +26,7 @@
 #include <QGuiApplication>
 #include <QLibraryInfo>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QStandardItem>
 #include <QStyleHints>
 
@@ -39,6 +42,20 @@ const char settingsKeyToolbarStyle[] = "General/ToolbarStyle";
 static bool defaultShowShortcutsInContextMenu()
 {
     return QGuiApplication::styleHints()->showShortcutsInContextMenus();
+}
+
+// Like macOS with overlay scroll bars.
+static bool defaultTransientScrollBars()
+{
+    QAbstractScrollArea area;
+    return QApplication::style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr,
+                                            area.verticalScrollBar());
+}
+
+static void applyTransientScrollBars(bool transient)
+{
+    if (auto style = qobject_cast<QtDesignStyle *>(QApplication::style()))
+        style->setTransientScrollBars(transient);
 }
 
 static bool hasQmFilesForLocale(const QString &locale, const QString &creatorTrPath)
@@ -253,6 +270,15 @@ GeneralSettings::GeneralSettings()
                "not displayed properly, you can use the cursors provided by %1.")
             .arg(QGuiApplication::applicationDisplayName()));
 
+    transientScrollBars.setSettingsKey("General/TransientScrollBars");
+    transientScrollBars.setDefaultValue(defaultTransientScrollBars());
+    transientScrollBars.setLabelText(Tr::tr("Hide scroll bars automatically"));
+    transientScrollBars.setToolTip(
+        Tr::tr("Shows the scroll bars of views over their content only while scrolling."));
+    transientScrollBars.addOnChanged(this, [this] {
+        applyTransientScrollBars(transientScrollBars());
+    });
+
     preferInfoBarOverPopup.setSettingsKey("General/PreferInfoBarOverPopup");
     preferInfoBarOverPopup.setDefaultValue(false);
     preferInfoBarOverPopup.setLabelText(Tr::tr("Prefer banner style info bars over pop-ups"));
@@ -372,6 +398,9 @@ GeneralSettings::GeneralSettings()
                 codecForLocale, st, br,
                 showShortcutsInContextMenus, st, br,
                 provideSplitterCursors, st, br,
+                If (qobject_cast<QtDesignStyle *>(QApplication::style()) != nullptr) >> Then {
+                    transientScrollBars, st, br,
+                },
                 preferInfoBarOverPopup, st, br,
                 useTabsInEditorViews, st, br,
                 showOkAndCancelInSettingsMode, st, br,

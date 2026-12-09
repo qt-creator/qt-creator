@@ -6,6 +6,8 @@
 #include "hostosinfo.h"
 #include "icon.h"
 #include "networkaccessmanager.h"
+#include "qtdesignpainter.h"
+#include "qtdesignstyle.h"
 #include "stylehelper.h"
 #include "utilsicons.h"
 
@@ -37,14 +39,7 @@ namespace Utils {
 
 using namespace StyleHelper;
 using namespace StyleHelper::SpacingTokens;
-
-const qreal disabledIconOpacity = 0.3;
-constexpr TextFormat TabBarTf
-    {Theme::Token_Text_Muted, StyleHelper::UiElementH5};
-constexpr TextFormat TabBarTfActive
-    {Theme::Token_Text_Default, TabBarTf.uiElement};
-constexpr TextFormat TabBarTfDisabled
-    {Theme::Token_Text_Subtle, TabBarTf.uiElement};
+using namespace Internal::QtDesign;
 
 enum WidgetState {
     WidgetStateDefault,
@@ -65,27 +60,15 @@ static int textFlags(const TextFormat &tf, const QWidget *widget)
     return (tf.drawTextFlags & ~mnemonicFlags) | mnemonicTextFlag(widget);
 }
 
-namespace {
-class QtDesignSystemStyle : public QCommonStyle
+static QStyle *designStyle()
 {
-public:
-    void drawControl(ControlElement element, const QStyleOption *opt, QPainter *painter,
-                     const QWidget *widget = nullptr) const override;
-    void drawComplexControl(ComplexControl control, const QStyleOptionComplex *opt,
-                            QPainter *painter, const QWidget *widget = nullptr) const override;
-    void drawPrimitive(PrimitiveElement element, const QStyleOption *opt, QPainter *painter,
-                       const QWidget *widget = nullptr) const override;
-    QRect subControlRect(ComplexControl control, const QStyleOptionComplex *opt,
-                         SubControl subControl, const QWidget *widget = nullptr) const override;
-    int pixelMetric(PixelMetric metric, const QStyleOption *opt = nullptr,
-                    const QWidget *widget = nullptr) const override;
-    QIcon standardIcon(StandardPixmap sp, const QStyleOption *opt,
-                       const QWidget *widget) const override;
-    void polish(QWidget *widget) override;
-
-    static QStyle *instance();
-};
-} // anonymous namespace
+    static QtDesignStyle *style = [] {
+        auto style = new QtDesignStyle(new QCommonStyle);
+        style->setDeferPanelWidgets(false);
+        return style;
+    }();
+    return style;
+}
 
 static const TextFormat &buttonTF(QtcButton::Role role, WidgetState state)
 {
@@ -231,9 +214,6 @@ static int iconLabelGap(QtcButton::Role role)
     Q_UNREACHABLE_RETURN(-1);
 }
 
-static constexpr int focusRectWidth = 1;
-static constexpr int secondaryButtonFocusRectWidth = 2;
-
 static bool isPrimaryRole(QtcButton::Role role)
 {
     return role == QtcButton::LargePrimary
@@ -248,22 +228,33 @@ static bool isSecondaryRole(QtcButton::Role role)
            || role == QtcButton::SmallSecondary;
 }
 
-enum FocusStyleFlag {
-    FocusDefault = 0,   // Thin, accent color on macOS
-    FocusStrong = 1,    // Thick
-    FocusThemeColor = 2 // Theme color on macOS too
-};
-Q_DECLARE_FLAGS(FocusStyle, FocusStyleFlag)
-Q_DECLARE_OPERATORS_FOR_FLAGS(FocusStyle)
-
-static void drawFocusRect(QPainter *p, const QRect &rect, FocusStyle style = FocusDefault)
+static ButtonKind buttonKind(QtcButton::Role role)
 {
-    const bool useAccent = Utils::HostOsInfo::isMacHost() && !(style & FocusThemeColor);
-    const QBrush color = useAccent ? creatorTheme()->palette().accent()
-                                   : QBrush(creatorColor(Theme::Token_Stroke_Strong));
-    const int width = style & FocusStrong ? secondaryButtonFocusRectWidth : focusRectWidth;
-    QPen pen(color, width);
-    StyleHelper::drawCardBg(p, rect, Qt::NoBrush, pen);
+    switch (role) {
+    case QtcButton::LargePrimary:
+    case QtcButton::MediumPrimary:
+    case QtcButton::SmallPrimary:
+        return ButtonKind::Primary;
+    case QtcButton::LargeSecondary:
+    case QtcButton::MediumSecondary:
+    case QtcButton::SmallSecondary:
+        return ButtonKind::Secondary;
+    case QtcButton::LargeTertiary:
+    case QtcButton::MediumTertiary:
+    case QtcButton::SmallTertiary:
+        return ButtonKind::Tertiary;
+    case QtcButton::LargeGhost:
+    case QtcButton::MediumGhost:
+    case QtcButton::SmallGhost:
+        return ButtonKind::Ghost;
+    case QtcButton::SmallList:
+        return ButtonKind::List;
+    case QtcButton::SmallLink:
+        return ButtonKind::Link;
+    case QtcButton::Tag:
+        return ButtonKind::Tag;
+    }
+    Q_UNREACHABLE_RETURN(ButtonKind::Primary);
 }
 
 static void drawFocusRect(QPainter *p, const QWidget *w, FocusStyle style = FocusDefault)
@@ -274,16 +265,7 @@ static void drawFocusRect(QPainter *p, const QWidget *w, FocusStyle style = Focu
 
 static void paintCommonBackground(QPainter *p, const QRectF &rect, const QWidget *w)
 {
-    const bool enabled = w->isEnabled();
-    const bool hover = w->underMouse();
-    const QBrush fill(creatorColor(hover && enabled ? Theme::Token_Foreground_Subtle
-                                                    : Theme::Token_Background_Muted));
-    const Theme::Color c =
-        enabled ? (hover ? Theme::Token_Stroke_Muted : Theme::Token_Stroke_Subtle)
-                : Theme::Token_Foreground_Subtle;
-    const QPen pen(creatorColor(c));
-    StyleHelper::drawCardBg(p, rect, fill, pen);
-    drawFocusRect(p, w);
+    drawFieldBackground(p, rect, widgetState(w));
 }
 
 void QtcButton::paintEvent(QPaintEvent *event)
@@ -326,67 +308,7 @@ void QtcButton::paintEvent(QPaintEvent *event)
 
     QPainter p(this);
 
-    switch (m_role) {
-    case LargePrimary:
-    case MediumPrimary:
-    case SmallPrimary: {
-        const Theme::Color color = isEnabled() ? (isDown()
-                                                  ? Theme::Token_Accent_Subtle
-                                                  : (hovered ? Theme::Token_Accent_Muted
-                                                             : Theme::Token_Accent_Default))
-                                               : Theme::Token_Foreground_Subtle;
-        const QBrush fill(creatorColor(color));
-        StyleHelper::drawCardBg(&p, bgR, fill);
-        break;
-    }
-    case LargeSecondary:
-    case MediumSecondary:
-    case SmallSecondary: {
-        const Theme::Color outlineColor = isEnabled() ? Theme::Token_Stroke_Strong
-                                                      : Theme::Token_Stroke_Subtle;
-        const qreal width = hovered ? 2.0 : 1.0;
-        const QPen outline(creatorColor(outlineColor), width);
-        const QBrush fillColor = isDown() ? creatorColor(Theme::Token_Foreground_Subtle)
-                                          : QBrush(Qt::NoBrush);
-        StyleHelper::drawCardBg(&p, bgR, fillColor, outline);
-        break;
-    }
-    case LargeGhost:
-    case MediumGhost:
-    case SmallGhost:
-        if (!hovered && !isDown())
-            break;
-        [[fallthrough]];
-    case LargeTertiary:
-    case MediumTertiary:
-    case SmallTertiary: {
-        const Theme::Color bg = isEnabled() ? (isDown() ? Theme::Token_Foreground_Default
-                                                        : (hovered ? Theme::Token_Foreground_Muted
-                                                                   : Theme::Token_Foreground_Subtle))
-                                            : Theme::Token_Foreground_Subtle;
-        StyleHelper::drawCardBg(&p, bgR, creatorColor(bg));
-        break;
-    }
-    case SmallList: {
-        const bool filled = hovered || isDown() || isChecked();
-        if (filled) {
-            const QBrush fill(creatorColor(isChecked() ? Theme::Token_Foreground_Muted
-                                                       : Theme::Token_Foreground_Subtle));
-            StyleHelper::drawCardBg(&p, bgR, fill);
-        }
-        break;
-    }
-    case SmallLink:
-        break;
-    case Tag: {
-        const bool filled = hovered || isDown() || isChecked();
-        const QBrush fill(filled ? creatorColor(Theme::Token_Foreground_Subtle)
-                                 : QBrush(Qt::NoBrush));
-        const QPen outline(hovered ? QPen(Qt::NoPen) : creatorColor(Theme::Token_Stroke_Subtle));
-        StyleHelper::drawCardBg(&p, bgR, fill, outline);
-        break;
-    }
-    }
+    drawButtonBackground(&p, bgR, buttonKind(m_role), widgetState(this));
 
     if (!m_pixmap.isNull()) {
         const QSizeF pixmapS = m_pixmap.deviceIndependentSize();
@@ -604,37 +526,9 @@ void QtcSearchBox::paintEvent(QPaintEvent *event)
     }
 }
 
-// The step buttons for the up and the down direction, in the states default,
-// hovered/pressed, and disabled.
-static const QPixmap &spinBoxArrow(bool up, WidgetState state)
-{
-    static const auto makePixmap = [](bool up, Theme::Color color) {
-        const QPixmap down = Icon({{FilePath::fromString(":/core/images/expandarrow.png"),
-                                    color}}, Icon::Tint).pixmap();
-        return up ? down.transformed(QTransform::fromScale(1, -1)) : down;
-    };
-    static const QPixmap pixmaps[2][3] = {
-        {makePixmap(false, Theme::Token_Text_Muted),
-         makePixmap(false, Theme::Token_Text_Default),
-         makePixmap(false, Theme::Token_Text_Subtle)},
-        {makePixmap(true, Theme::Token_Text_Muted),
-         makePixmap(true, Theme::Token_Text_Default),
-         makePixmap(true, Theme::Token_Text_Subtle)},
-    };
-    const int stateIndex = state == WidgetStateDisabled ? 2
-                           : state == WidgetStateDefault ? 0 : 1;
-    return pixmaps[up ? 1 : 0][stateIndex];
-}
-
-static int spinBoxButtonWidth()
-{
-    const QSize iconS = spinBoxArrow(false, WidgetStateDefault).deviceIndependentSize().toSize();
-    return GapHXs + iconS.width() + PaddingHM;
-}
-
 static void setupSpinBox(QAbstractSpinBox *spinBox)
 {
-    spinBox->setStyle(QtDesignSystemStyle::instance());
+    spinBox->setStyle(designStyle());
     spinBox->setAttribute(Qt::WA_Hover);
     spinBox->setAttribute(Qt::WA_MacShowFocusRect, false);
     spinBox->setAutoFillBackground(false);
@@ -653,8 +547,7 @@ static void setupSpinBox(QAbstractSpinBox *spinBox)
 
 static QSize spinBoxSizeHint(const QSize &parentHint)
 {
-    return {PaddingHM + parentHint.width() + spinBoxButtonWidth(),
-            PaddingVS + lineEditTextTF.lineHeight() + PaddingVS};
+    return {parentHint.width(), PaddingVS + lineEditTextTF.lineHeight() + PaddingVS};
 }
 
 QtcSpinBox::QtcSpinBox(QWidget *parent)
@@ -735,27 +628,6 @@ constexpr TextFormat comboBoxTf {
     .drawTextFlags = Qt::AlignLeft | Qt::AlignVCenter | Qt::TextDontClip
 };
 
-static const QPixmap &comboBoxIcon(WidgetState state)
-{
-    const FilePath mask = FilePath::fromString(":/core/images/expandarrow.png");
-    switch (state) {
-    case WidgetStateDefault: {
-        static const QPixmap icon = Icon({{mask, Theme::Token_Text_Muted}}, Icon::Tint).pixmap();
-        return icon;
-    }
-    case WidgetStateChecked:
-    case WidgetStateHovered: {
-        static const QPixmap icon = Icon({{mask, Theme::Token_Text_Default}}, Icon::Tint).pixmap();
-        return icon;
-    }
-    case WidgetStateDisabled:
-    default: {
-        static const QPixmap icon = Icon({{mask, Theme::Token_Text_Subtle}}, Icon::Tint).pixmap();
-        return icon;
-    }
-    }
-}
-
 QtcComboBox::QtcComboBox(Role role, QWidget *parent)
     : QComboBox(parent)
 {
@@ -773,7 +645,8 @@ void QtcComboBox::setRole(Role role)
 {
     m_role = role;
     setFont(comboBoxTf.font());
-    const QSize iconSize = comboBoxIcon(WidgetStateDefault).deviceIndependentSize().toSize();
+    const QSize iconSize = arrowPixmap(ArrowDirection::Down, QStyle::State_Enabled)
+                               .deviceIndependentSize().toSize();
     const int hPadding = m_role == SmallPrimary ? PaddingHXs : PaddingHM;
     const int vPadding = m_role == SmallPrimary ? PaddingVXs : PaddingVM;
     const int hGap = m_role == SmallPrimary ? GapHXs : GapHM;
@@ -829,12 +702,7 @@ void QtcComboBox::paintEvent(QPaintEvent *)
     p.setPen(color);
     p.drawText(textR, comboBoxTf.drawTextFlags, currentText());
 
-    const WidgetState state = hasFocus() ? WidgetStateChecked
-                                         : (underMouse() ? WidgetStateHovered
-                                                         : (isEnabled() ? WidgetStateDefault
-                                                                        : WidgetStateDisabled));
-
-    const QPixmap icon = comboBoxIcon(state);
+    const QPixmap &icon = arrowPixmap(ArrowDirection::Down, widgetState(this));
     const QSize iconS = icon.deviceIndependentSize().toSize();
     const QPoint iconPos(width() - contentsMargins().left() - iconS.width(),
                          (height() - iconS.height()) / 2);
@@ -990,39 +858,11 @@ void QtcCheckBox::paintEvent([[maybe_unused]] QPaintEvent *event)
     const QSize boxS = scaledGlyph(checkBoxBoxS, this);
     const int boxY = (height() - boxS.height()) / 2;
     const QRect boxR(QPoint(0, boxY), boxS);
-    const bool checkedEnabled = isChecked() && isEnabled();
-    const bool hovered = underMouse();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
 
     drawFocusRect(&p, this); // Drawn first to not overdraw the element
-    { // box
-        const QBrush fill = creatorColor(
-            checkedEnabled ? (isDown()  ? Theme::Token_Accent_Subtle
-                              : hovered ? Theme::Token_Accent_Muted
-                                        : Theme::Token_Accent_Default)
-                           : isEnabled() && isDown() ? Theme::Token_Foreground_Muted
-                                                     : Theme::Token_Foreground_Subtle);
-        const QPen outline = checkedEnabled ? QPen(Qt::NoPen)
-                                            : creatorColor(hovered && isEnabled()
-                                                               ? Theme::Token_Stroke_Muted
-                                                               : Theme::Token_Stroke_Subtle);
-        StyleHelper::drawCardBg(&p, boxR, fill, outline, RadiusS);
-    }
-    if (isChecked()) { // check mark
-        const QColor color = creatorColor(isEnabled() ? Theme::Token_Text_On_Accent
-                                                      : Theme::Token_Text_Subtle);
-        const qreal glyphScale = qreal(boxS.height()) / checkBoxBoxS.height();
-        QPen pen(color, 2 * glyphScale);
-        pen.setCapStyle(Qt::RoundCap);
-        pen.setJoinStyle(Qt::RoundJoin);
-        p.setPen(pen);
-        p.setBrush(Qt::NoBrush);
-        const QPointF check[] = {boxR.topLeft() + QPointF(4, 8.5) * glyphScale,
-                                 boxR.topLeft() + QPointF(6.75, 11.25) * glyphScale,
-                                 boxR.topLeft() + QPointF(12, 5) * glyphScale};
-        p.drawPolyline(check, 3);
-    }
+    drawCheckBoxIndicator(&p, boxR, widgetState(this));
     { // text label
         const int boxAndGapWidth = boxS.width() + GapHM;
         const QRect textR(boxAndGapWidth, 0, width() - boxAndGapWidth,
@@ -1069,37 +909,11 @@ void QtcRadioButton::paintEvent([[maybe_unused]] QPaintEvent *event)
     const QSize circleS = scaledGlyph(radioButtonCircleS, this);
     const int circleY = (height() - circleS.height()) / 2;
     const QRectF circleR(QPointF(0, circleY), QSizeF(circleS));
-    const bool checkedEnabled = isChecked() && isEnabled();
-    const bool hovered = underMouse();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
 
     drawFocusRect(&p, this); // Drawn first to not overdraw the element
-    { // circle
-        const QBrush fill = creatorColor(
-            checkedEnabled ? (isDown()  ? Theme::Token_Accent_Subtle
-                              : hovered ? Theme::Token_Accent_Muted
-                                        : Theme::Token_Accent_Default)
-                           : isEnabled() && isDown() ? Theme::Token_Foreground_Muted
-                                                     : Theme::Token_Foreground_Subtle);
-        const QPen outline = checkedEnabled ? QPen(Qt::NoPen)
-                                            : creatorColor(hovered && isEnabled()
-                                                               ? Theme::Token_Stroke_Muted
-                                                               : Theme::Token_Stroke_Subtle);
-        p.setPen(outline);
-        p.setBrush(fill);
-        // A pen strokes centered on the path, so the outline needs half of its
-        // width to stay inside the widget.
-        const qreal inset = outline.style() == Qt::NoPen ? 0. : outline.widthF() / 2.;
-        p.drawEllipse(circleR.adjusted(inset, inset, -inset, -inset));
-    }
-    if (isChecked()) { // dot
-        p.setPen(Qt::NoPen);
-        p.setBrush(creatorColor(isEnabled() ? Theme::Token_Text_On_Accent
-                                            : Theme::Token_Text_Subtle));
-        const qreal radius = circleS.width() / 4.;
-        p.drawEllipse(circleR.center(), radius, radius);
-    }
+    drawRadioButtonIndicator(&p, circleR, widgetState(this));
     { // text label
         const int circleAndGapWidth = circleS.width() + GapHM;
         const QRect textR(circleAndGapWidth, 0, width() - circleAndGapWidth,
@@ -1163,24 +977,11 @@ void QtcProgressBar::paintEvent([[maybe_unused]] QPaintEvent *event)
 {
     const int trackY = (height() - progressBarTrackHeight) / 2;
     const QRect trackR(0, trackY, width(), progressBarTrackHeight);
-    const int rounding = progressBarTrackHeight / 2;
+    const int span = maximum() - minimum();
+    const qreal progress = span > 0 ? qreal(value() - minimum()) / span : 0.;
 
     QPainter p(this);
-
-    const QBrush trackFill = creatorColor(m_backgroundColor);
-    StyleHelper::drawCardBg(&p, trackR, trackFill, QPen(Qt::NoPen), rounding);
-
-    const int span = maximum() - minimum();
-    if (span > 0 && value() > minimum()) {
-        const int fillWidth = qMax(qRound(qreal(value() - minimum()) / span * trackR.width()),
-                                   trackR.height());
-        if (fillWidth > 0) {
-            const QRect fillR(trackR.x(), trackR.y(), fillWidth, trackR.height());
-            const QBrush fill = creatorColor(isEnabled() ? m_fillColor
-                                                         : Theme::Token_Foreground_Default);
-            StyleHelper::drawCardBg(&p, fillR, fill, QPen(Qt::NoPen), rounding);
-        }
-    }
+    drawProgressTrack(&p, trackR, progress, m_fillColor, m_backgroundColor, isEnabled());
 }
 
 QtcIconButton::QtcIconButton(QWidget *parent)
@@ -1539,7 +1340,7 @@ void QtcImage::setPixmap(const QPixmap &px)
 QtcTabBar::QtcTabBar(QWidget *parent)
     : QTabBar(parent)
 {
-    setStyle(QtDesignSystemStyle::instance());
+    setStyle(designStyle());
     setMouseTracking(true);
 }
 
@@ -2145,194 +1946,6 @@ void Badge::setRole(QtcBadge::Role role)
 }
 
 } // namespace QtDesignWidgets
-
-void QtDesignSystemStyle::drawControl(ControlElement element, const QStyleOption *opt,
-                                      QPainter *painter, const QWidget *widget) const
-{
-    switch (element) {
-    case CE_TabBarTabLabel: {
-        auto tabOpt = qstyleoption_cast<const QStyleOptionTab*>(opt);
-        QStyleOptionTab myTabOpt = *tabOpt;
-        const QColor c = ((myTabOpt.state & QStyle::State_Enabled) ?
-                              (myTabOpt.state & QStyle::State_Selected) ? TabBarTfActive
-                                                                        : TabBarTf
-                                                                   : TabBarTfDisabled).color();
-        myTabOpt.palette.setColor(widget->foregroundRole(), c);
-        myTabOpt.state = myTabOpt.state & ~QStyle::State_HasFocus; // Avoid extra focus rect
-        QCommonStyle::drawControl(element, &myTabOpt, painter, widget);
-        break;
-    }
-    case CE_TabBarTabShape: {
-        const bool selected = opt->state & QStyle::State_Selected;
-        const bool enabled = opt->state & QStyle::State_Enabled;
-        const bool hovered = !selected && opt->rect.contains(widget->mapFromGlobal(QCursor::pos()));
-        auto tabOpt = qstyleoption_cast<const QStyleOptionTab*>(opt);
-        const int paddingL = tabOpt->position == QStyleOptionTab::Beginning ? 0 : PaddingHXxs;
-        const int paddingR = tabOpt->position == QStyleOptionTab::End ? 0 : PaddingHXxs;
-        const QRect shapeR = opt->rect.adjusted(paddingL, 0, -paddingR, 0);
-        if (opt->state & QStyle::State_HasFocus) // Drawn first to not overdraw the element
-            drawFocusRect(painter, shapeR);
-        if (selected || (hovered && enabled)) {
-            const bool isMoving = tabOpt->position == QStyleOptionTab::Moving;
-            if (hovered || isMoving) {
-                StyleHelper::drawCardBg(painter, shapeR.adjusted(0, 0, 0, +SpacingTokens::RadiusS),
-                                        creatorColor(Theme::Token_Foreground_Subtle));
-            }
-            QRect highLightRect = shapeR;
-            highLightRect.moveTop(highLightRect.height() - StyleHelper::HighlightThickness);
-            const QColor color = creatorColor(enabled ? hovered ? Theme::Token_Text_Subtle
-                                                                : Theme::Token_Accent_Default
-                                                      : Theme::Token_Foreground_Subtle);
-            painter->fillRect(highLightRect, color);
-        }
-        break;
-    }
-    default:
-        QCommonStyle::drawControl(element, opt, painter, widget);
-        break;
-    }
-}
-
-void QtDesignSystemStyle::drawComplexControl(ComplexControl control, const QStyleOptionComplex *opt,
-                                             QPainter *painter, const QWidget *widget) const
-{
-    switch (control) {
-    case CC_SpinBox: {
-        // The common background including the frame is painted by QtcSpinBox;
-        // only the step buttons are drawn here.
-        const auto *spinOpt = qstyleoption_cast<const QStyleOptionSpinBox *>(opt);
-        if (!spinOpt)
-            break;
-        const auto drawArrow = [&](SubControl sc, bool up,
-                                   QAbstractSpinBox::StepEnabledFlag stepFlag) {
-            if (!(spinOpt->subControls & sc))
-                return;
-            const bool enabled = (spinOpt->state & State_Enabled)
-                                 && (spinOpt->stepEnabled & stepFlag);
-            const bool active = enabled && (spinOpt->activeSubControls & sc);
-            const WidgetState state = !enabled ? WidgetStateDisabled
-                                      : active ? WidgetStateHovered : WidgetStateDefault;
-            const QPixmap &icon = spinBoxArrow(up, state);
-            const QRect r = subControlRect(CC_SpinBox, opt, sc, widget)
-                                .translated(0, up ? PaddingVXxs : -PaddingVXxs);
-            const QSize iconS = icon.deviceIndependentSize().toSize();
-            const QPoint pos(r.x() + (r.width() - iconS.width()) / 2,
-                             r.y() + (r.height() - iconS.height()) / 2);
-            painter->drawPixmap(pos, icon);
-        };
-        drawArrow(SC_SpinBoxUp, true, QAbstractSpinBox::StepUpEnabled);
-        drawArrow(SC_SpinBoxDown, false, QAbstractSpinBox::StepDownEnabled);
-        break;
-    }
-    default:
-        QCommonStyle::drawComplexControl(control, opt, painter, widget);
-        break;
-    }
-}
-
-QRect QtDesignSystemStyle::subControlRect(ComplexControl control, const QStyleOptionComplex *opt,
-                                          SubControl subControl, const QWidget *widget) const
-{
-    if (control == CC_SpinBox) {
-        const QRect r = opt->rect;
-        const int buttonW = spinBoxButtonWidth();
-        switch (subControl) {
-        case SC_SpinBoxFrame:
-            return r;
-        case SC_SpinBoxEditField:
-            return r.adjusted(0, 0, -buttonW, 0);
-        case SC_SpinBoxUp:
-            return {r.x() + r.width() - buttonW, r.y(), buttonW, r.height() / 2};
-        case SC_SpinBoxDown:
-            return {r.x() + r.width() - buttonW, r.y() + r.height() / 2, buttonW,
-                    r.height() - r.height() / 2};
-        default:
-            break;
-        }
-    }
-    return QCommonStyle::subControlRect(control, opt, subControl, widget);
-}
-
-void QtDesignSystemStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *opt,
-                                        QPainter *painter, const QWidget *widget) const
-{
-    switch (element) {
-    case PE_FrameTabBarBase: {
-        QRectF borderR = opt->rect.toRectF();
-        const int lineWidth = 1;
-        borderR.setTop(borderR.bottom() - lineWidth);
-        const bool enabled = opt->state & QStyle::State_Enabled;
-        const QColor color = creatorColor(enabled ? Theme::Token_Stroke_Subtle
-                                                  : Theme::Token_Foreground_Subtle);
-        painter->fillRect(borderR, color);
-        break;
-    }
-    case PE_FrameFocusRect: {
-        drawFocusRect(painter, opt->rect);
-        break;
-    }
-    default:
-        QCommonStyle::drawPrimitive(element, opt, painter, widget);
-        break;
-    }
-}
-
-int QtDesignSystemStyle::pixelMetric(PixelMetric m, const QStyleOption *opt,
-                                     const QWidget *widget) const
-{
-    switch (m) {
-    case PM_TabBarTabShiftVertical:
-    case PM_TabBarTabShiftHorizontal:
-        return 0;
-    case PM_TabBarTabHSpace:
-        return PaddingHL + PaddingHL;
-    case PM_TabBarTabVSpace: {
-        const int textHeight = opt->fontMetrics.height();
-        return PaddingVM + TabBarTf.lineHeight() + PaddingVM - textHeight;
-    }
-    default:
-        return QCommonStyle::pixelMetric(m, opt, widget);
-    }
-}
-
-QIcon QtDesignSystemStyle::standardIcon(StandardPixmap sp, const QStyleOption *opt,
-                                        const QWidget *widget) const
-{
-    QIcon icon;
-
-    switch (sp) {
-    case SP_TabCloseButton: {
-        static const QIcon tabClose = Icons::CLOSE_FOREGROUND.icon();
-        icon = tabClose;
-        break;
-    }
-    default:
-        icon = QCommonStyle::standardIcon(sp, opt, widget);
-        break;
-    }
-
-    return icon;
-}
-void QtDesignSystemStyle::polish(QWidget *widget)
-{
-    QCommonStyle::polish(widget);
-
-    if (auto tabBar = qobject_cast<QTabBar*>(widget)) {
-        tabBar->setFont(TabBarTf.font());
-        for (int count = tabBar->count(), i = 0; i < count; ++i ) {
-            for (const QTabBar::ButtonPosition pos : {QTabBar::LeftSide, QTabBar::RightSide}) {
-                if (QWidget *tabButton = tabBar->tabButton(i, pos))
-                    tabButton->setStyle(this);
-            }
-        }
-    }
-}
-
-QStyle *QtDesignSystemStyle::instance()
-{
-    static QtDesignSystemStyle style;
-    return &style;
-}
 
 } // namespace Utils
 

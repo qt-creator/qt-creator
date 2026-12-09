@@ -42,7 +42,7 @@ namespace ClangTools::Internal {
 static QString getBaseStyleName()
 {
     QStyle *style = QApplication::style();
-    if (auto proxyStyle = qobject_cast<QProxyStyle *>(style))
+    while (auto proxyStyle = qobject_cast<QProxyStyle *>(style))
         style = proxyStyle->baseStyle();
     return style->objectName();
 }

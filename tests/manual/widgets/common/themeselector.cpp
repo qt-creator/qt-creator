@@ -17,6 +17,19 @@ namespace ManualTest {
 
 static const char themeNameKey[] = "ThemeName";
 
+static ThemeSelector::StyleCreator &styleCreator()
+{
+    static ThemeSelector::StyleCreator creator = [](const QString &baseStyleName) -> QStyle * {
+        return new Core::ManhattanStyle(baseStyleName);
+    };
+    return creator;
+}
+
+void ThemeSelector::setStyleCreator(const StyleCreator &creator)
+{
+    styleCreator() = creator;
+}
+
 void ThemeSelector::setTheme(const QString &themeFile)
 {
     using namespace Utils;
@@ -26,7 +39,7 @@ void ThemeSelector::setTheme(const QString &themeFile)
     theme.readSettings(settings);
     setCreatorTheme(&theme);
     StyleHelper::setBaseColor(QColor(StyleHelper::DEFAULT_BASE_COLOR));
-    QApplication::setStyle(new Core::ManhattanStyle(creatorTheme()->preferredStyles().value(0)));
+    QApplication::setStyle(styleCreator()(creatorTheme()->preferredStyles().value(0)));
     QApplication::setPalette(theme.palette());
 }
 

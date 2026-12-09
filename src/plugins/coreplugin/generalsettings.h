@@ -45,6 +45,7 @@ public:
 
     Utils::BoolAspect showShortcutsInContextMenus{this};
     Utils::BoolAspect provideSplitterCursors{this};
+    Utils::BoolAspect transientScrollBars{this};
     Utils::BoolAspect preferInfoBarOverPopup{this};
     Utils::BoolAspect useTabsInEditorViews{this};
     Utils::BoolAspect showOkAndCancelInSettingsMode{this};

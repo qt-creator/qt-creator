@@ -146,6 +146,8 @@ add_qtc_library(Utils
     qtcolorbutton.cpp qtcolorbutton.h
     qtcprocess.cpp qtcprocess.h
     qtcsettings.cpp qtcsettings.h qtcsettings_p.h
+    qtdesignpainter.cpp qtdesignpainter.h
+    qtdesignstyle.cpp qtdesignstyle.h
     qtdesignwidgets.cpp qtdesignwidgets.h
     ranges.h
     result.cpp result.h

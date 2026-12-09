@@ -72,6 +72,7 @@
 #include <utils/mimeutils.h>
 #include <utils/proxyaction.h>
 #include <utils/qtcassert.h>
+#include <utils/qtdesignstyle.h>
 #include <utils/stringutils.h>
 #include <utils/stylehelper.h>
 #include <utils/theme/theme.h>
@@ -1389,7 +1390,13 @@ void ICorePrivate::init()
         }
     }
 
-    QApplication::setStyle(new ManhattanStyle(baseName));
+    QStyle *style = new ManhattanStyle(baseName);
+    if (qtcEnvironmentVariableIsSet("QTC_USE_QTDESIGNSTYLE")) {
+        auto designStyle = new QtDesignStyle(style);
+        designStyle->setTransientScrollBars(generalSettings().transientScrollBars());
+        style = designStyle;
+    }
+    QApplication::setStyle(style);
 
     m_modeManager = new ModeManager(m_modeStack);
     connect(m_modeStack, &FancyTabWidget::topAreaClicked, this, [](QMouseEvent *event) {

@@ -80,6 +80,7 @@
 #include <utils/multitextcursor.h>
 #include <utils/plaintextedit/texteditorlayout.h>
 #include <utils/qtcassert.h>
+#include <utils/qtdesignstyle.h>
 #include <utils/searchresultitem.h>
 #include <utils/stylehelper.h>
 #include <utils/textutils.h>
@@ -9389,6 +9390,8 @@ void TextEditorWidgetPrivate::drawFoldingMarker(QPainter *painter, const QPalett
                                        bool hovered) const
 {
     QStyle *s = q->style();
+    if (auto ds = qobject_cast<QtDesignStyle *>(s))
+        s = ds->baseStyle();
     if (auto ms = qobject_cast<ManhattanStyle*>(s))
         s = ms->baseStyle();
 
