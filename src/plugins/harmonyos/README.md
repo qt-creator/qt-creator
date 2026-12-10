@@ -163,6 +163,10 @@ thing.
   SDK 26.0.0: an argument passed, output shown, a second Run replacing the
   first, Stop; a launch from `hdc shell`, with or without a forged caller id
   and `io.qt` parameters, made no connection and ended the application.
+  Qt for HarmonyOS writes Qt's messages only to hilog, so the template also
+  copies them to standard error, except those logged before the run connects
+  and those that a message handler of the application takes; watched with
+  `console.log()` on the same device.
   Close any instance opened outside Qt Creator before launching from the IDE.
   Standard output and standard error arrive on one stream and no exit code is
   reported, since the helper does not see how the application ends. The key

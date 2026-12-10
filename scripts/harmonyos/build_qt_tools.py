@@ -61,12 +61,13 @@ for the application in template-app, in a debug build: the ArkTS sources as
 hvigor hands them to es2abc ("records"), the inputs of restool, module.json,
 the pack.info, source map and module entries of pkgContextInfo.json of the
 package, and the native module of Qt's template, libentry.so. The template
-adds startOutput to that module, which links libohcrypto and hilog for it: on a
-run started from Qt Creator it sends the application's output to Qt Creator
-over a loopback connection. The records name modules without the bundle name,
-so that they compile for any bundle once the names in them are replaced. The
-template stands for an application that links Qt Gui, and asks for
-ohos.permission.INTERNET itself for that connection. Deployment adds a
+adds startOutput to that module, which links libohcrypto, hilog and the QtCore
+of the Qt for it, so the module is built for arm64-v8a only: on a run started
+from Qt Creator it sends the application's output, Qt's messages included, to
+Qt Creator over a loopback connection. The records name modules without the
+bundle name, so that they compile for any bundle once the names in them are
+replaced. The template stands for an application that links Qt Gui, and asks
+for ohos.permission.INTERNET itself for that connection. Deployment adds a
 permission that the template does not request when the system grants it to
 every application. The template sets none of Qt's HarmonyOS target properties
 but its bundle name and target SDK version: its version, vendor, icon, label,
@@ -157,7 +158,8 @@ ABILITY_STOPPED_RETURNS = {
 }
 
 RECORDS = "entry/build/default/cache/default/default@CompileArkTS/esmodule/debug"
-TEMPLATE_NATIVE_MODULE = "libs/arm64-v8a/libentry.so"
+TEMPLATE_ABI = "arm64-v8a"
+TEMPLATE_NATIVE_MODULE = "libs/{}/libentry.so".format(TEMPLATE_ABI)
 PROCESSED_MODULE = "entry/build/default/intermediates/process_profile/default/module.json"
 DEFINED_IDS = "entry/build/default/intermediates/res/default/ids_map/id_defined.json"
 
@@ -558,7 +560,7 @@ def check_installed_run_markers(staging: Path) -> None:
         require_once(contents.count(marker.encode()), marker, record)
 
 
-def add_installed_run_support(project: Path) -> None:
+def add_installed_run_support(project: Path, qt: Path) -> None:
     main = project / "entry/src/main"
     cpp = main / "cpp"
     if not (cpp / TEMPLATE_NATIVE_SOURCE).is_file():
@@ -574,7 +576,16 @@ def add_installed_run_support(project: Path) -> None:
         out.write("\ntarget_sources(entry PRIVATE {})\n"
                   "target_compile_features(entry PRIVATE cxx_std_20)\n"
                   "target_link_libraries(entry PRIVATE libohcrypto.so libhilog_ndk.z.so)\n"
-                  .format(helper_sources))
+                  "target_include_directories(entry PRIVATE \"{qt}/include\" "
+                  "\"{qt}/include/QtCore\")\n"
+                  "target_link_libraries(entry PRIVATE \"{qt}/lib/libQt6Core.so\")\n"
+                  "set_target_properties(entry PROPERTIES SKIP_BUILD_RPATH ON)\n"
+                  .format(helper_sources, qt=qt.resolve().as_posix()))
+    build_profile = project / "entry/build-profile.json5"
+    profile = build_profile.read_text()
+    filters = re.compile(r'"abiFilters"\s*:\s*\[[^\]]*\]')
+    require_once(len(filters.findall(profile)), "abiFilters", build_profile)
+    build_profile.write_text(filters.sub('"abiFilters": ["{}"]'.format(TEMPLATE_ABI), profile))
     (cpp / "types/libentry/index.d.ts").write_text(
         "export const startOutput: (url: string, key: string) => string | undefined;\n")
     ability = main / "ets/qability/QAbility.ets"
@@ -621,7 +632,7 @@ def build_template(args: argparse.Namespace, sdk_root: Path, host_path: Path,
     project = make_hap_project(args.cmake, build, build, TEMPLATE_TARGET, args.sdk,
                                work / "hvigor", work / "template-make-hap.log")
     normalize_module_urls(project / "build-profile.json5")
-    add_installed_run_support(project)
+    add_installed_run_support(project, args.qt)
     if (project / "entry" / "build").exists():
         shutil.rmtree(project / "entry" / "build")
     hap = assemble_hap(args.sdk, project, work / "template-hvigor.log",

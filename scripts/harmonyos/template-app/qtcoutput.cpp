@@ -3,6 +3,7 @@
 
 #include "qtcoutput_handshake.h"
 #include "qtcoutput_log.h"
+#include "qtcoutput_messages.h"
 #include "qtcoutput_proof.h"
 #include "qtcoutput_relay.h"
 #include "qtcoutput_socket.h"
@@ -56,6 +57,7 @@ static std::optional<std::string> startRelayedRun(std::string_view uri, std::str
 
     if (!startRelay(std::move(*connection)))
         return std::nullopt;
+    copyQtMessagesToStandardError();
     return arguments;
 }
 

@@ -387,6 +387,9 @@
     error in \uicontrol {Application Output}. Both streams appear together,
     and \QC does not report an exit code. \uicontrol Stop ends the
     application, and starting another run stops the one that is running.
+    \uicontrol {Application Output} also shows the messages that the
+    application logs with Qt, except those logged before the run connects
+    and those that a message handler of the application takes.
     Close an instance of the application that you opened from the launcher
     before you run it from \QC. \uicontrol Debug starts the installed
     application in the same way and attaches the debugger before the

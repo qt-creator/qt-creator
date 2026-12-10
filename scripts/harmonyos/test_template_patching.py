@@ -8,7 +8,7 @@ from pathlib import Path
 
 from build_qt_tools import (ABILITY_STOPPED_RETURNS, INSTALLED_RUN_KEY_MARKER,
                             INSTALLED_RUN_RECORD, INSTALLED_RUN_SCHEME_PREFIX,
-                            INSTALLED_RUN_UID_MARKER, TEMPLATE_APP_SOURCES,
+                            INSTALLED_RUN_UID_MARKER, TEMPLATE_ABI, TEMPLATE_APP_SOURCES,
                             add_installed_run_support,
                             check_guarded_ability, check_installed_run_markers,
                             require_dropped_before_logging)
@@ -50,6 +50,14 @@ STAGE_FIXTURE = (
     "}\n")
 
 
+QT = Path("/qt/harmonyos_arm64_v8a")
+
+BUILD_PROFILE_FIXTURE = (
+    '{\n  "buildOption": {\n    "externalNativeOptions": {\n'
+    '      "abiFilters": [\n        "x86_64",\n        "arm64-v8a"\n      ]\n'
+    '    }\n  }\n}\n')
+
+
 def make_project(root: Path, ability: str) -> Path:
     main = root / "entry/src/main"
     for directory in ("cpp/types/libentry", "ets/qability", "ets/qabilitystage"):
@@ -58,6 +66,7 @@ def make_project(root: Path, ability: str) -> Path:
     (main / "cpp/CMakeLists.txt").write_text("add_library(entry SHARED hello.cpp)\n")
     (main / "ets/qability/QAbility.ets").write_text(ability)
     (main / "ets/qabilitystage/QAbilityStage.ets").write_text(STAGE_FIXTURE)
+    (root / "entry/build-profile.json5").write_text(BUILD_PROFILE_FIXTURE)
     return root
 
 
@@ -69,8 +78,18 @@ class TemplatePatchingTest(unittest.TestCase):
 
     def patched_ability(self) -> str:
         project = make_project(self.root, ability_fixture())
-        add_installed_run_support(project)
+        add_installed_run_support(project, QT)
         return (project / "entry/src/main/ets/qability/QAbility.ets").read_text()
+
+    def test_native_module_links_the_qt_core_of_its_abi_only(self) -> None:
+        project = make_project(self.root, ability_fixture())
+        add_installed_run_support(project, QT)
+        cmake = (project / "entry/src/main/cpp/CMakeLists.txt").read_text()
+        self.assertIn('target_link_libraries(entry PRIVATE "{}/lib/libQt6Core.so")'.format(
+            QT.as_posix()), cmake)
+        profile = (project / "entry/build-profile.json5").read_text()
+        self.assertIn('"abiFilters": ["{}"]'.format(TEMPLATE_ABI), profile)
+        self.assertNotIn("x86_64", profile)
 
     def test_every_lifecycle_method_returns_early_after_a_failed_launch(self) -> None:
         source = self.patched_ability()
@@ -80,7 +99,7 @@ class TemplatePatchingTest(unittest.TestCase):
 
     def patched_stage(self) -> str:
         project = make_project(self.root, ability_fixture())
-        add_installed_run_support(project)
+        add_installed_run_support(project, QT)
         return (project / "entry/src/main/ets/qabilitystage/QAbilityStage.ets").read_text()
 
     def test_qt_parameters_are_dropped_only_for_the_run_scheme(self) -> None:
@@ -102,12 +121,12 @@ class TemplatePatchingTest(unittest.TestCase):
     def test_missing_lifecycle_method_is_refused(self) -> None:
         project = make_project(self.root, ability_fixture(without="onBackground"))
         with self.assertRaisesRegex(SystemExit, "onBackground method"):
-            add_installed_run_support(project)
+            add_installed_run_support(project, QT)
 
     def test_duplicated_lifecycle_method_is_refused(self) -> None:
         project = make_project(self.root, ability_fixture(duplicate="onForeground"))
         with self.assertRaisesRegex(SystemExit, "onForeground method"):
-            add_installed_run_support(project)
+            add_installed_run_support(project, QT)
 
     def test_unguarded_call_into_qt_is_refused(self) -> None:
         source = self.patched_ability()
@@ -146,7 +165,7 @@ class TemplatePatchingTest(unittest.TestCase):
 
     def test_stage_drops_parameters_before_logging(self) -> None:
         project = make_project(self.root, ability_fixture())
-        add_installed_run_support(project)
+        add_installed_run_support(project, QT)
         stage = (project / "entry/src/main/ets/qabilitystage/QAbilityStage.ets").read_text()
         for name in ("onNewProcessRequest", "onAcceptWant"):
             method = stage.split("  " + name + "(", 1)[1].split("\n  }\n", 1)[0]
