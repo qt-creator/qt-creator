@@ -812,8 +812,11 @@ void Client::sendJsonRpcMessage(const QJsonObject &message,
                  "The server is currently in an unreachable state.",
                  {}}
                  .toJsonObject()}};
+        // Go through the response handlers, so that cancelRequest() still works.
+        const MessageId id = messageId(message);
+        d->m_responseHandlers[id] = responseCallback;
         QMetaObject::invokeMethod(
-            this, [responseCallback, response] { responseCallback(response); },
+            this, [this, id, response] { d->handleResponse(id, response); },
             Qt::QueuedConnection);
         return;
     }
