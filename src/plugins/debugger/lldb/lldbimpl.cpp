@@ -139,6 +139,17 @@ static const char guardedBridgeExecCommand[]
       " import traceback\\n"
       " print('@\\\\nbridgeerror=\\\"%s\\\"@' % traceback.format_exc().encode().hex())\")";
 
+static void failCommands(const QList<DebuggerCommand> &commands)
+{
+    for (const DebuggerCommand &command : commands) {
+        if (command.callback) {
+            DebuggerResponse response;
+            response.resultClass = ResultFail;
+            command.callback(response);
+        }
+    }
+}
+
 static GdbMi translateLldbBreakpoint(const GdbMi &lldbBkpt)
 {
     GdbMi bkpt;
@@ -641,6 +652,7 @@ void LldbImpl::shutdownInferior(ShutdownMode mode)
     const QString function = mode == ShutdownMode::Detach ? QLatin1String("detachInferior")
                                                           : QLatin1String("shutdownInferior");
     m_detached = mode == ShutdownMode::Detach;
+    failCommands(std::exchange(m_localsNeedingAStop, {}));
     runCommand({function, [this, mode](const DebuggerResponse &response) {
         if (!response.data["success"].toInt()) {
             emit message((mode == ShutdownMode::Detach ? QString("Detaching the inferior failed: ")
@@ -731,6 +743,7 @@ void LldbImpl::execute(const ExecutionRequest &request)
                 emit message(Tr::tr("Detaching failed: %1").arg(error), StatusBar);
                 return;
             }
+            failCommands(std::exchange(m_localsNeedingAStop, {}));
             emit inferiorDone({0, InferiorExitStatus::Detached});
         }});
         break;
@@ -1001,6 +1014,10 @@ void LldbImpl::refresh(const RefreshRequest &request)
         cmd.callback = [this, requestId](const DebuggerResponse &response) {
             emit refreshDataReceived(requestId, RefreshKind::Locals, response.data);
         };
+        if (m_inferiorRunning && !m_inferiorExited) {
+            m_localsNeedingAStop.append(cmd);
+            return;
+        }
         runCommand(cmd);
         return;
     }
@@ -1189,9 +1206,10 @@ void LldbImpl::fetchLocationAfterStop(InferiorEvent event)
         emit inferiorEvent(event);
     };
     runCommand(cmd);
-    const QList<DebuggerCommand> picks = std::exchange(m_watchPointsNeedingAStop, {});
-    for (const DebuggerCommand &pick : picks)
-        runCommand(pick);
+    const QList<DebuggerCommand> waiting = std::exchange(m_watchPointsNeedingAStop, {})
+                                           + std::exchange(m_localsNeedingAStop, {});
+    for (const DebuggerCommand &command : waiting)
+        runCommand(command);
 }
 
 void LldbImpl::selectThread(const QString &threadId)
@@ -1435,14 +1453,7 @@ void LldbImpl::failTemporaryStopQueue()
         return;
     m_temporaryStopRequested = false;
     m_onStopWantContinue = false;
-    const QList<DebuggerCommand> commands = std::exchange(m_onStopCommands, {});
-    for (const DebuggerCommand &queued : commands) {
-        if (queued.callback) {
-            DebuggerResponse response;
-            response.resultClass = ResultFail;
-            queued.callback(response);
-        }
-    }
+    failCommands(std::exchange(m_onStopCommands, {}));
 }
 
 // Whether this stop is one the queue asked for rather than one the user did.
@@ -1596,6 +1607,7 @@ void LldbImpl::handleStateReport(const GdbMi &item)
     else if (state == "inferiorexited") {
         m_inferiorExited = true;
         failTemporaryStopQueue();
+        failCommands(std::exchange(m_localsNeedingAStop, {}));
         reportInferiorExitIfComplete();
     }
 }

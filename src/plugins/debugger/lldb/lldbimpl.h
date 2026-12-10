@@ -179,6 +179,7 @@ private:
     bool m_onStopWantContinue = false;
     // Widget picks asked for while the inferior runs, made once it has stopped.
     QList<DebuggerCommand> m_watchPointsNeedingAStop;
+    QList<DebuggerCommand> m_localsNeedingAStop;
     bool m_temporaryStopRequested = false;
     bool m_resumingFromTemporaryStop = false;
     bool m_resumeRequested = false;

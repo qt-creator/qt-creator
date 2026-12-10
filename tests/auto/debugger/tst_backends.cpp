@@ -2092,6 +2092,12 @@ private slots:
     void testAddWatcherCapability();
     void testAddWatcherWhileRunningCapability_data() { addBackendRows(); }
     void testAddWatcherWhileRunningCapability();
+    void fetchesLocalsAskedForWhileRunningAtTheNextStop_data() { addBackendRows(); }
+    void fetchesLocalsAskedForWhileRunningAtTheNextStop();
+    void answersLocalsAskedForWhileRunningWhenTheInferiorIsKilled_data() { addBackendRows(); }
+    void answersLocalsAskedForWhileRunningWhenTheInferiorIsKilled();
+    void answersLocalsAskedForAfterTheInferiorExited_data() { addBackendRows(); }
+    void answersLocalsAskedForAfterTheInferiorExited();
     void testAutoDerefPointersCapability_data() { addBackendRows(); }
     void testAutoDerefPointersCapability();
     void reportsVariablesFromAllScopesWhenAsked_data() { addBackendRows(); }
@@ -5293,6 +5299,126 @@ void tst_backends::testAddWatcherWhileRunningCapability()
     const QString locals = responses.value(int(RefreshKind::Locals)).toString();
     QVERIFY2(locals.contains("watch.0"), qPrintable("locals: " + locals));
     QVERIFY2(locals.contains("42"), qPrintable("locals: " + locals));
+}
+
+static RefreshRequest localsWithGlobalValueWatcher(quint64 requestId)
+{
+    QJsonObject watcher;
+    watcher.insert("iname", "watch.0");
+    watcher.insert("exp", toHex("globalValue"));
+    QJsonArray watchers;
+    watchers.append(watcher);
+
+    RefreshRequest request;
+    request.kind = RefreshKind::Locals;
+    request.requestId = requestId;
+    request.watchers = watchers;
+    return request;
+}
+
+void tst_backends::fetchesLocalsAskedForWhileRunningAtTheNextStop()
+{
+    QFETCH(Backend, backend);
+
+    if (auto result = checkCapability(backend, Debugger::AddWatcherWhileRunningCapability); !result)
+        QSKIP(qPrintable(result.error()));
+    if (HostOsInfo::isMacHost() && (backend == Backend::Lldb || backend == Backend::Pdb))
+        QSKIP("This test fails on mac");
+    if (backend == Backend::Pdb)
+        QSKIP("pdb at times reports a global as unavailable where an interrupt stopped it.");
+
+    Process helperInferior;
+    std::unique_ptr<DebuggerBackend> debuggerBackend = stopAtBreakpoint(backend, helperInferior);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    debuggerBackend->clearEvents();
+    debuggerBackend->execute({ExecutionCommand::Continue});
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::RunOk), s_timeout);
+
+    QList<GdbMi> answers;
+    connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+            [&answers](quint64 requestId, RefreshKind kind, const GdbMi &data) {
+        if (requestId == 94 && kind == RefreshKind::Locals)
+            answers.append(data);
+    });
+
+    engine->refresh(localsWithGlobalValueWatcher(94));
+
+    debuggerBackend->execute({ExecutionCommand::Interrupt});
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::StopOk), s_timeout);
+    QTRY_VERIFY_WITH_TIMEOUT(!answers.isEmpty(), watcherTimeout(backend));
+    const GdbMi watchItem = findItemByIName(answers.first(), "watch.0");
+    QVERIFY2(watchItem.isValid(),
+             qPrintable("no watch.0 item in locals: " + answers.first().toString()));
+    QCOMPARE(decodeData(watchItem["value"].data(), watchItem["valueencoded"].data()),
+             QString("42"));
+}
+
+void tst_backends::answersLocalsAskedForWhileRunningWhenTheInferiorIsKilled()
+{
+    QFETCH(Backend, backend);
+
+    if (auto result = checkCapability(backend, Debugger::AddWatcherWhileRunningCapability); !result)
+        QSKIP(qPrintable(result.error()));
+    if (backend == Backend::Pdb || backend == Backend::Qml)
+        QSKIP("This backend leaves a refresh asked for while running unanswered when killed.");
+
+    Process helperInferior;
+    std::unique_ptr<DebuggerBackend> debuggerBackend = stopAtBreakpoint(backend, helperInferior);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    debuggerBackend->clearEvents();
+    debuggerBackend->execute({ExecutionCommand::Continue});
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::RunOk), s_timeout);
+
+    bool answered = false;
+    connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+            [&answered](quint64 requestId, RefreshKind kind, const GdbMi &) {
+        if (requestId == 95 && kind == RefreshKind::Locals)
+            answered = true;
+    });
+    engine->refresh(localsWithGlobalValueWatcher(95));
+
+    engine->shutdownInferior(ShutdownMode::Kill);
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::ShutdownFinished), s_timeout);
+    QTRY_VERIFY2_WITH_TIMEOUT(answered, "the locals asked for were never answered", s_timeout);
+}
+
+void tst_backends::answersLocalsAskedForAfterTheInferiorExited()
+{
+    QFETCH(Backend, backend);
+
+    if (auto result = checkCapability(backend, Debugger::AddWatcherWhileRunningCapability); !result)
+        QSKIP(qPrintable(result.error()));
+    if (backend == Backend::Pdb || backend == Backend::Qml)
+        QSKIP("This backend leaves a refresh asked for after the inferior exited unanswered.");
+    if (HostOsInfo::isMacHost() && (backend == Backend::Lldb || backend == Backend::Pdb))
+        QSKIP("This test fails on mac");
+    if (auto result = checkStartMode(backend, DebuggerStartModeFlag::Launch); !result)
+        QSKIP(qPrintable(result.error()));
+
+    std::unique_ptr<DebuggerBackend> debuggerBackend = launchAndStopAtBreakpoint(backend);
+    QVERIFY(debuggerBackend);
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+
+    stopInferiorSpinLoop(backend, engine);
+
+    debuggerBackend->clearEvents();
+    debuggerBackend->clearInferiorResults();
+    debuggerBackend->execute({ExecutionCommand::Continue});
+    QTRY_VERIFY2_WITH_TIMEOUT(!debuggerBackend->inferiorResults().isEmpty(),
+                              "the inferior never reported its exit", s_timeout);
+
+    bool answered = false;
+    connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
+            [&answered](quint64 requestId, RefreshKind kind, const GdbMi &) {
+        if (requestId == 96 && kind == RefreshKind::Locals)
+            answered = true;
+    });
+    engine->refresh(localsWithGlobalValueWatcher(96));
+    QTRY_VERIFY2_WITH_TIMEOUT(answered, "the locals asked for were never answered", s_timeout);
 }
 
 void tst_backends::testAutoDerefPointersCapability()
