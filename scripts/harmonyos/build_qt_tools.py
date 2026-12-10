@@ -160,6 +160,7 @@ DEFINED_IDS = "entry/build/default/intermediates/res/default/ids_map/id_defined.
 
 # The tools' own QtCore, where Qt Creator looks for it, and where it lands in the build.
 TOOLS_QTCORE = ("libexec/lib/libQt6Core.so", "lib/libQt6Core.so")
+Z_PREFIX_LINE = "\n#define Z_PREFIX\n"
 
 # The packages that find_package(Qt6 COMPONENTS Widgets Quick) looks for in QT_HOST_PATH,
 # which the Qt for HarmonyOS lacks.
@@ -171,7 +172,7 @@ IMPORTED_FILE = re.compile(r'"\$\{_IMPORT_PREFIX\}/((?:bin|libexec)/[^"]+)"')
 # Only QtCore and Bootstrap are needed for the tools. ICU is left out so that the tools'
 # own QtCore does not need it. zlib is the bundled one, which QtCore exports, because the
 # QML tools run with the Qt for HarmonyOS's QtNetwork, and that takes zlib from QtCore
-# (see unprefix_zlib()).
+# (see match_zlib_names()).
 CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
     "-DQT_FORCE_BUILD_TOOLS=ON",
@@ -281,13 +282,20 @@ def fetch(source: Path, url: str, sha: str) -> None:
         run(["git", "checkout", "--quiet", "--force", "--detach", sha], cwd=source)
 
 
-def unprefix_zlib(source: Path) -> None:
-    """Let the bundled zlib keep the names of the system one, which the QtCore of the Qt
-    for HarmonyOS exports, and which its other libraries therefore import from QtCore."""
+def match_zlib_names(source: Path, qt: Path) -> None:
+    """Give the bundled zlib the names that the QtCore of the Qt for HarmonyOS exports,
+    which its other libraries therefore import from QtCore: those of the system zlib in
+    the Qt of the installer, and prefixed ones in a Qt that was built with its own."""
     zconf = source / "src" / "3rdparty" / "zlib" / "src" / "zconf.h"
+    prefixed = b"z_inflateInit2_" in (qt / "lib" / "libQt6Core.so").read_bytes()
     text = zconf.read_text()
-    if "\n#define Z_PREFIX\n" in text:
-        zconf.write_text(text.replace("\n#define Z_PREFIX\n", "\n"))
+    has_prefix = Z_PREFIX_LINE in text
+    if prefixed == has_prefix:
+        return
+    if prefixed:
+        run(["git", "checkout", "--quiet", "--", zconf.relative_to(source)], cwd=source)
+    else:
+        zconf.write_text(text.replace(Z_PREFIX_LINE, "\n"))
 
 
 def pack(archive: Path, qt: Path, host_path: Path, entries: dict, sha: str) -> None:
@@ -697,7 +705,7 @@ def main() -> int:
     fetch(source, QTBASE_URL, sha)
     apply(source, Path(__file__).resolve().parent / "patches" / BOOTSTRAP_PATCH,
           BOOTSTRAP_PATCH)
-    unprefix_zlib(source)
+    match_zlib_names(source, args.qt)
 
     configure([args.cmake, "-S", source, "-B", build, "-GNinja",
                "-DQT_HOST_PATH={}".format(host_path),
