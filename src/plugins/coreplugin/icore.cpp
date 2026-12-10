@@ -1575,7 +1575,12 @@ void MainWindow::closeEvent(QCloseEvent *event)
 
     // work around QTBUG-43344
     static bool alreadyClosed = false;
-    if (alreadyClosed) {
+    // If plugins have already shut down via a QCoreApplication::exit call for some reason,
+    // and then an async plugin shutdown runs the event loop, and that has a close event
+    // scheduled, we can end up here and saving plugin settings would access deleted objects.
+    // See QTCREATORBUG-35350.
+    const bool isShuttingDown = PluginManager::isShuttingDown();
+    if (alreadyClosed || isShuttingDown) {
         event->accept();
         return;
     }
