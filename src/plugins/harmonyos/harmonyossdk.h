@@ -55,6 +55,8 @@ Utils::FilePath binarySignTool(const Utils::FilePath &sdkRoot);
 // The version of the configured SDK, spelled as build-profile.json5 wants it.
 QString sdkVersion(const Utils::FilePath &sdkRoot);
 
+QString compatibleSdkVersion(const QString &version, const QString &apiLevel);
+
 // The permissions a device only grants when the provisioning profile allows them.
 QStringList restrictedPermissions(const Utils::FilePath &sdkRoot);
 

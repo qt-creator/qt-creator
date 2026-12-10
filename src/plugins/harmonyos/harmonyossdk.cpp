@@ -134,6 +134,18 @@ FilePath binarySignTool(const FilePath &sdkRoot)
     return tool.exists() ? tool : FilePath();
 }
 
+QString compatibleSdkVersion(const QString &version, const QString &apiLevel)
+{
+    const QStringList parts = version.split('.');
+    if (parts.size() < 3 || apiLevel.isEmpty())
+        return {};
+    const QString plain = parts.mid(0, 3).join('.');
+    // The hvigor of an SDK whose major version is its API level rejects "26.0.0(26)".
+    if (parts.at(0) == apiLevel)
+        return plain;
+    return QString("%1(%2)").arg(plain, apiLevel);
+}
+
 QString sdkVersion(const FilePath &sdkRoot)
 {
     const FilePath native = nativeSdkPath(sdkRoot);
@@ -145,15 +157,8 @@ QString sdkVersion(const FilePath &sdkRoot)
     if (!contents)
         return {};
     const QJsonObject json = QJsonDocument::fromJson(*contents).object();
-    const QString version = json.value("version").toString();
-    const QString api = json.value("apiVersion").toString();
-    if (version.isEmpty() || api.isEmpty())
-        return {};
-    // "6.0.2.130" is spelled "6.0.2" where a compatible version is asked for.
-    const QStringList parts = version.split('.');
-    if (parts.size() < 3)
-        return {};
-    return QString("%1.%2.%3(%4)").arg(parts.at(0), parts.at(1), parts.at(2), api);
+    return compatibleSdkVersion(json.value("version").toString(),
+                                json.value("apiVersion").toString());
 }
 
 QStringList restrictedPermissions(const FilePath &sdkRoot)
@@ -753,6 +758,17 @@ class HarmonyOsSdkTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void testCompatibleSdkVersion()
+    {
+        QCOMPARE(compatibleSdkVersion("6.0.2.130", "22"), QString("6.0.2(22)"));
+        QCOMPARE(compatibleSdkVersion("6.1.0.850", "23"), QString("6.1.0(23)"));
+        QCOMPARE(compatibleSdkVersion("26.0.0.105", "26"), QString("26.0.0"));
+        QCOMPARE(compatibleSdkVersion("6.1.0", "23"), QString("6.1.0(23)"));
+        QVERIFY(compatibleSdkVersion("6.1", "23").isEmpty());
+        QVERIFY(compatibleSdkVersion("6.1.0.850", "").isEmpty());
+        QVERIFY(compatibleSdkVersion("", "26").isEmpty());
+    }
+
     void testQtPackages()
     {
         const QList<QtPackage> packages = harmonyOsQtPackages(updatesXml());
