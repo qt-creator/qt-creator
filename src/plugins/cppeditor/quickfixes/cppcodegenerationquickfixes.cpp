@@ -180,6 +180,7 @@ struct ExistingGetterSetterData
     QString qPropertyName;
     QString memberVariableName;
     Document::Ptr doc;
+    std::shared_ptr<Declaration> ownedDeclarationSymbol;
 
     // Only used for the "upgrade an existing MEMBER-based Q_PROPERTY to bindable" flow.
     QtPropertyDeclarationAST *qtPropertyDeclarationAst = nullptr;
@@ -2750,10 +2751,11 @@ class InsertQtPropertyMembers : public CppQuickFixFactory
         existing.qPropertyName = propertyName;
         extractNames(file, qtPropertyDeclaration, existing);
 
-        Control *control = interface.currentFile()->cppDocument()->control();
-
-        existing.declarationSymbol = control->newDeclaration(ast->firstToken(),
-                                                             qtPropertyDeclaration->property_name->name);
+        existing.ownedDeclarationSymbol = std::make_shared<Declaration>(
+            file->cppDocument()->translationUnit(),
+            ast->firstToken(),
+            qtPropertyDeclaration->property_name->name);
+        existing.declarationSymbol = existing.ownedDeclarationSymbol.get();
         existing.declarationSymbol->setVisibility(Symbol::Private);
         existing.declarationSymbol->setEnclosingScope(existing.clazz);
 
