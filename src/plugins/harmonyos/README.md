@@ -82,7 +82,9 @@ thing.
   server left on the device afterwards. The stop in `main()` came about 23
   seconds after the start, against 31 through the gate below. Setting
   `QTC_HARMONYOS_GATE_DEBUG` in Qt Creator's environment takes the gate
-  instead.
+  instead. A Debug package deployed for this start carries no debug plugin and
+  no `lldb-server` of its own; the deploy packs them only when the gate, the
+  runner or Qt Creator's own package needs them.
 - **Debugging.** The application starts the debug server itself, Qt Creator
   attaches through the `remote-ohos` platform, and the debugger stops.
 - **Breakpoints.** A breakpoint set by function or by file and line resolves,

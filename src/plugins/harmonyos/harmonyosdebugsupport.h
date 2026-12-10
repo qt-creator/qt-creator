@@ -7,9 +7,13 @@
 class QObject;
 #endif
 
+namespace ProjectExplorer { class Kit; }
+
 namespace HarmonyOs::Internal {
 
 void setupHarmonyOsDebugSupport();
+
+bool usesPlatformDebugStart(const ProjectExplorer::Kit *kit);
 
 #ifdef WITH_TESTS
 QObject *createHarmonyOsDebugSupportTest();

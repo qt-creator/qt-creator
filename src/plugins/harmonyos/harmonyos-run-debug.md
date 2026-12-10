@@ -65,14 +65,28 @@ Pieces that travel to the device:
 * `qtcwait.cpp` to `libqtcwait.so`. A constructor that holds a debug build at
   startup. Compiled on demand by `Sdk::waitLibrary()` with the SDK's clang,
   cached under `userResourcePath("harmonyos")`, mtime-checked against the
-  source in `share/qtcreator/harmonyos`.
+  source in `share/qtcreator/harmonyos`. In every Debug package, because the
+  kit links every debug build against it.
 * `qtcrunner.cpp` plus `qtcload.cpp` to `libqtcrunner.so`. Takes the
   application's place in the package when running without installing.
   `Sdk::runnerLibrary()`, same mechanism.
 * `qtcdebugplugin.cpp` to `libqtcdebug.so`. A `QGenericPlugin` that starts the
-  debug server from inside the process.
+  debug server from inside the process. Only in a Debug package that is
+  debugged through the gate and is not a runner package. With it, the deploy
+  adds the INTERNET permission the gate's connections need; an application
+  that links Qt Network has the permission anyway. The deploy moves the built
+  package out of the generated project, so the next deploy generates the
+  project again and the manifest loses a permission only the plugin needed; a
+  plugin file left over is removed.
 * `lldb-server` from the SDK, and `qtchost`, both inside the `qtctools` native
-  package at `/data/app/qtctools.org/qtctools_1.0/bin`.
+  package at `/data/app/qtctools.org/qtctools_1.0/bin`. The `lldb-server` is
+  only in Debug packages: one that is debugged through the gate, a runner
+  package, and a package with native package files of its own, such as Qt
+  Creator's.
+  Which debug start a package is made for is decided as at debug time
+  (`usesPlatformDebugStart()`), so a package for the platform's debug start
+  carries neither the plugin nor the server, and without other native package
+  files no native package at all.
 
 ## Running from a host
 
@@ -208,11 +222,27 @@ Qt Creator's environment, takes the gate in the next section.
 Detach and Stop work as in the gate way; a detached application keeps
 running.
 
+The package needs nothing of ours for this start, so a Debug deploy for it
+leaves out the debug plugin and the packed `lldb-server`.
+
 ## Debugging from a host through the gate
 
 Because `PTRACE_TRACEME` is refused, the shape
 is inverted from the usual one: the application starts the server and the
 debugger attaches.
+
+A Debug deploy made for this start packs the debug plugin and the
+`lldb-server`. A package made for the platform's debug start has no debug
+plugin, and the `lldb-server` only when it has native files of its own; that
+is the state after `QTC_HARMONYOS_GATE_DEBUG` was set without a new deploy.
+So for a Debug build whose deploy configuration has an enabled HarmonyOS
+Package step, the recipe first checks that the last packaging in the build directory packed
+the `lldb-server` and the generated project still has the debug plugin, and
+asks for a deploy instead of waiting 30 seconds for a server that never starts.
+The plugin also stands for the INTERNET permission, which the deploy adds with
+it. When only the plugin is missing, the message also points at the deploy
+output, because a deploy that cannot build the plugin still succeeds. Other
+build types and other deploy configurations are not checked.
 
 1. **The gate.** A `QTcpServer` on a free host port, with the device's 8124
    reverse-forwarded to it for as long as the run lasts. A stale forward is

@@ -5,6 +5,7 @@
 
 #include "harmonyosconfigurations.h"
 #include "harmonyosconstants.h"
+#include "harmonyosdeploystep.h"
 #include "harmonyosdevice.h"
 #include "harmonyosrunconfiguration.h"
 #include "harmonyossdk.h"
@@ -17,6 +18,9 @@
 
 #include <projectexplorer/abi.h>
 #include <projectexplorer/buildconfiguration.h>
+#include <projectexplorer/buildstep.h>
+#include <projectexplorer/buildsteplist.h>
+#include <projectexplorer/deployconfiguration.h>
 #include <projectexplorer/kitaspect.h>
 #include <projectexplorer/projectexplorerconstants.h>
 #include <projectexplorer/runcontrol.h>
@@ -371,6 +375,14 @@ static bool usesPlatformDebugStart(const FilePath &platformServer, const Abi &ab
     return !gateRequested && !platformServer.isEmpty() && ohosAbiName(abi) == "arm64-v8a";
 }
 
+bool usesPlatformDebugStart(const Kit *kit)
+{
+    return usesPlatformDebugStart(
+        Sdk::platformDebugServer(settings().sdkLocation()),
+        ToolchainKitAspect::targetAbi(kit),
+        Utils::qtcEnvironmentVariableIsSet("QTC_HARMONYOS_GATE_DEBUG"));
+}
+
 // Holds a connection to the forward open a moment, so that hdc gets to connect it on the
 // device before it is closed. hdc closes it at once while nothing listens there.
 static Group heldConnectionTask(const Storage<int> &portStorage)
@@ -639,6 +651,19 @@ public:
                                        ToolchainKitAspect::targetAbi(runControl->kit()),
                                        gateRequested)) {
                 return platformDebugRecipe(runControl, command, serial, bundle, platformServer);
+            }
+
+            const DeployConfiguration *dc = bc->activeDeployConfiguration();
+            const BuildStep *packageStep = dc ? dc->stepList()->firstStepWithId(
+                                                    Constants::HARMONYOS_PACKAGE_HAP_STEP_ID)
+                                              : nullptr;
+            if (bc->buildType() == BuildConfiguration::Debug && packageStep
+                && packageStep->stepEnabled()) {
+                const QString problem = gateDebugServerProblem(
+                    Sdk::lldbServerForDevice(settings().sdkLocation()),
+                    generatedProjectDir(bc->buildDirectory(), bc->activeBuildKey()));
+                if (!problem.isEmpty())
+                    return runControl->errorTask(problem);
             }
 
             // Nothing starts the application in debug mode, and the debugger can only attach

@@ -3,14 +3,20 @@
 
 #pragma once
 
+#include <QString>
+
 #ifdef WITH_TESTS
 class QObject;
 #endif
+
+namespace Utils { class FilePath; }
 
 namespace HarmonyOs::Internal {
 
 void setupHarmonyOsDeployStep();
 void setupHarmonyOsDeployConfiguration();
+
+QString gateDebugServerProblem(const Utils::FilePath &deviceServer, const Utils::FilePath &project);
 
 #ifdef WITH_TESTS
 QObject *createHarmonyOsManifestTest();

@@ -4,6 +4,7 @@
 #include "harmonyosdeploystep.h"
 
 #include "harmonyosconstants.h"
+#include "harmonyosdebugsupport.h"
 #include "harmonyosdevice.h"
 #include "harmonyospackager.h"
 #include "harmonyosrunconfiguration.h"
@@ -622,6 +623,107 @@ static bool addTreeToHash(QCryptographicHash &hash, const FilePath &root)
     return true;
 }
 
+static FilePath nativePackageStagingDir(const FilePath &project)
+{
+    return project.parentDir().pathAppended("harmonyos-hnp");
+}
+
+static FilePath stagingStamp(const FilePath &stagingDir)
+{
+    return stagingDir.pathAppended("server.stamp");
+}
+
+static FilePath nativePackageStamp(const FilePath &project)
+{
+    return stagingStamp(nativePackageStagingDir(project));
+}
+
+static FilePath debugPluginPath(const FilePath &project)
+{
+    return project.pathAppended("entry/libs/arm64-v8a/generic/libqtcdebug.so");
+}
+
+static bool debugServerPacked(const FilePath &project)
+{
+    const QByteArray state = nativePackageStamp(project).fileContents().value_or(QByteArray());
+    for (const QByteArray &line : state.split('\n')) {
+        const qsizetype hash = line.lastIndexOf(' ');
+        if (hash > 0
+            && FilePath::fromUserInput(QString::fromUtf8(line.left(hash))).fileName()
+                   == "lldb-server") {
+            return true;
+        }
+    }
+    return false;
+}
+
+QString gateDebugServerProblem(const FilePath &deviceServer, const FilePath &project)
+{
+    const bool serverPacked = debugServerPacked(project);
+    if (serverPacked && debugPluginPath(project).exists())
+        return {};
+    if (serverPacked) {
+        return Tr::tr(
+            "The package has no debug plugin, which this debug start needs. Deploy it "
+            "again. If the deploy output says that the plugin cannot be built, fix "
+            "that first.");
+    }
+    if (deviceServer.isEmpty()) {
+        return Tr::tr(
+            "The HarmonyOS SDK has no debug server for the device, which this debug "
+            "start needs.");
+    }
+    return Tr::tr("The package was not deployed for this debug start. Deploy it again.");
+}
+
+// harmonydeployqt copies its template over the generated project instead of replacing it.
+static Result<> dropDebugPlugin(const FilePath &project)
+{
+    const FilePath plugin = debugPluginPath(project);
+    if (plugin.exists()) {
+        if (const Result<> removed = plugin.removeFile(); !removed)
+            return removed;
+    }
+    const FilePath generic = plugin.parentDir();
+    const DirFilterFlags all = DirFilterFlag::AllEntries | DirFilterFlag::Hidden
+                               | DirFilterFlag::NoDotAndDotDot;
+    if (generic.isDir() && generic.dirEntries(all).isEmpty())
+        return generic.removeRecursively();
+    return ResultOk;
+}
+
+// Qt's make_hap target has the built package as its output. Left in place, it keeps the
+// project from being generated again, and with it the manifest an earlier deploy changed.
+static Result<> takeBuiltPackage(const FilePath &project, const FilePath &package)
+{
+    const FilePath built = project.pathAppended(
+        "entry/build/default/outputs/default/entry-default-unsigned.hap");
+    if (!built.exists())
+        return ResultError(Tr::tr("The package \"%1\" was not built.").arg(built.toUserOutput()));
+    package.parentDir().ensureWritableDir();
+    package.removeFile();
+    return built.renameFile(package);
+}
+
+struct DebugPieces
+{
+    bool server = false;
+    bool plugin = false;
+};
+
+static DebugPieces debugPieces(
+    BuildConfiguration::BuildType buildType,
+    bool platformStart,
+    bool runWithoutInstalling,
+    bool hasNativePackageFiles)
+{
+    if (buildType != BuildConfiguration::Debug)
+        return {};
+    return {
+        .server = !platformStart || runWithoutInstalling || hasNativePackageFiles,
+        .plugin = !platformStart && !runWithoutInstalling};
+}
+
 // Not the .hap itself: repackaging the very same content yields different bytes every
 // time, so the answer has to come from what goes in. Measured, the generated project is
 // byte-stable across runs apart from hvigor's own scratch directories, which nothing is
@@ -634,7 +736,7 @@ static QString packagedContentFingerprint(const FilePath &project)
     QCryptographicHash hash(QCryptographicHash::Sha256);
     if (!addTreeToHash(hash, project.pathAppended("entry")))
         return {};
-    const FilePath note = project.parentDir().pathAppended("harmonyos-hnp/server.stamp");
+    const FilePath note = nativePackageStamp(project);
     if (note.exists()) {
         const Result<QByteArray> staged = note.fileContents();
         if (!staged)
@@ -911,7 +1013,7 @@ static Result<StagedNativePackage> stageNativePackage(const std::function<bool()
     }
 
     const QByteArray state = nativePackageState(toolchain, contents);
-    const FilePath note = stagingDir.pathAppended("server.stamp");
+    const FilePath note = stagingStamp(stagingDir);
     if (!state.isEmpty() && packed.exists()
         && note.fileContents().value_or(QByteArray()) == state) {
         return StagedNativePackage{{}, state};
@@ -1240,7 +1342,7 @@ private:
             return false;
         }
         // Which library to leave out does not follow from what the constant said before:
-        // the generated project is replaced on every run, so a second run would find the
+        // the generated project is copied over on every run, so a second run would find the
         // runner named there already. harmonydeployqt's own settings say it instead.
         const FilePath application
             = applicationLibrary(buildConfiguration()->buildDirectory(), m_buildKey);
@@ -1323,14 +1425,12 @@ private:
         }
     }
 
-    // Nothing can be launched under a debugger on the device, so a debugged application
-    // starts the server itself, and both it and the plugin that starts it travel in the
-    // package.
+    // Nothing can be launched under a debugger on the device, so an application debugged
+    // through its own library starts the server itself, and both it and the plugin that
+    // starts it travel in the package.
     bool shipDebugPlugin()
     {
-        if (!buildDebugPlugin(m_project.pathAppended("entry/libs/arm64-v8a/generic")))
-            return false;
-        if (!shipWaitLibrary(m_project.pathAppended("entry/libs/arm64-v8a")))
+        if (!buildDebugPlugin(debugPluginPath(m_project).parentDir()))
             return false;
 
         const FilePath moduleJson = m_project.pathAppended("entry/src/main/module.json5");
@@ -1352,8 +1452,13 @@ private:
         m_packState.clear();
         const HarmonyOsExtras extras
             = harmonyOsExtras(buildConfiguration()->buildDirectory(), m_buildKey);
+        m_debugPieces = debugPieces(
+            buildConfiguration()->buildType(),
+            usesPlatformDebugStart(kit()),
+            settings().runWithoutInstalling(),
+            !extras.nativePackageFiles.isEmpty());
         FilePaths contents = extras.nativePackageFiles;
-        if (buildConfiguration()->buildType() == BuildConfiguration::Debug) {
+        if (m_debugPieces.server) {
             const FilePath server = Sdk::lldbServerForDevice(settings().sdkLocation());
             if (server.isEmpty()) {
                 emit addOutput(Tr::tr("No debug server in the HarmonyOS SDK; the package "
@@ -1442,7 +1547,7 @@ private:
                                .arg(pack.verboseExitMessage()), OutputFormat::ErrorMessage);
             return false;
         }
-        const FilePath note = stagingDir().pathAppended("server.stamp");
+        const FilePath note = stagingStamp(stagingDir());
         if (const Result<qint64> written = note.writeFileContents(m_packState); !written) {
             emit addOutput(written.error(), OutputFormat::ErrorMessage);
             return false;
@@ -1486,10 +1591,7 @@ private:
         return true;
     }
 
-    FilePath stagingDir() const
-    {
-        return m_project.parentDir().pathAppended("harmonyos-hnp");
-    }
+    FilePath stagingDir() const { return nativePackageStagingDir(m_project); }
 
     static QString hnpDirectory() { return "hnp/arm64-v8a"; }
 
@@ -1510,17 +1612,10 @@ private:
             emit addOutput(removed.error(), OutputFormat::Stdout);
     }
 
-    // The next generation replaces the project wholesale.
     bool keepPackage()
     {
-        const FilePath built = m_project.pathAppended(
-            "entry/build/default/outputs/default/entry-default-unsigned.hap");
-        if (!hasBuilt(this, built))
-            return false;
-        m_package.parentDir().ensureWritableDir();
-        m_package.removeFile();
-        if (const Result<> copied = built.copyFile(m_package); !copied) {
-            emit addOutput(copied.error(), OutputFormat::ErrorMessage);
+        if (const Result<> taken = takeBuiltPackage(m_project, m_package); !taken) {
+            emit addOutput(taken.error(), OutputFormat::ErrorMessage);
             return false;
         }
         return true;
@@ -1533,8 +1628,15 @@ private:
         const auto onSetup = [this](Process &process) {
             m_packageIsCurrent = false;
             dropCMakeLeftovers();
+            if (m_debugPieces.plugin) {
+                if (!shipDebugPlugin())
+                    return SetupResult::StopWithError;
+            } else if (const Result<> dropped = dropDebugPlugin(m_project); !dropped) {
+                emit addOutput(dropped.error(), OutputFormat::ErrorMessage);
+                return SetupResult::StopWithError;
+            }
             if (buildConfiguration()->buildType() == BuildConfiguration::Debug
-                && !shipDebugPlugin()) {
+                && !shipWaitLibrary(m_project.pathAppended("entry/libs/arm64-v8a"))) {
                 return SetupResult::StopWithError;
             }
             if (settings().runWithoutInstalling()
@@ -1684,6 +1786,7 @@ private:
     FilePath m_nativePackage;
     FilePath m_packSource;
     QByteArray m_packState;
+    DebugPieces m_debugPieces;
     bool m_packageIsCurrent = false;
 };
 
@@ -3100,6 +3203,178 @@ private slots:
 
         QVERIFY(note.writeFileContents("another"));
         QVERIFY(packagedContentFingerprint(project) != withServer);
+    }
+
+    void testDebugPieces_data()
+    {
+        QTest::addColumn<bool>("debug");
+        QTest::addColumn<bool>("platformStart");
+        QTest::addColumn<bool>("runWithoutInstalling");
+        QTest::addColumn<bool>("nativePackageFiles");
+        QTest::addColumn<bool>("server");
+        QTest::addColumn<bool>("plugin");
+
+        QTest::newRow("release") << false << false << false << false << false << false;
+        QTest::newRow("release with all") << false << false << true << true << false << false;
+        QTest::newRow("platform") << true << true << false << false << false << false;
+        QTest::newRow("gate") << true << false << false << false << true << true;
+        QTest::newRow("platform, runner") << true << true << true << false << true << false;
+        QTest::newRow("platform, own files") << true << true << false << true << true << false;
+        QTest::newRow("gate, runner") << true << false << true << false << true << false;
+        QTest::newRow("gate, own files") << true << false << false << true << true << true;
+    }
+
+    void testDebugPieces()
+    {
+        QFETCH(bool, debug);
+        QFETCH(bool, platformStart);
+        QFETCH(bool, runWithoutInstalling);
+        QFETCH(bool, nativePackageFiles);
+        QFETCH(bool, server);
+        QFETCH(bool, plugin);
+
+        const DebugPieces pieces = debugPieces(
+            debug ? BuildConfiguration::Debug : BuildConfiguration::Release,
+            platformStart,
+            runWithoutInstalling,
+            nativePackageFiles);
+        QCOMPARE(pieces.server, server);
+        QCOMPARE(pieces.plugin, plugin);
+    }
+
+    void testDropDebugPlugin()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath project = FilePath::fromString(dir.path()).pathAppended("harmonyos-project");
+        const FilePath plugin = debugPluginPath(project);
+        const FilePath generic = plugin.parentDir();
+        const FilePath libraries = generic.parentDir();
+
+        QVERIFY(dropDebugPlugin(project));
+        QVERIFY(!libraries.exists());
+
+        QVERIFY(generic.ensureWritableDir());
+        QVERIFY(plugin.writeFileContents("plugin"));
+        const FilePath other = generic.pathAppended("libother.so");
+        QVERIFY(other.writeFileContents("other"));
+        QVERIFY(dropDebugPlugin(project));
+        QVERIFY(!plugin.exists());
+        QVERIFY(other.isFile());
+
+        QVERIFY(other.removeFile());
+        QVERIFY(plugin.writeFileContents("plugin"));
+        QVERIFY(dropDebugPlugin(project));
+        QVERIFY(!plugin.exists());
+        QVERIFY(!generic.exists());
+        QVERIFY(libraries.isDir());
+    }
+
+    void testDebugServerPacked_data()
+    {
+        QTest::addColumn<QString>("staged");
+        QTest::addColumn<bool>("packed");
+
+        QTest::newRow("nothing staged") << QString() << false;
+        QTest::newRow("other files") << QString("qtchost") << false;
+        QTest::newRow("server") << QString("lldb-server") << true;
+        QTest::newRow("server and others") << QString("qtchost,lldb-server") << true;
+    }
+
+    void testDebugServerPacked()
+    {
+        QFETCH(QString, staged);
+        QFETCH(bool, packed);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath project = root.pathAppended("harmonyos-project");
+        FilePaths files;
+        for (const QString &name : staged.split(',', Qt::SkipEmptyParts)) {
+            const FilePath file = root.pathAppended("sdk/bin").pathAppended(name);
+            QVERIFY(file.parentDir().ensureWritableDir());
+            QVERIFY(file.writeFileContents(name.toUtf8()));
+            files << file;
+        }
+        if (!files.isEmpty()) {
+            const FilePath stamp = nativePackageStamp(project);
+            QVERIFY(stamp.parentDir().ensureWritableDir());
+            QVERIFY(stamp.writeFileContents(nativePackageState({}, files)));
+        }
+        QCOMPARE(debugServerPacked(project), packed);
+    }
+
+    void testGateDebugServerProblem_data()
+    {
+        QTest::addColumn<bool>("sdkServer");
+        QTest::addColumn<bool>("packed");
+        QTest::addColumn<bool>("plugin");
+        QTest::addColumn<QString>("problem");
+
+        QTest::newRow("packed") << true << true << true << QString();
+        QTest::newRow("packed, no longer in the SDK") << false << true << true << QString();
+        QTest::newRow("packed without the plugin")
+            << true << true << false << QString("no debug plugin");
+        QTest::newRow("packed without the plugin, no longer in the SDK")
+            << false << true << false << QString("no debug plugin");
+        QTest::newRow("not packed") << true << false << true << QString("Deploy it again");
+        QTest::newRow("not in the SDK") << false << false << false << QString("HarmonyOS SDK");
+    }
+
+    void testGateDebugServerProblem()
+    {
+        QFETCH(bool, sdkServer);
+        QFETCH(bool, packed);
+        QFETCH(bool, plugin);
+        QFETCH(QString, problem);
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath project = root.pathAppended("harmonyos-project");
+        const FilePath server = root.pathAppended("sdk/bin/lldb-server");
+        QVERIFY(server.parentDir().ensureWritableDir());
+        QVERIFY(server.writeFileContents("server"));
+        if (packed) {
+            const FilePath stamp = nativePackageStamp(project);
+            QVERIFY(stamp.parentDir().ensureWritableDir());
+            QVERIFY(stamp.writeFileContents(nativePackageState({}, {server})));
+        }
+        if (plugin) {
+            QVERIFY(debugPluginPath(project).parentDir().ensureWritableDir());
+            QVERIFY(debugPluginPath(project).writeFileContents("plugin"));
+        }
+
+        const QString message = gateDebugServerProblem(sdkServer ? server : FilePath(), project);
+        if (problem.isEmpty())
+            QVERIFY2(message.isEmpty(), qPrintable(message));
+        else
+            QVERIFY2(message.contains(problem), qPrintable(message));
+    }
+
+    void testTakeBuiltPackage()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath project = root.pathAppended("harmonyos-project");
+        const FilePath built = project.pathAppended(
+            "entry/build/default/outputs/default/entry-default-unsigned.hap");
+        const FilePath package = root.pathAppended("harmonyos-package/app-unsigned.hap");
+
+        QVERIFY(!takeBuiltPackage(project, package));
+
+        QVERIFY(built.parentDir().ensureWritableDir());
+        QVERIFY(built.writeFileContents("new"));
+        QVERIFY(takeBuiltPackage(project, package));
+        QCOMPARE(package.fileContents().value_or(QByteArray()), QByteArray("new"));
+        QVERIFY(!built.exists());
+
+        QVERIFY(built.writeFileContents("newer"));
+        QVERIFY(takeBuiltPackage(project, package));
+        QCOMPARE(package.fileContents().value_or(QByteArray()), QByteArray("newer"));
+        QVERIFY(!built.exists());
     }
 
     void testNativePackageState()
