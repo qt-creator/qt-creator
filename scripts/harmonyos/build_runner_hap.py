@@ -38,8 +38,8 @@ import zipfile
 from pathlib import Path
 
 from build_hap import (absolute, assemble_hap, check_profile, check_profile_acls, check_sdk,
-                       desktop_qt, hvigor_environment, make_hap_project, openharmony_path,
-                       qt_configure_arguments, run, sdk_version, sign)
+                       desktop_qt, hvigor_environment, lldb_server, make_hap_project,
+                       openharmony_path, qt_configure_arguments, run, sdk_version, sign)
 
 APPLICATION = "runnerapp"
 BUNDLE = "org.qtproject.qtcrunner"
@@ -106,14 +106,6 @@ def edit(path: Path, pattern: str, insert: str, what: str) -> None:
     path.write_text(text[:match.end()] + insert + text[match.end():])
 
 
-def lldb_server(openharmony: Path) -> Path:
-    found = sorted((openharmony / "native/llvm/lib/clang").glob(
-        "*/bin/aarch64-linux-ohos/lldb-server"))
-    if not found:
-        raise SystemExit("No lldb-server for the device in {}".format(openharmony))
-    return found[0]
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -125,6 +117,9 @@ def main() -> int:
                              "macOS) beside --qt by default")
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS command-line-tools directory")
+    parser.add_argument("--clang-version",
+                        help="version of the SDK's clang, whose debug server is packed "
+                             "(default: the newest)")
     parser.add_argument("--packages", type=absolute,
                         help="prefix of the libraries a Qt for HarmonyOS needs at run time")
     parser.add_argument("--source", type=absolute,
@@ -225,7 +220,7 @@ def main() -> int:
     (tree / "bin").mkdir(parents=True)
     packed.mkdir(parents=True)
     server = tree / "bin/lldb-server"
-    shutil.copy2(lldb_server(openharmony), server)
+    shutil.copy2(lldb_server(openharmony, args.clang_version), server)
     server.chmod(0o755)
     run([openharmony / "toolchains/hnpcli", "pack", "-i", tree, "-o", packed,
          "-n", "qtctools", "-v", "1.0"])

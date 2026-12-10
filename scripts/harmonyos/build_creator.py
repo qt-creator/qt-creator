@@ -29,8 +29,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from build_hap import (absolute, desktop_qt, openharmony_path, qt_configure_arguments, run,
-                       sdk_version)
+from build_hap import (absolute, clang_version, desktop_qt, openharmony_path,
+                       qt_configure_arguments, run, sdk_version)
 
 CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
@@ -111,6 +111,9 @@ def main() -> int:
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS SDK, either a command-line-tools directory or the "
                              "\"openharmony\" one inside it")
+    parser.add_argument("--clang-version",
+                        help="version of the SDK's clang resource directory to link "
+                             "(default: the newest)")
     parser.add_argument("--packages", type=absolute,
                         help="prefix that install_third_party.py installed into, for "
                              "packaging the libraries Qt needs at run time")
@@ -150,7 +153,8 @@ def main() -> int:
     (resource_dir / "lib").mkdir(parents=True)
     (resource_dir / "include").symlink_to(only_directory("lib/clang/*/include", args.llvm))
     (resource_dir / "lib" / "aarch64-linux-ohos").symlink_to(
-        only_directory("llvm/lib/clang/*/lib/aarch64-linux-ohos", native))
+        native / "llvm/lib/clang" / clang_version(native, args.clang_version)
+        / "lib/aarch64-linux-ohos")
 
     toolchain = args.path / "ohos-upstream-clang.toolchain.cmake"
     toolchain.write_text(TOOLCHAIN.format(
