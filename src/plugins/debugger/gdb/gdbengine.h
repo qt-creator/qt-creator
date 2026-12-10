@@ -150,7 +150,7 @@ private: ////////// General Interface //////////
     void handleStop1(const GdbMi &data);
     void handleStop2(const GdbMi &data);
     void handleStop3();
-    void updateStateForStop();
+    bool updateStateForStop();
 
     // Gdb initialization sequence
     void handleShowVersion(const DebuggerResponse &response);

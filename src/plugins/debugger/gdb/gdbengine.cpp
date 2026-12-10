@@ -1339,7 +1339,9 @@ static bool isExitedReason(const QString &reason)
         || reason == "exited";           // inferior exited
 }
 
-void GdbEngine::updateStateForStop()
+// Returns false when the stop was the initial one of a run in a terminal,
+// which resumes the inferior right away and needs no further handling.
+bool GdbEngine::updateStateForStop()
 {
     if (state() == InferiorRunOk) {
         // Stop triggered by a breakpoint or otherwise not directly
@@ -1371,13 +1373,14 @@ void GdbEngine::updateStateForStop()
             if (isTermEngine() && runParameters().toolChainAbi().os() != Abi::WindowsOS)
                 resumeFromTerminalStub();
             continueInferiorInternal();
-            return;
+            return false;
         }
     } else {
         QTC_CHECK(false);
     }
 
     CHECK_STATE(InferiorStopOk);
+    return true;
 }
 
 void GdbEngine::handleStopResponse(const GdbMi &data)
@@ -1411,14 +1414,16 @@ void GdbEngine::handleStopResponse(const GdbMi &data)
                 funcName = frame["func"].data(); // GDB's *stopped messages
             QString fileName = frame["file"].data();
             if (isLeavableFunction(funcName, fileName)) {
-                updateStateForStop();
+                if (!updateStateForStop())
+                    return;
                 //showMessage(_("LEAVING ") + funcName);
                 //++stepCounter;
                 executeStepOut();
                 return;
             }
             if (isSkippableFunction(funcName, fileName)) {
-                updateStateForStop();
+                if (!updateStateForStop())
+                    return;
                 //showMessage(_("SKIPPING ") + funcName);
                 //++stepCounter;
                 executeStepIn(false);
@@ -1528,8 +1533,8 @@ void GdbEngine::handleStopResponse(const GdbMi &data)
             && language != "js")
         gotoLocation(Location(fileName, lineNumber));
 
-    updateStateForStop();
-    handleStop1(data);
+    if (updateStateForStop())
+        handleStop1(data);
 }
 
 static QString stopSignal(const Abi &abi)
@@ -1577,9 +1582,9 @@ void GdbEngine::handleStop1(const GdbMi &data)
     if (!m_systemDumpersLoaded) {
         m_systemDumpersLoaded = true;
         if (m_gdbVersion >= 70400 && settings().loadGdbDumpers())
-            runCommand({"importPlainDumpers on"});
+            runCommand({"importPlainDumpers on", Discardable});
         else
-            runCommand({"importPlainDumpers off"});
+            runCommand({"importPlainDumpers off", Discardable});
     }
 
     handleStop2(data);
