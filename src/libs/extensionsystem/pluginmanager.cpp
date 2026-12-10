@@ -1771,19 +1771,18 @@ void PluginManagerPrivate::loadPlugin(PluginSpec *spec, PluginSpec::State destSt
         break;
     }
     // check if dependencies have loaded without error
-    if (!spec->isSoftLoadable()) {
-        const QHash<PluginDependency, PluginSpec *> deps = spec->dependencySpecs();
-        for (auto it = deps.cbegin(), end = deps.cend(); it != end; ++it) {
-            if (it.key().type != PluginDependency::Required)
-                continue;
-            PluginSpec *depSpec = it.value();
-            if (depSpec->state() != destState) {
-                spec->setError(
-                    Tr::tr(
-                        "Cannot load plugin because dependency failed to load: %1(%2)\nReason: %3")
-                        .arg(depSpec->name(), depSpec->version(), depSpec->errorString()));
-                return;
-            }
+    const QHash<PluginDependency, PluginSpec *> deps = spec->dependencySpecs();
+    for (auto it = deps.cbegin(), end = deps.cend(); it != end; ++it) {
+        if (it.key().type != PluginDependency::Required)
+            continue;
+        PluginSpec *depSpec = it.value();
+        const PluginSpec::State depState = depSpec->state();
+        if (depState < destState
+            || (destState <= PluginSpec::Running && depState > PluginSpec::Running)) {
+            spec->setError(
+                Tr::tr("Cannot load plugin because dependency failed to load: %1(%2)\nReason: %3")
+                    .arg(depSpec->name(), depSpec->version(), depSpec->errorString()));
+            return;
         }
     }
     switch (destState) {
