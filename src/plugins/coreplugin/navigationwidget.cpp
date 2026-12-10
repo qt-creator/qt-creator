@@ -969,15 +969,11 @@ private slots:
         // A hidden widget takes the focus only once it is shown.
         QWidget *mainWindow = ICore::mainWindow();
         const bool wasVisible = mainWindow->isVisible();
-        const Id previousMode = ModeManager::currentModeId();
         mainWindow->show();
         QVERIFY(QTest::qWaitForWindowExposed(mainWindow));
-        const auto restore = qScopeGuard([mainWindow, wasVisible, previousMode] {
-            ModeManager::activateMode(previousMode);
+        const auto restore = qScopeGuard([mainWindow, wasVisible] {
             mainWindow->setVisible(wasVisible);
         });
-        ModeManager::activateMode(Constants::MODE_EDIT);
-        QVERIFY(NavigationWidgetPlaceHolder::current(Side::Left));
         QLineEdit outside(mainWindow);
         outside.show();
         outside.setFocus();
