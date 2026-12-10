@@ -262,8 +262,13 @@ private slots:
                  "picking \"None\" left the question open rather than answering it");
         QVERIFY(JavaKitAspect::javaHome(k).isEmpty());
 
-        const Environment env = k->buildEnvironment();
+        // Only what this aspect adds: the other aspects of the kit, which
+        // depend on the plugins that are loaded, may add to the PATH too.
+        KitAspectFactory * const factory = javaKitAspectFactory();
+        QVERIFY(factory);
         const Environment before = BuildDeviceKitAspect::device(k)->systemEnvironment();
+        Environment env = before;
+        factory->addToBuildEnvironment(k, env);
         QCOMPARE(env.value("JAVA_HOME"), before.value("JAVA_HOME"));
         QCOMPARE(env.path(), before.path());
     }
