@@ -42,22 +42,28 @@ void QmlJsIndenter::indentBlock(const QTextBlock &block,
                            const TextEditor::TabSettingsData &tabSettings,
                            int /*cursorPositionInEditor*/)
 {
-    const int depth = indentFor(block, tabSettings);
-    if (depth == -1)
-        return;
-
     QmlJSTools::CreatorCodeFormatter codeFormatter(tabSettings);
     codeFormatter.updateStateUntil(block);
+
+    int indent;
+    int padding;
+    codeFormatter.indentFor(block, &indent, &padding);
+    if (indent == -1)
+        return;
 
     if (isElectricCharacter(typedChar)) {
         // only reindent the current line when typing electric characters if the
         // indent is the same it would be if the line were empty
-        const int newlineIndent = codeFormatter.indentForNewLineAfter(block.previous());
+        int newlineIndent;
+        int newlinePadding;
+        codeFormatter.indentForNewLineAfter(block.previous(), &newlineIndent, &newlinePadding);
+        if (tabSettings.m_continuationAlignBehavior != TabSettingsData::NoContinuationAlign)
+            newlineIndent += newlinePadding;
         if (tabSettings.indentationColumn(block.text()) != newlineIndent)
             return;
     }
 
-    tabSettings.indentLine(block, depth);
+    tabSettings.indentLine(block, indent + padding, padding);
 }
 
 void QmlJsIndenter::invalidateCache()
@@ -72,7 +78,10 @@ int QmlJsIndenter::indentFor(const QTextBlock &block,
 {
     QmlJSTools::CreatorCodeFormatter codeFormatter(tabSettings);
     codeFormatter.updateStateUntil(block);
-    return codeFormatter.indentFor(block);
+    int indent;
+    int padding;
+    codeFormatter.indentFor(block, &indent, &padding);
+    return indent;
 }
 
 TextEditor::IndentationForBlock QmlJsIndenter::indentationForBlocks(
@@ -85,8 +94,12 @@ TextEditor::IndentationForBlock QmlJsIndenter::indentationForBlocks(
     codeFormatter.updateStateUntil(blocks.last());
 
     TextEditor::IndentationForBlock ret;
-    for (const QTextBlock &block : blocks)
-        ret.insert(block.blockNumber(), codeFormatter.indentFor(block));
+    for (const QTextBlock &block : blocks) {
+        int indent;
+        int padding;
+        codeFormatter.indentFor(block, &indent, &padding);
+        ret.insert(block.blockNumber(), indent);
+    }
     return ret;
 }
 

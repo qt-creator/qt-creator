@@ -35,6 +35,10 @@ private slots:
     void test_basic();
     void test_qmlReindent_data();
     void test_qmlReindent();
+    void test_qmlContinuationAlign_data();
+    void test_qmlContinuationAlign();
+    void test_qmlCleanWhitespaceContinuation_data();
+    void test_qmlCleanWhitespaceContinuation();
     void test_qmlAutoIndentOnNewLine();
     void test_qmlAutoIndentWhileTyping();
     void test_qmlSyntaxErrorDiagnostic();
@@ -171,6 +175,139 @@ void QmlJSToolsTest::test_qmlReindent()
     QTextCursor cursor(doc.document());
     cursor.select(QTextCursor::Document);
     doc.autoFormatOrIndent(cursor);
+
+    QCOMPARE(doc.plainText(), expected);
+}
+
+void QmlJSToolsTest::test_qmlContinuationAlign_data()
+{
+    using TextEditor::TabSettingsData;
+
+    QTest::addColumn<int>("behavior");
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QString>("expected");
+
+    const QString js =
+        "function foo() {\n"
+        "var i = bar(a, b,\n"
+        "c, d)\n"
+        "}\n";
+    QTest::newRow("js, not at all") << int(TabSettingsData::NoContinuationAlign) << js
+        << QString("function foo() {\n"
+                   "\tvar i = bar(a, b,\n"
+                   "\tc, d)\n"
+                   "}\n");
+    QTest::newRow("js, with spaces") << int(TabSettingsData::ContinuationAlignWithSpaces) << js
+        << QString("function foo() {\n"
+                   "\tvar i = bar(a, b,\n"
+                   "\t            c, d)\n"
+                   "}\n");
+    QTest::newRow("js, with regular indent") << int(TabSettingsData::ContinuationAlignWithIndent)
+        << js
+        << QString("function foo() {\n"
+                   "\tvar i = bar(a, b,\n"
+                   "\t\t\t\tc, d)\n"
+                   "}\n");
+
+    const QString qml =
+        "import QtQuick\n"
+        "Item {\n"
+        "width: Math.max(a,\n"
+        "b)\n"
+        "}\n";
+    QTest::newRow("qml, not at all") << int(TabSettingsData::NoContinuationAlign) << qml
+        << QString("import QtQuick\n"
+                   "Item {\n"
+                   "\twidth: Math.max(a,\n"
+                   "\tb)\n"
+                   "}\n");
+    QTest::newRow("qml, with spaces") << int(TabSettingsData::ContinuationAlignWithSpaces) << qml
+        << QString("import QtQuick\n"
+                   "Item {\n"
+                   "\twidth: Math.max(a,\n"
+                   "\t                b)\n"
+                   "}\n");
+    QTest::newRow("qml, with regular indent") << int(TabSettingsData::ContinuationAlignWithIndent)
+        << qml
+        << QString("import QtQuick\n"
+                   "Item {\n"
+                   "\twidth: Math.max(a,\n"
+                   "\t\t\t\t\tb)\n"
+                   "}\n");
+}
+
+void QmlJSToolsTest::test_qmlContinuationAlign()
+{
+    using TextEditor::TabSettingsData;
+
+    QFETCH(int, behavior);
+    QFETCH(QString, input);
+    QFETCH(QString, expected);
+
+    TabSettingsData settings(TabSettingsData::TabsOnlyTabPolicy, 4, 4,
+                             TabSettingsData::ContinuationAlignBehavior(behavior));
+    settings.m_autoDetect = false;
+
+    TextEditor::TextDocument doc;
+    doc.setIndenter(QmlJSEditor::createQmlJsIndenter(doc.document()));
+    doc.setTabSettings(settings);
+    doc.setPlainText(input);
+
+    QTextCursor cursor(doc.document());
+    cursor.select(QTextCursor::Document);
+    doc.autoFormatOrIndent(cursor);
+
+    QCOMPARE(doc.plainText(), expected);
+}
+
+void QmlJSToolsTest::test_qmlCleanWhitespaceContinuation_data()
+{
+    using TextEditor::TabSettingsData;
+
+    QTest::addColumn<int>("behavior");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("not at all") << int(TabSettingsData::NoContinuationAlign)
+        << QString("function foo() {\n"
+                   "\tvar i = bar(a, b,\n"
+                   "\tc, d)\n"
+                   "}\n");
+    QTest::newRow("with spaces") << int(TabSettingsData::ContinuationAlignWithSpaces)
+        << QString("function foo() {\n"
+                   "\tvar i = bar(a, b,\n"
+                   "\t            c, d)\n"
+                   "}\n");
+    QTest::newRow("with regular indent") << int(TabSettingsData::ContinuationAlignWithIndent)
+        << QString("function foo() {\n"
+                   "\tvar i = bar(a, b,\n"
+                   "\t\t\t\tc, d)\n"
+                   "}\n");
+}
+
+void QmlJSToolsTest::test_qmlCleanWhitespaceContinuation()
+{
+    using TextEditor::TabSettingsData;
+
+    QFETCH(int, behavior);
+    QFETCH(QString, expected);
+
+    TabSettingsData settings(TabSettingsData::TabsOnlyTabPolicy, 4, 4,
+                             TabSettingsData::ContinuationAlignBehavior(behavior));
+    settings.m_autoDetect = false;
+
+    TextEditor::TextDocument doc;
+    doc.setIndenter(QmlJSEditor::createQmlJsIndenter(doc.document()));
+    doc.setTabSettings(settings);
+    // An indentation of tabs only is left alone, so start from aligned spaces.
+    doc.setPlainText("function foo() {\n"
+                     "\tvar i = bar(a, b,\n"
+                     "\t            c, d)\n"
+                     "}\n");
+
+    // The whitespace cleanup that runs on save.
+    QTextCursor cursor(doc.document());
+    cursor.select(QTextCursor::Document);
+    doc.cleanWhitespace(cursor);
 
     QCOMPARE(doc.plainText(), expected);
 }

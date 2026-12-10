@@ -87,6 +87,7 @@ private Q_SLOTS:
     void propertyModifiers();
     void bracelessIfBody();
     void pragmaStatement();
+    void continuationPadding();
 };
 
 enum { DontCheck = -2, DontIndent = -1 };
@@ -110,7 +111,15 @@ struct Line {
 
     QString line;
     int expectedIndent;
+    int expectedPadding = DontCheck;
 };
+
+static Line withPadding(const QString &l, int padding)
+{
+    Line line(l);
+    line.expectedPadding = padding;
+    return line;
+}
 
 QString concatLines(const QList<Line> &lines)
 {
@@ -138,6 +147,15 @@ void checkIndent(const QList<Line> &data, int style = 0)
             if (actualIndent != l.expectedIndent) {
                 QFAIL(QString("Wrong indent in line %1 with text \"%2\", expected indent %3, got %4").arg(
                         QString::number(i+1), l.line, QString::number(l.expectedIndent), QString::number(actualIndent)).toLatin1().constData());
+            }
+        }
+        if (l.expectedPadding != DontCheck) {
+            int indent;
+            int padding;
+            formatter.indentFor(b, &indent, &padding);
+            if (padding != l.expectedPadding) {
+                QFAIL(QString("Wrong padding in line %1 with text \"%2\", expected padding %3, got %4").arg(
+                        QString::number(i+1), l.line, QString::number(l.expectedPadding), QString::number(padding)).toLatin1().constData());
             }
         }
         formatter.updateLineStateChange(b);
@@ -1640,6 +1658,37 @@ void tst_QMLCodeFormatter::pragmaStatement()
          << Line("Item {")
          << Line("    x: 1")
          << Line("}")
+         ;
+    checkIndent(data);
+}
+
+void tst_QMLCodeFormatter::continuationPadding()
+{
+    QList<Line> data;
+    data << withPadding("function foo() {", 0)
+         << withPadding("    var i = bar(a, b,", 0)
+         << withPadding("                c, d)", 12)
+         << withPadding("    var j = a +", 0)
+         << withPadding("            b", 8)
+         << withPadding("    if (a &&", 0)
+         << withPadding("            b) {", 8)
+         << withPadding("        foo(x, {", 0)
+         << withPadding("                y: 1", 4)
+         << withPadding("            })", 4)
+         << withPadding("    }", 0)
+         << withPadding("}", 0)
+         ;
+    checkIndent(data);
+    if (QTest::currentTestFailed())
+        return;
+
+    data.clear();
+    data << withPadding("import QtQuick", 0)
+         << withPadding("Item {", 0)
+         << withPadding("    width: Math.max(a,", 0)
+         << withPadding("                    b)", 16)
+         << withPadding("    height: 10", 0)
+         << withPadding("}", 0)
          ;
     checkIndent(data);
 }

@@ -35,14 +35,18 @@ public:
 
     int indentFor(const QTextBlock &block);
     int indentForNewLineAfter(const QTextBlock &block);
+    void indentFor(const QTextBlock &block, int *indent, int *padding);
+    void indentForNewLineAfter(const QTextBlock &block, int *indent, int *padding);
 
     void setTabSize(int tabSize);
 
     void invalidateCache(QTextDocument *document);
 
 protected:
-    virtual void onEnter(int newState, int *indentDepth, int *savedIndentDepth) const = 0;
-    virtual void adjustIndent(const QList<Token> &tokens, int startLexerState, int *indentDepth) const = 0;
+    virtual void onEnter(int newState, int *indentDepth, int *savedIndentDepth,
+                         int *paddingDepth, int *savedPaddingDepth) const = 0;
+    virtual void adjustIndent(const QList<Token> &tokens, int startLexerState,
+                              int *indentDepth, int *paddingDepth) const = 0;
 
     struct State;
     class QMLJS_EXPORT BlockData
@@ -53,6 +57,7 @@ protected:
         QStack<State> m_beginState;
         QStack<State> m_endState;
         int m_indentDepth;
+        int m_paddingDepth;
         int m_blockRevision;
     };
 
@@ -237,20 +242,24 @@ protected:
     struct State {
         State()
             : savedIndentDepth(0)
+            , savedPaddingDepth(0)
             , type(0)
         {}
 
-        State(quint8 ty, quint16 savedDepth)
+        State(quint8 ty, quint16 savedDepth, quint16 savedPadding)
             : savedIndentDepth(savedDepth)
+            , savedPaddingDepth(savedPadding)
             , type(ty)
         {}
 
         quint16 savedIndentDepth;
+        quint16 savedPaddingDepth;
         quint8 type;
 
         bool operator==(const State &other) const {
             return type == other.type
-                && savedIndentDepth == other.savedIndentDepth;
+                && savedIndentDepth == other.savedIndentDepth
+                && savedPaddingDepth == other.savedPaddingDepth;
         }
     };
 
@@ -298,8 +307,10 @@ private:
     Token m_currentToken;
     int m_tokenIndex;
 
-    // should store indent level and padding instead
+    // m_indentDepth is the full column, m_paddingDepth the part of it that
+    // aligns or continues rather than nests
     int m_indentDepth;
+    int m_paddingDepth;
 
     int m_tabSize;
 };
@@ -312,8 +323,10 @@ public:
     void setIndentSize(int size);
 
 protected:
-    void onEnter(int newState, int *indentDepth, int *savedIndentDepth) const override;
-    void adjustIndent(const QList<QmlJS::Token> &tokens, int lexerState, int *indentDepth) const override;
+    void onEnter(int newState, int *indentDepth, int *savedIndentDepth,
+                 int *paddingDepth, int *savedPaddingDepth) const override;
+    void adjustIndent(const QList<QmlJS::Token> &tokens, int lexerState,
+                      int *indentDepth, int *paddingDepth) const override;
 
 private:
     int m_indentSize;

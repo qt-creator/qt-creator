@@ -14,6 +14,7 @@ namespace QmlJS {
 
 CodeFormatter::BlockData::BlockData()
     : m_indentDepth(0)
+    , m_paddingDepth(0)
     , m_blockRevision(-1)
 {
 }
@@ -21,6 +22,7 @@ CodeFormatter::BlockData::BlockData()
 CodeFormatter::CodeFormatter()
     : m_tokenIndex(0)
     , m_indentDepth(0)
+    , m_paddingDepth(0)
     , m_tabSize(4)
 {
 }
@@ -564,9 +566,43 @@ int CodeFormatter::indentForNewLineAfter(const QTextBlock &block)
     m_tokens.clear();
     m_currentLine.clear();
     const int startLexerState = loadLexerState(block.previous());
-    adjustIndent(m_tokens, startLexerState, &m_indentDepth);
+    adjustIndent(m_tokens, startLexerState, &m_indentDepth, &m_paddingDepth);
 
     return m_indentDepth;
+}
+
+static void splitIndent(int column, int paddingDepth, int *indent, int *padding)
+{
+    if (column < 0) {
+        *indent = column;
+        *padding = 0;
+        return;
+    }
+    *padding = qBound(0, paddingDepth, column);
+    *indent = column - *padding;
+}
+
+/*!
+    Calculates the indentation of \a block, split into the logical
+    indentation depth \a indent and the \a padding that aligns or
+    continues an expression on top of it. The line belongs at column
+    \c{indent + padding}.
+
+    \a indent is -1 and \a padding 0 if the line must not be touched.
+*/
+void CodeFormatter::indentFor(const QTextBlock &block, int *indent, int *padding)
+{
+    const int column = indentFor(block);
+    splitIndent(column, m_paddingDepth, indent, padding);
+}
+
+/*!
+    Like indentFor(), for an empty line inserted after \a block.
+*/
+void CodeFormatter::indentForNewLineAfter(const QTextBlock &block, int *indent, int *padding)
+{
+    const int column = indentForNewLineAfter(block);
+    splitIndent(column, m_paddingDepth, indent, padding);
 }
 
 void CodeFormatter::updateStateUntil(const QTextBlock &endBlock)
@@ -666,8 +702,9 @@ void CodeFormatter::invalidateCache(QTextDocument *document)
 void CodeFormatter::enter(int newState)
 {
     int savedIndentDepth = m_indentDepth;
-    onEnter(newState, &m_indentDepth, &savedIndentDepth);
-    State s(newState, savedIndentDepth);
+    int savedPaddingDepth = m_paddingDepth;
+    onEnter(newState, &m_indentDepth, &savedIndentDepth, &m_paddingDepth, &savedPaddingDepth);
+    State s(newState, savedIndentDepth, savedPaddingDepth);
     m_currentState.push(s);
     m_newStates.push(s);
 
@@ -689,6 +726,7 @@ void CodeFormatter::leave(bool statementDone)
     // restore indent depth
     State poppedState = m_currentState.pop();
     m_indentDepth = poppedState.savedIndentDepth;
+    m_paddingDepth = poppedState.savedPaddingDepth;
 
     int topState = m_currentState.top().type;
 
@@ -724,7 +762,7 @@ void CodeFormatter::correctIndentation(const QTextBlock &block)
     Q_ASSERT(m_currentState.size() >= 1);
 
     const int startLexerState = loadLexerState(block.previous());
-    adjustIndent(m_tokens, startLexerState, &m_indentDepth);
+    adjustIndent(m_tokens, startLexerState, &m_indentDepth, &m_paddingDepth);
 }
 
 bool CodeFormatter::tryInsideExpression(bool alsoExpression)
@@ -893,6 +931,7 @@ void CodeFormatter::saveCurrentState(const QTextBlock &block)
     blockData.m_beginState = m_beginState;
     blockData.m_endState = m_currentState;
     blockData.m_indentDepth = m_indentDepth;
+    blockData.m_paddingDepth = m_paddingDepth;
 
     QTextBlock saveableBlock(block);
     saveBlockData(&saveableBlock, blockData);
@@ -904,6 +943,7 @@ void CodeFormatter::restoreCurrentState(const QTextBlock &block)
         BlockData blockData;
         if (loadBlockData(block, &blockData)) {
             m_indentDepth = blockData.m_indentDepth;
+            m_paddingDepth = blockData.m_paddingDepth;
             m_currentState = blockData.m_endState;
             m_beginState = m_currentState;
             return;
@@ -913,13 +953,14 @@ void CodeFormatter::restoreCurrentState(const QTextBlock &block)
     m_currentState = initialState();
     m_beginState = m_currentState;
     m_indentDepth = 0;
+    m_paddingDepth = 0;
 }
 
 QStack<CodeFormatter::State> CodeFormatter::initialState()
 {
     static QStack<CodeFormatter::State> initialState;
     if (initialState.isEmpty())
-        initialState.push(State(topmost_intro, 0));
+        initialState.push(State(topmost_intro, 0, 0));
     return initialState;
 }
 
@@ -1048,9 +1089,11 @@ void CodeFormatter::dump() const
     qCDebug(formatterLog) << "Current token index" << m_tokenIndex;
     qCDebug(formatterLog) << "Current state:";
     for (const State &s : m_currentState) {
-        qCDebug(formatterLog) << stateToString(s.type) << s.savedIndentDepth;
+        qCDebug(formatterLog) << stateToString(s.type) << s.savedIndentDepth
+                              << s.savedPaddingDepth;
     }
     qCDebug(formatterLog) << "Current indent depth:" << m_indentDepth;
+    qCDebug(formatterLog) << "Current padding depth:" << m_paddingDepth;
 }
 
 QString CodeFormatter::stateToString(int type) const
@@ -1068,7 +1111,8 @@ void QtStyleCodeFormatter::setIndentSize(int size)
     m_indentSize = size;
 }
 
-void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedIndentDepth) const
+void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedIndentDepth,
+                                   int *paddingDepth, int *savedPaddingDepth) const
 {
     const State &parentState = state();
     const Token &tk = currentToken();
@@ -1076,41 +1120,67 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
     const bool firstToken = (tokenIndex() == 0);
     const bool lastToken = (tokenIndex() == tokenCount() - 1);
 
+    // Nesting adds to the logical depth, aligning to a column and the
+    // continuation indent of an expression add to the padding.
+    const int logicalDepth = *indentDepth - *paddingDepth;
+    const auto alignTo = [&](int alignColumn) {
+        *indentDepth = alignColumn;
+        *paddingDepth = alignColumn - logicalDepth;
+    };
+    const auto restoreFrom = [&](const State &other) {
+        *indentDepth = other.savedIndentDepth;
+        *paddingDepth = other.savedPaddingDepth;
+    };
+    const auto saveFrom = [&](const State &other) {
+        *savedIndentDepth = other.savedIndentDepth;
+        *savedPaddingDepth = other.savedPaddingDepth;
+    };
+    const auto nestInSaved = [&] {
+        *indentDepth = *savedIndentDepth + m_indentSize;
+        *paddingDepth = *savedPaddingDepth;
+    };
+
     switch (newState) {
     case objectdefinition_open: {
         // special case for things like "gradient: Gradient {"
         if (parentState.type == binding_assignment)
-            *savedIndentDepth = state(1).savedIndentDepth;
+            saveFrom(state(1));
 
-        if (firstToken)
+        if (firstToken) {
             *savedIndentDepth = tokenPosition;
+            *savedPaddingDepth = 0;
+        }
 
-        *indentDepth = *savedIndentDepth + m_indentSize;
+        nestInSaved();
         break;
     }
 
     case binding_or_objectdefinition:
-        if (firstToken)
+        if (firstToken) {
             *indentDepth = *savedIndentDepth = tokenPosition;
+            *paddingDepth = *savedPaddingDepth = 0;
+        }
         break;
 
     case binding_assignment:
     case objectliteral_assignment:
         if (lastToken)
-            *indentDepth = *savedIndentDepth + 4;
+            nestInSaved();
         else
-            *indentDepth = column(tokenAt(tokenIndex() + 1).begin());
+            alignTo(column(tokenAt(tokenIndex() + 1).begin()));
         break;
 
     case expression_or_objectdefinition:
-        *indentDepth = tokenPosition;
+        alignTo(tokenPosition);
         break;
 
     case expression_or_label:
-        if (*indentDepth == tokenPosition)
+        if (*indentDepth == tokenPosition) {
             *indentDepth += 2*m_indentSize;
-        else
-            *indentDepth = tokenPosition;
+            *paddingDepth += 2*m_indentSize;
+        } else {
+            alignTo(tokenPosition);
+        }
         break;
 
     case expression:
@@ -1121,12 +1191,13 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
                     && parentState.type != expression_or_label
                     && parentState.type != binding_assignment) {
                 *indentDepth += 2*m_indentSize;
+                *paddingDepth += 2*m_indentSize;
             }
         }
         // expression_or_objectdefinition and expression_or_label have already consumed the first token
         else if (parentState.type != expression_or_objectdefinition
                  && parentState.type != expression_or_label) {
-            *indentDepth = tokenPosition;
+            alignTo(tokenPosition);
         }
         break;
 
@@ -1135,7 +1206,7 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
         for (int i = 1; state(i).type != topmost_intro; ++i) {
             const int type = state(i).type;
             if (isExpressionEndState(type) && !isBracelessState(type)) {
-                *indentDepth = state(i - 1).savedIndentDepth;
+                restoreFrom(state(i - 1));
                 break;
             }
         }
@@ -1143,21 +1214,22 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
 
     case bracket_open:
         if (parentState.type == expression && state(1).type == binding_assignment) {
-            *savedIndentDepth = state(2).savedIndentDepth;
-            *indentDepth = *savedIndentDepth + m_indentSize;
+            saveFrom(state(2));
+            nestInSaved();
         } else if (parentState.type == objectliteral_assignment) {
-            *savedIndentDepth = parentState.savedIndentDepth;
-            *indentDepth = *savedIndentDepth + m_indentSize;
+            saveFrom(parentState);
+            nestInSaved();
         } else if (!lastToken) {
-            *indentDepth = tokenPosition + 1;
+            alignTo(tokenPosition + 1);
         } else {
-            *indentDepth = *savedIndentDepth + m_indentSize;
+            nestInSaved();
         }
         break;
 
     case function_start:
         // align to the beginning of the line
         *savedIndentDepth = *indentDepth = column(tokenAt(0).begin());
+        *savedPaddingDepth = *paddingDepth = 0;
         break;
 
     case do_statement_while_paren_open:
@@ -1166,14 +1238,14 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
     case function_arglist_open:
     case paren_open:
         if (!lastToken)
-            *indentDepth = tokenPosition + 1;
+            alignTo(tokenPosition + 1);
         else
             *indentDepth += m_indentSize;
         break;
 
     case ternary_op:
         if (!lastToken)
-            *indentDepth = tokenPosition + tk.length + 1;
+            alignTo(tokenPosition + tk.length + 1);
         else
             *indentDepth += m_indentSize;
         break;
@@ -1181,15 +1253,15 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
     case jsblock_open:
         // closing brace should be aligned to case
         if (parentState.type == case_cont) {
-            *savedIndentDepth = parentState.savedIndentDepth;
+            saveFrom(parentState);
             break;
         }
         Q_FALLTHROUGH();
     case substatement_open:
         // special case for "foo: {" and "property int foo: {"
         if (parentState.type == binding_assignment)
-            *savedIndentDepth = state(1).savedIndentDepth;
-        *indentDepth = *savedIndentDepth + m_indentSize;
+            saveFrom(state(1));
+        nestInSaved();
         break;
 
     case substatement:
@@ -1201,10 +1273,11 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
                 || parentState.type == objectliteral_assignment) {
             // undo the continuation indent of the expression
             if (state(1).type == expression_or_label)
-                *indentDepth = state(1).savedIndentDepth;
+                restoreFrom(state(1));
             else
-                *indentDepth = parentState.savedIndentDepth;
+                restoreFrom(parentState);
             *savedIndentDepth = *indentDepth;
+            *savedPaddingDepth = *paddingDepth;
         }
         *indentDepth += m_indentSize;
         break;
@@ -1217,17 +1290,24 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
     case if_statement:
     case do_statement:
     case switch_statement:
-        if (firstToken || parentState.type == binding_assignment)
+        if (firstToken) {
             *savedIndentDepth = tokenPosition;
+            *savedPaddingDepth = 0;
+        } else if (parentState.type == binding_assignment) {
+            *savedIndentDepth = tokenPosition;
+            *savedPaddingDepth = tokenPosition - logicalDepth;
+        }
         // ### continuation
         *indentDepth = *savedIndentDepth; // + 2*m_indentSize;
+        *paddingDepth = *savedPaddingDepth;
         // special case for 'else if'
         if (!firstToken
                 && newState == if_statement
                 && parentState.type == substatement
                 && state(1).type == else_clause) {
-            *indentDepth = state(1).savedIndentDepth;
+            restoreFrom(state(1));
             *savedIndentDepth = *indentDepth;
+            *savedPaddingDepth = *paddingDepth;
         }
         break;
 
@@ -1237,20 +1317,23 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
         int lastNonEndState = 0;
         while (!isExpressionEndState(state(lastNonEndState + 1).type))
             ++lastNonEndState;
-        *indentDepth = state(lastNonEndState).savedIndentDepth;
+        restoreFrom(state(lastNonEndState));
         break;
     }
 
     case condition_open:
         // fixed extra indent when continuing 'if (', but not for 'else if ('
-        if (tokenPosition <= *indentDepth + m_indentSize)
+        if (tokenPosition <= *indentDepth + m_indentSize) {
             *indentDepth += 2*m_indentSize;
-        else
-            *indentDepth = tokenPosition + 1;
+            *paddingDepth += 2*m_indentSize;
+        } else {
+            alignTo(tokenPosition + 1);
+        }
         break;
 
     case case_start:
         *savedIndentDepth = tokenPosition;
+        *savedPaddingDepth = firstToken ? 0 : tokenPosition - logicalDepth;
         break;
 
     case case_cont:
@@ -1259,24 +1342,36 @@ void QtStyleCodeFormatter::onEnter(int newState, int *indentDepth, int *savedInd
 
     case multiline_comment_start:
         *indentDepth = tokenPosition + 2;
+        *paddingDepth = 0;
         break;
 
     case multiline_comment_cont:
         *indentDepth = tokenPosition;
+        *paddingDepth = 0;
         break;
     }
+
+    *paddingDepth = qBound(0, *paddingDepth, qMax(0, *indentDepth));
+    *savedPaddingDepth = qBound(0, *savedPaddingDepth, qMax(0, *savedIndentDepth));
 }
 
-void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLexerState, int *indentDepth) const
+void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLexerState,
+                                        int *indentDepth, int *paddingDepth) const
 {
     State topState = state();
     State previousState = state(1);
+
+    const auto restoreFrom = [&](const State &other) {
+        *indentDepth = other.savedIndentDepth;
+        *paddingDepth = other.savedPaddingDepth;
+    };
 
     // keep user-adjusted indent in multiline comments
     if (topState.type == multiline_comment_start
             || topState.type == multiline_comment_cont) {
         if (!tokens.isEmpty()) {
             *indentDepth = column(tokens.at(0).begin());
+            *paddingDepth = 0;
             return;
         }
     }
@@ -1284,6 +1379,7 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
     if ((startLexerState & Scanner::MultiLineMask) == Scanner::MultiLineStringDQuote
             || (startLexerState & Scanner::MultiLineMask) == Scanner::MultiLineStringSQuote) {
         *indentDepth = -1;
+        *paddingDepth = 0;
         return;
     }
 
@@ -1293,12 +1389,12 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
         if (topState.type == substatement
                 || topState.type == binding_assignment
                 || topState.type == case_cont) {
-            *indentDepth = topState.savedIndentDepth;
+            restoreFrom(topState);
         }
         break;
     case RightBrace: {
         if (topState.type == jsblock_open && previousState.type == case_cont) {
-            *indentDepth = previousState.savedIndentDepth;
+            restoreFrom(previousState);
             break;
         }
         for (int i = 0; state(i).type != topmost_intro; ++i) {
@@ -1307,7 +1403,7 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
                     || type == jsblock_open
                     || type == substatement_open
                     || type == objectliteral_open) {
-                *indentDepth = state(i).savedIndentDepth;
+                restoreFrom(state(i));
                 break;
             }
         }
@@ -1317,7 +1413,7 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
         for (int i = 0; state(i).type != topmost_intro; ++i) {
             const int type = state(i).type;
             if (type == bracket_open) {
-                *indentDepth = state(i).savedIndentDepth;
+                restoreFrom(state(i));
                 break;
             }
         }
@@ -1327,12 +1423,12 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
     case LeftParenthesis:
     case Delimiter:
         if (topState.type == expression_maybe_continuation)
-            *indentDepth = topState.savedIndentDepth;
+            restoreFrom(topState);
         break;
 
     case Else:
         if (topState.type == maybe_else) {
-            *indentDepth = state(1).savedIndentDepth;
+            restoreFrom(state(1));
         } else if (topState.type == expression_maybe_continuation) {
             bool hasElse = false;
             for (int i = 1; state(i).type != topmost_intro; ++i) {
@@ -1343,7 +1439,7 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
                     if (hasElse) {
                         hasElse = false;
                     } else {
-                        *indentDepth = state(i).savedIndentDepth;
+                        restoreFrom(state(i));
                         break;
                     }
                 }
@@ -1354,17 +1450,19 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
     case Catch:
     case Finally:
         if (topState.type == maybe_catch_or_finally)
-            *indentDepth = state(1).savedIndentDepth;
+            restoreFrom(state(1));
         break;
 
     case Colon:
-        if (topState.type == ternary_op)
+        if (topState.type == ternary_op) {
             *indentDepth -= 2;
+            *paddingDepth -= 2;
+        }
         break;
 
     case Question:
         if (topState.type == expression_maybe_continuation)
-            *indentDepth = topState.savedIndentDepth;
+            restoreFrom(topState);
         break;
 
     case Default:
@@ -1372,7 +1470,7 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
         for (int i = 0; state(i).type != topmost_intro; ++i) {
             const int type = state(i).type;
             if (type == switch_statement || type == case_cont) {
-                *indentDepth = state(i).savedIndentDepth;
+                restoreFrom(state(i));
                 break;
             } else if (type == topmost_intro) {
                 break;
@@ -1380,6 +1478,8 @@ void QtStyleCodeFormatter::adjustIndent(const QList<Token> &tokens, int startLex
         }
         break;
     }
+
+    *paddingDepth = qBound(0, *paddingDepth, qMax(0, *indentDepth));
 }
 
 } // namespace QmlJS
