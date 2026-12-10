@@ -119,9 +119,28 @@ void ReadPasswordJobPrivate::scheduledStart()
     q->emitFinished();
 }
 
+static int32_t removeEntry( QByteArray &alias )
+{
+    const Asset_Attr query[] = { blobAttr( ASSET_TAG_ALIAS, alias ) };
+    return OH_Asset_Remove( query, uint32_t( std::size( query ) ) );
+}
+
 void WritePasswordJobPrivate::scheduledStart()
 {
     QByteArray alias = entryAlias( q->service(), q->key() );
+
+    // An empty secret does not replace the stored one, so an empty password
+    // is written by removing the entry. Reading it then reports EntryNotFound.
+    if ( data.isEmpty() ) {
+        const int32_t result = removeEntry( alias );
+        if ( result != ASSET_SUCCESS && result != ASSET_NOT_FOUND ) {
+            q->emitFinishedWithError( errorFor( result ), errorStringFor( result ) );
+            return;
+        }
+        q->emitFinished();
+        return;
+    }
+
     QByteArray secret = data;
     QByteArray label( 1, mode == Binary ? modeBinary : modeText );
 
@@ -156,9 +175,7 @@ void WritePasswordJobPrivate::scheduledStart()
 void DeletePasswordJobPrivate::scheduledStart()
 {
     QByteArray alias = entryAlias( q->service(), q->key() );
-    const Asset_Attr query[] = { blobAttr( ASSET_TAG_ALIAS, alias ) };
-
-    const int32_t result = OH_Asset_Remove( query, uint32_t( std::size( query ) ) );
+    const int32_t result = removeEntry( alias );
 
     if ( result == ASSET_NOT_FOUND ) {
         q->emitFinishedWithError( EntryNotFound, tr( "Password not found" ) );
