@@ -33,7 +33,12 @@ installs together with the libraries a Qt for HarmonyOS needs at run time.
 
 The tools come with a QtCore of their own, built without ICU, in libexec/lib.
 Qt Creator loads it in place of the one of the Qt for HarmonyOS, which needs
-the ICU of the additional packages.
+the ICU of the additional packages. It is configured like that Qt where it
+matters to the libraries that load with it: a Qt built with -developer-build
+does not check the version of its private API, and so names the private
+constructors of QObject and QIODevice differently from one that does, which
+its QtNetwork and QtQml import from QtCore. A developer build also turns
+warnings into errors, which the tools are built without.
 
 The result is one archive, "qt-tools-<version>-<target>.tar.gz", whose
 contents go into the Qt for HarmonyOS on the device, which Qt Creator does
@@ -187,6 +192,7 @@ CONFIGURE_ARGUMENTS = [
 # chain-loads the SDK's.
 QML_CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
+    "-DQT_USE_CCACHE=OFF",
     "-DQT_FORCE_BUILD_TOOLS=ON",
     "-DBUILD_WITH_PCH=OFF",
     "-DQT_BUILD_TESTS=OFF",
@@ -209,6 +215,19 @@ def recorded(qt: Path, module: str) -> str | None:
         if len(fields) == 2 and fields[0] == module:
             return fields[1]
     return None
+
+
+def private_api_arguments(qt: Path) -> list[str]:
+    path = qt / "include" / "QtCore" / "qconfig.h"
+    config = path.read_text()
+    forwarded = re.match(r'#include "([^"]+)"', config)
+    if forwarded:
+        config = (path.parent / forwarded.group(1)).read_text()
+    if "#define QT_FEATURE_" not in config:
+        raise SystemExit("{} does not list the features of the Qt".format(path))
+    if re.search(r"^#define QT_BUILD_INTERNAL$", config, re.M):
+        return ["-DFEATURE_developer_build=ON", "-DWARNINGS_ARE_ERRORS=OFF"]
+    return []
 
 
 def check_version(qt: Path) -> None:
@@ -685,7 +704,7 @@ def main() -> int:
                "-DQT_HOST_PATH_CMAKE_DIR={}".format(host_path / "lib" / "cmake"),
                "-DOHOS_SDK_ROOT={}".format(sdk_root),
                "-DNodeAddonApi_INCLUDE_DIR={}".format(args.packages / "include")]
-              + CONFIGURE_ARGUMENTS, build)
+              + CONFIGURE_ARGUMENTS + private_api_arguments(args.qt), build)
     build_targets(args, build, TOOLS)
 
     # Installed, because a Qt module is found only in an installation, and into a prefix of
