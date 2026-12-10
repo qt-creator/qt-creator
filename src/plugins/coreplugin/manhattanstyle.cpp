@@ -91,6 +91,11 @@ class StyleAnimator : public QObject
 {
 public:
     StyleAnimator(QObject *parent = nullptr) : QObject(parent) {}
+    ~StyleAnimator() override
+    {
+        qDeleteAll(animations);
+        animations.clear();
+    }
 
     void timerEvent(QTimerEvent *) override;
     void startAnimation(Animation *);
