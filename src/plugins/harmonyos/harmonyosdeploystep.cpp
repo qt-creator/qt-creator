@@ -1722,7 +1722,7 @@ private:
                                   "package needs were not checked."), OutputFormat::Stdout);
             return true;
         }
-        const FilePaths directories = libraryDirectories(
+        const FilePaths directories = packagedLibraryDirectories(
             deploymentSettings(buildConfiguration()->buildDirectory(), m_buildKey));
         return completePackagedLibraries(this, m_project.pathAppended("entry/libs/arm64-v8a"),
                                          directories, provided);
@@ -2537,6 +2537,32 @@ public:
     }
 };
 
+static Result<> stageQmlModules(const FilePath &qmlResources, const QList<QmlModule> &modules)
+{
+    for (const QmlModule &module : modules) {
+        if (!isInside(module.relativePath)) {
+            return ResultError(Tr::tr("The QML module in \"%1\" has no place in the package.")
+                                   .arg(module.directory.toUserOutput()));
+        }
+        const FilePath target = qmlResources.pathAppended(module.relativePath);
+        if (const Result<> created = target.ensureWritableDir(); !created)
+            return created;
+        const FilePaths files = module.directory.dirEntries(
+            FileFilter({"qmldir", "*.qml", "*.js", "*.mjs", "*.qmltypes"}, DirFilterFlag::Files));
+        for (const FilePath &file : files) {
+            if (file.isSymLink()) {
+                return ResultError(Tr::tr("\"%1\" is a link, which a package cannot carry.")
+                                       .arg(file.toUserOutput()));
+            }
+            if (const Result<> copied = file.copyFile(target.pathAppended(file.fileName()));
+                !copied) {
+                return copied;
+            }
+        }
+    }
+    return ResultOk;
+}
+
 class PackageOnDeviceStep final : public AbstractProcessStep
 {
 public:
@@ -2605,13 +2631,6 @@ private:
         m_platformPlugin = platformPlugin(m_settings);
         if (m_platformPlugin.isEmpty()) {
             emit addOutput(Tr::tr("The Qt of the kit has no HarmonyOS platform plugin."),
-                           OutputFormat::ErrorMessage);
-            return false;
-        }
-        if (!qmlPlugins(m_settings).isEmpty()) {
-            emit addOutput(Tr::tr("Applications that import QML modules cannot be packaged on "
-                                  "the device yet: the application template only covers "
-                                  "Qt Gui and Qt Widgets."),
                            OutputFormat::ErrorMessage);
             return false;
         }
@@ -2818,11 +2837,24 @@ private:
 
     bool stageLibraries(const PackageLayout &layout)
     {
+        const Result<QList<QmlModule>> modules = qmlModules(m_settings);
+        if (!modules) {
+            emit addOutput(modules.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (const Result<> staged = stageQmlModules(layout.qmlResources(), *modules); !staged) {
+            emit addOutput(staged.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
         PackageStaging staging;
         staging.applicationLibrary = m_library;
         staging.otherFiles = {m_platformPlugin};
+        for (const QmlModule &module : *modules) {
+            if (!module.plugin.isEmpty())
+                staging.otherFiles.append(module.plugin);
+        }
         staging.waitLibrary = Sdk::waitLibrary(Sdk::deviceToolchainPath());
-        staging.directories = libraryDirectories(m_settings)
+        staging.directories = packagedLibraryDirectories(m_settings)
                               + FilePaths{Sdk::deviceToolchainPath().pathAppended(
                                   "lib/aarch64-linux-ohos")};
         staging.provided = deviceLibraries(Sdk::sysrootPath(Sdk::deviceToolchainPath()));
@@ -3549,6 +3581,16 @@ private slots:
         // Nothing built yet: the guess is the top of the build directory.
         QCOMPARE(generatedProjectDir(build, "app"), build.pathAppended("harmonyos-build"));
 
+        const FilePath example = build.pathAppended("_deps/lib-src/examples");
+        QVERIFY(example.ensureWritableDir());
+        const QString settingsName = "demo-harmony-deployment-settings.json";
+        QVERIFY(example.pathAppended(settingsName).writeFileContents("{}"));
+        QVERIFY(deploymentSettings(build, "demo").isEmpty());
+        const FilePath built = build.pathAppended("_deps/lib-build/examples");
+        QVERIFY(built.ensureWritableDir());
+        QVERIFY(built.pathAppended(settingsName).writeFileContents("{}"));
+        QCOMPARE(deploymentSettings(build, "demo"), built.pathAppended(settingsName));
+
         // An application in a subdirectory - Qt Creator's own is in src/app - is where
         // harmonydeployqt was told to generate.
         const FilePath nested = build.pathAppended("src/app");
@@ -3989,6 +4031,20 @@ private slots:
         QCOMPARE(libraryDirectories(settings),
                  FilePaths({FilePath::fromString("/qt/lib"), FilePath::fromString("/deps/lib"),
                             FilePath::fromString("/more/lib")}));
+
+        QVERIFY(settings.writeFileContents(
+            R"({ "qtLibsDirectory": "/qt/lib",
+                 "extra-libs-dirs": ["/deps/lib", "/build/shapes"],
+                 "project-libraries": ["/qt/lib/libQt6Core.so", "/build/shapes/libshapes.so",
+                                       "", "libfoo.so",
+                                       "/build/qml/Shapes/libshapesplugin.so"] })"));
+        QCOMPARE(packagedLibraryDirectories(settings),
+                 FilePaths({FilePath::fromString("/qt/lib"), FilePath::fromString("/build/shapes"),
+                            FilePath::fromString("/build/qml/Shapes"),
+                            FilePath::fromString("/deps/lib")}));
+        QCOMPARE(libraryDirectories(settings),
+                 FilePaths({FilePath::fromString("/qt/lib"), FilePath::fromString("/deps/lib"),
+                            FilePath::fromString("/build/shapes")}));
     }
 
     void testFindLibrary()
@@ -4207,6 +4263,135 @@ private slots:
             "PLUGIN;qmlshapesplugin;TYPE;module;\")\n").arg(root.path()).toUtf8()));
         QCOMPARE(qtPlugins(appSettings), FilePaths({platform, layouts}));
         QCOMPARE(qtPlugins(settings), FilePaths{platform});
+    }
+
+    void testQmlModules()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath appSettings = root.pathAppended("app-harmony-deployment-settings.json");
+        QVERIFY(appSettings.writeFileContents("{}"));
+        const Result<QList<QmlModule>> none = qmlModules(appSettings);
+        if (!none)
+            QFAIL(qPrintable(none.error()));
+        QVERIFY(none->isEmpty());
+
+        const FilePath layoutsPlugin
+            = root.pathAppended("qt/QtQuick/Layouts/libqquicklayoutsplugin.so");
+        QVERIFY(layoutsPlugin.parentDir().ensureWritableDir());
+        QVERIFY(layoutsPlugin.writeFileContents("a plugin"));
+        const FilePath imports = root.pathAppended(".qt/qml_imports/app_conf.cmake");
+        QVERIFY(imports.parentDir().ensureWritableDir());
+        QVERIFY(imports.writeFileContents(QString(
+            "set(qml_import_scanner_import_0 \"NAME;QML;PATH;%1/qt/QML;RELATIVEPATH;QML;"
+            "TYPE;module;\")\n"
+            "set(qml_import_scanner_import_1 \"CLASSNAME;QtQuickLayoutsPlugin;COMPONENTS;"
+            "%1/qt/QtQuick/Layouts/A.qml;%1/qt/QtQuick/Layouts/B.qml;LINKTARGET;"
+            "Qt6::qquicklayoutsplugin;NAME;QtQuick.Layouts;PATH;%1/qt/QtQuick/Layouts;"
+            "PLUGIN;qquicklayoutsplugin;PLUGINISOPTIONAL;;PREFER;:/qt-project.org/imports/"
+            "QtQuick/Layouts/;RELATIVEPATH;QtQuick/Layouts;TYPE;module;VERSION;6.12;\")\n"
+            "set(qml_import_scanner_import_2 \"NAME;Own.Module;PATH;%1/imported/Own/Module;"
+            "RELATIVEPATH;Own/Module;TYPE;module;\")\n"
+            "set(qml_import_scanner_import_3 \"NAME;Unplaced;PATH;%1/qt/Unplaced;"
+            "PLUGIN;unplacedplugin;TYPE;module;\")\n"
+            "set(qml_import_scanner_import_4 \"NAME;Optional;PATH;%1/qt/Optional;"
+            "PLUGIN;optionalplugin;PLUGINISOPTIONAL;;RELATIVEPATH;Optional;TYPE;module;\")\n")
+                .arg(root.path()).toUtf8()));
+
+        const auto writeModule = [&root](const QString &relativePath, const QString &qmldir) {
+            const FilePath module = root.pathAppended(relativePath);
+            return module.ensureWritableDir()
+                   && module.pathAppended("qmldir").writeFileContents(qmldir.toUtf8());
+        };
+        QVERIFY(writeModule("Own/Module", "module Own.Module\nplugin ownplugin\n"));
+        QVERIFY(root.pathAppended("Own/Module/libownplugin.so").writeFileContents("a plugin"));
+        QVERIFY(writeModule("Other", "module Other\noptional plugin missingplugin\n"));
+        QVERIFY(writeModule("_deps/lib-src/Foo", "module Foo\nplugin fooplugin\n"));
+        QVERIFY(writeModule("_deps/lib-build/Foo", "module Foo\n"));
+        QVERIFY(writeModule("src/mylib", "module My.Lib\n"));
+        QVERIFY(writeModule("a/b/c/d/e", "module Deep.Module\n"));
+        QVERIFY(writeModule("NoModule", "plugin noplugin\n"));
+        QVERIFY(writeModule("CMakeFiles/Hidden", "module Hidden\n"));
+        QVERIFY(writeModule("app_autogen/Hidden", "module Hidden\n"));
+        QVERIFY(writeModule("harmonyos-build-app/resfile/qml/Hidden", "module Hidden\n"));
+        QVERIFY(writeModule("hap/resfile/qml/Hidden", "module Hidden\n"));
+        QVERIFY(writeModule("tests/other/Own/Module", "module Own.Module\n"));
+        QVERIFY(writeModule("tests/other", "module Other.Lib\n"));
+        QVERIFY(root.pathAppended("tests/other/other-harmony-deployment-settings.json")
+                    .writeFileContents("{}"));
+        QVERIFY(appSettings.writeFileContents(
+            QString(R"({ "harmonyos-build-directory": "%1" })")
+                .arg(root.pathAppended("hap").path()).toUtf8()));
+
+        QVERIFY(writeModule("sibling-hap/resfile/qml/Foo", "module Foo\nplugin foo\n"));
+        QVERIFY(root.pathAppended("sibling-harmony-deployment-settings.json").writeFileContents(
+            QString(R"({ "harmonyos-build-directory": "%1" })")
+                .arg(root.pathAppended("sibling-hap").path()).toUtf8()));
+
+        const Result<QList<QmlModule>> modules = qmlModules(appSettings);
+        if (!modules)
+            QFAIL(qPrintable(modules.error()));
+        QMap<QString, QmlModule> byPath;
+        for (const QmlModule &module : *modules)
+            byPath.insert(module.relativePath, module);
+        QCOMPARE(byPath.keys(),
+                 QStringList({"Deep/Module", "Foo", "My/Lib", "Optional", "Other",
+                              "Other/Lib", "Own/Module", "QML", "QtQuick/Layouts"}));
+        QCOMPARE(byPath.value("Foo").directory, root.pathAppended("_deps/lib-build/Foo"));
+        QVERIFY(byPath.value("Optional").plugin.isEmpty());
+        QCOMPARE(byPath.value("My/Lib").directory, root.pathAppended("src/mylib"));
+        QCOMPARE(byPath.value("QML").directory, root.pathAppended("qt/QML"));
+        QVERIFY(byPath.value("QML").plugin.isEmpty());
+        QCOMPARE(byPath.value("QtQuick/Layouts").plugin, layoutsPlugin);
+        QVERIFY(byPath.value("Other").plugin.isEmpty());
+        QCOMPARE(byPath.value("Own/Module").directory, root.pathAppended("Own/Module"));
+        QCOMPARE(byPath.value("Own/Module").plugin,
+                 root.pathAppended("Own/Module/libownplugin.so"));
+
+        QVERIFY(writeModule("stale/Own/Module", "module Own.Module\n"));
+        const Result<QList<QmlModule>> clash = qmlModules(appSettings);
+        QVERIFY(!clash);
+        QVERIFY(clash.error().contains(root.pathAppended("stale/Own/Module").toUserOutput()));
+        QVERIFY(root.pathAppended("stale").removeRecursively());
+
+        QVERIFY(root.pathAppended("My.qml").writeFileContents("Item {}"));
+        QVERIFY(root.pathAppended("CMakeCache.txt").writeFileContents("CMAKE_HOME=/home"));
+        QVERIFY(root.pathAppended("Own/Module/Own.qml").writeFileContents("Item {}"));
+        QTemporaryDir stagingDir;
+        QVERIFY(stagingDir.isValid());
+        const FilePath staging = FilePath::fromString(stagingDir.path());
+        const FilePath resources = staging.pathAppended("resfile/qml");
+        const QmlModule atRoot{root, "At/Root", {}};
+        QVERIFY(stageQmlModules(resources, {atRoot, byPath.value("Own/Module")}));
+        QCOMPARE(resources.pathAppended("At/Root")
+                     .dirEntries(FileFilter({}, DirFilterFlag::Files)).size(), 1);
+        QVERIFY(resources.pathAppended("At/Root/My.qml").exists());
+        QVERIFY(resources.pathAppended("Own/Module/qmldir").exists());
+        QVERIFY(resources.pathAppended("Own/Module/Own.qml").exists());
+        QVERIFY(!resources.pathAppended("Own/Module/libownplugin.so").exists());
+        const Result<> escape = stageQmlModules(resources, {QmlModule{root, "../escape", {}}});
+        QVERIFY(!escape);
+        QVERIFY(escape.error().contains(root.toUserOutput()));
+        QVERIFY(!staging.pathAppended("resfile/escape").exists());
+        const Result<> link
+            = root.pathAppended("My.qml").createSymLink(root.pathAppended("Linked.qml"));
+        QVERIFY(link || HostOsInfo::isWindowsHost());
+        if (link) {
+            const Result<> linked = stageQmlModules(staging.pathAppended("linked/qml"), {atRoot});
+            QVERIFY(!linked);
+            QVERIFY(linked.error().contains("Linked.qml"));
+        }
+
+        QVERIFY(qmlModules(appSettings));
+        QVERIFY(writeModule("Broken", "module Broken\nplugin brokenplugin\n"));
+        const Result<QList<QmlModule>> missing = qmlModules(appSettings);
+        QVERIFY(!missing);
+        QVERIFY(missing.error().contains("libbrokenplugin.so"));
+        QVERIFY(writeModule("Broken", "module Broken\nplugin ../../escape\n"));
+        const Result<QList<QmlModule>> invalid = qmlModules(appSettings);
+        QVERIFY(!invalid);
+        QVERIFY(invalid.error().contains("../../escape"));
     }
 
     void testAddPermissionWithoutList()

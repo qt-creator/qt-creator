@@ -81,39 +81,58 @@ QString bundleName(const FilePath &buildDir, const QString &buildKey)
     return match.hasMatch() ? match.captured(1) : QString();
 }
 
+const char deploymentSettingsSuffix[] = "-harmony-deployment-settings.json";
+
+static bool isFetchContentSource(const FilePath &directory)
+{
+    return directory.fileName().endsWith("-src") && directory.parentDir().fileName() == "_deps";
+}
+
 // What harmonydeployqt was told, which is also where it puts what it generates. The file
 // sits beside the application target, which is only the top of the build directory when
 // the application is the whole project.
 FilePath deploymentSettings(const FilePath &buildDir, const QString &buildKey)
 {
-    const QString name = buildKey + "-harmony-deployment-settings.json";
+    const QString name = buildKey + deploymentSettingsSuffix;
     const FilePath top = buildDir.pathAppended(name);
     if (top.exists())
         return top;
     const FilePaths found = buildDir.dirEntries(
         FileFilter({name}, DirFilterFlag::Files, DirIteratorFlag::Subdirectories));
-    return found.isEmpty() ? FilePath() : found.first();
+    return Utils::findOrDefault(found, [&buildDir](const FilePath &file) {
+        for (FilePath dir = file.parentDir(); dir.isChildOf(buildDir); dir = dir.parentDir()) {
+            if (isFetchContentSource(dir))
+                return false;
+        }
+        return true;
+    });
 }
 
 // Where harmonydeployqt generates the HAP project: beside the application target, which is
 // the top of the build directory only when the application is the whole project. Qt
 // Creator's own application lives in src/app. Newer Qt versions name the directory in the
 // deployment settings; older ones always use harmonyos-build.
-FilePath generatedProjectDir(const FilePath &buildDir, const QString &buildKey)
+static FilePath settingsProjectDir(const FilePath &deploymentSettings)
 {
-    const FilePath settings = deploymentSettings(buildDir, buildKey);
-    if (settings.isEmpty())
-        return buildDir.pathAppended("harmonyos-build");
-    if (const Result<QByteArray> contents = settings.fileContents()) {
+    if (const Result<QByteArray> contents = deploymentSettings.fileContents()) {
         const QString dir = QJsonDocument::fromJson(*contents)
                                 .object().value("harmonyos-build-directory").toString();
         if (!dir.isEmpty())
             return FilePath::fromUserInput(dir);
     }
-    return settings.parentDir().pathAppended("harmonyos-build");
+    return deploymentSettings.parentDir().pathAppended("harmonyos-build");
 }
 
-FilePaths libraryDirectories(const FilePath &deploymentSettings)
+FilePath generatedProjectDir(const FilePath &buildDir, const QString &buildKey)
+{
+    const FilePath settings = deploymentSettings(buildDir, buildKey);
+    if (settings.isEmpty())
+        return buildDir.pathAppended("harmonyos-build");
+    return settingsProjectDir(settings);
+}
+
+static FilePaths libraryDirectories(const FilePath &deploymentSettings,
+                                    bool withProjectLibraries)
 {
     const Result<QByteArray> contents = deploymentSettings.fileContents();
     if (!contents)
@@ -124,9 +143,26 @@ FilePaths libraryDirectories(const FilePath &deploymentSettings)
     const QString qtLibs = object.value("qtLibsDirectory").toString();
     if (!qtLibs.isEmpty())
         directories.append(FilePath::fromUserInput(qtLibs));
+    if (withProjectLibraries) {
+        for (const QJsonValue &value : object.value("project-libraries").toArray()) {
+            const FilePath library = FilePath::fromUserInput(value.toString());
+            if (library.isAbsolutePath())
+                directories.append(library.parentDir());
+        }
+    }
     for (const QJsonValue &value : object.value("extra-libs-dirs").toArray())
         directories.append(FilePath::fromUserInput(value.toString()));
-    return directories;
+    return Utils::filteredUnique(directories);
+}
+
+FilePaths libraryDirectories(const FilePath &deploymentSettings)
+{
+    return libraryDirectories(deploymentSettings, false);
+}
+
+FilePaths packagedLibraryDirectories(const FilePath &deploymentSettings)
+{
+    return libraryDirectories(deploymentSettings, true);
 }
 
 // The library the build produced, which is what a run hands to the runner.
@@ -189,6 +225,11 @@ static void announceText(QTcpSocket *socket, const QByteArray &text)
     socket->write(text);
 }
 
+static bool isFileName(const QString &name)
+{
+    return !name.contains('/') && !name.contains('\\') && name != "." && name != "..";
+}
+
 FilePath findLibrary(const QString &name, const FilePaths &directories)
 {
     const qsizetype versioned = name.indexOf(".so.");
@@ -211,11 +252,11 @@ FilePath findLibrary(const QString &name, const FilePaths &directories)
     return {};
 }
 
-// The plugins of the QML modules the application imports, as qmlimportscanner listed them
-// when the project was configured. Each entry is a list of keys and values.
-FilePaths qmlPlugins(const FilePath &deploymentSettings)
+// The QML modules the application imports, as qmlimportscanner listed them when the
+// project was configured. Each entry is a list of keys and values.
+static QList<QHash<QString, QString>> qmlImportEntries(const FilePath &deploymentSettings)
 {
-    static const QString suffix = "-harmony-deployment-settings.json";
+    static const QString suffix = deploymentSettingsSuffix;
     const QString name = deploymentSettings.fileName();
     if (!name.endsWith(suffix))
         return {};
@@ -226,17 +267,133 @@ FilePaths qmlPlugins(const FilePath &deploymentSettings)
         return {};
     static const QRegularExpression entry(
         "set\\(qml_import_scanner_import_\\d+ \"([^\"]*)\"\\)");
-    FilePaths plugins;
+    static const QStringList keywords{"CLASSNAME", "COMPONENTS", "LINKTARGET", "NAME", "PATH",
+                                      "PLUGIN", "PLUGINISOPTIONAL", "PREFER", "RELATIVEPATH",
+                                      "SCRIPTS", "TYPE", "VERSION"};
+    QList<QHash<QString, QString>> entries;
     for (const QRegularExpressionMatch &match : entry.globalMatch(QString::fromUtf8(*contents))) {
-        const QStringList fields = match.captured(1).split(';');
-        QString path;
-        QString plugin;
-        for (qsizetype index = 0; index + 1 < fields.size(); index += 2) {
-            if (fields.at(index) == "PATH")
-                path = fields.at(index + 1);
-            else if (fields.at(index) == "PLUGIN")
-                plugin = fields.at(index + 1);
+        QHash<QString, QString> values;
+        QString keyword;
+        for (const QString &field : match.captured(1).split(';')) {
+            if (keywords.contains(field))
+                keyword = field;
+            else if (!keyword.isEmpty() && !values.contains(keyword))
+                values.insert(keyword, field);
         }
+        entries.append(values);
+    }
+    return entries;
+}
+
+class Qmldir
+{
+public:
+    QString module;
+    QString plugin;
+    bool isPluginOptional = false;
+};
+
+static Qmldir readQmldir(const FilePath &directory)
+{
+    const Result<QByteArray> contents = directory.pathAppended("qmldir").fileContents();
+    if (!contents)
+        return {};
+    static const QRegularExpression module("^\\s*module\\s+(\\S+)",
+                                           QRegularExpression::MultilineOption);
+    static const QRegularExpression plugin("^\\s*(optional\\s+)?plugin\\s+(\\S+)",
+                                           QRegularExpression::MultilineOption);
+    const QString text = QString::fromUtf8(*contents);
+    const QRegularExpressionMatch pluginMatch = plugin.match(text);
+    return {module.match(text).captured(1), pluginMatch.captured(2),
+            pluginMatch.hasCaptured(1)};
+}
+
+static Result<FilePath> pluginFile(const FilePath &directory, const QString &pluginName,
+                                   bool isOptional)
+{
+    if (pluginName.isEmpty())
+        return FilePath();
+    if (!isFileName(pluginName)) {
+        return ResultError(Tr::tr("The QML module in \"%1\" names the plugin \"%2\", which is "
+                                  "not a file name.")
+                               .arg(directory.toUserOutput(), pluginName));
+    }
+    const FilePath file = directory.pathAppended("lib" + pluginName + ".so");
+    if (file.isFile())
+        return file;
+    if (isOptional)
+        return FilePath();
+    return ResultError(Tr::tr("The QML module in \"%1\" needs the plugin \"%2\", which is not "
+                              "there.")
+                           .arg(directory.toUserOutput(), file.fileName()));
+}
+
+static Result<QList<QmlModule>> importedQmlModules(const FilePath &deploymentSettings)
+{
+    QList<QmlModule> modules;
+    for (const QHash<QString, QString> &entry : qmlImportEntries(deploymentSettings)) {
+        const QString path = entry.value("PATH");
+        const QString relativePath = entry.value("RELATIVEPATH");
+        if (path.isEmpty() || relativePath.isEmpty())
+            continue;
+        const FilePath directory = FilePath::fromUserInput(path);
+        const Result<FilePath> plugin = pluginFile(directory, entry.value("PLUGIN"),
+                                                   entry.contains("PLUGINISOPTIONAL"));
+        if (!plugin)
+            return ResultError(plugin.error());
+        modules.append({directory, relativePath, *plugin});
+    }
+    return modules;
+}
+
+static FilePaths deploymentSettingsFiles(const FilePath &directory)
+{
+    return directory.dirEntries({{QString("*") + deploymentSettingsSuffix}, DirFilterFlag::Files});
+}
+
+static Result<QList<QmlModule>> directoryQmlModule(const FilePath &directory)
+{
+    const Qmldir qmldir = readQmldir(directory);
+    if (qmldir.module.isEmpty())
+        return QList<QmlModule>();
+    const Result<FilePath> plugin = pluginFile(directory, qmldir.plugin, qmldir.isPluginOptional);
+    if (!plugin)
+        return ResultError(plugin.error());
+    return QList<QmlModule>{{directory, QString(qmldir.module).replace('.', '/'), *plugin}};
+}
+
+static Result<QList<QmlModule>> applicationQmlModules(const FilePath &directory,
+                                                      const FilePaths &generatedProjects)
+{
+    static const QStringList skipped{".qt", "CMakeFiles", ".cmake"};
+    Result<QList<QmlModule>> modules = directoryQmlModule(directory);
+    if (!modules)
+        return modules;
+    const FilePaths children
+        = directory.dirEntries(DirFilterFlag::Dirs | DirFilterFlag::NoDotAndDotDot);
+    for (const FilePath &child : children) {
+        const QString name = child.fileName();
+        if (child.isSymLink() || skipped.contains(name) || name.endsWith("_autogen")
+            || isFetchContentSource(child)
+            || name.startsWith("harmonyos-build") || generatedProjects.contains(child)) {
+            continue;
+        }
+        const Result<QList<QmlModule>> below = deploymentSettingsFiles(child).isEmpty()
+            ? applicationQmlModules(child, generatedProjects)
+            : directoryQmlModule(child);
+        if (!below)
+            return below;
+        *modules += *below;
+    }
+    return modules;
+}
+
+FilePaths qmlPlugins(const FilePath &deploymentSettings)
+{
+    FilePaths plugins;
+    for (const QHash<QString, QString> &entry : qmlImportEntries(deploymentSettings)) {
+        const QString path = entry.value("PATH");
+        const QString plugin = entry.value("PLUGIN");
         if (path.isEmpty() || plugin.isEmpty())
             continue;
         const FilePath file = FilePath::fromUserInput(path).pathAppended("lib" + plugin + ".so");
@@ -244,6 +401,33 @@ FilePaths qmlPlugins(const FilePath &deploymentSettings)
             plugins.append(file);
     }
     return plugins;
+}
+
+Result<QList<QmlModule>> qmlModules(const FilePath &deploymentSettings)
+{
+    const Result<QList<QmlModule>> imported = importedQmlModules(deploymentSettings);
+    if (!imported)
+        return imported;
+    const FilePath root = deploymentSettings.parentDir();
+    const FilePaths generatedProjects = Utils::transform(deploymentSettingsFiles(root),
+                                                         settingsProjectDir);
+    const Result<QList<QmlModule>> own = applicationQmlModules(root, generatedProjects);
+    if (!own)
+        return own;
+    QHash<QString, FilePath> ownDirectories;
+    for (const QmlModule &module : *own) {
+        if (const FilePath other = ownDirectories.value(module.relativePath); !other.isEmpty()) {
+            return ResultError(Tr::tr("Both \"%1\" and \"%2\" hold the QML module %3. Remove "
+                                      "the one that is out of date.")
+                                   .arg(other.toUserOutput(), module.directory.toUserOutput(),
+                                        QString(module.relativePath).replace('/', '.')));
+        }
+        ownDirectories.insert(module.relativePath, module.directory);
+    }
+    return Utils::filtered(*imported, [&ownDirectories](const QmlModule &module) {
+               return !ownDirectories.contains(module.relativePath);
+           })
+           + *own;
 }
 
 // The plugin the platform is asked for by name, which on this platform is the only platform

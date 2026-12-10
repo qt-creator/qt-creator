@@ -183,10 +183,15 @@ thing.
   the libraries the application needs, signs it with the signing material set
   in the preferences and installs it with `bm`, which
   `ohos.permission.ALLOW_USE_BM` allows (2-in-1 and PC, API 26, developer
-  mode). The template is for an application that links Qt Gui and Qt Widgets
-  and sets no HarmonyOS target property but its bundle name; QML applications,
-  applications that ask for permissions the template does not request, and
-  release builds are refused. Deployment keeps the signed package in Qt
+  mode). The template is for an application that links Qt Gui, Qt Widgets or
+  Qt Quick and sets no HarmonyOS target property but its bundle name. The
+  plugins of the QML modules it imports go to the libraries of the package,
+  and the files of those modules and of its own QML modules (the directories
+  below the build directory of the application target whose qmldir names a
+  module, placed by the module's URI) go to the resource directory the
+  platform looks for QML in.
+  Applications that ask for permissions the template does not request, and
+  release builds, are refused. Deployment keeps the signed package in Qt
   Creator's app data directory. Watched from Qt Creator on the same 2-in-1:
   packaging, signing and installing, then Run.
 

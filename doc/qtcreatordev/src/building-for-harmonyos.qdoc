@@ -415,9 +415,10 @@
     the package from the application template of the Qt tools, signs it with
     the signing material in the HarmonyOS preferences, and installs it under
     the bundle name of the provisioning profile. The template covers
-    applications that use Qt GUI and Qt Widgets, and \QC refuses
-    applications that import QML modules. You can start the installed
-    application from the launcher.
+    applications that use Qt GUI, Qt Widgets and Qt Quick. \QC puts the
+    plugins of the QML modules that the application imports into the
+    package, with the files of those modules and of the application's own
+    QML modules. You can start the installed application from the launcher.
 
     \uicontrol Run with this deploy configuration starts the installed
     application, passes it the command line arguments of the run

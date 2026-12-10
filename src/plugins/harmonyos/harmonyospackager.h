@@ -63,6 +63,10 @@ public:
     Utils::FilePath resourceConfig() const { return work.pathAppended("resConfig.json"); }
     Utils::FilePath resourceOutput() const { return work.pathAppended("restool"); }
     Utils::FilePath resourceIds() const { return resourceOutput().pathAppended("ids_map"); }
+    Utils::FilePath qmlResources() const
+    {
+        return work.pathAppended("resources/module/resfile/qml");
+    }
     Utils::FilePath libraries() const { return work.pathAppended("libs"); }
     Utils::FilePath architectureLibraries() const
     {
@@ -72,6 +76,7 @@ public:
     Utils::FilePath work;
 };
 
+bool isInside(const QString &relativePath);
 Utils::FilePath packageTemplateDir(const Utils::FilePath &qtPrefix);
 Utils::Result<PackageTemplate> readPackageTemplate(const Utils::FilePath &qtPrefix);
 Utils::Result<> checkApiLevel(const PackageTemplate &packageTemplate,

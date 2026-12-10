@@ -62,7 +62,7 @@ static QStringList stringList(const QJsonValue &value)
                                          [](const QJsonValue &item) { return item.toString(); });
 }
 
-static bool isInside(const QString &relativePath)
+bool isInside(const QString &relativePath)
 {
     if (relativePath.isEmpty() || FilePath::fromString(relativePath).isAbsolutePath())
         return false;

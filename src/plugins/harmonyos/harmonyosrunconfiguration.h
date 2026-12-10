@@ -38,6 +38,8 @@ Utils::FilePath applicationLibrary(const Utils::FilePath &buildDir, const QStrin
 
 // Where the libraries the application links against are, as harmonydeployqt was told.
 Utils::FilePaths libraryDirectories(const Utils::FilePath &deploymentSettings);
+// Those and where the project's own libraries are, which a package of the application takes.
+Utils::FilePaths packagedLibraryDirectories(const Utils::FilePath &deploymentSettings);
 
 // The file a DT_NEEDED entry names, in the directories above. A versioned name falls back
 // to the unversioned one, which is what the libraries built for the platform carry.
@@ -73,6 +75,16 @@ Utils::FilePaths qtPlugins(const Utils::FilePath &deploymentSettings);
 Utils::FilePath platformPlugin(const Utils::FilePath &deploymentSettings);
 
 Utils::FilePaths qmlPlugins(const Utils::FilePath &deploymentSettings);
+
+class QmlModule
+{
+public:
+    Utils::FilePath directory;
+    QString relativePath;
+    Utils::FilePath plugin;
+};
+
+Utils::Result<QList<QmlModule>> qmlModules(const Utils::FilePath &deploymentSettings);
 
 // The transitive DT_NEEDED closure of the application and of the plugins, as far as the
 // directories can answer it. What they cannot is the device's own business, exactly as in
