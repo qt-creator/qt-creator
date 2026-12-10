@@ -11383,8 +11383,11 @@ void DebuggerUnitTests::testTerminateMessage()
 void DebuggerUnitTests::testUnresolvedLegacyLanguagesSurviveASave()
 {
     const FilePath proFile = m_tmpDir->absolutePath("simple/simple.pro");
+    Kit * const kit = kitWithAQt();
+    if (!kit)
+        QSKIP("This test needs a kit with a Qt to set up its project with.");
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
-    QVERIFY(projectManager.open(proFile));
+    QVERIFY(projectManager.open(proFile, kit));
     QCOMPARE(projectManager.projects().size(), 1);
     BuildConfiguration * const bc = projectManager.projects().first()->activeBuildConfiguration();
     QVERIFY(bc);
@@ -11414,8 +11417,11 @@ void DebuggerUnitTests::testUnresolvedLegacyLanguagesSurviveASave()
 void DebuggerUnitTests::testLegacyQmlAndPythonKeepsBothLanguages()
 {
     const FilePath proFile = m_tmpDir->absolutePath("simple/simple.pro");
+    Kit * const kit = kitWithAQt();
+    if (!kit)
+        QSKIP("This test needs a kit with a Qt to set up its project with.");
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
-    QVERIFY(projectManager.open(proFile));
+    QVERIFY(projectManager.open(proFile, kit));
     QCOMPARE(projectManager.projects().size(), 1);
     BuildConfiguration * const bc = projectManager.projects().first()->activeBuildConfiguration();
     QVERIFY(bc);
@@ -11469,8 +11475,11 @@ void DebuggerUnitTests::testProjectSourcePathMap()
 void DebuggerUnitTests::testJavaOnlyEnablesNoOtherDebugger()
 {
     const FilePath proFile = m_tmpDir->absolutePath("simple/simple.pro");
+    Kit * const kit = kitWithAQt();
+    if (!kit)
+        QSKIP("This test needs a kit with a Qt to set up its project with.");
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
-    QVERIFY(projectManager.open(proFile));
+    QVERIFY(projectManager.open(proFile, kit));
     QCOMPARE(projectManager.projects().size(), 1);
     BuildConfiguration * const bc = projectManager.projects().first()->activeBuildConfiguration();
     QVERIFY(bc);
