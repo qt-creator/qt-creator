@@ -5,6 +5,7 @@
 
 #include "secretaspect.h"
 
+#include <utils/guiutils.h>
 #include <utils/layoutbuilder.h>
 #include <utils/qtcsettings.h>
 
@@ -78,6 +79,25 @@ private slots:
         QCOMPARE(valueOf(aspect), "applied");
         aspect.apply();
         QCOMPARE(valueOf(aspect), "applied-typed");
+    }
+
+    void testEditMarksSettingsDirty()
+    {
+        SecretAspect aspect;
+        aspect.setAutoApply(false);
+        aspect.setValue("applied");
+        const std::unique_ptr<QWidget> widget = createWidget(aspect);
+        auto edit = widget->findChild<QLineEdit *>();
+        QVERIFY(edit);
+
+        std::optional<bool> heardLast;
+        Utils::Internal::setCheckSettingsDirtyHook([&aspect, &heardLast] {
+            heardLast = aspect.isDirty();
+        });
+        const QScopeGuard dropTheHook([] { Utils::Internal::setCheckSettingsDirtyHook({}); });
+
+        QTest::keyClicks(edit, "-typed");
+        QCOMPARE(heardLast, true);
     }
 
     void testAutoApplyTakesEditRightAway()

@@ -17,6 +17,7 @@
 #include <QtTaskTree/QSingleTaskTreeRunner>
 
 #include <utils/guardedcallback.h>
+#include <utils/guiutils.h>
 #include <utils/hostosinfo.h>
 #include <utils/layoutbuilder.h>
 #include <utils/passworddialog.h>
@@ -293,6 +294,7 @@ void SecretAspect::addToLayoutImpl(Layouting::Layout &parent)
         d->pendingValue = text;
         if (isAutoApply())
             apply();
+        Utils::checkSettingsDirty();
     });
 
     addLabeledItem(parent, Layouting::Row{Layouting::noMargin, edit, warningLabel, showPasswordButton}.emerge());
