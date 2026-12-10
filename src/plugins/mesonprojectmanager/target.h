@@ -144,4 +144,13 @@ void for_each_source_group(const TargetsList &targets, const function &f)
     }
 }
 
+// Each source group becomes a project part, and the code model tells project parts
+// of the same project file apart by their display names.
+inline QString sourceGroupDisplayName(const Target &target, const Target::SourceGroup &group)
+{
+    if (group.language.isEmpty())
+        return target.name;
+    return target.name + '_' + group.language;
+}
+
 } // namespace MesonProjectManager::Internal

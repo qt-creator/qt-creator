@@ -547,7 +547,7 @@ RawProjectPart MesonProjectParser::buildRawPart(
     const Toolchain *cToolchain)
 {
     RawProjectPart part;
-    part.setDisplayName(target.name);
+    part.setDisplayName(sourceGroupDisplayName(target, sources));
     part.setBuildSystemTarget(target.name);
     part.setFiles(FilePaths::fromStrings(sources.sources + sources.generatedSources));
     CompilerArgs flags = splitArgs(sources.parameters);
