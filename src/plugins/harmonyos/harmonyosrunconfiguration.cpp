@@ -232,6 +232,8 @@ static bool isFileName(const QString &name)
 
 FilePath findLibrary(const QString &name, const FilePaths &directories)
 {
+    if (!isFileName(name))
+        return {};
     const qsizetype versioned = name.indexOf(".so.");
     for (const FilePath &directory : directories) {
         const FilePath exact = directory.pathAppended(name);

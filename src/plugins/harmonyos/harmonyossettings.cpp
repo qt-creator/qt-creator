@@ -5,6 +5,7 @@
 
 #include "harmonyosconfigurations.h"
 #include "harmonyosconstants.h"
+#include "harmonyosrunconfiguration.h"
 #include "harmonyossdk.h"
 #include "harmonyostr.h"
 
@@ -26,6 +27,7 @@
 
 #include <utils/algorithm.h>
 #include <utils/async.h>
+#include <utils/elfreader.h>
 #include <utils/fileutils.h>
 #include <utils/infolabel.h>
 #include <utils/layoutbuilder.h>
@@ -43,8 +45,15 @@
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSet>
+#include <QtEndian>
+
+#include <algorithm>
 
 #ifdef WITH_TESTS
+#include <utils/hostosinfo.h>
+
+#include <QLibraryInfo>
 #include <QTest>
 #endif
 
@@ -787,6 +796,115 @@ static QString qtbaseCommit(const QtSupport::QtVersion *version)
     return location.match(QString::fromUtf8(*contents)).captured(1);
 }
 
+static const char toolsQtCore[] = "libexec/lib/libQt6Core.so";
+
+class DynamicSymbols
+{
+public:
+    QSet<QByteArray> defined;
+    QSet<QByteArray> undefined;
+};
+
+static Result<DynamicSymbols> readDynamicSymbols(const FilePath &library)
+{
+    ElfReader reader(library);
+    const ElfData headers = reader.readHeaders();
+    if (!reader.errorString().isEmpty())
+        return ResultError(reader.errorString());
+    if (headers.elfclass != Elf_ELFCLASS64 || headers.endian != Elf_ELFDATA2LSB) {
+        return ResultError(Tr::tr("\"%1\" is not a 64-bit little-endian ELF file.")
+                               .arg(library.toUserOutput()));
+    }
+    const std::unique_ptr<ElfMapper> symbolTable = reader.readSection(".dynsym");
+    const std::unique_ptr<ElfMapper> stringTable = reader.readSection(".dynstr");
+    if (!symbolTable || !stringTable) {
+        return ResultError(Tr::tr("\"%1\" has no readable dynamic symbol table.")
+                               .arg(library.toUserOutput()));
+    }
+
+    constexpr quint64 symbolSize = 24;
+    constexpr quint64 firstSymbol = 1;
+    constexpr int otherOffset = 5;
+    constexpr int sectionIndexOffset = 6;
+    constexpr quint8 visibilityMask = 0x3;
+    constexpr quint8 hiddenVisibility = 2;
+    constexpr quint32 noName = 0;
+    constexpr quint16 undefinedSection = 0;
+    const char *const strings = stringTable->start;
+    const quint64 stringsSize = stringTable->fdlen;
+    DynamicSymbols symbols;
+    for (quint64 offset = firstSymbol * symbolSize; offset + symbolSize <= symbolTable->fdlen;
+         offset += symbolSize) {
+        const char *const symbol = symbolTable->start + offset;
+        const quint32 name = qFromLittleEndian<quint32>(symbol);
+        const quint8 visibility = quint8(symbol[otherOffset]) & visibilityMask;
+        const quint16 section = qFromLittleEndian<quint16>(symbol + sectionIndexOffset);
+        if (name == noName || name >= stringsSize || visibility == hiddenVisibility)
+            continue;
+        const QByteArray symbolName(strings + name, qstrnlen(strings + name, stringsSize - name));
+        (section == undefinedSection ? symbols.undefined : symbols.defined).insert(symbolName);
+    }
+    return symbols;
+}
+
+static QStringList toolDirectories()
+{
+    return {"libexec", "bin"};
+}
+
+static bool isToolLibrary(const QString &entry)
+{
+    const qsizetype slash = entry.indexOf('/');
+    return toolDirectories().contains(entry.left(slash)) && entry.indexOf('/', slash + 1) < 0
+           && entry.endsWith(".so");
+}
+
+static FilePaths withPrefixDependencies(const FilePaths &tools, const FilePath &prefix)
+{
+    FilePaths libraries = tools;
+    for (qsizetype index = 0; index < libraries.size(); ++index) {
+        for (const QString &name : ElfReader(libraries.at(index)).neededLibraries()) {
+            const FilePath dependency = findLibrary(name, {prefix / "lib"});
+            if (!dependency.isEmpty() && !libraries.contains(dependency))
+                libraries.append(dependency);
+        }
+    }
+    return libraries;
+}
+
+static Result<> checkToolsQtCore(const FilePath &toolsCore, const FilePath &prefix,
+                                 const FilePaths &tools)
+{
+    const Result<DynamicSymbols> offered = readDynamicSymbols(toolsCore);
+    if (!offered)
+        return ResultError(offered.error());
+    const Result<DynamicSymbols> prefixCore = readDynamicSymbols(prefix / "lib/libQt6Core.so");
+    if (!prefixCore)
+        return ResultError(prefixCore.error());
+
+    for (const FilePath &library : withPrefixDependencies(tools, prefix)) {
+        const Result<DynamicSymbols> needs = readDynamicSymbols(library);
+        if (!needs)
+            return ResultError(needs.error());
+        QList<QByteArray> missing;
+        for (const QByteArray &symbol : needs->undefined) {
+            if (prefixCore->defined.contains(symbol) && !offered->defined.contains(symbol))
+                missing.append(symbol);
+        }
+        if (!missing.isEmpty()) {
+            return ResultError(
+                Tr::tr("The QtCore of the tools lacks %n symbols that %1 imports from the "
+                       "QtCore of the Qt for HarmonyOS, for example %2. The tools were not "
+                       "built from the same configuration of qtbase as that Qt.",
+                       nullptr, missing.size())
+                    .arg(library.fileName(),
+                         QString::fromLatin1(
+                             *std::min_element(missing.cbegin(), missing.cend()))));
+        }
+    }
+    return ResultOk;
+}
+
 // Unpacks an archive that scripts/harmonyos/build_qt_tools.py wrote into the Qt for
 // HarmonyOS built from the same qtbase, which gives that Qt tools the device can run.
 static QtTaskTree::GroupItem addQtToolsRecipe(const FilePath &archive, const FilePath &workPath)
@@ -807,6 +925,10 @@ static QtTaskTree::GroupItem addQtToolsRecipe(const FilePath &archive, const Fil
     const Storage<QtToolsStorage> storage;
 
     const auto onSetup = [workPath] {
+        if (const Result<> removed = workPath.removeRecursively(); !removed) {
+            reportDownloadError(removed.error(), qtToolsTitle());
+            return SetupResult::StopWithError;
+        }
         if (const Result<> writable = workPath.ensureWritableDir(); !writable) {
             reportDownloadError(writable.error(), qtToolsTitle());
             return SetupResult::StopWithError;
@@ -817,7 +939,9 @@ static QtTaskTree::GroupItem addQtToolsRecipe(const FilePath &archive, const Fil
     const auto onRecordSetup = [archive, workPath](Unarchiver &task) {
         task.setArchive(archive);
         task.setDestination(workPath);
-        task.setFilter([](const QString &entry) { return entry == qtToolsRecord; });
+        task.setFilter([](const QString &entry) {
+            return entry == qtToolsRecord || entry == toolsQtCore || isToolLibrary(entry);
+        });
     };
     const auto onRecordDone = [storage, archive, workPath](const Unarchiver &task,
                                                           DoneWith result) {
@@ -861,6 +985,18 @@ static QtTaskTree::GroupItem addQtToolsRecipe(const FilePath &archive, const Fil
             return DoneResult::Error;
         }
         storage->prefix = version->prefix();
+        const FilePath core = workPath / toolsQtCore;
+        if (!core.exists())
+            return DoneResult::Success;
+        FilePaths tools;
+        for (const QString &directory : toolDirectories())
+            tools += (workPath / directory).dirEntries(FileFilter({"*.so"}, DirFilterFlag::Files));
+        if (const Result<> checked = checkToolsQtCore(core, storage->prefix, tools); !checked) {
+            reportDownloadError(Tr::tr("\"%1\" cannot be added: %2")
+                                    .arg(archive.toUserOutput(), checked.error()),
+                                qtToolsTitle());
+            return DoneResult::Error;
+        }
         return DoneResult::Success;
     };
 
@@ -1262,6 +1398,12 @@ void setupHarmonyOsSettingsPage()
 
 #ifdef WITH_TESTS
 
+static FilePath qtLibrary(const QString &name)
+{
+    return FilePath::fromString(QLibraryInfo::path(QLibraryInfo::LibrariesPath))
+           / QString("%1.so.%2").arg(name).arg(QT_VERSION_MAJOR);
+}
+
 class HarmonyOsSettingsTest final : public QObject
 {
     Q_OBJECT
@@ -1288,6 +1430,101 @@ private slots:
                             "HostBinaries=bin\n"
                             "HostData=.\n"
                             "TargetSpec=ohos-clang"));
+    }
+
+    void testReadsDynamicSymbols()
+    {
+        if (!HostOsInfo::isLinuxHost())
+            QSKIP("Reads an ELF file that the platform provides");
+        const FilePath core = qtLibrary("libQt6Core");
+        QVERIFY2(core.exists(), qPrintable(core.toUserOutput()));
+        const Result<DynamicSymbols> symbols = readDynamicSymbols(core);
+        QVERIFY(symbols);
+        QVERIFY(symbols->defined.contains("_ZN7QObjectC2EPS_"));
+        QVERIFY(symbols->undefined.contains("malloc"));
+        QVERIFY(!symbols->defined.contains("malloc"));
+        const FilePath missing = core.parentDir() / "no-such-library.so";
+        const Result<DynamicSymbols> missingSymbols = readDynamicSymbols(missing);
+        QVERIFY(!missingSymbols);
+        QVERIFY(!missingSymbols.error().contains("64-bit"));
+        QVERIFY(missingSymbols.error().contains(missing.toUserOutput()));
+
+        const Result<QByteArray> contents = core.fileContents();
+        QVERIFY(contents);
+        const TemporaryDirectory directory("harmonyos-elf");
+        const FilePath truncated = directory.path() / "truncated.so";
+        QVERIFY(truncated.writeFileContents(contents->left(64)));
+        QVERIFY(!readDynamicSymbols(truncated));
+
+        QByteArray wrapping = *contents;
+        const ElfData headers = ElfReader(core).readHeaders();
+        const int dynamicSymbols = headers.indexOf(".dynsym");
+        QVERIFY(dynamicSymbols >= 0);
+        constexpr int sectionHeadersOffsetField = 0x28;
+        constexpr int sectionHeaderSizeField = 0x3A;
+        constexpr int sectionOffsetField = 0x18;
+        constexpr int sectionSizeField = 0x20;
+        constexpr quint64 wrappingOffset = quint64(-48);
+        constexpr quint64 sizePastTheWrap = 96;
+        const quint64 header
+            = qFromLittleEndian<quint64>(wrapping.constData() + sectionHeadersOffsetField)
+              + dynamicSymbols
+                    * qFromLittleEndian<quint16>(wrapping.constData() + sectionHeaderSizeField);
+        qToLittleEndian<quint64>(wrappingOffset, wrapping.data() + header + sectionOffsetField);
+        qToLittleEndian<quint64>(sizePastTheWrap, wrapping.data() + header + sectionSizeField);
+        const FilePath malformed = directory.path() / "malformed.so";
+        QVERIFY(malformed.writeFileContents(wrapping));
+        QVERIFY(!readDynamicSymbols(malformed));
+    }
+
+    void testRecognizesToolLibraries()
+    {
+        QVERIFY(isToolLibrary("libexec/libqmlcachegen.so"));
+        QVERIFY(isToolLibrary("bin/libqmlls.so"));
+        QVERIFY(!isToolLibrary("libexec/lib/libQt6Core.so"));
+        QVERIFY(!isToolLibrary("lib/libQt6Core.so"));
+        QVERIFY(!isToolLibrary("libexec/moc"));
+        QVERIFY(!isToolLibrary("sha1s-tools.txt"));
+    }
+
+    void testFindsPrefixDependencies()
+    {
+        if (!HostOsInfo::isLinuxHost())
+            QSKIP("Reads an ELF file that the platform provides");
+        const FilePath qml = qtLibrary("libQt6Qml");
+        const FilePath network = qtLibrary("libQt6Network");
+        for (const FilePath &library : {qml, network})
+            QVERIFY2(library.exists(), qPrintable(library.toUserOutput()));
+        if (!ElfReader(qml).neededLibraries().contains(network.fileName()))
+            QSKIP("The QtQml of this Qt does not load QtNetwork");
+        const TemporaryDirectory prefix("harmonyos-qt");
+        QVERIFY((prefix.path() / "lib").ensureWritableDir());
+        const FilePath prefixNetwork = prefix.path() / "lib" / network.fileName();
+        QVERIFY(network.copyFile(prefixNetwork));
+
+        QCOMPARE(withPrefixDependencies({}, prefix.path()), FilePaths());
+        QCOMPARE(withPrefixDependencies({network}, prefix.path()), FilePaths({network}));
+        QCOMPARE(withPrefixDependencies({qml}, prefix.path()), FilePaths({qml, prefixNetwork}));
+    }
+
+    void testRefusesToolsQtCoreWithoutImportedSymbols()
+    {
+        if (!HostOsInfo::isLinuxHost())
+            QSKIP("Reads an ELF file that the platform provides");
+        const FilePath core = qtLibrary("libQt6Core");
+        const FilePath network = qtLibrary("libQt6Network");
+        const FilePath gui = qtLibrary("libQt6Gui");
+        for (const FilePath &library : {core, network, gui})
+            QVERIFY2(library.exists(), qPrintable(library.toUserOutput()));
+        const TemporaryDirectory prefix("harmonyos-qt");
+        QVERIFY((prefix.path() / "lib").ensureWritableDir());
+        QVERIFY(core.copyFile(prefix.path() / "lib/libQt6Core.so"));
+
+        QVERIFY(checkToolsQtCore(gui, prefix.path(), {}));
+        QVERIFY(checkToolsQtCore(core, prefix.path(), {network}));
+        const Result<> refused = checkToolsQtCore(gui, prefix.path(), {network});
+        QVERIFY(!refused);
+        QVERIFY(refused.error().contains(network.fileName()));
     }
 
     void testPackagesRecord()
