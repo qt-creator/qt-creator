@@ -12,6 +12,7 @@
 #include <projectexplorer/kit.h>
 #include <projectexplorer/rawprojectpart.h>
 
+#include <utils/fileinprojectfinder.h>
 #include <utils/processinterface.h>
 
 #include <QtTaskTree/QSingleTaskTreeRunner>
@@ -87,6 +88,7 @@ private:
                                                  const ProjectExplorer::Toolchain *cxxToolchain,
                                                  const ProjectExplorer::Toolchain *cToolchain);
 
+    Utils::FileInProjectFinder m_fileFinder;
     MesonOutputParser m_outputParser;
     Utils::Environment m_env;
     Utils::Id m_meson;
