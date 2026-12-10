@@ -276,7 +276,7 @@ bool BlameMark::addToolTipContent(QLayout *target) const
                     gitClient().inlineDiffRevisions(topLevel, info.filePath,
                                                     hash, info.originalFileName,
                                                     hash + "^", parentFileName,
-                                                    info.line);
+                                                    info.originalLine);
                 }
             } else if (link == "logLine") {
                 qCInfo(log).nospace().noquote()
