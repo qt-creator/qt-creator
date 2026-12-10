@@ -49,16 +49,20 @@ private slots:
     void cleanup();
 
     void testQmllsStartsForFileWithoutProject();
+    void testJavaScriptFileIsNotSentToQmlls();
     void testStoredStartBehaviorIsMigrated();
     void testNoClientWithoutUsableQmlls();
 
 private:
     QPointer<IDocument> m_document;
+    QPointer<IDocument> m_jsDocument;
     QPointer<Client> m_client;
 };
 
 void QmllsClientSettingsTest::cleanup()
 {
+    if (m_jsDocument)
+        EditorManager::closeDocuments({m_jsDocument.data()}, false);
     if (m_document)
         EditorManager::closeDocuments({m_document.data()}, false);
     if (m_client) {
@@ -96,6 +100,41 @@ void QmllsClientSettingsTest::testQmllsStartsForFileWithoutProject()
     QTRY_COMPARE(m_client->state(), Client::Initialized);
     QTRY_VERIFY(
         m_client->documentOpen(qobject_cast<TextEditor::TextDocument *>(m_document.data())));
+}
+
+void QmllsClientSettingsTest::testJavaScriptFileIsNotSentToQmlls()
+{
+    QmllsClientSettings *settings = qmllsSettings();
+    if (!settings)
+        QSKIP("The qmlls client settings are not registered.");
+    if (!ProjectExplorer::ProjectManager::projects().isEmpty())
+        QSKIP("A project is open, so the files would not be project-less.");
+    if (!settings->isValidOnBuildConfiguration(nullptr))
+        QSKIP("No usable qmlls was found in any Qt version.");
+
+    TemporaryDirectory directory("QmllsClientSettingsTest");
+    const FilePath qmlFile = directory.path() / "Standalone.qml";
+    QVERIFY(qmlFile.writeFileContents("import QtQuick\n\nItem {}\n"));
+    const FilePath jsFile = directory.path() / "standalone.js";
+    QVERIFY(jsFile.writeFileContents("function f() {\n    return 1;\n}\n"));
+
+    IEditor *editor = EditorManager::openEditor(qmlFile);
+    QVERIFY(editor);
+    m_document = editor->document();
+    const auto qmlDocument = qobject_cast<TextEditor::TextDocument *>(m_document.data());
+    QTRY_VERIFY(LanguageClientManager::clientForDocument(qmlDocument));
+    m_client = LanguageClientManager::clientForDocument(qmlDocument);
+    QTRY_COMPARE_WITH_TIMEOUT(m_client->state(), Client::Initialized, 30000);
+    QTRY_VERIFY_WITH_TIMEOUT(m_client->documentOpen(qmlDocument), 30000);
+
+    // The running client would have taken the JavaScript file while opening it.
+    IEditor *jsEditor = EditorManager::openEditor(jsFile);
+    QVERIFY(jsEditor);
+    m_jsDocument = jsEditor->document();
+    const auto jsDocument = qobject_cast<TextEditor::TextDocument *>(m_jsDocument.data());
+    QVERIFY(jsDocument);
+    QVERIFY(!LanguageClientManager::clientForDocument(jsDocument));
+    QVERIFY(!m_client->documentOpen(jsDocument));
 }
 
 void QmllsClientSettingsTest::testStoredStartBehaviorIsMigrated()

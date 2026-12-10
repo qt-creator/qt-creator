@@ -88,12 +88,12 @@ QmllsClientSettings *qmllsSettings()
 static const QStringList &supportedMimeTypes()
 {
     using namespace Utils::Constants;
+    // Work around QTBUG-153196: qmlls does not answer for JavaScript files.
     static const QStringList mimeTypes
         = {QML_MIMETYPE,
            QMLUI_MIMETYPE,
            QMLPROJECT_MIMETYPE,
-           QMLTYPES_MIMETYPE,
-           JS_MIMETYPE};
+           QMLTYPES_MIMETYPE};
     return mimeTypes;
 }
 
