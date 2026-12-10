@@ -2023,6 +2023,141 @@ QSet<QString> CppModelManager::internalTargets(const FilePath &filePath)
     return targets;
 }
 
+static FilePath headerIn(const HeaderPath &headerPath, const QString &include)
+{
+    if (headerPath.type != HeaderPathType::Framework)
+        return headerPath.path.resolvePath(include).cleanPath();
+    // Foo/header.h is in Foo.framework/Headers/header.h.
+    return headerPath.path.pathAppended(include.section('/', 0, 0) + ".framework")
+        .pathAppended("Headers")
+        .pathAppended(include.section('/', 1))
+        .cleanPath();
+}
+
+// The ways to include newHeader instead of oldHeader, with the smallest change first.
+static QStringList possibleIncludes(
+    const QString &oldInclude,
+    const FilePath &oldHeader,
+    const FilePath &newHeader,
+    const QList<ProjectPart::ConstPtr> &parts)
+{
+    QStringList includes = {
+        oldInclude.left(oldInclude.lastIndexOf('/') + 1) + newHeader.fileName()};
+    const auto addIncludeFrom = [&](const FilePath &dir) {
+        if (!dir.isEmpty() && newHeader.isChildOf(dir))
+            includes.append(newHeader.relativePathFromDir(dir));
+    };
+
+    if (oldHeader.path().endsWith('/' + oldInclude))
+        addIncludeFrom(oldHeader.withNewPath(oldHeader.path().chopped(oldInclude.size() + 1)));
+    for (const ProjectPart::ConstPtr &part : parts) {
+        for (const HeaderPath &headerPath : part->headerPaths)
+            addIncludeFrom(headerPath.path);
+    }
+    includes.removeDuplicates();
+    return includes;
+}
+
+// The file can have been edited since it was parsed.
+static bool hasParsedInclude(
+    const Document::Ptr &doc, int line, const QString &include, const FilePath &header)
+{
+    return doc && Utils::anyOf(doc->resolvedIncludes(), [&](const Document::Include &parsed) {
+        return parsed.line() == line && parsed.unresolvedFileName() == include
+               && parsed.resolvedFileName() == header;
+    });
+}
+
+class HeaderPathIncludes
+{
+public:
+    explicit HeaderPathIncludes(const Snapshot &snapshot) : m_snapshot(snapshot) {}
+
+    // Returns false if the include was not found via a header path, or the new header cannot be.
+    bool adapt(
+        const QTextBlock &block,
+        const FilePath &oldHeader,
+        const FilePath &newHeader,
+        const FilePath &oldIncludingFile,
+        const FilePath &newIncludingFile,
+        ChangeSet *changeSet)
+    {
+        static const QRegularExpression pattern(R"(^\s*#\s*include\s*([<"])([^>"]+)[>"])");
+        const QRegularExpressionMatch match = pattern.match(block.text());
+        const bool isLocal = match.captured(1) == "\"";
+        const QString oldInclude = match.captured(2);
+
+        const Document::Ptr doc = m_snapshot.document(oldIncludingFile);
+        if (!hasParsedInclude(doc, block.blockNumber() + 1, oldInclude, oldHeader))
+            return false;
+        const FilePath oldIncludingDir = oldIncludingFile.parentDir();
+        if (isLocal && oldIncludingDir.resolvePath(oldInclude).cleanPath() == oldHeader)
+            return false;
+        const QList<ProjectPart::ConstPtr> parts = partsCompiling(oldIncludingFile);
+        if (parts.isEmpty())
+            return false;
+
+        const FilePath localDir = isLocal ? newIncludingFile.parentDir() : FilePath();
+        const auto leadsToNewHeader = [&](const QString &include) {
+            return Utils::allOf(parts, [&](const ProjectPart::ConstPtr &part) {
+                return findHeader(include, localDir, *part) == newHeader;
+            });
+        };
+        const QString newInclude = Utils::findOrDefault(
+            possibleIncludes(oldInclude, oldHeader, newHeader, parts), leadsToNewHeader);
+        if (newInclude.isEmpty())
+            return false;
+
+        if (newInclude != oldInclude) {
+            const int start = block.position() + match.capturedStart(2);
+            changeSet->replace(start, start + oldInclude.size(), newInclude);
+        }
+        return true;
+    }
+
+private:
+    // A header is compiled with the header paths of each source that includes it.
+    QList<ProjectPart::ConstPtr> partsCompiling(const FilePath &file)
+    {
+        const auto known = m_partsCompiling.constFind(file);
+        if (known != m_partsCompiling.constEnd())
+            return *known;
+        QList<ProjectPart::ConstPtr> parts = CppModelManager::projectPart(file);
+        for (const FilePath &includer : CppEditor::filesDependingOn(m_snapshot, file))
+            parts += CppModelManager::projectPart(includer);
+        return *m_partsCompiling.insert(file, Utils::filteredUnique(parts));
+    }
+
+    // localDir is searched first; it is empty for an include in angle brackets.
+    FilePath findHeader(const QString &include, const FilePath &localDir, const ProjectPart &part)
+    {
+        const FilePath localHeader = localDir.resolvePath(include).cleanPath();
+        if (!localDir.isEmpty() && isFile(localHeader))
+            return localHeader;
+        for (const HeaderPath &headerPath : part.headerPaths) {
+            if (headerPath.path.isEmpty())
+                continue;
+            const FilePath header = headerIn(headerPath, include);
+            if (isFile(header))
+                return header;
+        }
+        return {};
+    }
+
+    // Many files look for the same headers, so ask the disk only once for each.
+    bool isFile(const FilePath &file)
+    {
+        const auto known = m_isFile.constFind(file);
+        if (known != m_isFile.constEnd())
+            return *known;
+        return *m_isFile.insert(file, file.isFile());
+    }
+
+    const Snapshot &m_snapshot;
+    QHash<FilePath, bool> m_isFile;
+    QHash<FilePath, QList<ProjectPart::ConstPtr>> m_partsCompiling;
+};
+
 // Note: This function assumes that neither the project tree nor the code model are aware of
 //       the renamings yet, i.e. they still refer to the old file paths.
 void CppModelManager::renameIncludes(const QList<std::pair<FilePath, FilePath>> &oldAndNewPaths)
@@ -2125,15 +2260,30 @@ void CppModelManager::renameIncludes(const QList<std::pair<FilePath, FilePath>> 
     }
 
     const TextEditor::PlainRefactoringFileFactory changes;
+    HeaderPathIncludes headerPathIncludes(theSnapshot);
     for (auto it = rewriteCandidates.cbegin(); it != rewriteCandidates.cend(); ++it) {
         const FilePath includingFileOldDir = it.key().first.parentDir();
         const FilePath &includingFileNew = it.key().second;
         const FilePath includingFileNewDir = includingFileNew.parentDir();
         TextEditor::RefactoringFilePtr file = changes.file(includingFileNew);
         ChangeSet changeSet;
+        QSet<int> handledLines;
         for (const RewriteCandidate &candidate : it.value()) {
+            // There are two candidates if the including file was moved as well.
+            if (!candidate.isUiHeader && !Utils::insert(handledLines, candidate.includeLine))
+                continue;
             const QTextBlock &block = file->document()->findBlockByNumber(
                 candidate.includeLine - 1);
+            if (!candidate.isUiHeader
+                && headerPathIncludes.adapt(
+                    block,
+                    candidate.oldHeaderFilePath,
+                    candidate.newHeaderFilePath,
+                    it.key().first,
+                    includingFileNew,
+                    &changeSet)) {
+                continue;
+            }
             const QString relPathOld = candidate.oldHeaderFilePath.relativePathFromDir(
                 includingFileOldDir);
             const QString relPathNew = candidate.newHeaderFilePath.relativePathFromDir(

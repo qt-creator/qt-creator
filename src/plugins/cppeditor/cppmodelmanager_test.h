@@ -33,6 +33,12 @@ private slots:
     void testPrecompiledHeaders();
     void testRenameIncludes_data();
     void testRenameIncludes();
+    void testIncludesOfMovedHeader_data();
+    void testIncludesOfMovedHeader();
+    void testIncludeOfHeaderMovedWithSource();
+    void testIncludeEditedSinceParsing();
+    void testIncludesInProjectPartsWithTheSameId();
+    void testIncludeInAHeaderOfAnotherTarget();
     void testMoveIncludingSources_data();
     void testMoveIncludingSources();
     void testRenamingAFormRewritesTheIncludesOfItsHeader();

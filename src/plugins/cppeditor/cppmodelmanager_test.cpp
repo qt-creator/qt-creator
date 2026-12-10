@@ -1207,6 +1207,245 @@ void ModelManagerTest::testRenameIncludes()
     }
 }
 
+// A qmake project with a source file that includes a header, and lib1 and lib2 as its header paths.
+class IncludePathProject
+{
+public:
+    bool open(Kit *kit, const QString &source, const QString &header, const QString &include)
+    {
+        const QByteArray proFile = "TEMPLATE = lib\nTARGET = p\nCONFIG += no_include_pwd\n"
+                                   "INCLUDEPATH = lib1 lib2\nSOURCES = " + source.toUtf8()
+                                   + "\nHEADERS = " + header.toUtf8() + "\n";
+        for (const QString &headerPath : QStringList{"lib1", "lib2"}) {
+            if (!(dir() / headerPath).ensureWritableDir())
+                return false;
+        }
+        return write(header, "") && write(source, "#include " + include.toUtf8() + "\n")
+            && write("p.pro", proFile) && m_projectMgr.open(dir() / "p.pro", kit)
+            && TestCase::waitForFilesInGlobalSnapshot({dir() / source, dir() / header}).size() == 2;
+    }
+
+    FilePath dir() const { return m_tmpDir.filePath(); }
+
+    bool addHeader(const QString &relPath) const { return write(relPath, ""); }
+
+    bool write(const QString &relPath, const QByteArray &contents) const
+    {
+        const FilePath file = dir() / relPath;
+        return file.parentDir().ensureWritableDir() && file.writeFileContents(contents);
+    }
+
+    // What a compiler finds in the header paths.
+    FilePath headerFor(const QString &include) const
+    {
+        static const QRegularExpression pattern("[<\"](.+)[>\"]");
+        const QString spelling = pattern.match(include).captured(1);
+        for (const QString &headerPath : QStringList{"lib1", "lib2"}) {
+            const FilePath header = (dir() / headerPath).resolvePath(spelling).cleanPath();
+            if (header.exists())
+                return header;
+        }
+        return {};
+    }
+
+    static QString includeIn(const FilePath &file)
+    {
+        const QString contents = QString::fromUtf8(file.fileContents().value_or(QByteArray()));
+        return contents.mid(QString("#include ").size()).trimmed();
+    }
+
+private:
+    TemporaryDir m_tmpDir;
+    ProjectOpenerAndCloser m_projectMgr;
+};
+
+void ModelManagerTest::testIncludesOfMovedHeader_data()
+{
+    QTest::addColumn<QString>("sourceRelPath");
+    QTest::addColumn<QString>("oldRelPath");
+    QTest::addColumn<QString>("newRelPath");
+    QTest::addColumn<QString>("oldInclude");
+    QTest::addColumn<QString>("newInclude");
+    QTest::addColumn<bool>("foundViaHeaderPath");
+
+    // There is another header in lib1/other/hidden.h. The header paths are lib1 and lib2.
+    QTest::addRow("to another header path, source next to the header")
+        << "lib1/source.cpp" << "lib1/header.h" << "lib2/header.h"
+        << "<header.h>" << "<header.h>" << true;
+    QTest::addRow("to another header path, source elsewhere")
+        << "app/source.cpp" << "lib1/header.h" << "lib2/header.h"
+        << "<header.h>" << "<header.h>" << true;
+    QTest::addRow("to another header path, renamed")
+        << "lib1/source.cpp" << "lib1/header.h" << "lib2/renamed.h"
+        << "<header.h>" << "<renamed.h>" << true;
+    QTest::addRow("below the same header path, source next to the header")
+        << "lib1/detail/source.cpp" << "lib1/detail/header.h" << "lib1/header.h"
+        << "<detail/header.h>" << "<header.h>" << true;
+    QTest::addRow("below the same header path, source elsewhere")
+        << "app/source.cpp" << "lib1/header.h" << "lib1/detail/header.h"
+        << "<header.h>" << "<detail/header.h>" << true;
+    QTest::addRow("into the directory of another header path")
+        << "app/source.cpp" << "lib1/header.h" << "lib2/detail/header.h"
+        << "<header.h>" << "<detail/header.h>" << true;
+    QTest::addRow("out of the header paths, source next to the header")
+        << "lib1/source.cpp" << "lib1/header.h" << "app/header.h"
+        << "<header.h>" << "<../app/header.h>" << true;
+    QTest::addRow("out of the header paths, source elsewhere (breaks build)")
+        << "app/source.cpp" << "lib1/header.h" << "other/header.h"
+        << "<header.h>" << "<header.h>" << false;
+    QTest::addRow("to a place hidden by another header, as before")
+        << "app/source.cpp" << "lib1/hidden.h" << "lib2/other/hidden.h"
+        << "<hidden.h>" << "<hidden.h>" << false;
+    QTest::addRow("in quotes, via the header path")
+        << "app/source.cpp" << "lib1/header.h" << "lib1/detail/header.h"
+        << "\"header.h\"" << "\"detail/header.h\"" << true;
+    QTest::addRow("relative to the source")
+        << "lib1/source.cpp" << "lib1/header.h" << "lib2/header.h"
+        << "\"header.h\"" << "\"../lib2/header.h\"" << true;
+}
+
+void ModelManagerTest::testIncludesOfMovedHeader()
+{
+    QFETCH(QString, sourceRelPath);
+    QFETCH(QString, oldRelPath);
+    QFETCH(QString, newRelPath);
+    QFETCH(QString, oldInclude);
+    QFETCH(QString, newInclude);
+    QFETCH(bool, foundViaHeaderPath);
+
+    Kit * const kit = kitWithQt();
+    if (!kit)
+        QSKIP("The test requires a valid kit with a C++ compiler and a Qt");
+
+    IncludePathProject project;
+    QVERIFY(project.addHeader("lib1/other/hidden.h"));
+    QVERIFY(project.open(kit, sourceRelPath, oldRelPath, oldInclude));
+
+    const FilePath newHeader = project.dir() / newRelPath;
+    QVERIFY(newHeader.parentDir().ensureWritableDir());
+    QVERIFY(ProjectExplorerPlugin::renameFile(project.dir() / oldRelPath, newHeader));
+
+    QCOMPARE(IncludePathProject::includeIn(project.dir() / sourceRelPath), newInclude);
+    QCOMPARE(project.headerFor(newInclude) == newHeader, foundViaHeaderPath);
+}
+
+void ModelManagerTest::testIncludeOfHeaderMovedWithSource()
+{
+    Kit * const kit = kitWithQt();
+    if (!kit)
+        QSKIP("The test requires a valid kit with a C++ compiler and a Qt");
+
+    IncludePathProject project;
+    QVERIFY(project.open(kit, "app/source.cpp", "lib1/header.h", "\"header.h\""));
+    const FilePath oldSource = project.dir() / "app/source.cpp";
+    const FilePath newSource = project.dir() / "app2/source.cpp";
+    const FilePath oldHeader = project.dir() / "lib1/header.h";
+    const FilePath newHeader = project.dir() / "lib1/detail/header.h";
+    QVERIFY(newSource.parentDir().ensureWritableDir());
+    QVERIFY(newHeader.parentDir().ensureWritableDir());
+    QVERIFY(oldSource.renameFile(newSource));
+    QVERIFY(oldHeader.renameFile(newHeader));
+
+    emit ProjectExplorerPlugin::instance()->filesRenamed(
+        {{oldSource, newSource}, {oldHeader, newHeader}});
+
+    QCOMPARE(IncludePathProject::includeIn(newSource), "\"detail/header.h\"");
+}
+
+void ModelManagerTest::testIncludeEditedSinceParsing()
+{
+    Kit * const kit = kitWithQt();
+    if (!kit)
+        QSKIP("The test requires a valid kit with a C++ compiler and a Qt");
+
+    IncludePathProject project;
+    QVERIFY(project.open(kit, "app/source.cpp", "lib1/header.h", "<header.h>"));
+    QVERIFY(project.write("app/source.cpp", "#include <other/header.h>\n"));
+    const FilePath newHeader = project.dir() / "lib1/detail/header.h";
+    QVERIFY(newHeader.parentDir().ensureWritableDir());
+
+    QVERIFY(ProjectExplorerPlugin::renameFile(project.dir() / "lib1/header.h", newHeader));
+
+    QCOMPARE(IncludePathProject::includeIn(project.dir() / "app/source.cpp"), "<other/header.h>");
+}
+
+// As with a compilation database: one project part per source file, named after the file.
+void ModelManagerTest::testIncludesInProjectPartsWithTheSameId()
+{
+    IncludePathProject dir;
+    QVERIFY(dir.write("a/main.cpp", "#include <detail/header.h>\n"));
+    QVERIFY(dir.write("b/main.cpp", "#include <header.h>\n"));
+    QVERIFY(dir.addHeader("lib1/detail/header.h"));
+    const FilePath sourceA = dir.dir() / "a/main.cpp";
+    const FilePath sourceB = dir.dir() / "b/main.cpp";
+    const FilePath oldHeader = dir.dir() / "lib1/detail/header.h";
+    const FilePath newHeader = dir.dir() / "lib2/header.h";
+
+    ModelManagerTestHelper helper;
+    const auto project = helper.createProject("p", dir.dir() / "compile_commands.json");
+    const auto createPart = [&](const FilePath &source, const HeaderPaths &headerPaths) {
+        RawProjectPart rpp;
+        rpp.setDisplayName("main.cpp");
+        rpp.setHeaderPaths(headerPaths);
+        return ProjectPart::create(project->projectFilePath(), rpp, rpp.displayName,
+                                   {ProjectFile(source, ProjectFile::CXXSource)});
+    };
+    const auto partA = createPart(sourceA, {HeaderPath::makeUser(dir.dir() / "lib1"),
+                                            HeaderPath::makeUser(dir.dir() / "lib2")});
+    const auto partB = createPart(sourceB, {HeaderPath::makeUser(dir.dir() / "lib1/detail"),
+                                            HeaderPath::makeUser(dir.dir())});
+    QCOMPARE(partA->id(), partB->id());
+    helper.updateProjectInfo(ProjectInfo::create(
+        ProjectUpdateInfo(project, KitInfo(nullptr), {}, {}), {partA, partB}));
+
+    QVERIFY(newHeader.parentDir().ensureWritableDir());
+    QVERIFY(oldHeader.renameFile(newHeader));
+    emit ProjectExplorerPlugin::instance()->filesRenamed({{oldHeader, newHeader}});
+
+    QCOMPARE(IncludePathProject::includeIn(sourceA), "<header.h>");
+    QCOMPARE(IncludePathProject::includeIn(sourceB), "<lib2/header.h>");
+}
+
+// The header api.h belongs to the target lib, and app includes it with fewer header paths.
+void ModelManagerTest::testIncludeInAHeaderOfAnotherTarget()
+{
+    IncludePathProject dir;
+    QVERIFY(dir.write("lib1/api.h", "#include <header.h>\n"));
+    QVERIFY(dir.addHeader("lib1/header.h"));
+    QVERIFY(dir.write("lib/lib.cpp", "#include <api.h>\n"));
+    QVERIFY(dir.write("app/main.cpp", "#include <api.h>\n"));
+    const FilePath api = dir.dir() / "lib1/api.h";
+    const FilePath oldHeader = dir.dir() / "lib1/header.h";
+    const FilePath newHeader = dir.dir() / "lib2/header.h";
+
+    ModelManagerTestHelper helper;
+    const auto project = helper.createProject("p", dir.dir() / "CMakeLists.txt");
+    const auto createPart = [&](const QString &name, const HeaderPaths &headerPaths,
+                                const ProjectFiles &files) {
+        RawProjectPart rpp;
+        rpp.setDisplayName(name);
+        rpp.setHeaderPaths(headerPaths);
+        return ProjectPart::create(project->projectFilePath(), rpp, rpp.displayName, files);
+    };
+    const auto lib = createPart("lib",
+                                {HeaderPath::makeUser(dir.dir() / "lib1"),
+                                 HeaderPath::makeUser(dir.dir() / "lib2")},
+                                {ProjectFile(dir.dir() / "lib/lib.cpp", ProjectFile::CXXSource),
+                                 ProjectFile(api, ProjectFile::CXXHeader)});
+    const auto app = createPart("app",
+                                {HeaderPath::makeUser(dir.dir() / "lib1")},
+                                {ProjectFile(dir.dir() / "app/main.cpp", ProjectFile::CXXSource)});
+    helper.updateProjectInfo(ProjectInfo::create(
+        ProjectUpdateInfo(project, KitInfo(nullptr), {}, {}), {lib, app}));
+
+    QVERIFY(newHeader.parentDir().ensureWritableDir());
+    QVERIFY(oldHeader.renameFile(newHeader));
+    emit ProjectExplorerPlugin::instance()->filesRenamed({{oldHeader, newHeader}});
+
+    // <header.h> would be found by lib only.
+    QCOMPARE(IncludePathProject::includeIn(api), "<../lib2/header.h>");
+}
+
 void ModelManagerTest::testMoveIncludingSources_data()
 {
     QTest::addColumn<QString>("oldRelPath");
