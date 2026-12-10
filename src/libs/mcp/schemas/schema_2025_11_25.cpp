@@ -1,4 +1,4 @@
-// This file is auto-generated. Do not edit manually.
+// This file is auto-generated (scripts/generate_cpp_from_schema.py). Do not edit manually.
 #include "schema_2025_11_25.h"
 
 namespace Mcp::Generated::Schema::_2025_11_25 {

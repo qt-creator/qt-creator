@@ -327,7 +327,8 @@ def make_footer(namespace: str) -> str:
 '''
 
 def make_cpp_preamble(namespace: str, header_filename: str) -> str:
-    return f'''// This file is auto-generated. Do not edit manually.
+    script = _relative_to_cwd(sys.argv[0])
+    return f'''// This file is auto-generated ({script}). Do not edit manually.
 #include "{header_filename}"
 
 namespace {namespace} {{
