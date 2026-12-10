@@ -107,7 +107,8 @@ enum class ToolbarStyle {
 };
 
 // Keep in sync with:
-// SyleHelper::uiFontMetrics, ICore::uiConfigInformation, tst_manual_widgets_uifonts::main
+// SyleHelper::uiFontMetrics, ICore::uiConfigInformation, tst_manual_widgets_uifonts::main,
+// Core::Internal::textTokensPage
 enum UiElement {
     UiElementH1,
     UiElementH2,

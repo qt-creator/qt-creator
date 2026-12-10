@@ -91,6 +91,7 @@ inline constexpr char EXIT[]                  = "QtCreator.Exit";
 
 inline constexpr char OPTIONS[]               = "QtCreator.Options";
 inline constexpr char LOGGER[]                = "QtCreator.Logger";
+inline constexpr char INSPECT_DESIGN_SYSTEM[] = "QtCreator.InspectDesignSystem";
 inline constexpr char TOGGLE_LEFT_SIDEBAR[]   = "QtCreator.ToggleLeftSidebar";
 inline constexpr char TOGGLE_RIGHT_SIDEBAR[]  = "QtCreator.ToggleRightSidebar";
 inline constexpr char TOGGLE_MENUBAR[]        = "QtCreator.ToggleMenubar";

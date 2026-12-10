@@ -39,6 +39,8 @@ add_qtc_plugin(Core
     customlanguagemodels.h
     designmode.cpp
     designmode.h
+    designsysteminspector.cpp
+    designsysteminspector.h
     dialogs/codecselector.cpp
     dialogs/codecselector.h
     dialogs/externaltoolconfig.cpp

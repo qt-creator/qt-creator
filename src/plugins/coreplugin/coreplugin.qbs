@@ -82,6 +82,8 @@ QtcPlugin {
             "customlanguagemodels.h",
             "designmode.cpp",
             "designmode.h",
+            "designsysteminspector.cpp",
+            "designsysteminspector.h",
             "diffservice.cpp",
             "diffservice.h",
             "documentmanager.cpp",

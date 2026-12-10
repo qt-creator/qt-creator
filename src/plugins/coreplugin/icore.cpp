@@ -9,6 +9,7 @@
 #include "coreconstants.h"
 #include "coreicons.h"
 #include "coreplugintr.h"
+#include "designsysteminspector.h"
 #include "dialogs/externaltoolconfig.h"
 #include "dialogs/ioptionspage.h"
 #include "dialogs/newdialog.h"
@@ -1994,6 +1995,11 @@ void ICorePrivate::registerDefaultActions()
     loggerAction.setText(Tr::tr("Show Logs..."));
     loggerAction.addToContainer(Constants::M_TOOLS_DEBUG);
     loggerAction.addOnTriggered(this, &LoggingViewer::showLoggingView);
+
+    ActionBuilder designSystemInspectorAction(this, Constants::INSPECT_DESIGN_SYSTEM);
+    designSystemInspectorAction.setText(Tr::tr("Inspect Design System..."));
+    designSystemInspectorAction.addToContainer(Constants::M_TOOLS_DEBUG);
+    designSystemInspectorAction.addOnTriggered(this, &showDesignSystemInspector);
 
     // Options Action
     medit->appendGroup(Constants::G_EDIT_PREFERENCES);
