@@ -5,6 +5,8 @@
 
 #include "cppbodyfolding_test.h"
 
+#include "cpptoolstestcase.h"
+
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/editormanager/ieditor.h>
 
@@ -42,6 +44,7 @@ private:
     bool m_foldFirstComment = false;
     bool m_foldFunctions = false;
     bool m_foldClasses = false;
+    bool m_useClangd = false;
 };
 
 void CppBodyFoldingTest::init()
@@ -50,6 +53,10 @@ void CppBodyFoldingTest::init()
     m_foldFirstComment = settings.autoFoldFirstComment();
     m_foldFunctions = settings.autoFoldFunctions();
     m_foldClasses = settings.autoFoldClasses();
+    // Folding ranges from clangd would replace the ones of the built-in highlighter
+    // that the expected folds are written for.
+    if (const auto &setUseClangd = CppEditor::Tests::setUseClangdHook())
+        m_useClangd = setUseClangd(false);
 }
 
 void CppBodyFoldingTest::cleanup()
@@ -59,6 +66,8 @@ void CppBodyFoldingTest::cleanup()
     settings.autoFoldFirstComment.setValue(m_foldFirstComment);
     settings.autoFoldFunctions.setValue(m_foldFunctions);
     settings.autoFoldClasses.setValue(m_foldClasses);
+    if (const auto &setUseClangd = CppEditor::Tests::setUseClangdHook())
+        setUseClangd(m_useClangd);
 }
 
 static const char source[] = R"(// Copyright
