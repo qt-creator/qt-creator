@@ -589,8 +589,11 @@ void ModelManagerTest::testExtraeditorsupportUiFiles()
     QVERIFY(temporaryDir.isValid());
     const FilePath projectFile = temporaryDir.absolutePath("testdata_guiproject1.pro");
 
+    Kit * const kit = kitWithQt();
+    if (!kit)
+        QSKIP("The test requires a valid kit with a C++ compiler and a Qt");
     ProjectOpenerAndCloser projects;
-    QVERIFY(projects.open(projectFile));
+    QVERIFY(projects.open(projectFile, kit));
 
     // Check working copy.
     // A GeneratedFileSupport object should have been added for the ui_* file.
