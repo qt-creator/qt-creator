@@ -207,11 +207,6 @@ MesonBuildSystem::MesonBuildSystem(BuildConfiguration *bc)
     });
     connect(bc, &MesonBuildConfiguration::buildDirectoryChanged, this,
             &MesonBuildSystem::buildDirectoryChanged);
-    connect(static_cast<MesonBuildConfiguration *>(bc),
-            &MesonBuildConfiguration::parametersChanged, this, [this] {
-        updateKit(kit());
-        wipe();
-    });
     connect(bc, &MesonBuildConfiguration::environmentChanged, this, [this] {
         m_parser.setEnvironment(buildConfiguration()->environment());
     });
@@ -235,6 +230,12 @@ MesonBuildSystem::~MesonBuildSystem()
     // Trigger any pending parsingFinished signals before destroying any other build system part:
     m_parseGuard = {};
     qCDebug(mesonBuildSystemLog) << "dtor";
+}
+
+void MesonBuildSystem::handleParametersChanged()
+{
+    updateKit(kit());
+    wipe();
 }
 
 void MesonBuildSystem::triggerParsing()

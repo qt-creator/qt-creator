@@ -99,7 +99,7 @@ const QString &MesonBuildConfiguration::parameters() const
 void MesonBuildConfiguration::setParameters(const QString &params)
 {
     m_parameters = params;
-    emit parametersChanged();
+    static_cast<MesonBuildSystem *>(buildSystem())->handleParametersChanged();
 }
 
 void MesonBuildConfiguration::toMap(Store &map) const
