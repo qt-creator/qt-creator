@@ -2163,6 +2163,8 @@ void QmakeProFile::updateGeneratedFiles(const FilePath &buildDir)
 #include <projectexplorer/kit.h>
 #include <projectexplorer/kitmanager.h>
 
+#include <qtsupport/qtkitaspect.h>
+
 #include <QScopeGuard>
 #include <QTest>
 
@@ -2211,10 +2213,12 @@ void QmakeParserNodesTest::testAddFilesKeepsFileEncoding()
     Project * const project = opened.project();
     const QScopeGuard unload([project] { ProjectExplorerPlugin::unloadProject(project); });
     Kit * const kit = KitManager::kit([&proFilePath](const Kit *k) {
-        return k->isValid() && BuildConfigurationFactory::find(k, proFilePath);
+        const QtSupport::QtVersion * const qtVersion = QtSupport::QtKitAspect::qtVersion(k);
+        return k->isValid() && qtVersion && qtVersion->isValid()
+               && BuildConfigurationFactory::find(k, proFilePath);
     });
     if (!kit)
-        QSKIP("No kit can build qmake projects");
+        QSKIP("No kit with Qt can build qmake projects");
     QVERIFY(project->configureAsExampleProject(kit));
 
     auto buildSystem = static_cast<QmakeBuildSystem *>(project->activeBuildSystem());
