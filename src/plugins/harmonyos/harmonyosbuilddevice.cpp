@@ -37,6 +37,7 @@
 
 #include <utils/algorithm.h>
 #include <utils/environment.h>
+#include <utils/globaltasktree.h>
 #include <utils/hostosinfo.h>
 #include <utils/qtcprocess.h>
 #include <utils/temporarydirectory.h>
@@ -367,18 +368,21 @@ static void detectToolsOnThisDevice()
     if (!device)
         return;
 
+    const ToolDetectionLogger logger([](const QString &message) {
+        qCDebug(buildDeviceLog) << "detecting:" << message;
+    });
+
     // Kits that the generic kit setup created do not go through KitManager::registerKit(),
     // so no signal announced them.
     const QList<Kit *> kits = Utils::filtered(KitManager::kits(), &isThisDeviceKit);
     if (!kits.isEmpty()) {
         for (Kit *kit : kits)
             completeKit(kit);
+        // The device is made anew on every start, and its kits take tools like CMake from it.
+        GlobalTaskTree::start(device->autoDetectDeviceToolsRecipe(logger));
         return;
     }
 
-    const ToolDetectionLogger logger([](const QString &message) {
-        qCDebug(buildDeviceLog) << "detecting:" << message;
-    });
     device->runAutoDetect(logger, [](QtTaskTree::DoneWith result) {
         qCDebug(buildDeviceLog) << "detection done," << KitManager::kits().size() << "kits";
         if (result == QtTaskTree::DoneWith::Cancel)
