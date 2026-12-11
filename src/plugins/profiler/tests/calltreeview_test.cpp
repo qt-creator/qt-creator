@@ -19,9 +19,31 @@
 #include <QTreeView>
 #include <QTreeWidget>
 
+#include <cstdlib>
 #include <memory>
 
 namespace Profiler::Internal {
+
+// Rendering a cached cell at another origin may round antialiased edges differently.
+static bool looksTheSame(const QImage &actual, const QImage &expected)
+{
+    if (actual.size() != expected.size() || actual.format() != expected.format()
+        || actual.depth() != 32) {
+        return false;
+    }
+    const auto close = [](int a, int b) { return std::abs(a - b) <= 1; };
+    for (int y = 0; y < actual.height(); ++y) {
+        const auto a = reinterpret_cast<const QRgb *>(actual.constScanLine(y));
+        const auto e = reinterpret_cast<const QRgb *>(expected.constScanLine(y));
+        for (int x = 0; x < actual.width(); ++x) {
+            if (!close(qRed(a[x]), qRed(e[x])) || !close(qGreen(a[x]), qGreen(e[x]))
+                || !close(qBlue(a[x]), qBlue(e[x])) || !close(qAlpha(a[x]), qAlpha(e[x]))) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 class CallTreeBranchBaseStyle final : public QProxyStyle
 {
@@ -120,6 +142,10 @@ void CallTreeViewTest::testBranchPainting()
     auto tree = view.findChild<QTreeView *>("SamplerCallTree");
     QVERIFY(tree);
     tree->setStyle(&style);
+    // The fixed columns share the vertical scroll bar, so they need the same row height.
+    auto fixed = view.findChild<QTreeView *>("SamplerCallTreeFixedColumns");
+    QVERIFY(fixed);
+    fixed->setStyle(&style);
     view.show();
     parent.show();
     QVERIFY(QTest::qWaitForWindowExposed(&parent));
@@ -406,29 +432,29 @@ void CallTreeViewTest::testCellPainting()
         delegate->paint(&painter, option, index);
         return image;
     };
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     style.itemPaintCalls = 0;
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     QCOMPARE(style.itemPaintCalls, 1);
     option.rect.moveTopLeft(QPoint(21, 11));
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     option.state |= QStyle::State_Selected | QStyle::State_HasFocus;
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     option.state &= ~(QStyle::State_Selected | QStyle::State_HasFocus);
     option.font.setItalic(true);
     option.fontMetrics = QFontMetrics(option.font);
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     option.palette.setColor(QPalette::Text, option.palette.color(QPalette::Highlight));
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     option.rect.setWidth(300);
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     const QImage original = render(tree->itemDelegate());
     data.labels[0] = "Changed::function()";
     model.setTraceData(&data);
     index = model.index(0, 0);
     while (model.rowCount(index) > 0)
         index = model.index(0, 0, index);
-    QCOMPARE(render(tree->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(tree->itemDelegate()), render(&reference)));
     QVERIFY(render(tree->itemDelegate()) != original);
 
     auto heaviest = view.findChild<QTreeWidget *>("SamplerHeaviestStack");
@@ -437,10 +463,10 @@ void CallTreeViewTest::testCellPainting()
     index = heaviest->model()->index(0, 1);
     QVERIFY(index.isValid());
     option.widget = heaviest;
-    QCOMPARE(render(heaviest->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(heaviest->itemDelegate()), render(&reference)));
     const QImage originalHeaviest = render(heaviest->itemDelegate());
     heaviest->topLevelItem(0)->setText(1, "Changed::heaviest()");
-    QCOMPARE(render(heaviest->itemDelegate()), render(&reference));
+    QVERIFY(looksTheSame(render(heaviest->itemDelegate()), render(&reference)));
     QVERIFY(render(heaviest->itemDelegate()) != originalHeaviest);
 }
 

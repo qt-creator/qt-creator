@@ -12,6 +12,7 @@
 #include <profiler/qmlprofilertool.h>
 #include <profiler/qmlprofilertracebackend.h>
 
+#include <utils/hostosinfo.h>
 #include <utils/url.h>
 #include <utils/temporaryfile.h>
 
@@ -82,7 +83,9 @@ void LocalQmlProfilerRunnerTest::testRunner()
     QTRY_COMPARE_WITH_TIMEOUT(startCount, 1, 30000);
     QTRY_VERIFY_WITH_TIMEOUT(!started, 30000);
     QCOMPARE(stopCount, 1);
-    QCOMPARE(runCount, 0);
+    // On macOS the disclaim helper starts, and only then fails to run the executable.
+    const int helperRuns = HostOsInfo::isMacHost() ? 1 : 0;
+    QCOMPARE(runCount, helperRuns);
     QVERIFY(runControl->isStopped());
 
     // comma is used to specify a test function. In this case, an invalid one.
@@ -98,7 +101,7 @@ void LocalQmlProfilerRunnerTest::testRunner()
     QTRY_COMPARE_WITH_TIMEOUT(stopCount, 2, 30000);
     QVERIFY(!running);
     QCOMPARE(startCount, 2);
-    QCOMPARE(runCount, 1);
+    QCOMPARE(runCount, helperRuns + 1);
     QVERIFY(runControl->isStopped());
 
     runControl.reset(new RunControl(ProjectExplorer::Constants::QML_PROFILER_RUN_MODE));
@@ -114,7 +117,7 @@ void LocalQmlProfilerRunnerTest::testRunner()
     QVERIFY(!running);
     QCOMPARE(startCount, 3);
     QCOMPARE(stopCount, 3);
-    QCOMPARE(runCount, 2);
+    QCOMPARE(runCount, helperRuns + 2);
     QVERIFY(runControl->isStopped());
 
     runControl.reset(new RunControl(ProjectExplorer::Constants::QML_PROFILER_RUN_MODE));
@@ -127,7 +130,7 @@ void LocalQmlProfilerRunnerTest::testRunner()
     QTRY_COMPARE_WITH_TIMEOUT(stopCount, 4, 30000);
     QVERIFY(!running);
     QCOMPARE(startCount, 4);
-    QCOMPARE(runCount, 3);
+    QCOMPARE(runCount, helperRuns + 3);
     QVERIFY(runControl->isStopped());
 }
 

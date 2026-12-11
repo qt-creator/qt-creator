@@ -111,7 +111,9 @@ static void triggerCommand(const Id &id)
 {
     Command *command = ActionManager::command(id);
     QVERIFY(command);
-    QVERIFY(command->action()->isEnabled());
+    // The context follows the focus with a delay. On macOS the main window also loses
+    // the focus when the first trace switches it to a Metal surface, and gets it back later.
+    QTRY_VERIFY(command->action()->isEnabled());
     command->action()->trigger();
 }
 

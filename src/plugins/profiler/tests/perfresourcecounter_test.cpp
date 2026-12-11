@@ -5,6 +5,7 @@
 #include <profiler/perfresourcecounter.h>
 
 #include <QRandomGenerator>
+#include <QSet>
 #include <QTest>
 
 namespace Profiler::Internal {
@@ -134,10 +135,16 @@ void PerfResourceCounterTest::testUnitSized()
     NoPayloadCounter::Container container;
     NoPayloadCounter counter(&container);
     QList<int> ids;
+    QSet<int> usedIds;
     auto rg = QRandomGenerator::global();
     for (int i = 0; i < 10000; ++i) {
         counter.request(1);
-        const int id = rg->generate();
+        // A repeated id would obtain an allocation that is still live.
+        int id;
+        do {
+            id = rg->generate();
+        } while (usedIds.contains(id));
+        usedIds.insert(id);
         counter.obtain(id);
         if (id != 0) // Otherwise it's the invalid ID and that means the allocation "failed".
             ids.append(id);
