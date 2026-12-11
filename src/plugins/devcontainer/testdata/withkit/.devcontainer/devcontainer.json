@@ -1,10 +1,7 @@
 {
     "name": "DevContainer with Kit Test",
     "build": {
-        "dockerfile": "Dockerfile",
-        "options": [
-            "--platform=linux/amd64"
-        ]
+        "dockerfile": "Dockerfile"
     },
     "features": {
         "ghcr.io/devcontainers/features/go:1": {},

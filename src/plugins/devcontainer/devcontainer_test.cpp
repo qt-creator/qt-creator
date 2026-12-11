@@ -264,11 +264,11 @@ private slots:
             const ProjectExplorer::Toolchain *cxx
                 = ProjectExplorer::ToolchainKitAspect::cxxToolchain(kit);
             QVERIFY(cxx);
-            QCOMPARE(cxx->compilerCommand().path(), QString("/usr/bin/g++"));
+            QCOMPARE(cxx->compilerCommand().path(), QString("/usr/bin/clang++"));
             const ProjectExplorer::Toolchain *c
                 = ProjectExplorer::ToolchainKitAspect::cToolchain(kit);
             QVERIFY(c);
-            QCOMPARE(c->compilerCommand().path(), QString("/usr/bin/gcc"));
+            QCOMPARE(c->compilerCommand().path(), QString("/usr/bin/clang"));
         }
 
         // Detection must not adopt one of the declared kits, so the device ends
