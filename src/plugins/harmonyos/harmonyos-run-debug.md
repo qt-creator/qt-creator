@@ -255,14 +255,19 @@ build types and other deploy configurations are not checked.
    nothing references the library and only being a `DT_NEEDED` entry makes the
    loader initialize it before the library that names it, which is before any
    static initializer of the application and before `main()`. Its constructor
-   connects to 8124 on the loopback. A connect that succeeds means the tools
-   are waiting; a refused one is an ordinary launch and it returns at once.
+   connects to 8124 on the loopback. A refused connect is an ordinary launch
+   and it returns at once. Otherwise it says `hello pid <n> uid <n>` and waits
+   up to 10 seconds for `go` (return at once) or `hold`. The host's reverse
+   forward answers neither and closes the connection, which counts as a hold.
 4. **If it is waiting**, `libqtcwait.so` forks `lldb-server platform --listen
-   *:8123` itself and then spins for up to 60 seconds on an exported
-   `volatile bool qtc_waitForDebugger`. It also fills an exported
-   `char qtc_launchDump[1024]`, which the debugger reads straight out of the
-   process, because nothing else reports from that point: `hilog` carries
-   nothing this early.
+   *:8123 --socket-file <file>` itself, waits until the server has written the
+   file, and then spins for up to 60 seconds on an exported
+   `volatile bool qtc_waitForDebugger`. After a `hold` it also says `ready` (or
+   `error <text>` when the server did not start), then `released` or
+   `error timed out`, and a closed gate ends the hold. It also fills an
+   exported `char qtc_launchDump[1024]`, which the debugger reads straight out
+   of the process, because nothing else reports from that point: `hilog`
+   carries nothing this early.
 5. **A platform, not a bare server.** Both the plugin and the wait library
    start `lldb-server platform`, and the run parameters set
    `lldbPlatform("remote-ohos")`. The reason is the next step.

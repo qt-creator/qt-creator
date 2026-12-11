@@ -187,6 +187,14 @@ add_qtc_test(tst_debugger_jdwp
   SOURCES tst_jdwp.cpp
 )
 
+add_qtc_test(tst_debugger_qtcwait
+  DEPENDS Qt::Network
+  DEFINES
+    QTCWAIT_SOURCE="${PROJECT_SOURCE_DIR}/share/qtcreator/harmonyos/qtcwait.cpp"
+    QTCWAIT_TEST_CXX_COMPILER="${CMAKE_CXX_COMPILER}"
+  SOURCES tst_qtcwait.cpp
+)
+
 add_qtc_test(tst_debugger_uvsc
   DEPENDS Utils Debugger
   SOURCES tst_uvsc.cpp

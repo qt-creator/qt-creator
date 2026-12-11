@@ -13,6 +13,7 @@ Project {
         "jdwp.qbs",
         "pdb.qbs",
         "protocol.qbs",
+        "qtcwait.qbs",
         "offsets.qbs",
         "simplifytypes.qbs",
         "uvsc.qbs",
