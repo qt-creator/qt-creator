@@ -2677,7 +2677,8 @@ void GitTest::testAsyncTopic()
     QFETCH(QString, expected);
     QTemporaryDir temporaryDir;
     QVERIFY(temporaryDir.isValid());
-    FilePath repository = FilePath::fromString(temporaryDir.path());
+    // Git reports resolved paths, e.g. /private/var instead of /var on macOS.
+    FilePath repository = FilePath::fromString(temporaryDir.path()).canonicalPath();
     const auto runGit = [&repository](const QStringList &arguments) {
         return gitClient().vcsSynchronousExec(repository, arguments).result()
                == ProcessResult::FinishedWithSuccess;

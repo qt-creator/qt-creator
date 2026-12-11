@@ -1290,12 +1290,16 @@ void BranchViewTest::testModalRefresh()
         QVERIFY(model);
         auto dialog = qobject_cast<QDialog *>(widget);
         QVERIFY(dialog);
-        if (operation == "remove")
-            QCOMPARE(dialog->windowTitle(), QString("Delete Branch"));
-        else
+        if (operation == "remove") {
+            // Message boxes have no window title on macOS.
+            auto box = qobject_cast<QMessageBox *>(dialog);
+            QVERIFY(box);
+            QCOMPARE(box->text(), QString("Would you like to delete the branch \"topic\"?"));
+        } else {
             QCOMPARE(dialog->windowTitle(), QString("Checkout branch \"%1\"")
                                                .arg(operation == "add" ? QString("created")
                                                                          : QString("topic")));
+        }
         const int before = started->count();
         model->refresh(repository, BranchModel::ShowError::No, BranchModel::RefreshMode::Force);
         *blocked = started->count() == before;
