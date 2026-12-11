@@ -15,11 +15,12 @@
 // an ordinary launch.
 //
 // The connection stays open and carries lines. The application says
-// "hello pid <n> uid <u>", and the listener answers "go" for a launch it does not debug or
-// "hold". After "hold" the application starts the server and says "ready", or
-// "error <text>" and goes on, and later "released" or "error timed out". From then on a
-// closed gate ends the hold. A listener that closes the connection before it answers, as
-// an hdc reverse forward from a host does, gets the hold without that last part.
+// "hello pid <n> uid <u> name <process>", and the listener answers "go" for a launch it does
+// not debug or "hold". After "hold" the application starts the server and says
+// "ready <server>", or "error <text>" and goes on, and later "released" or
+// "error timed out". From then on a closed gate ends the hold. A listener that closes the
+// connection before it answers, as an hdc reverse forward from a host does, gets the hold
+// without that last part.
 
 #include <algorithm>
 #include <cerrno>
@@ -27,8 +28,10 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <signal.h>
@@ -45,6 +48,8 @@ extern "C" __attribute__((visibility("default"))) volatile bool qtc_waitForDebug
 // carries nothing this early, and the platform will stat a file in the application sandbox
 // but not transfer it.
 extern "C" __attribute__((visibility("default"))) char qtc_launchDump[1024] = {0};
+
+extern "C" char **environ;
 
 #ifndef QTC_WAIT_TIMEOUT_MS
 #define QTC_WAIT_TIMEOUT_MS 60000
@@ -82,7 +87,7 @@ static void note(const char *format, ...)
 
 static void say(int gate, const char *format, ...)
 {
-    char line[256];
+    char line[512];
     va_list args;
     va_start(args, format);
     const int length = ::vsnprintf(line, sizeof(line), format, args);
@@ -136,6 +141,21 @@ static Answer readAnswer(int gate)
     return Answer::Closed;
 }
 
+// The platform names the process of an application after its bundle.
+static std::string processName()
+{
+    std::string name;
+    const int file = ::open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+    if (file < 0)
+        return "?";
+    char buffer[256];
+    const ssize_t got = ::read(file, buffer, sizeof(buffer) - 1);
+    ::close(file);
+    for (ssize_t at = 0; at < got && buffer[at] != '\0'; ++at)
+        name += (buffer[at] > ' ' && buffer[at] < 0x7f) ? buffer[at] : '?';
+    return name.empty() ? "?" : name;
+}
+
 static bool gateClosed(int gate)
 {
     char byte;
@@ -143,7 +163,34 @@ static bool gateClosed(int gate)
     return got == 0 || (got < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR);
 }
 
-static bool startServer(int gate)
+static const char *const serverCandidates[] = {
+    QTC_SERVER_PATH,
+#ifdef QTC_PACKAGED_SERVER_PATH
+    QTC_PACKAGED_SERVER_PATH,
+#endif
+};
+static const int serverCandidateCount = int(sizeof(serverCandidates) / sizeof(*serverCandidates));
+
+static const char *serverName(int candidate)
+{
+    return candidate >= 0 && candidate < serverCandidateCount ? serverCandidates[candidate]
+                                                              : "lldb-server";
+}
+
+static int startedCandidate(int report)
+{
+    int started = -1;
+    for (;;) {
+        unsigned char candidate;
+        const ssize_t got = ::read(report, &candidate, 1);
+        if (got == 1)
+            started = candidate;
+        else if (got == 0 || errno != EINTR)
+            return started;
+    }
+}
+
+static bool startServer(int gate, std::string *started)
 {
     static const char *folders[] = {QTC_SOCKET_FOLDERS};
     std::string socketFile;
@@ -160,32 +207,81 @@ static bool startServer(int gate)
     }
     ::unlink(socketFile.c_str());
     const std::string listen = "*:" + std::to_string(QTC_SERVER_PORT);
+    const char *const arguments[]
+        = {"lldb-server",
+           "platform",
+           "--listen",
+           listen.c_str(),
+           "--socket-file",
+           socketFile.c_str(),
+           nullptr};
+    char *const *const argv = const_cast<char *const *>(arguments);
 
-    const pid_t child = ::fork();
+    // The platform looks for its gdbserver as "lldb-server" beside itself unless told.
+    static const char serverVariable[] = "LLDB_DEBUGSERVER_PATH=";
+    std::vector<char *> inherited;
+    for (char **entry = environ; entry && *entry; ++entry) {
+        if (::strncmp(*entry, serverVariable, sizeof(serverVariable) - 1) != 0)
+            inherited.push_back(*entry);
+    }
+    std::vector<std::string> settings;
+    std::vector<std::vector<char *>> environments;
+    for (const char *candidate : serverCandidates)
+        settings.push_back(std::string(serverVariable) + candidate);
+    for (std::string &setting : settings) {
+        environments.push_back(inherited);
+        environments.back().push_back(&setting[0]);
+        environments.back().push_back(nullptr);
+    }
+    inherited.push_back(nullptr);
+
+    int report[2] = {-1, -1};
+    const pid_t child = ::pipe2(report, O_CLOEXEC) == 0 ? ::fork() : -1;
     if (child < 0) {
-        note("server: no fork (errno %d)\n", errno);
-        say(gate, "error cannot start the debug server (errno %d)\n", errno);
+        const int failure = errno;
+        ::close(report[0]);
+        ::close(report[1]);
+        note("server: no fork (errno %d)\n", failure);
+        say(gate, "error cannot start the debug server (errno %d)\n", failure);
         return false;
     }
     if (child == 0) {
-        ::execl(QTC_SERVER_PATH, "lldb-server", "platform", "--listen", listen.c_str(),
-                "--socket-file", socketFile.c_str(), nullptr);
-        ::execlp("lldb-server", "lldb-server", "platform", "--listen", listen.c_str(),
-                 "--socket-file", socketFile.c_str(), nullptr);
+        ::close(report[0]);
+        for (int candidate = 0; candidate <= serverCandidateCount; ++candidate) {
+            const unsigned char word = static_cast<unsigned char>(candidate);
+            while (::write(report[1], &word, 1) < 0 && errno == EINTR)
+                continue;
+            if (candidate < serverCandidateCount) {
+                ::execve(serverCandidates[candidate], argv, environments[candidate].data());
+            } else {
+                environ = inherited.data();
+                ::execvp("lldb-server", argv);
+            }
+        }
         ::_exit(127);
     }
+    ::close(report[1]);
+    const int candidate = startedCandidate(report[0]);
+    ::close(report[0]);
+    *started = serverName(candidate);
+    const char *const server = started->c_str();
 
     for (const long long deadline = nowMs() + QTC_SERVER_TIMEOUT_MS; nowMs() < deadline;) {
         struct stat info;
         if (::stat(socketFile.c_str(), &info) == 0 && info.st_size > 0) {
-            note("server: %d listening on %d\n", int(child), QTC_SERVER_PORT);
+            ::unlink(socketFile.c_str());
+            note("server: %d (%s) listening on %d\n", int(child), server, QTC_SERVER_PORT);
             return true;
         }
         int status = 0;
         if (::waitpid(child, &status, WNOHANG) == child) {
-            note("server: ended at once (status 0x%x)\n", status);
-            say(gate, "error the debug server %s ended at once (status 0x%x)\n",
-                QTC_SERVER_PATH, status);
+            if (candidate == serverCandidateCount && WIFEXITED(status) && WEXITSTATUS(status) == 127) {
+                note("server: none could be started\n");
+                say(gate, "error no debug server could be started\n");
+            } else {
+                note("server: %s ended at once (status 0x%x)\n", server, status);
+                say(gate, "error the debug server %s ended at once (status 0x%x)\n", server, status);
+            }
             return false;
         }
         ::usleep(pollIntervalMs * 1000);
@@ -200,26 +296,28 @@ static bool startServer(int gate)
 
 __attribute__((constructor)) static void qtcWait()
 {
+    const std::string name = processName();
     const int gate = openGate();
     if (gate < 0) {
         note("verdict: ordinary launch\n");
         return;
     }
-    say(gate, "hello pid %d uid %d\n", int(::getpid()), int(::getuid()));
+    say(gate, "hello pid %d uid %d name %s\n", int(::getpid()), int(::getuid()), name.c_str());
     const Answer answer = readAnswer(gate);
     if (answer == Answer::Go) {
         ::close(gate);
         note("verdict: told to go on\n");
         return;
     }
-    if (!startServer(gate)) {
+    std::string server;
+    if (!startServer(gate, &server)) {
         ::close(gate);
         note("verdict: no server\n");
         return;
     }
     const bool closedEndsHold = answer == Answer::Hold;
     if (closedEndsHold)
-        say(gate, "ready\n");
+        say(gate, "ready %s\n", server.c_str());
 
     note("verdict: waiting to be released\n");
     const long long deadline = nowMs() + QTC_WAIT_TIMEOUT_MS;

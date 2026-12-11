@@ -64,9 +64,10 @@ Pieces that travel to the device:
 
 * `qtcwait.cpp` to `libqtcwait.so`. A constructor that holds a debug build at
   startup. Compiled on demand by `Sdk::waitLibrary()` with the SDK's clang,
-  cached under `userResourcePath("harmonyos")`, mtime-checked against the
-  source in `share/qtcreator/harmonyos`. In every Debug package, because the
-  kit links every debug build against it.
+  cached under `userResourcePath("harmonyos")`, and built again when the
+  source in `share/qtcreator/harmonyos` or the compile arguments change
+  (`libqtcwait.so.stamp`). In every Debug package, because the kit links every
+  debug build against it.
 * `qtcrunner.cpp` plus `qtcload.cpp` to `libqtcrunner.so`. Takes the
   application's place in the package when running without installing.
   `Sdk::runnerLibrary()`, same mechanism.
@@ -256,18 +257,26 @@ build types and other deploy configurations are not checked.
    loader initialize it before the library that names it, which is before any
    static initializer of the application and before `main()`. Its constructor
    connects to 8124 on the loopback. A refused connect is an ordinary launch
-   and it returns at once. Otherwise it says `hello pid <n> uid <n>` and waits
-   up to 10 seconds for `go` (return at once) or `hold`. The host's reverse
+   and it returns at once. Otherwise it says
+   `hello pid <n> uid <n> name <process>` (an application's process is named
+   after its bundle) and waits up to 10 seconds for `go` (return at once) or
+   `hold`. The host's reverse
    forward answers neither and closes the connection, which counts as a hold.
 4. **If it is waiting**, `libqtcwait.so` forks `lldb-server platform --listen
    *:8123 --socket-file <file>` itself, waits until the server has written the
-   file, and then spins for up to 60 seconds on an exported
-   `volatile bool qtc_waitForDebugger`. After a `hold` it also says `ready` (or
-   `error <text>` when the server did not start), then `released` or
-   `error timed out`, and a closed gate ends the hold. It also fills an
-   exported `char qtc_launchDump[1024]`, which the debugger reads straight out
-   of the process, because nothing else reports from that point: `hilog`
-   carries nothing this early.
+   file, removes it, and then spins for up to 60 seconds on an exported
+   `volatile bool qtc_waitForDebugger`. The server is the first one that
+   executes of the native package's
+   `/data/app/qtctools.org/qtctools_1.0/bin/lldb-server` and the package's own
+   `/data/storage/el1/bundle/libs/arm64/libqtclldbserver.so`, else `lldb-server`
+   from `PATH`; the child tells the parent over a pipe which one it executed.
+   Each gets `LLDB_DEBUGSERVER_PATH` set to its own path, because the platform
+   looks for its `gdbserver` as `lldb-server` beside itself. After a `hold` it
+   also says `ready <server>` (or `error <text>` when the server did not
+   start), then `released` or `error timed out`, and a closed gate ends the
+   hold. It also fills an exported `char qtc_launchDump[1024]`, which the
+   debugger reads straight out of the process, because nothing else reports
+   from that point: `hilog` carries nothing this early.
 5. **A platform, not a bare server.** Both the plugin and the wait library
    start `lldb-server platform`, and the run parameters set
    `lldbPlatform("remote-ohos")`. The reason is the next step.

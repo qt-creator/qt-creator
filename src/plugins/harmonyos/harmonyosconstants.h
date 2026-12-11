@@ -41,6 +41,11 @@ inline constexpr char HARMONYOS_HOST_PATH[]
     = "/data/app/qtctools.org/qtctools_1.0/bin/qtchost";
 // The library that holds an application until the debugger releases it.
 inline constexpr char HARMONYOS_WAIT_LIBRARY[] = "libqtcwait.so";
+// Where an application finds the libraries of its own package.
+inline constexpr char HARMONYOS_PACKAGE_LIBRARIES[] = "/data/storage/el1/bundle/libs/arm64";
+// The debug server a package made on the device carries among its libraries. The module
+// declares it in "executableBinaryPaths", so that the installer keeps it executable.
+inline constexpr char HARMONYOS_PACKAGED_DEBUG_SERVER[] = "libqtclldbserver.so";
 
 // The port a run offers the application on, when the package holds the runner instead of
 // the application: a reverse forward puts Qt Creator's own listener there, and the runner

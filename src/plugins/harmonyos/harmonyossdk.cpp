@@ -5,6 +5,7 @@
 #include "harmonyosconstants.h"
 #include "harmonyostr.h"
 
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -234,6 +235,14 @@ FilePath sysrootPath(const FilePath &sdkRoot)
     return sysroot.isDir() ? sysroot : FilePath();
 }
 
+static QByteArray waitLibraryStamp(const FilePath &compiler, const QStringList &arguments,
+                                   const QByteArray &source)
+{
+    const QByteArray inputs = compiler.toFSPathString().toUtf8() + '\n'
+                              + arguments.join('\n').toUtf8() + '\n' + source;
+    return QCryptographicHash::hash(inputs, QCryptographicHash::Sha256).toHex();
+}
+
 FilePath waitLibrary(const FilePath &sdkRoot)
 {
     const FilePath source = Core::ICore::resourcePath("harmonyos/qtcwait.cpp");
@@ -241,29 +250,57 @@ FilePath waitLibrary(const FilePath &sdkRoot)
     const FilePath sysroot = sysrootPath(sdkRoot);
     if (!source.exists() || compiler.isEmpty() || sysroot.isEmpty())
         return {};
+    const Result<QByteArray> contents = source.fileContents();
+    if (!contents)
+        return {};
 
     const FilePath library = Core::ICore::userResourcePath("harmonyos")
                                  .pathAppended(Constants::HARMONYOS_WAIT_LIBRARY);
-    if (library.exists() && library.lastModified() > source.lastModified())
-        return library;
+    const QStringList arguments = {
+        "--target=aarch64-linux-ohos",
+        "--sysroot=" + sysroot.path(),
+        "-fPIC",
+        "-shared",
+        "-O1",
+        // The loader looks for the dependency under this name; without it the linker
+        // would record the path the application happened to be linked against.
+        "-Wl,-soname," + library.fileName(),
+        QString("-DQTC_GATE_PORT=%1").arg(Constants::HARMONYOS_GATE_PORT),
+        QString("-DQTC_SERVER_PORT=%1").arg(Constants::HARMONYOS_DEBUG_PORT),
+        QString("-DQTC_SERVER_PATH=\"%1\"").arg(Constants::HARMONYOS_DEBUG_SERVER_PATH),
+        QString("-DQTC_PACKAGED_SERVER_PATH=\"%1/%2\"")
+            .arg(Constants::HARMONYOS_PACKAGE_LIBRARIES, Constants::HARMONYOS_PACKAGED_DEBUG_SERVER),
+        source.path()};
+
+    const FilePath stamp = library.stringAppended(".stamp");
+    const QByteArray state = waitLibraryStamp(compiler, arguments, *contents);
+    if (library.exists()) {
+        if (const Result<QByteArray> current = stamp.fileContents(); current && *current == state)
+            return library;
+    }
     if (const Result<> created = library.parentDir().ensureWritableDir(); !created)
         return {};
 
+    const FilePath built = library.stringAppended(".new");
+    built.removeFile();
     Process compile;
-    compile.setCommand(
-        {compiler,
-         {"--target=aarch64-linux-ohos",
-          "--sysroot=" + sysroot.path(),
-          "-fPIC", "-shared", "-O1",
-          // The loader looks for the dependency under this name; without it the linker
-          // would record the path the application happened to be linked against.
-          "-Wl,-soname," + library.fileName(),
-          QString("-DQTC_GATE_PORT=%1").arg(Constants::HARMONYOS_GATE_PORT),
-          QString("-DQTC_SERVER_PORT=%1").arg(Constants::HARMONYOS_DEBUG_PORT),
-          QString("-DQTC_SERVER_PATH=\"%1\"").arg(Constants::HARMONYOS_DEBUG_SERVER_PATH),
-          source.path(), "-o", library.path()}});
+    compile.setCommand({compiler, arguments + QStringList{"-o", built.path()}});
     compile.runBlocking();
-    return library.exists() ? library : FilePath();
+    if (!built.exists())
+        return library.exists() ? library : FilePath();
+    stamp.removeFile();
+    const FilePath previous = library.stringAppended(".old");
+    previous.removeFile();
+    if (library.exists() && !library.renameFile(previous))
+        return library;
+    if (!built.renameFile(library)) {
+        previous.renameFile(library);
+        return library.exists() ? library : FilePath();
+    }
+    previous.removeFile();
+    if (!stamp.writeFileContents(state))
+        stamp.removeFile();
+    return library;
 }
 
 // A library of the runner package, built from the sources shipped beside Qt Creator. Every
@@ -763,6 +800,20 @@ class HarmonyOsSdkTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void testWaitLibraryStamp()
+    {
+        const FilePath compiler = FilePath::fromString("/sdk/bin/clang++");
+        const QStringList arguments = {"-O1", "-DQTC_GATE_PORT=8124", "qtcwait.cpp"};
+        const QByteArray stamp = waitLibraryStamp(compiler, arguments, "source");
+        QCOMPARE(waitLibraryStamp(compiler, arguments, "source"), stamp);
+        QVERIFY(waitLibraryStamp(compiler, arguments, "changed source") != stamp);
+        QVERIFY(waitLibraryStamp(compiler, {"-O1", "-DQTC_GATE_PORT=8125", "qtcwait.cpp"},
+                                 "source")
+                != stamp);
+        QVERIFY(waitLibraryStamp(FilePath::fromString("/other/bin/clang++"), arguments, "source")
+                != stamp);
+    }
+
     void testCompatibleSdkVersion()
     {
         QCOMPARE(compatibleSdkVersion("6.0.2.130", "22"), QString("6.0.2(22)"));
