@@ -6,9 +6,8 @@
 #include "externalterminalprocessimpl.h"
 #include "filepath.h"
 #include "qtcprocess.h"
+#include "synchronizedvalue.h"
 #include "utilstr.h"
-
-#include <QMutex>
 
 namespace Utils::Terminal {
 
@@ -48,13 +47,7 @@ public:
 
     void addCallbackSet(const QString &name, const Hooks::CallbackSet &callbackSet)
     {
-        QMutexLocker lk(&m_mutex);
-        m_callbackSets.push_back(qMakePair(name, callbackSet));
-
-        m_createTerminalProcessInterface
-            = m_callbackSets.back().second.createTerminalProcessInterface;
-        m_openTerminal = m_callbackSets.back().second.openTerminal;
-        m_sendInput = m_callbackSets.back().second.sendInput;
+        m_callbackSets.writeLocked()->push_back(qMakePair(name, callbackSet));
     }
 
     void removeCallbackSet(const QString &name)
@@ -62,40 +55,27 @@ public:
         if (name == "External")
             return;
 
-        QMutexLocker lk(&m_mutex);
-        m_callbackSets.removeIf([name](const auto &pair) { return pair.first == name; });
-
-        m_createTerminalProcessInterface
-            = m_callbackSets.back().second.createTerminalProcessInterface;
-        m_openTerminal = m_callbackSets.back().second.openTerminal;
-        m_sendInput = m_callbackSets.back().second.sendInput;
+        m_callbackSets.writeLocked()->removeIf(
+            [name](const auto &pair) { return pair.first == name; });
     }
 
-    Hooks::CreateTerminalProcessInterface createTerminalProcessInterface()
+    Hooks::CreateTerminalProcessInterface createTerminalProcessInterface() const
     {
-        QMutexLocker lk(&m_mutex);
-        return m_createTerminalProcessInterface;
+        return m_callbackSets.readLocked()->back().second.createTerminalProcessInterface;
     }
 
-    Hooks::OpenTerminal openTerminal()
+    Hooks::OpenTerminal openTerminal() const
     {
-        QMutexLocker lk(&m_mutex);
-        return m_openTerminal;
+        return m_callbackSets.readLocked()->back().second.openTerminal;
     }
 
-    Hooks::SendInput sendInput()
+    Hooks::SendInput sendInput() const
     {
-        QMutexLocker lk(&m_mutex);
-        return m_sendInput;
+        return m_callbackSets.readLocked()->back().second.sendInput;
     }
 
 private:
-    Hooks::OpenTerminal m_openTerminal;
-    Hooks::SendInput m_sendInput;
-    Hooks::CreateTerminalProcessInterface m_createTerminalProcessInterface;
-
-    QMutex m_mutex;
-    QList<QPair<QString, Hooks::CallbackSet>> m_callbackSets;
+    SynchronizedValue<QList<QPair<QString, Hooks::CallbackSet>>> m_callbackSets;
 };
 
 Hooks &Hooks::instance()
