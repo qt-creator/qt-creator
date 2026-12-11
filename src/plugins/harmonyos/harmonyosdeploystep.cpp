@@ -3948,11 +3948,11 @@ private slots:
 
         // Stopped within one directory of the SDK, rather than only after all of it.
         QVERIFY(sdk.pathAppended("native/sysroot/usr/lib/libm.so").writeFileContents("libm"));
-        const FilePath libc = staging.pathAppended("toolchain/sysroot/usr/lib/libc.so");
-        QVERIFY(!stageNativePackage([libc] { return libc.exists(); }, sdk, {server}, staging,
-                                    packed));
-        QVERIFY(libc.exists());
-        QVERIFY(!libc.parentDir().pathAppended("libm.so").exists());
+        const FilePath libs = staging.pathAppended("toolchain/sysroot/usr/lib");
+        const auto stagedLibs = [libs] { return libs.dirEntries(DirFilterFlag::Files).size(); };
+        QVERIFY(!stageNativePackage([stagedLibs] { return stagedLibs() > 0; }, sdk, {server},
+                                    staging, packed));
+        QCOMPARE(stagedLibs(), 1);
 
         // Stopped while the toolchain is laid out, which is then not taken as complete.
         QVERIFY(!stageNativePackage(canceledSoon, sdk, {server}, staging, packed));
