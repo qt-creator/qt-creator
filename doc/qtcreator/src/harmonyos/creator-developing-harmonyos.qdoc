@@ -101,6 +101,8 @@
             repository that \uicontrol {Qt repository} names. That is the
             directory an \c Updates.xml describing the Qt packages is
             published in, and the newest Qt for HarmonyOS it offers is installed.
+            \QC first checks that the disk has room for the download and the
+            unpacked Qt.
     \endlist
 
     Once the SDK location is set, the compilers in it appear in

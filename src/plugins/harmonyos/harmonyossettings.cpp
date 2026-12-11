@@ -529,6 +529,9 @@ static QtTaskTree::GroupItem downloadQtRecipe(
     };
 
     const auto onSetup = [workPath] {
+        // Archives that an interrupted installation left would count against the free disk
+        // space.
+        workPath.removeRecursively();
         if (const Result<> writable = workPath.ensureWritableDir(); !writable) {
             reportDownloadError(writable.error(), qtDownloadTitle());
             return SetupResult::StopWithError;
@@ -570,6 +573,30 @@ static QtTaskTree::GroupItem downloadQtRecipe(
         if (!isInstalled(storage->prefix, storage->qt))
             storage->package = storage->qt;
         storage->destination = storage->prefix;
+        return DoneResult::Success;
+    };
+
+    // What an earlier installation or an interrupted one left in the prefix gets unpacked
+    // over, so it does not count against the free disk space. The documentation is small,
+    // and a Qt works without it, so it is not checked.
+    const auto onMeasureSetup = [storage](Async<Result<qint64>> &async) {
+        if (storage->package.archives.isEmpty())
+            return SetupResult::StopWithSuccess;
+        storage->progressDialog->setLabelText(Tr::tr("Checking the free disk space..."));
+        async.setConcurrentCallData(Sdk::directorySize, storage->prefix);
+        return SetupResult::Continue;
+    };
+    const auto onMeasureDone = [storage, root](const Async<Result<qint64>> &async,
+                                               DoneWith result) {
+        if (result == DoneWith::Cancel)
+            return DoneResult::Error;
+        const qint64 installedBytes = async.isResultAvailable() ? async.result().value_or(0) : 0;
+        if (const Result<> space = Sdk::checkDiskSpace(storage->qt, root.bytesAvailable(),
+                                                       installedBytes);
+            !space) {
+            reportDownloadError(space.error(), qtDownloadTitle());
+            return DoneResult::Error;
+        }
         return DoneResult::Success;
     };
 
@@ -759,6 +786,7 @@ static QtTaskTree::GroupItem downloadQtRecipe(
         Group {
             onGroupSetup(onSetup),
             QNetworkReplyWrapperTask(onUpdatesSetup, onUpdatesDone),
+            AsyncTask<Result<qint64>>(onMeasureSetup, onMeasureDone),
             archives(),
             QSyncTask(onConfigure),
             QSyncTask(onRecord),

@@ -9,8 +9,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QScopeGuard>
 #include <QSysInfo>
+#include <QtNumeric>
 #include <QVersionNumber>
 #include <QXmlStreamReader>
 
@@ -27,6 +29,8 @@
 #include <utils/hostosinfo.h>
 #include <utils/qtcprocess.h>
 #include <utils/temporarydirectory.h>
+
+#include <limits>
 
 using namespace Utils;
 
@@ -716,6 +720,14 @@ static QList<QtPackage> repositoryPackages(const QByteArray &updatesXml)
         QtPackage package;
         while (reader.readNextStartElement()) {
             const QStringView element = reader.name();
+            if (element == QLatin1String("UpdateFile")) {
+                // What is not a size counts as an unknown one.
+                const QXmlStreamAttributes attributes = reader.attributes();
+                package.downloadSize
+                    = qMax<qint64>(0, attributes.value("CompressedSize").toLongLong());
+                package.installedSize
+                    = qMax<qint64>(0, attributes.value("UncompressedSize").toLongLong());
+            }
             // "Operations" holds elements of its own.
             const QString text = reader.readElementText(QXmlStreamReader::SkipChildElements);
             if (element == QLatin1String("Name"))
@@ -751,6 +763,39 @@ QList<QtPackage> harmonyOsQtPackages(const QByteArray &updatesXml)
         return rhs.version < lhs.version;
     });
     return packages;
+}
+
+Result<> checkDiskSpace(const QtPackage &package, qint64 bytesAvailable, qint64 installedBytes)
+{
+    // Each archive is removed once it is unpacked, but the repository gives the size of all
+    // archives together only, so all of them count.
+    qint64 needed = 0;
+    if (qAddOverflow(package.installedSize, package.downloadSize, &needed))
+        needed = std::numeric_limits<qint64>::max();
+    else
+        needed -= qBound<qint64>(0, installedBytes, package.installedSize);
+    if (bytesAvailable < 0 || bytesAvailable >= needed)
+        return ResultOk;
+    const QLocale locale;
+    return ResultError(Tr::tr("Installing Qt %1 needs %2 of free disk space, but only %3 is "
+                              "free.")
+                           .arg(package.qtVersion(), locale.formattedDataSize(needed),
+                                locale.formattedDataSize(bytesAvailable)));
+}
+
+Result<qint64> directorySize(const FilePath &directory)
+{
+    qint64 size = 0;
+    const Result<> iterated = directory.iterateDirectory(
+        [&size](const FilePath &, const FilePathInfo &info) {
+            size += info.fileSize;
+            return IterationPolicy::Continue;
+        },
+        FileFilter({}, DirFilterFlag::Files | DirFilterFlag::Hidden,
+                   DirIteratorFlag::Subdirectories));
+    if (!iterated)
+        return ResultError(iterated.error());
+    return size;
 }
 
 QUrl documentationRepository(const QUrl &qtRepository, const QtPackage &qt)
@@ -886,6 +931,10 @@ private slots:
         QCOMPARE(package.archives,
                  QStringList({"qtbase-HarmonyOS-ARM64.7z",
                               "qtdeclarative-HarmonyOS-ARM64.7z"}));
+        QCOMPARE(package.downloadSize, qint64(62703650));
+        QCOMPARE(package.installedSize, qint64(422142800));
+        QCOMPARE(packages.at(0).downloadSize, qint64(0));
+        QCOMPARE(packages.at(0).installedSize, qint64(0));
 
         const QUrl repository("https://example.com/qt6_6120");
         QCOMPARE(updatesXmlUrl(repository).toString(),
@@ -893,6 +942,59 @@ private slots:
         QCOMPARE(archiveUrl(repository, package, package.archives.first()).toString(),
                  QString("https://example.com/qt6_6120/qt.qt6.6120.harmonyos_arm64_v8a/"
                          "6.12.0-0-202607072102qtbase-HarmonyOS-ARM64.7z"));
+    }
+
+    void testDiskSpace()
+    {
+        QtPackage package;
+        package.name = "qt.qt6.6121.harmonyos_arm64_v8a";
+        package.version = "6.12.1-0-202611180426";
+        package.downloadSize = 60;
+        package.installedSize = 400;
+        QVERIFY(checkDiskSpace(package, 460));
+        const Result<> tooLittle = checkDiskSpace(package, 459);
+        QVERIFY(!tooLittle);
+        const QLocale locale;
+        QCOMPARE(tooLittle.error(),
+                 QString("Installing Qt 6.12.1 needs %1 of free disk space, but only %2 is "
+                         "free.")
+                     .arg(locale.formattedDataSize(460), locale.formattedDataSize(459)));
+        QVERIFY(!checkDiskSpace(package, 0));
+        QVERIFY(checkDiskSpace(package, -1));
+        QVERIFY(checkDiskSpace(QtPackage(), 0));
+
+        // What the archives unpack over counts as free, up to the size of the package.
+        QVERIFY(checkDiskSpace(package, 100, 400));
+        QVERIFY(!checkDiskSpace(package, 59, 400));
+        QVERIFY(!checkDiskSpace(package, 59, 1000));
+        QVERIFY(checkDiskSpace(package, 460, -1));
+
+        const TemporaryDirectory prefix("harmonyos-disk-space");
+        QVERIFY((prefix.filePath("a") / "b").ensureWritableDir());
+        QVERIFY(prefix.filePath("a/b/c").writeFileContents("abc"));
+        QVERIFY(prefix.filePath(".d").writeFileContents("defg"));
+        const Result<qint64> size = directorySize(prefix.path());
+        QVERIFY(size);
+        QCOMPARE(*size, qint64(7));
+
+        // Sizes that do not fit into one number together still stop the installation.
+        package.downloadSize = std::numeric_limits<qint64>::max();
+        package.installedSize = 1;
+        QVERIFY(!checkDiskSpace(package, 1000000));
+
+        const QList<QtPackage> unknown = harmonyOsQtPackages(R"(<?xml version="1.0"?>
+<Updates>
+ <PackageUpdate>
+  <Name>qt.qt6.6121.harmonyos_arm64_v8a</Name>
+  <Version>6.12.1-0-202611180426</Version>
+  <DownloadableArchives>qtbase-HarmonyOS-ARM64.7z</DownloadableArchives>
+  <UpdateFile CompressedSize="-1" OS="Any" UncompressedSize="many"/>
+ </PackageUpdate>
+</Updates>
+)");
+        QCOMPARE(unknown.size(), 1);
+        QCOMPARE(unknown.first().downloadSize, qint64(0));
+        QCOMPARE(unknown.first().installedSize, qint64(0));
     }
 
     void testQmlDocumentation()
@@ -976,6 +1078,7 @@ private:
   <Version>6.12.0-0-202607072102</Version>
   <DownloadableArchives>qtbase-HarmonyOS-ARM64.7z,
    qtdeclarative-HarmonyOS-ARM64.7z</DownloadableArchives>
+  <UpdateFile CompressedSize="62703650" OS="Any" UncompressedSize="422142800"/>
  </PackageUpdate>
  <PackageUpdate>
   <Name>qt.qt6.6120.harmonyos_arm64_v8a.debug_information</Name>

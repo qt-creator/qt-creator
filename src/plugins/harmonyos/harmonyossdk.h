@@ -150,6 +150,10 @@ struct QtPackage
     // also the prefix every archive file name carries in the repository.
     QString version;
     QStringList archives;
+    // The size of all archives, and of what they unpack to. 0 when the repository does not
+    // say.
+    qint64 downloadSize = 0;
+    qint64 installedSize = 0;
 
     // The Qt version the package holds, which is what its directory is named after.
     QString qtVersion() const;
@@ -160,6 +164,15 @@ struct QtPackage
 
 // The packages of an "Updates.xml" that hold a Qt for HarmonyOS, newest first.
 QList<QtPackage> harmonyOsQtPackages(const QByteArray &updatesXml);
+
+// Whether a disk with bytesAvailable free can take package, when installedBytes of it are
+// in place already and get unpacked over. An unknown size or free space does not stop an
+// installation.
+Utils::Result<> checkDiskSpace(const QtPackage &package, qint64 bytesAvailable,
+                               qint64 installedBytes = 0);
+
+// The size of the files in directory and below it.
+Utils::Result<qint64> directorySize(const Utils::FilePath &directory);
 
 // The repository that the documentation of a Qt from qtRepository is published in, or an
 // empty URL if qtRepository is not laid out like the Qt online repository.
