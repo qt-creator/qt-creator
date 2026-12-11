@@ -62,6 +62,15 @@ public:
 
     qsizetype messageCount() const { return m_messages.size(); }
 
+    void confirmWithoutInPlaceUpdates()
+    {
+        QPacket packet(m_client->dataStreamVersion());
+        packet << static_cast<qint8>(QmlPreviewClient::Confirmation) << false;
+        m_client->messageReceived(packet.data());
+        m_connection->assumeServerPlugins();
+        m_messages.clear();
+    }
+
 private:
 
     struct NamedMessage {
@@ -175,6 +184,7 @@ void QmlPreviewClientTest::testMessageReceived()
 void QmlPreviewClientTest::testHandleInput()
 {
     QmlPreviewTestRig rig;
+    rig.confirmWithoutInPlaceUpdates();
 
     const QmlEventType mouseType {Event, MaximumRangeType, Mouse};
     const QList<QmlEvent> clickEvents {{
