@@ -94,6 +94,9 @@ Utils::Result<QStringList> permissionsBeyondTemplate(const Utils::FilePath &depl
                                                      const Utils::FilePath &templateModuleJson);
 Utils::Result<QStringList> dropRequestedPermissions(const Utils::FilePath &moduleJson,
                                                     const QStringList &names);
+// Makes the installer keep a file of the package executable.
+Utils::Result<> declareExecutableBinary(const Utils::FilePath &moduleJson, const QString &path);
+bool declaresExecutableBinary(const Utils::FilePath &moduleJson, const QString &path);
 Utils::Result<QByteArray> packageContextInfo(const PackageLayout &layout,
                                              const QStringList &libraries);
 QByteArray resourceConfig(const PackageLayout &layout, const QString &bundleName);

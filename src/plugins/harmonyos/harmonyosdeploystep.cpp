@@ -674,6 +674,22 @@ static FilePath packageRunInfo(const FilePath &hap)
     return hap.stringAppended(".run-info");
 }
 
+static FilePath debugServerSource(const FilePath &toolchain)
+{
+    const FilePath server = toolchain.pathAppended("bin/lldb-server");
+    return server.isFile() ? server : FilePath();
+}
+
+static FilePath packagedDebugServer(const PackageLayout &layout)
+{
+    return layout.architectureLibraries().pathAppended(Constants::HARMONYOS_PACKAGED_DEBUG_SERVER);
+}
+
+static QString packagedDebugServerEntry(const PackageLayout &layout)
+{
+    return packagedDebugServer(layout).relativeChildPath(layout.work).path();
+}
+
 Result<InstalledRunInfo> installedRunInfo(const BuildConfiguration *bc)
 {
     const FilePath hap = signedPackagePath(bc, bc->activeBuildKey());
@@ -1010,6 +1026,14 @@ static bool hasBuilt(BuildStep *step, const FilePath &file)
     return false;
 }
 
+static Result<> stageFile(const FilePath &file, const FilePath &target)
+{
+    if (const Result<> created = target.parentDir().ensureWritableDir(); !created)
+        return created;
+    target.removeFile();
+    return file.copyFile(target);
+}
+
 // What an installer prints is kept to judge its outcome by, since it may exit with
 // success when it installed nothing.
 static void captureOutput(BuildStep *step, Process &process, QString *output)
@@ -1021,14 +1045,8 @@ static void captureOutput(BuildStep *step, Process &process, QString *output)
     });
 }
 
-static bool completePackagedLibraries(BuildStep *step, const FilePath &libraries,
-                                      const FilePaths &directories, const QSet<QString> &provided)
+static void reportLibraryWalk(BuildStep *step, const LibraryWalk &walk)
 {
-    const LibraryWalk walk = completeLibraries(libraries, directories, provided);
-    if (!walk.error.isEmpty()) {
-        emit step->addOutput(walk.error, BuildStep::OutputFormat::ErrorMessage);
-        return false;
-    }
     if (!walk.added.isEmpty()) {
         emit step->addOutput(Tr::tr("Added %1, which the packaged binaries need.")
                                  .arg(walk.added.join(", ")),
@@ -1042,9 +1060,10 @@ static bool completePackagedLibraries(BuildStep *step, const FilePath &libraries
             details.append(Tr::tr("%1 is needed by %2.")
                                .arg(library.name, library.neededBy));
         }
-        DeploymentTask task(
-            Task::Warning,
-            Tr::tr("Missing from the package: %1.").arg(names.join(", ")));
+        const QString summary = Tr::tr("Missing from the package: %1.").arg(names.join(", "));
+        emit step->addOutput(summary + ' ' + details.join(' '),
+                             BuildStep::OutputFormat::NormalMessage);
+        DeploymentTask task(Task::Warning, summary);
         details.append(Tr::tr("The device does not provide them either, so whatever "
                               "needs them will fail to load. Name the prefix they are "
                               "installed under - the directory their \"lib\" is in - "
@@ -1053,7 +1072,75 @@ static bool completePackagedLibraries(BuildStep *step, const FilePath &libraries
         task.setDetails(details);
         emit step->addTask(task);
     }
+}
+
+static bool completePackagedLibraries(BuildStep *step, const FilePath &libraries,
+                                      const FilePaths &directories, const QSet<QString> &provided)
+{
+    const LibraryWalk walk = completeLibraries(libraries, directories, provided);
+    if (!walk.error.isEmpty()) {
+        emit step->addOutput(walk.error, BuildStep::OutputFormat::ErrorMessage);
+        return false;
+    }
+    reportLibraryWalk(step, walk);
     return true;
+}
+
+class PackageStaging
+{
+public:
+    FilePath applicationLibrary;
+    FilePaths otherFiles;
+    FilePath waitLibrary;
+    FilePaths directories;
+    QSet<QString> provided;
+    FilePath debugServer;
+};
+
+static Result<LibraryWalk> stagePackageLibraries(const PackageLayout &layout,
+                                                 const PackageStaging &staging)
+{
+    const FilePath libraries = layout.architectureLibraries();
+    for (const FilePath &file : FilePaths{staging.applicationLibrary} + staging.otherFiles) {
+        if (const Result<> staged = stageFile(file, libraries.pathAppended(file.fileName()));
+            !staged) {
+            return ResultError(staged.error());
+        }
+    }
+    const QString waitLibrary = QLatin1String(Constants::HARMONYOS_WAIT_LIBRARY);
+    if (!staging.waitLibrary.isEmpty()) {
+        if (const Result<> staged = stageFile(staging.waitLibrary,
+                                              libraries.pathAppended(waitLibrary));
+            !staged) {
+            return ResultError(staged.error());
+        }
+    } else if (ElfReader(libraries.pathAppended(staging.applicationLibrary.fileName()))
+                   .neededLibraries()
+                   .contains(waitLibrary)) {
+        return ResultError(Tr::tr("The application library needs %1 to start, which cannot be "
+                                  "built with the toolchain on this device.")
+                               .arg(waitLibrary));
+    }
+
+    const LibraryWalk walk = completeLibraries(libraries, staging.directories, staging.provided);
+    if (!walk.error.isEmpty())
+        return ResultError(walk.error);
+
+    const QStringList names = Utils::transform(
+        libraries.dirEntries(FileFilter({}, DirFilterFlag::Files)), &FilePath::fileName);
+    const Result<QByteArray> info = packageContextInfo(layout, names);
+    if (!info)
+        return ResultError(info.error());
+    if (const Result<qint64> written = layout.contextInfo().writeFileContents(*info); !written)
+        return ResultError(written.error());
+
+    if (!staging.debugServer.isEmpty()) {
+        if (const Result<> staged = stageFile(staging.debugServer, packagedDebugServer(layout));
+            !staged) {
+            return ResultError(staged.error());
+        }
+    }
+    return walk;
 }
 
 // What a native package is made of: the toolchain by the stamp its layout carries, which
@@ -2432,6 +2519,7 @@ private:
         m_signedPackage = signedPackagePath(bc, m_buildKey);
         m_work = packageWorkDir(m_signedPackage);
         m_extras = harmonyOsExtras(bc->buildDirectory(), m_buildKey);
+        m_debugServer = debugServerSource(Sdk::deviceToolchainPath());
 
         const Result<QStringList> beyond = permissionsBeyondTemplate(
             m_settings, m_template.directory.pathAppended("module.json"));
@@ -2555,6 +2643,8 @@ private:
         };
         if (!dropUnallowedPermissions(this, m_template.restrictedPermissions, m_profile, drop))
             return false;
+        if (!declareDebugServer(layout))
+            return false;
         if (m_template.installedRun) {
             const Result<uint> callerUid = directoryOwnerId(m_work);
             if (!callerUid) {
@@ -2595,45 +2685,65 @@ private:
 
     bool stageLibraries(const PackageLayout &layout)
     {
-        const FilePath libraries = layout.architectureLibraries();
-        if (const Result<> created = libraries.ensureWritableDir(); !created) {
-            emit addOutput(created.error(), OutputFormat::ErrorMessage);
-            return false;
-        }
-        for (const FilePath &file : {m_library, m_platformPlugin}) {
-            const Result<> copied = file.copyFile(libraries.pathAppended(file.fileName()));
-            if (!copied) {
-                emit addOutput(copied.error(), OutputFormat::ErrorMessage);
-                return false;
-            }
-        }
-        const FilePaths directories = libraryDirectories(m_settings)
-                                      + FilePaths{Sdk::deviceToolchainPath().pathAppended(
-                                          "lib/aarch64-linux-ohos")};
-        const QSet<QString> provided
-            = deviceLibraries(Sdk::sysrootPath(Sdk::deviceToolchainPath()));
-        if (provided.isEmpty()) {
+        PackageStaging staging;
+        staging.applicationLibrary = m_library;
+        staging.otherFiles = {m_platformPlugin};
+        staging.waitLibrary = Sdk::waitLibrary(Sdk::deviceToolchainPath());
+        staging.directories = libraryDirectories(m_settings)
+                              + FilePaths{Sdk::deviceToolchainPath().pathAppended(
+                                  "lib/aarch64-linux-ohos")};
+        staging.provided = deviceLibraries(Sdk::sysrootPath(Sdk::deviceToolchainPath()));
+        staging.debugServer = m_debugServer;
+        if (staging.provided.isEmpty()) {
             emit addOutput(Tr::tr("The toolchain on this device has no sysroot libraries, "
                                   "which tell what the device provides."),
                            OutputFormat::ErrorMessage);
             return false;
         }
-        if (!completePackagedLibraries(this, libraries, directories, provided))
-            return false;
-
-        const QStringList names = Utils::transform(
-            libraries.dirEntries(FileFilter({}, DirFilterFlag::Files)), &FilePath::fileName);
-        const Result<QByteArray> info = packageContextInfo(layout, names);
-        if (!info) {
-            emit addOutput(info.error(), OutputFormat::ErrorMessage);
+        const Result<LibraryWalk> walk = stagePackageLibraries(layout, staging);
+        if (!walk) {
+            emit addOutput(walk.error(), OutputFormat::ErrorMessage);
             return false;
         }
-        if (const Result<qint64> written = layout.contextInfo().writeFileContents(*info);
-            !written) {
-            emit addOutput(written.error(), OutputFormat::ErrorMessage);
+        reportLibraryWalk(this, *walk);
+        if (staging.waitLibrary.isEmpty()) {
+            emit addOutput(Tr::tr("Cannot build %1, so the application cannot be held for a "
+                                  "debugger.")
+                               .arg(QLatin1String(Constants::HARMONYOS_WAIT_LIBRARY)),
+                           OutputFormat::NormalMessage);
+        }
+        return true;
+    }
+
+    bool declareDebugServer(const PackageLayout &layout)
+    {
+        if (m_debugServer.isEmpty()) {
+            emit addOutput(Tr::tr("The toolchain on this device has no debug server, so the "
+                                  "package cannot be debugged."),
+                           OutputFormat::NormalMessage);
+            return true;
+        }
+        const Result<> declared = declareExecutableBinary(
+            m_work.pathAppended("module.json"), packagedDebugServerEntry(layout));
+        if (!declared) {
+            emit addOutput(declared.error(), OutputFormat::ErrorMessage);
             return false;
         }
         return true;
+    }
+
+    bool checkDebugServerDeclared(const PackageLayout &layout)
+    {
+        const FilePath moduleJson = layout.resourceOutput().pathAppended("module.json");
+        if (m_debugServer.isEmpty()
+            || declaresExecutableBinary(moduleJson, packagedDebugServerEntry(layout))) {
+            return true;
+        }
+        emit addOutput(Tr::tr("\"%1\" does not declare the debug server as an executable "
+                              "binary, so the installed package could not start it.")
+                           .arg(moduleJson.toUserOutput()),
+                       OutputFormat::ErrorMessage);
+        return false;
     }
 
     QtTaskTree::GroupItem toolTask(const CommandLine &command, const FilePath &workingDirectory)
@@ -2664,6 +2774,7 @@ private:
             QSyncTask(wasWritten(layout.compiledRecords())),
             toolTask(restoolCommand(deviceTool("restool"), layout), m_work),
             QSyncTask(wasWritten(layout.resourceOutput().pathAppended("module.json"))),
+            QSyncTask([this, layout] { return checkDebugServerDeclared(layout); }),
             toolTask(packCommand(deviceTool("ohos_packing_tool"), layout, m_unsignedPackage),
                      m_work),
             QSyncTask(wasWritten(m_unsignedPackage)),
@@ -2689,6 +2800,7 @@ private:
     PackageNames m_names;
     ProvisioningProfile m_profile;
     HarmonyOsExtras m_extras;
+    FilePath m_debugServer;
 };
 
 class PackageOnDeviceStepFactory final : public BuildStepFactory
@@ -3982,6 +4094,83 @@ private slots:
         QVERIFY(!addPermission(moduleJson, "ohos.permission.INTERNET"));
     }
 
+    void testStagesPackageLibraries()
+    {
+        const QString waitLibrary = QLatin1String(Constants::HARMONYOS_WAIT_LIBRARY);
+        const QByteArray waiting = elfNeeding(waitLibrary);
+        if (waiting.isEmpty())
+            QSKIP("Not an ELF platform.");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const PackageLayout layout(root.pathAppended("work"));
+        const FilePath libraries = layout.architectureLibraries();
+        QVERIFY(libraries.ensureWritableDir());
+        QVERIFY(layout.contextInfo().parentDir().ensureWritableDir());
+        QVERIFY(layout.contextInfo().writeFileContents("{}"));
+
+        PackageStaging staging;
+        staging.applicationLibrary = root.pathAppended("build/libapp.so");
+        QVERIFY(staging.applicationLibrary.parentDir().ensureWritableDir());
+        QVERIFY(staging.applicationLibrary.writeFileContents(waiting));
+        staging.otherFiles = {root.pathAppended("build/libplugin.so")};
+        QVERIFY(staging.otherFiles.first().writeFileContents("plugin"));
+        staging.waitLibrary = root.pathAppended("built").pathAppended(waitLibrary);
+        QVERIFY(staging.waitLibrary.parentDir().ensureWritableDir());
+        QVERIFY(staging.waitLibrary.writeFileContents("wait"));
+        QStringList others = ElfReader(staging.applicationLibrary).neededLibraries();
+        QVERIFY(others.removeOne(waitLibrary));
+        staging.provided = QSet<QString>(others.begin(), others.end());
+        staging.debugServer = root.pathAppended("lldb-server");
+        QVERIFY(staging.debugServer.writeFileContents("server"));
+
+        const Result<LibraryWalk> walk = stagePackageLibraries(layout, staging);
+        QVERIFY2(walk, qPrintable(walk ? QString() : walk.error()));
+        QVERIFY(walk->missing.isEmpty());
+        QVERIFY(walk->added.isEmpty());
+        QCOMPARE(libraries.pathAppended(waitLibrary).fileContents().value_or(QByteArray()),
+                 QByteArray("wait"));
+        QCOMPARE(packagedDebugServer(layout).fileContents().value_or(QByteArray()),
+                 QByteArray("server"));
+        QCOMPARE(
+            packagedDebugServerEntry(layout),
+            "libs/arm64-v8a/" + QLatin1String(Constants::HARMONYOS_PACKAGED_DEBUG_SERVER));
+        const QJsonObject info
+            = QJsonDocument::fromJson(layout.contextInfo().fileContents().value_or(QByteArray()))
+                  .object();
+        QCOMPARE(Utils::sorted(info.keys()),
+                 QStringList({"libapp.so", "libplugin.so", waitLibrary}));
+
+        staging.waitLibrary.clear();
+        const Result<LibraryWalk> unwaited = stagePackageLibraries(layout, staging);
+        QVERIFY(!unwaited);
+        QVERIFY(unwaited.error().contains(waitLibrary));
+
+        staging.applicationLibrary = root.pathAppended("plain/libapp.so");
+        QVERIFY(staging.applicationLibrary.parentDir().ensureWritableDir());
+        QVERIFY(elfHostBinary().copyFile(staging.applicationLibrary));
+        const QStringList needed = ElfReader(staging.applicationLibrary).neededLibraries();
+        staging.provided = QSet<QString>(needed.begin(), needed.end());
+        QVERIFY(libraries.pathAppended(waitLibrary).removeFile());
+        QVERIFY(layout.contextInfo().writeFileContents("{}"));
+        QVERIFY(stagePackageLibraries(layout, staging));
+    }
+
+    void testDebugServerSource()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath toolchain = FilePath::fromString(dir.path());
+        const FilePath server = toolchain.pathAppended("bin/lldb-server");
+        QVERIFY(debugServerSource(toolchain).isEmpty());
+        QVERIFY(server.ensureWritableDir());
+        QVERIFY(debugServerSource(toolchain).isEmpty());
+        QVERIFY(server.removeRecursively());
+        QVERIFY(server.writeFileContents("server"));
+        QCOMPARE(debugServerSource(toolchain), server);
+    }
+
     void testDeviceToolchainPackage()
     {
         QTemporaryDir dir;
@@ -4129,6 +4318,25 @@ private:
         if (!magic || *magic != QByteArray("\x7f" "ELF"))
             return {};
         return self;
+    }
+
+    // This program, needing \a name in place of one of its own dependencies.
+    static QByteArray elfNeeding(const QString &name)
+    {
+        const FilePath self = elfHostBinary();
+        if (self.isEmpty())
+            return {};
+        const QByteArray contents = self.fileContents().value_or(QByteArray());
+        for (const QString &needed : ElfReader(self).neededLibraries()) {
+            const QByteArray from = needed.toUtf8() + '\0';
+            if (from.size() <= name.size())
+                continue;
+            QByteArray to = name.toUtf8();
+            to.resize(from.size(), '\0');
+            QByteArray renamed = contents;
+            return renamed.replace(from, to);
+        }
+        return {};
     }
 
     static QByteArray manifest()

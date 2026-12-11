@@ -88,6 +88,17 @@ Pieces that travel to the device:
   (`usesPlatformDebugStart()`), so a package for the platform's debug start
   carries neither the plugin nor the server, and without other native package
   files no native package at all.
+* `bin/lldb-server` of the device toolchain, as
+  `libs/arm64-v8a/libqtclldbserver.so`. Every package that "Install on this
+  device" makes carries it among its libraries, together with
+  `libqtcwait.so`, and declares it in `executableBinaryPaths` of
+  `module.json`, so that the installer keeps it executable. It gets no entry
+  in `pkgContextInfo.json`. The step fails when restool's `module.json` no
+  longer declares it. A toolchain without the server gives a package without
+  it. `stagePackageLibraries()` keeps the order: `libqtcwait.so` before the
+  library walk, which would otherwise report it missing, the context
+  information next, and the server last. When `libqtcwait.so` cannot be built
+  and the application library needs it, the step fails.
 
 ## Running from a host
 

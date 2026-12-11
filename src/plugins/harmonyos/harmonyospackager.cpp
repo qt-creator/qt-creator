@@ -390,6 +390,41 @@ Result<QStringList> dropRequestedPermissions(const FilePath &moduleJson,
     return dropped;
 }
 
+static bool listsPath(const QJsonArray &binaries, const QString &path)
+{
+    return Utils::anyOf(binaries, [&path](const QJsonValue &binary) {
+        return binary.toObject().value("path").toString() == path;
+    });
+}
+
+Result<> declareExecutableBinary(const FilePath &moduleJson, const QString &path)
+{
+    Result<QJsonObject> object = readJsonObject(moduleJson);
+    if (!object)
+        return ResultError(object.error());
+    if (!object->value("module").isObject())
+        return ResultError(Tr::tr("No module object in \"%1\".").arg(moduleJson.toUserOutput()));
+    QJsonObject module = object->value("module").toObject();
+    QJsonArray binaries = module.value("executableBinaryPaths").toArray();
+    if (listsPath(binaries, path))
+        return ResultOk;
+    binaries.append(QJsonObject{{"path", path}});
+    module.insert("executableBinaryPaths", binaries);
+    object->insert("module", module);
+    const Result<qint64> written = moduleJson.writeFileContents(QJsonDocument(*object).toJson());
+    if (!written)
+        return ResultError(written.error());
+    return ResultOk;
+}
+
+bool declaresExecutableBinary(const FilePath &moduleJson, const QString &path)
+{
+    const Result<QJsonObject> object = readJsonObject(moduleJson);
+    return object
+           && listsPath(
+               object->value("module").toObject().value("executableBinaryPaths").toArray(), path);
+}
+
 // The runtime resolves the records through the module entries hvigor wrote, which the
 // template keeps. Each library is an entry by itself, with no module of its own.
 Result<QByteArray> packageContextInfo(const PackageLayout &layout, const QStringList &libraries)
@@ -815,6 +850,46 @@ private slots:
         const QByteArray before = read("module.json");
         QVERIFY(dropRequestedPermissions(file, {"ohos.permission.CAMERA"}));
         QCOMPARE(read("module.json"), before);
+    }
+
+    void testDeclaresExecutableBinary()
+    {
+        const QString server = "libs/arm64-v8a/libserver.so";
+        const FilePath file = m_template.pathAppended("module.json");
+        QVERIFY(write("module.json", R"({"app": {"bundleName": "b"}, "module": {"name": "e"}})"));
+        QVERIFY(!declaresExecutableBinary(file, server));
+        QVERIFY(declareExecutableBinary(file, server));
+        QVERIFY(declaresExecutableBinary(file, server));
+        QJsonParseError error;
+        QJsonObject object = QJsonDocument::fromJson(read("module.json"), &error).object();
+        QCOMPARE(error.error, QJsonParseError::NoError);
+        QCOMPARE(object.value("app").toObject().value("bundleName").toString(), QString("b"));
+        QCOMPARE(object.value("module").toObject().value("name").toString(), QString("e"));
+
+        const QByteArray before = read("module.json");
+        QVERIFY(declareExecutableBinary(file, server));
+        QCOMPARE(read("module.json"), before);
+
+        QVERIFY(write(
+            "module.json",
+            R"({"module": {"executableBinaryPaths": )"
+            R"([{"path": "libs/arm64-v8a/libother.so"}]}})"));
+        QVERIFY(declareExecutableBinary(file, server));
+        object = QJsonDocument::fromJson(read("module.json"), &error).object();
+        QCOMPARE(error.error, QJsonParseError::NoError);
+        const QJsonArray binaries
+            = object.value("module").toObject().value("executableBinaryPaths").toArray();
+        QCOMPARE(binaries.size(), 2);
+        QCOMPARE(
+            binaries.at(0).toObject().value("path").toString(),
+            QString("libs/arm64-v8a/libother.so"));
+        QCOMPARE(binaries.at(1).toObject().value("path").toString(), server);
+
+        QVERIFY(write("module.json", R"({"app": {}})"));
+        QVERIFY(!declareExecutableBinary(file, server));
+        QVERIFY(write("module.json", R"({"module": {},})"));
+        QVERIFY(!declareExecutableBinary(file, server));
+        QVERIFY(!declaresExecutableBinary(file, server));
     }
 
     void testBundleNames()
