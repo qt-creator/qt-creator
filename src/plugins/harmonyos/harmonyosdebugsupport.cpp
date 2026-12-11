@@ -35,9 +35,11 @@
 #include <QtTaskTree/qconditional.h>
 #include <QtTaskTree/qtcpsocketwrappertask.h>
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QHostAddress>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -963,6 +965,307 @@ static std::optional<Group> buildDeviceRunnerDebugRecipe(RunControl *runControl)
     };
 }
 
+class GateLine
+{
+public:
+    enum Kind { Unknown, Hello, Ready, Released, Error };
+
+    Kind kind = Unknown;
+    qint64 pid = 0;
+    uint uid = 0;
+    QString name;
+    QString text;
+};
+
+static GateLine parseGateLine(const QByteArray &line)
+{
+    static const QRegularExpression hello("^hello pid (\\d+) uid (\\d+)(?: name (\\S+))?$");
+    const QString text = QString::fromUtf8(line).trimmed();
+    GateLine result;
+    if (const QRegularExpressionMatch match = hello.match(text); match.hasMatch()) {
+        result.kind = GateLine::Hello;
+        result.pid = match.captured(1).toLongLong();
+        result.uid = match.captured(2).toUInt();
+        result.name = match.captured(3);
+    } else if (text == "ready" || text.startsWith("ready ")) {
+        result.kind = GateLine::Ready;
+    } else if (text == "released") {
+        result.kind = GateLine::Released;
+    } else if (text.startsWith("error ")) {
+        result.kind = GateLine::Error;
+        result.text = text.mid(6);
+    }
+    return result;
+}
+
+static QList<QByteArray> takeGateLines(QByteArray &buffer)
+{
+    QList<QByteArray> lines;
+    for (qsizetype end = buffer.indexOf('\n'); end >= 0; end = buffer.indexOf('\n')) {
+        lines.append(buffer.left(end));
+        buffer.remove(0, end + 1);
+    }
+    return lines;
+}
+
+static bool holdsLaunch(const GateLine &hello, uint ownUid, const QString &bundle, bool holding)
+{
+    return hello.kind == GateLine::Hello && hello.uid != ownUid && hello.name == bundle && !holding;
+}
+
+class GateEvents
+{
+public:
+    std::function<void(qint64 pid)> held;
+    std::function<void()> ready;
+    std::function<void(const QString &text)> failed;
+    std::function<void()> released;
+};
+
+class InstalledGate
+{
+public:
+    Result<> open(quint16 port, uint ownUid, const QString &bundle, const GateEvents &events)
+    {
+        auto listener = new QTcpServer;
+        server.reset(listener);
+        QObject::connect(listener, &QTcpServer::newConnection, listener,
+                         [this, listener, ownUid, bundle, events] {
+            while (QTcpSocket * const socket = listener->nextPendingConnection())
+                serve(socket, ownUid, bundle, events);
+        });
+        if (!listener->listen(QHostAddress::LocalHost, port)) {
+            return ResultError(Tr::tr("Cannot listen on port %1 for the application: %2")
+                                   .arg(port).arg(listener->errorString()));
+        }
+        return ResultOk;
+    }
+
+    std::unique_ptr<QTcpServer> server;
+    QPointer<QTcpSocket> held;
+    bool holding = false;
+    bool ready = false;
+    bool failed = false;
+    bool canceled = false;
+
+private:
+    void post(const std::function<void()> &event)
+    {
+        QMetaObject::invokeMethod(
+            QCoreApplication::instance(),
+            [listener = QPointer<QTcpServer>(server.get()), event] {
+                if (listener)
+                    event();
+            },
+            Qt::QueuedConnection);
+    }
+
+    void serve(QTcpSocket *socket, uint ownUid, const QString &bundle, const GateEvents &events)
+    {
+        auto buffer = std::make_shared<QByteArray>();
+        QObject::connect(socket, &QIODevice::readyRead, socket,
+                         [this, socket, buffer, ownUid, bundle, events] {
+            constexpr qsizetype maxLine = 4096;
+            *buffer += socket->readAll();
+            for (const QByteArray &text : takeGateLines(*buffer)) {
+                const GateLine line = parseGateLine(text);
+                if (line.kind == GateLine::Hello) {
+                    if (!holdsLaunch(line, ownUid, bundle, holding)) {
+                        socket->write("go\n");
+                        socket->disconnectFromHost();
+                        return;
+                    }
+                    held = socket;
+                    holding = true;
+                    server->close();
+                    socket->write("hold\n");
+                    post([events, pid = line.pid] { events.held(pid); });
+                } else if (socket != held) {
+                    continue;
+                } else if (line.kind == GateLine::Ready) {
+                    ready = true;
+                    post(events.ready);
+                } else if (line.kind == GateLine::Error) {
+                    failed = !ready;
+                    post([events, text = line.text] { events.failed(text); });
+                } else if (line.kind == GateLine::Released) {
+                    post(events.released);
+                }
+            }
+            if (buffer->size() <= maxLine)
+                return;
+            if (socket == held) {
+                failed = !ready;
+                post([events] {
+                    events.failed(Tr::tr("The application sent a line that is too long."));
+                });
+            }
+            socket->abort();
+        });
+    }
+};
+
+// lldb-server platform without --server ends after its one connection.
+static void endUnusedServer()
+{
+    auto socket = new QTcpSocket;
+    QObject::connect(socket, &QTcpSocket::connected, socket, &QTcpSocket::disconnectFromHost);
+    QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+    QObject::connect(socket, &QTcpSocket::errorOccurred, socket, &QObject::deleteLater);
+    socket->connectToHost(QHostAddress::LocalHost, Constants::HARMONYOS_DEBUG_PORT);
+}
+
+static ExecutableItem endStaleServerTask(quint16 port)
+{
+    const auto onSetup = [port](QTcpSocketWrapper &connection) {
+        connection.setAddress(QHostAddress(QHostAddress::LocalHost));
+        connection.setPort(port);
+        QObject::connect(
+            &connection,
+            &QTcpSocketWrapper::started,
+            &connection,
+            [&connection] {
+                if (QTcpSocket *const socket = connection.socket())
+                    socket->disconnectFromHost();
+            },
+            Qt::QueuedConnection);
+    };
+    return QTcpSocketWrapperTask(onSetup, [] { return DoneResult::Success; });
+}
+
+static Group installedHoldRecipe(
+    RunControl *runControl,
+    const Storage<QString> &bundleStorage,
+    const Storage<RunnerHold> &holdStorage,
+    const QStoredBarrier &barrier)
+{
+    const Storage<InstalledGate> gateStorage;
+
+    const auto onGateSetup = [runControl, bundleStorage, holdStorage, barrier, gateStorage] {
+        RunnerHold * const hold = holdStorage.activeStorage();
+        QBarrier * const held = barrier.activeStorage();
+        InstalledGate * const gate = gateStorage.activeStorage();
+        const Result<uint> ownUid = directoryOwnerId(Core::ICore::userResourcePath());
+        if (!ownUid) {
+            runControl->postMessage(ownUid.error(), ErrorMessageFormat);
+            return false;
+        }
+        GateEvents events;
+        events.held = [hold](qint64 pid) { hold->pid = pid; };
+        events.ready = [held] { held->advance(); };
+        events.failed = [runControl, held, gate](const QString &text) {
+            if (!gate->failed) {
+                runControl->postMessage(Tr::tr("The application stopped waiting for the "
+                                               "debugger: %1").arg(text), ErrorMessageFormat);
+                return;
+            }
+            runControl->postMessage(Tr::tr("The application could not start the debug "
+                                           "server: %1").arg(text), ErrorMessageFormat);
+            held->stopWithResult(DoneResult::Error);
+        };
+        events.released = [hold] { hold->released = true; };
+        const Result<> opened
+            = gate->open(Constants::HARMONYOS_GATE_PORT, *ownUid, *bundleStorage, events);
+        if (!opened) {
+            runControl->postMessage(opened.error(), ErrorMessageFormat);
+            return false;
+        }
+        QObject::connect(runControl, &RunControl::canceled, gate->server.get(),
+                         [gate] { gate->canceled = true; });
+        return true;
+    };
+
+    const auto onApplicationEnded = [runControl, barrier, gateStorage, holdStorage] {
+        holdStorage->ended = true;
+        if (gateStorage->ready || gateStorage->failed)
+            return;
+        gateStorage->failed = true;
+        if (!gateStorage->canceled) {
+            const QString message
+                = gateStorage->holding
+                      ? Tr::tr("The application ended while it waited for the debugger.")
+                      : Tr::tr("The application ended before it waited for the debugger.");
+            runControl->postMessage(message, ErrorMessageFormat);
+        }
+        barrier->stopWithResult(DoneResult::Error);
+    };
+
+    const auto onWaitTimedOut = [runControl, gateStorage] {
+        const QString message
+            = gateStorage->holding
+                  ? Tr::tr("The application did not start its debug server in time.")
+                  : Tr::tr(
+                        "The application did not wait for the debugger. Deploy it again and "
+                        "start debugging again.");
+        runControl->postMessage(message, ErrorMessageFormat);
+    };
+
+    return Group {
+        gateStorage,
+        endStaleServerTask(Constants::HARMONYOS_DEBUG_PORT),
+        QSyncTask(onGateSetup),
+        Group {
+            parallel,
+            Group {
+                installedRunRecipe(runControl, InstalledRun::Debugged),
+                QSyncTask(onApplicationEnded)
+            },
+            barrierAwaiterTask(barrier).withTimeout(30s, onWaitTimedOut)
+        },
+        onGroupDone([gateStorage, holdStorage] {
+            if (gateStorage->holding && !holdStorage->released)
+                endUnusedServer();
+        })
+    };
+}
+
+static Group installedDebugRecipe(RunControl *runControl, const FilePath &library)
+{
+    DebuggerRunParameters rp = debuggerRunParameters(runControl);
+    rp.setCloseMode(KillAtClose);
+    rp.setInferiorExecutable(library);
+    rp.setSymbolFile(library);
+    FilePaths solibSearchPath = rp.solibSearchPath();
+    solibSearchPath.prepend(library.parentDir());
+    solibSearchPath.append(Core::ICore::userResourcePath("harmonyos"));
+    FilePath::removeDuplicates(solibSearchPath);
+    rp.setSolibSearchPath(solibSearchPath);
+
+    const Storage<QString> bundle;
+    const auto onCheck = [runControl, bundle] {
+        const BuildConfiguration *bc = runControl->buildConfiguration();
+        if (!bc) {
+            runControl->postMessage(
+                Tr::tr("No build configuration; cannot debug on the device."), ErrorMessageFormat);
+            return false;
+        }
+        const Result<QString> checked = checkInstalledDebugging(bc);
+        if (!checked) {
+            runControl->postMessage(checked.error(), ErrorMessageFormat);
+            return false;
+        }
+        *bundle = *checked;
+        return true;
+    };
+    const Storage<RunnerHold> hold;
+    const auto kicker = [runControl, bundle, hold](const QStoredBarrier &held) {
+        return installedHoldRecipe(runControl, bundle, hold, held);
+    };
+    const auto modifier = [hold](DebuggerRunParameters &rp) {
+        rp.setAttachPid(ProcessHandle(hold->pid));
+    };
+
+    return Group {
+        bundle,
+        hold,
+        QSyncTask(onCheck),
+        When (kicker, WorkflowPolicy::StopOnSuccessOrError) >> Do {
+            debuggerRecipe(runControl, rp, modifier),
+            runOnAfterRelease(runControl, hold)
+        }
+    };
+}
+
 class HarmonyOsBuildDeviceDebugWorkerFactory final : public RunWorkerFactory
 {
 public:
@@ -970,6 +1273,13 @@ public:
     {
         setId("HarmonyOsBuildDeviceDebugWorkerFactory");
         setRecipeProducer([](RunControl *runControl) -> Group {
+            if (BuildConfiguration *const bc = runControl->buildConfiguration();
+                bc && isThisDeviceDeployment(bc)) {
+                const FilePath library
+                    = applicationLibrary(bc->buildDirectory(), bc->activeBuildKey());
+                if (!library.isEmpty())
+                    return installedDebugRecipe(runControl, library);
+            }
             if (const std::optional<Group> recipe = buildDeviceRunnerDebugRecipe(runControl))
                 return *recipe;
 
@@ -1153,6 +1463,213 @@ private slots:
         QVERIFY(!usesPlatformDebugStart(server, arm64, true));
         QVERIFY(!usesPlatformDebugStart({}, arm64, false));
         QVERIFY(!usesPlatformDebugStart(server, x86_64, false));
+    }
+
+    void testGateLine_data()
+    {
+        QTest::addColumn<QByteArray>("line");
+        QTest::addColumn<int>("kind");
+        QTest::addColumn<qint64>("pid");
+        QTest::addColumn<uint>("uid");
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("text");
+
+        QTest::newRow("hello") << QByteArray("hello pid 4711 uid 20020200 name com.example.app")
+                               << int(GateLine::Hello) << qint64(4711) << 20020200u
+                               << QString("com.example.app") << QString();
+        QTest::newRow("hello without name")
+            << QByteArray("hello pid 4711 uid 20020200") << int(GateLine::Hello) << qint64(4711)
+            << 20020200u << QString() << QString();
+        QTest::newRow("hello with return") << QByteArray("hello pid 1 uid 2 name b\r")
+                                           << int(GateLine::Hello) << qint64(1) << 2u
+                                           << QString("b") << QString();
+        QTest::newRow("hello without uid") << QByteArray("hello pid 1") << int(GateLine::Unknown)
+                                           << qint64(0) << 0u << QString() << QString();
+        QTest::newRow("ready") << QByteArray("ready") << int(GateLine::Ready) << qint64(0) << 0u
+                               << QString() << QString();
+        QTest::newRow("ready with server")
+            << QByteArray("ready /lib/libqtclldbserver.so") << int(GateLine::Ready) << qint64(0)
+            << 0u << QString() << QString();
+        QTest::newRow("released") << QByteArray("released") << int(GateLine::Released)
+                                  << qint64(0) << 0u << QString() << QString();
+        QTest::newRow("error") << QByteArray("error timed out") << int(GateLine::Error)
+                               << qint64(0) << 0u << QString() << QString("timed out");
+        QTest::newRow("other") << QByteArray("readyish") << int(GateLine::Unknown) << qint64(0)
+                               << 0u << QString() << QString();
+    }
+
+    void testGateLine()
+    {
+        QFETCH(QByteArray, line);
+        QFETCH(int, kind);
+        QFETCH(qint64, pid);
+        QFETCH(uint, uid);
+        QFETCH(QString, name);
+        QFETCH(QString, text);
+
+        const GateLine parsed = parseGateLine(line);
+        QCOMPARE(int(parsed.kind), kind);
+        QCOMPARE(parsed.pid, pid);
+        QCOMPARE(parsed.uid, uid);
+        QCOMPARE(parsed.name, name);
+        QCOMPARE(parsed.text, text);
+    }
+
+    void testTakeGateLines()
+    {
+        QByteArray buffer = "hello pid 1 ui";
+        QVERIFY(takeGateLines(buffer).isEmpty());
+        QCOMPARE(buffer, QByteArray("hello pid 1 ui"));
+
+        buffer += "d 2\nready\nrel";
+        QCOMPARE(takeGateLines(buffer), QList<QByteArray>({"hello pid 1 uid 2", "ready"}));
+        QCOMPARE(buffer, QByteArray("rel"));
+    }
+
+    void testHoldsLaunch()
+    {
+        const QString bundle = "com.example.app";
+        const GateLine hello = parseGateLine("hello pid 42 uid 20020200 name com.example.app");
+        QVERIFY(holdsLaunch(hello, 20020181, bundle, false));
+        QVERIFY(!holdsLaunch(hello, 20020200, bundle, false));
+        QVERIFY(!holdsLaunch(hello, 20020181, bundle, true));
+        QVERIFY(!holdsLaunch(hello, 20020181, "com.example.other", false));
+        QVERIFY(!holdsLaunch(parseGateLine("hello pid 42 uid 20020200"), 20020181, bundle, false));
+        QVERIFY(!holdsLaunch(parseGateLine("ready"), 20020181, bundle, false));
+    }
+
+    void testInstalledGate()
+    {
+        const uint ownUid = 20020181;
+        InstalledGate gate;
+        qint64 heldPid = 0;
+        int ready = 0;
+        int released = 0;
+        QStringList failures;
+        GateEvents events;
+        events.held = [&heldPid](qint64 pid) { heldPid = pid; };
+        events.ready = [&ready] { ++ready; };
+        events.failed = [&failures](const QString &text) { failures.append(text); };
+        events.released = [&released] { ++released; };
+        QVERIFY(gate.open(0, ownUid, "com.example.app", events));
+        const quint16 port = gate.server->serverPort();
+
+        QTcpSocket own;
+        own.connectToHost(QHostAddress::LocalHost, port);
+        own.write("hello pid 7 uid 20020181 name com.example.app\n");
+        QTRY_COMPARE(own.state(), QAbstractSocket::UnconnectedState);
+        QCOMPARE(own.readAll(), QByteArray("go\n"));
+
+        QTcpSocket other;
+        other.connectToHost(QHostAddress::LocalHost, port);
+        other.write("hello pid 8 uid 20020300 name com.example.other\n");
+        QTRY_COMPARE(other.state(), QAbstractSocket::UnconnectedState);
+        QCOMPARE(other.readAll(), QByteArray("go\n"));
+        QCOMPARE(heldPid, 0);
+
+        QTcpSocket application;
+        application.connectToHost(QHostAddress::LocalHost, port);
+        application.write("hello pid 42 uid 20020200 name com.example.app\n");
+        QTRY_COMPARE(heldPid, 42);
+        QTRY_COMPARE(application.bytesAvailable(), qint64(5));
+        QCOMPARE(application.readAll(), QByteArray("hold\n"));
+        QVERIFY(!gate.server->isListening());
+
+        application.write("ready /lib/libqtclldbserver.so\n");
+        QTRY_COMPARE(ready, 1);
+        QVERIFY(gate.ready);
+        application.write("error timed out\nreleased\n");
+        QTRY_COMPARE(released, 1);
+        QCOMPARE(failures, QStringList({"timed out"}));
+        QVERIFY(!gate.failed);
+        QCOMPARE(application.state(), QAbstractSocket::ConnectedState);
+    }
+
+    void testInstalledGateWithoutServer()
+    {
+        InstalledGate gate;
+        QStringList failures;
+        GateEvents events;
+        events.held = [](qint64) {};
+        events.ready = [] {};
+        events.failed = [&failures](const QString &text) { failures.append(text); };
+        events.released = [] {};
+        QVERIFY(gate.open(0, 20020181, "b", events));
+
+        QTcpSocket application;
+        application.connectToHost(QHostAddress::LocalHost, gate.server->serverPort());
+        application.write("hello pid 42 uid 20020200 name b\nerror the debug server did not "
+                          "start listening\n");
+        QTRY_COMPARE(failures, QStringList({"the debug server did not start listening"}));
+        QVERIFY(gate.failed);
+        QVERIFY(!gate.ready);
+    }
+
+    void testInstalledGateWithTooLongLine()
+    {
+        InstalledGate gate;
+        QStringList failures;
+        GateEvents events;
+        events.held = [](qint64) {};
+        events.ready = [] {};
+        events.failed = [&failures](const QString &text) { failures.append(text); };
+        events.released = [] {};
+        QVERIFY(gate.open(0, 20020181, "b", events));
+
+        QTcpSocket application;
+        application.connectToHost(QHostAddress::LocalHost, gate.server->serverPort());
+        application.write("hello pid 42 uid 20020200 name b\n" + QByteArray(5000, 'x'));
+        QTRY_COMPARE(failures.size(), 1);
+        QVERIFY(gate.failed);
+        QTRY_COMPARE(application.state(), QAbstractSocket::UnconnectedState);
+    }
+
+    void testInstalledGateEndedByItsEvents_data()
+    {
+        QTest::addColumn<QByteArray>("lines");
+
+        QTest::newRow("ready") << QByteArray("ready /lib/libqtclldbserver.so\n");
+        QTest::newRow("failed") << QByteArray("error the debug server did not start\n");
+    }
+
+    void testInstalledGateEndedByItsEvents()
+    {
+        QFETCH(QByteArray, lines);
+
+        auto gate = std::make_unique<InstalledGate>();
+        int ended = 0;
+        const auto end = [&gate, &ended] {
+            gate.reset();
+            ++ended;
+        };
+        GateEvents events;
+        events.held = [](qint64) {};
+        events.ready = end;
+        events.failed = [end](const QString &) { end(); };
+        events.released = [] {};
+        QVERIFY(gate->open(0, 20020181, "b", events));
+
+        QTcpSocket application;
+        application.connectToHost(QHostAddress::LocalHost, gate->server->serverPort());
+        application.write("hello pid 42 uid 20020200 name b\n" + lines + "released\n");
+        QTRY_COMPARE(ended, 1);
+        QVERIFY(!gate);
+        QTRY_COMPARE(application.state(), QAbstractSocket::UnconnectedState);
+    }
+
+    void testEndStaleServer()
+    {
+        QTcpServer stale;
+        QVERIFY(stale.listen(QHostAddress::LocalHost));
+        QCOMPARE(QTaskTree::runBlocking(Group{endStaleServerTask(stale.serverPort())}),
+                 DoneWith::Success);
+        QTRY_VERIFY(stale.hasPendingConnections());
+        QTcpSocket *const connection = stale.nextPendingConnection();
+        QTRY_COMPARE(connection->state(), QAbstractSocket::UnconnectedState);
+
+        const quint16 port = stale.serverPort();
+        stale.close();
+        QCOMPARE(QTaskTree::runBlocking(Group{endStaleServerTask(port)}), DoneWith::Success);
     }
 };
 

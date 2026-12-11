@@ -22,9 +22,9 @@ inline constexpr int HARMONYOS_SSH_PORT = 8022;
 
 // The port the application's own debug server listens on, forwarded to the host.
 inline constexpr int HARMONYOS_DEBUG_PORT = 8123;
-// The port on the device that says a launch is being debugged: an hdc reverse forward
-// leaves a listener there for as long as the debug run lasts, and the application asks
-// by connecting to it.
+// The port on the device that says a launch is being debugged: an hdc reverse forward,
+// or Qt Creator on the device, listens there for as long as the debug run lasts, and the
+// application asks by connecting to it.
 inline constexpr int HARMONYOS_GATE_PORT = 8124;
 inline constexpr char HARMONYOS_NATIVE_PACKAGE[] = "qtctools";
 inline constexpr char HARMONYOS_NATIVE_PACKAGE_VERSION[] = "1.0";

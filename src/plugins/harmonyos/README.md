@@ -96,8 +96,9 @@ thing.
   dependency, so before any static initializer of the application. It asks
   whether this launch is being debugged, starts the debug server, and then
   spins on an exported byte until the debugger clears it. What it asks is the
-  device's own loopback: Qt Creator leaves a listener there through a reverse
-  forward for as long as a debug run lasts, because nothing else reaches an
+  device's own loopback: Qt Creator leaves a listener there for as long as a
+  debug run lasts, through a reverse forward from a host and in its own
+  process on the device, because nothing else reaches an
   application that early. The framework passes no environment, the parameter
   store is root-only, and a file the host writes cannot be read from the
   application sandbox. Watched stopping at the first line of `main()`, with
@@ -186,8 +187,18 @@ thing.
   and sets no HarmonyOS target property but its bundle name; QML applications,
   applications that ask for permissions the template does not request, and
   release builds are refused. Deployment keeps the signed package in Qt
-  Creator's app data directory. Debugging still uses the runner. Watched from
-  Qt Creator on the same 2-in-1: packaging, signing and installing, then Run.
+  Creator's app data directory. Watched from Qt Creator on the same 2-in-1:
+  packaging, signing and installing, then Run.
+
+- **Debugging an installed package.** A package made by "Install on this
+  device" carries `libqtcwait.so` and the toolchain's `lldb-server`, declared
+  as an executable of the package, which the installer then lets the
+  application run. Debug starts the installed application, holds it before
+  its own code runs, and attaches the device LLDB to the server the
+  application started; the runner is not needed. Watched on the same 2-in-1
+  with the runner uninstalled: a breakpoint in `main()` hit 5 of 5 times,
+  about 12 seconds after Debug including the deployment, then locals,
+  stepping, Break on Main, Restart, Detach with Stop, and Stop.
 
 ## Implemented but not confirmed
 

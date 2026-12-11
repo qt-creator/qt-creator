@@ -56,7 +56,7 @@ Ports, from `harmonyosconstants.h`:
 | Port | Name | Direction | What it means |
 |---|---|---|---|
 | 8123 | debug | forward | the debug server inside the application |
-| 8124 | gate | reverse | "this launch is being debugged" |
+| 8124 | gate | reverse, or a listener on the device | "this launch is being debugged" |
 | 8126 | channel | reverse | "here is the application to run" |
 | 8022 | ssh | forward | the terminal environment, gone since 2026-09 |
 
@@ -325,11 +325,16 @@ from the event loop works.
 
 ## Debugging what was built on the device
 
-`HarmonyOsBuildDeviceDebugWorkerFactory`, and the awkward case. A binary the
-device just built cannot be debugged where it runs: the environment that
-compiled it may not be traced at all, and Qt Creator may not execute a file it
-wrote itself. Inside Qt Creator's own application both are allowed, so the
-binary is hosted rather than executed.
+`HarmonyOsBuildDeviceDebugWorkerFactory` picks one of three ways: an
+application library deployed with "Install on this device" is debugged as
+the installed package (next section), any other application library through
+the runner, and a plain executable in `qtchost`, which is the awkward case
+below.
+
+A binary the device just built cannot be debugged where it runs: the
+environment that compiled it may not be traced at all, and Qt Creator may not
+execute a file it wrote itself. Inside Qt Creator's own application both are
+allowed, so the binary is hosted rather than executed.
 
 `qtchost`, from Creator's own package, takes a gate port and a path. It maps
 the binary with `QtcLoad::load()`, looks up `main`, reports
@@ -357,6 +362,57 @@ Application Output starts with `Starting .../qtchost 0 <program> ...` and names
 `qtchost` again in the line about how the run ended, the program sees `qtchost`
 as its executable (`/proc/self/exe`, the prefix of `err()` and `warn()`), and
 a stripped executable reports that it has no `main()`.
+
+## Debugging an installed package on the device
+
+`installedDebugRecipe()`, for the "Install on this device" deploy
+configuration. The platform starts the package, so the application can only
+hold itself, and it does it the way a host debug start does, with the gate on
+the device:
+
+1. **The package.** `PackageOnDeviceStep` always stages `libqtcwait.so`, and
+   the toolchain's `lldb-server` as `libqtclldbserver.so` declared in
+   `executableBinaryPaths` (see "Pieces that travel to the device"). The
+   package is signed like any other. `libqtcwait.so` finds that server in
+   `/data/storage/el1/bundle/libs/arm64`, because the package has no native
+   package. Before it removes its work folder, the step writes
+   `<package>.debug-info` beside the signed package: the bundle name, whether
+   the server is in the package and declared in the `module.json` that restool
+   wrote, whether it staged `libqtcwait.so`, and whether the application
+   library needs it. `InstallOnDeviceStep` copies it to
+   `<package>.debug-installed` once `bm install` succeeded, so that the note
+   always describes what the device has. The device kit links debug shared
+   and module libraries against `libqtcwait.so`, but not executables, which
+   run through `qtchost`.
+2. **The check.** Each time the run starts, also on a re-run or Restart, the
+   recipe first checks that the toolchain
+   has `bin/lldb-server` and, from `<package>.debug-installed`, that the
+   installed package carries them and that the application library needs
+   `libqtcwait.so`. A failed check ends the run with what to do; such a
+   package is not handed to the runner instead. A build without an
+   application library, such as a plain executable, is not debugged this way.
+3. **The gate.** A connection to 8123 first ends a platform server that an
+   earlier start left behind. Then a `QTcpServer` on 8124 of the loopback. A
+   `hello` that names the installed bundle and does not come from Qt
+   Creator's own uid gets `hold`, any other one `go`. After the `hold` the
+   listener stops listening, so a later launch is an ordinary one. The events
+   of the held connection reach the recipe queued, because they may end the
+   gate and with it the connection that reads them. A line longer than 4 KB
+   counts as an error. A launch that connects in the moment the listener
+   closes is closed without an answer and holds as if a host had answered,
+   until its wait ends after a minute. The gate believes what a `hello`
+   says, as on a host: any application on the device can name the bundle.
+4. **The start.** The installed run, as without debugging, with its output
+   channel and Stop. The start is reported by the debugger.
+5. **Attach** on `ready`, to `127.0.0.1:8123` with the reported pid, the
+   application library as symbol file, and its folder, the device Qt and Qt
+   Creator's own `libqtcwait.so` in the search path. The bridge releases the
+   application as on a host.
+6. **The end.** The held connection stays open until the run ends. After
+   Detach the run stays with Stop, like a run through the runner. A server
+   of a held application that was not released is ended by taking its one
+   connection. A Stop before the debugger attached ends the run without an
+   error.
 
 ## The loader
 

@@ -14,7 +14,10 @@
 #include <functional>
 #include <optional>
 
-namespace ProjectExplorer { class RunControl; }
+namespace ProjectExplorer {
+class BuildConfiguration;
+class RunControl;
+} // namespace ProjectExplorer
 namespace Utils { class CommandLine; class Process; }
 
 namespace HarmonyOs::Internal {
@@ -164,6 +167,13 @@ void reportApplicationEnded(ProjectExplorer::RunControl *runControl, const QStri
 // there is no module for the runner to map.
 std::optional<QtTaskTree::Group> buildDeviceRunRecipe(
     ProjectExplorer::RunControl *runControl, const std::optional<RunnerDebugging> &debugging);
+
+enum class InstalledRun { Plain, Debugged };
+
+// A run of the package installed on this device. A debugged run leaves reporting the start
+// to the debugger, and a paused application cannot answer a stop in time.
+QtTaskTree::Group installedRunRecipe(ProjectExplorer::RunControl *runControl,
+                                     InstalledRun run = InstalledRun::Plain);
 
 // The device does not execute what it built, so a plain executable, which the runner
 // does not load, runs in qtchost.

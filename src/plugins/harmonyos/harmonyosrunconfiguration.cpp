@@ -904,8 +904,9 @@ private:
     bool m_ready = false;
 };
 
-static Group installedRunRecipe(RunControl *runControl)
+Group installedRunRecipe(RunControl *runControl, InstalledRun run)
 {
+    const bool debugged = run == InstalledRun::Debugged;
     const Storage<std::unique_ptr<InstalledRunChannel>> channel;
     const Storage<QStringDecoder> decoder;
     const Storage<bool> canceled;
@@ -981,7 +982,9 @@ static Group installedRunRecipe(RunControl *runControl)
                         started->advance();
                 }, Qt::QueuedConnection);
                 QObject::connect(receiver, &InstalledRunChannel::stopTimedOut, receiver,
-                                 [runControl] {
+                                 [runControl, debugged] {
+                    if (debugged)
+                        return;
                     runControl->postMessage(
                         Tr::tr("The installed application did not stop in time."),
                         ErrorMessageFormat);
@@ -1033,7 +1036,7 @@ static Group installedRunRecipe(RunControl *runControl)
                                                 ErrorMessageFormat);
                         return SetupResult::StopWithError;
                     }
-                    if (!*canceled)
+                    if (!*canceled && !debugged)
                         runControl->reportStarted();
                     return SetupResult::Continue;
                 }),

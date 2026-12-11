@@ -404,7 +404,8 @@
     Qt Widgets and Qt Quick applications, and include the QML language
     server, \c qmlls.
 
-    When you run or debug an application, \QC hands it over to the runner, so
+    With the default \uicontrol {Run without installing} deploy configuration,
+    \QC hands an application that you run or debug over to the runner, so
     \c qtcrunner.hap must be installed on the device as well. To stop the
     application, stop it in \QC as usual.
 
@@ -425,8 +426,9 @@
     and \QC does not report an exit code. \uicontrol Stop ends the
     application, and starting another run stops the one that is running.
     Close an instance of the application that you opened from the launcher
-    before you run it from \QC. \uicontrol Debug still hands the build over
-    to the runner.
+    before you run it from \QC. \uicontrol Debug starts the installed
+    application in the same way and attaches the debugger before the
+    application's own code runs, without the runner.
 
     \QC and the application agree on a key when \QC makes the package, and
     the application connects to a port that \QC opens on the loopback of the

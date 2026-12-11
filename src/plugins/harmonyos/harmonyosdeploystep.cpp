@@ -594,7 +594,7 @@ static Result<uint> applicationOwnerId(uint owner)
     return owner;
 }
 
-static Result<uint> directoryOwnerId(const FilePath &directory)
+Result<uint> directoryOwnerId(const FilePath &directory)
 {
     return applicationOwnerId(directory.ownerId());
 }
@@ -678,6 +678,16 @@ static FilePath packageRunInfo(const FilePath &hap)
     return hap.stringAppended(".run-info");
 }
 
+static FilePath packageDebugInfo(const FilePath &hap)
+{
+    return hap.stringAppended(".debug-info");
+}
+
+static FilePath installedDebugNote(const FilePath &hap)
+{
+    return hap.stringAppended(".debug-installed");
+}
+
 static FilePath debugServerSource(const FilePath &toolchain)
 {
     const FilePath server = toolchain.pathAppended("bin/lldb-server");
@@ -714,6 +724,112 @@ Result<InstalledRunInfo> installedRunInfo(const BuildConfiguration *bc)
                                   "not valid. Deploy the application again."));
     }
     return *info;
+}
+
+class PackagedDebugPieces
+{
+public:
+    QString bundleName;
+    bool debugServer = false;
+    bool waitLibrary = false;
+    bool applicationWaits = false;
+};
+
+static PackagedDebugPieces packagedDebugPieces(
+    const PackageLayout &layout, const QString &bundleName, const QString &applicationLibrary)
+{
+    const QString waitLibrary = QLatin1String(Constants::HARMONYOS_WAIT_LIBRARY);
+    const FilePath libraries = layout.architectureLibraries();
+    PackagedDebugPieces pieces;
+    pieces.bundleName = bundleName;
+    pieces.debugServer = packagedDebugServer(layout).isFile()
+                         && declaresExecutableBinary(
+                             layout.resourceOutput().pathAppended("module.json"),
+                             packagedDebugServerEntry(layout));
+    pieces.waitLibrary = libraries.pathAppended(waitLibrary).isFile();
+    pieces.applicationWaits = ElfReader(libraries.pathAppended(applicationLibrary))
+                                  .neededLibraries()
+                                  .contains(waitLibrary);
+    return pieces;
+}
+
+static Result<> writePackagedDebugPieces(const FilePath &note, const PackagedDebugPieces &pieces)
+{
+    const QJsonObject object{{"bundleName", pieces.bundleName},
+                             {"debugServer", pieces.debugServer},
+                             {"waitLibrary", pieces.waitLibrary},
+                             {"applicationWaits", pieces.applicationWaits}};
+    return writeOwnerOnlyFile(note, QJsonDocument(object).toJson(QJsonDocument::Compact));
+}
+
+static std::optional<PackagedDebugPieces> readPackagedDebugPieces(const FilePath &note)
+{
+    const Result<QByteArray> contents = note.fileContents();
+    if (!contents)
+        return {};
+    const QJsonDocument document = QJsonDocument::fromJson(*contents);
+    if (!document.isObject())
+        return {};
+    const QJsonObject object = document.object();
+    PackagedDebugPieces pieces;
+    pieces.bundleName = object.value("bundleName").toString();
+    pieces.debugServer = object.value("debugServer").toBool();
+    pieces.waitLibrary = object.value("waitLibrary").toBool();
+    pieces.applicationWaits = object.value("applicationWaits").toBool();
+    return pieces;
+}
+
+static QString installedDebugProblem(const FilePath &toolchainServer,
+                                     const std::optional<PackagedDebugPieces> &package)
+{
+    if (toolchainServer.isEmpty()) {
+        return Tr::tr("The toolchain on this device has no debug server for installed "
+                      "applications.");
+    }
+    if (!package || package->bundleName.isEmpty() || !package->debugServer
+        || !package->waitLibrary) {
+        return Tr::tr("The installed package has no debug server. Deploy it again.");
+    }
+    if (!package->applicationWaits) {
+        return Tr::tr("The application does not load %1, so it cannot wait for the debugger. "
+                      "Its build configuration was made before the kit linked that library: "
+                      "add a new debug build configuration, build it, and deploy it again.")
+            .arg(QLatin1String(Constants::HARMONYOS_WAIT_LIBRARY));
+    }
+    return {};
+}
+
+static std::optional<PackagedDebugPieces> installedDebugPieces(const FilePath &hap)
+{
+    return readPackagedDebugPieces(installedDebugNote(hap));
+}
+
+static Result<> noteInstalledPackage(const FilePath &hap, const QByteArray &runInfo,
+                                     const QByteArray &debugInfo)
+{
+    for (const auto &[note, contents] : {std::pair(installedRunNote(hap), runInfo),
+                                         std::pair(installedDebugNote(hap), debugInfo)}) {
+        if (note.exists()) {
+            if (const Result<> removed = note.removeFile(); !removed)
+                return removed;
+        }
+        if (!contents.isEmpty()) {
+            if (const Result<> written = writeOwnerOnlyFile(note, contents); !written)
+                return written;
+        }
+    }
+    return ResultOk;
+}
+
+Result<QString> checkInstalledDebugging(const BuildConfiguration *bc)
+{
+    const std::optional<PackagedDebugPieces> package
+        = installedDebugPieces(signedPackagePath(bc, bc->activeBuildKey()));
+    const QString problem
+        = installedDebugProblem(debugServerSource(Sdk::deviceToolchainPath()), package);
+    if (!problem.isEmpty())
+        return ResultError(problem);
+    return package->bundleName;
 }
 
 // harmonydeployqt generates into a directory beside the application target, which is the
@@ -2564,7 +2680,7 @@ private:
     {
         for (const FilePath &file :
              {m_unsignedPackage, m_signedPackage, packageNote(m_signedPackage),
-              packageRunInfo(m_signedPackage)}) {
+              packageRunInfo(m_signedPackage), packageDebugInfo(m_signedPackage)}) {
             if (!file.exists())
                 continue;
             if (const Result<> removed = file.removeFile(); !removed) {
@@ -2581,6 +2697,19 @@ private:
             return true;
         if (const Result<> removed = m_work.removeRecursively(); !removed) {
             emit addOutput(removed.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        return true;
+    }
+
+    bool notePackagedDebugPieces()
+    {
+        const PackagedDebugPieces pieces
+            = packagedDebugPieces(PackageLayout(m_work), m_names.bundleName, m_names.libraryName);
+        if (const Result<> written
+            = writePackagedDebugPieces(packageDebugInfo(m_signedPackage), pieces);
+            !written) {
+            emit addOutput(written.error(), OutputFormat::ErrorMessage);
             return false;
         }
         return true;
@@ -2782,7 +2911,7 @@ private:
             toolTask(packCommand(deviceTool("ohos_packing_tool"), layout, m_unsignedPackage),
                      m_work),
             QSyncTask(wasWritten(m_unsignedPackage)),
-            QSyncTask([this] { return removeWorkDir(); })
+            QSyncTask([this] { return notePackagedDebugPieces() && removeWorkDir(); })
         };
     }
 
@@ -2865,6 +2994,7 @@ private:
                 return SetupResult::StopWithError;
             m_output.clear();
             m_runInfo.clear();
+            m_debugInfo = packageDebugInfo(m_hap).fileContents().value_or(QByteArray());
             const FilePath runInfo = packageRunInfo(m_hap);
             if (runInfo.exists()) {
                 const Result<QByteArray> contents = runInfo.fileContents();
@@ -2888,20 +3018,10 @@ private:
                                OutputFormat::ErrorMessage);
                 return false;
             }
-            const FilePath note = installedRunNote(m_hap);
-            if (note.exists()) {
-                const Result<> removed = note.removeFile();
-                if (!removed) {
-                    emit addOutput(removed.error(), OutputFormat::ErrorMessage);
-                    return false;
-                }
-            }
-            if (!m_runInfo.isEmpty()) {
-                const Result<> written = writeOwnerOnlyFile(note, m_runInfo);
-                if (!written) {
-                    emit addOutput(written.error(), OutputFormat::ErrorMessage);
-                    return false;
-                }
+            if (const Result<> noted = noteInstalledPackage(m_hap, m_runInfo, m_debugInfo);
+                !noted) {
+                emit addOutput(noted.error(), OutputFormat::ErrorMessage);
+                return false;
             }
             return true;
         };
@@ -2911,6 +3031,7 @@ private:
     FilePath m_hap;
     QString m_output;
     QByteArray m_runInfo;
+    QByteArray m_debugInfo;
 };
 
 class InstallOnDeviceStepFactory final : public BuildStepFactory
@@ -4173,6 +4294,102 @@ private slots:
         QVERIFY(server.removeRecursively());
         QVERIFY(server.writeFileContents("server"));
         QCOMPARE(debugServerSource(toolchain), server);
+    }
+
+    void testInstalledDebugProblem()
+    {
+        const FilePath server = FilePath::fromString("/toolchain/bin/lldb-server");
+        const PackagedDebugPieces all{"com.example.app", true, true, true};
+        QVERIFY(installedDebugProblem(server, all).isEmpty());
+        QVERIFY(installedDebugProblem({}, all).contains("toolchain"));
+        QVERIFY(installedDebugProblem(server, {}).contains("Deploy it again"));
+        QVERIFY(installedDebugProblem(server, PackagedDebugPieces{"", true, true, true})
+                    .contains("Deploy it again"));
+        QVERIFY(installedDebugProblem(server, PackagedDebugPieces{"b", false, true, true})
+                    .contains("Deploy it again"));
+        QVERIFY(installedDebugProblem(server, PackagedDebugPieces{"b", true, false, true})
+                    .contains("Deploy it again"));
+        QVERIFY(installedDebugProblem(server, PackagedDebugPieces{"b", true, true, false})
+                    .contains("libqtcwait.so"));
+        QVERIFY(installedDebugProblem({}, {}).contains("toolchain"));
+    }
+
+    void testPackagedDebugPieces()
+    {
+        const QString waitLibrary = QLatin1String(Constants::HARMONYOS_WAIT_LIBRARY);
+        const QByteArray waiting = elfNeeding(waitLibrary);
+        if (waiting.isEmpty())
+            QSKIP("Not an ELF platform.");
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath root = FilePath::fromString(dir.path());
+        const FilePath hap = root.pathAppended("app.hap");
+        const FilePath toolchainServer = root.pathAppended("lldb-server");
+        const PackageLayout layout(root.pathAppended("work"));
+        const FilePath libraries = layout.architectureLibraries();
+        const FilePath moduleJson = layout.resourceOutput().pathAppended("module.json");
+        QVERIFY(libraries.ensureWritableDir());
+        QVERIFY(moduleJson.parentDir().ensureWritableDir());
+        QVERIFY(libraries.pathAppended("libapp.so").writeFileContents(waiting));
+        QVERIFY(libraries.pathAppended(waitLibrary).writeFileContents("wait"));
+        QVERIFY(packagedDebugServer(layout).writeFileContents("server"));
+        QVERIFY(moduleJson.writeFileContents(R"({"module": {}})"));
+        QVERIFY(!packagedDebugPieces(layout, "b", "libapp.so").debugServer);
+        QVERIFY(declareExecutableBinary(moduleJson, packagedDebugServerEntry(layout)));
+
+        const FilePath note = packageDebugInfo(hap);
+        QVERIFY(!readPackagedDebugPieces(note));
+        QVERIFY(writePackagedDebugPieces(note, packagedDebugPieces(layout, "b", "libapp.so")));
+        QVERIFY(layout.work.removeRecursively());
+        std::optional<PackagedDebugPieces> read = readPackagedDebugPieces(note);
+        QVERIFY(read);
+        QCOMPARE(read->bundleName, QString("b"));
+        QVERIFY(read->debugServer);
+        QVERIFY(read->waitLibrary);
+        QVERIFY(read->applicationWaits);
+        QVERIFY(installedDebugProblem(toolchainServer, read).isEmpty());
+
+        QVERIFY(libraries.ensureWritableDir());
+        QVERIFY(moduleJson.parentDir().ensureWritableDir());
+        QVERIFY(moduleJson.writeFileContents(R"({"module": {}})"));
+        QVERIFY(declareExecutableBinary(moduleJson, packagedDebugServerEntry(layout)));
+        QVERIFY(elfHostBinary().copyFile(libraries.pathAppended("libapp.so")));
+        QVERIFY(writePackagedDebugPieces(note, packagedDebugPieces(layout, "b", "libapp.so")));
+        read = readPackagedDebugPieces(note);
+        QVERIFY(read);
+        QVERIFY(!read->debugServer);
+        QVERIFY(!read->waitLibrary);
+        QVERIFY(!read->applicationWaits);
+        QVERIFY(installedDebugProblem(toolchainServer, read).contains("Deploy it again"));
+
+        QVERIFY(note.writeFileContents("not a note"));
+        QVERIFY(!readPackagedDebugPieces(note));
+    }
+
+    void testNotesInstalledPackage()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const FilePath hap = FilePath::fromString(dir.path()).pathAppended("app.hap");
+        const PackagedDebugPieces first{"com.example.first", true, true, true};
+        QVERIFY(writePackagedDebugPieces(packageDebugInfo(hap), first));
+        const QByteArray firstInfo = packageDebugInfo(hap).fileContents().value_or(QByteArray());
+        QVERIFY(!installedDebugPieces(hap));
+
+        QVERIFY(noteInstalledPackage(hap, "run", firstInfo));
+        QCOMPARE(installedRunNote(hap).fileContents().value_or(QByteArray()), QByteArray("run"));
+        QCOMPARE(installedDebugPieces(hap).value_or(PackagedDebugPieces()).bundleName,
+                 first.bundleName);
+
+        const PackagedDebugPieces second{"com.example.second", false, true, true};
+        QVERIFY(writePackagedDebugPieces(packageDebugInfo(hap), second));
+        QCOMPARE(installedDebugPieces(hap).value_or(PackagedDebugPieces()).bundleName,
+                 first.bundleName);
+
+        QVERIFY(noteInstalledPackage(hap, {}, {}));
+        QVERIFY(!installedRunNote(hap).exists());
+        QVERIFY(!installedDebugPieces(hap));
     }
 
     void testLinkWaitLibrary()

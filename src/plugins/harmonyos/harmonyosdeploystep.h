@@ -20,6 +20,11 @@ namespace HarmonyOs::Internal {
 bool isThisDeviceDeployment(const ProjectExplorer::BuildConfiguration *bc);
 Utils::Result<InstalledRunInfo> installedRunInfo(const ProjectExplorer::BuildConfiguration *bc);
 
+Utils::Result<uint> directoryOwnerId(const Utils::FilePath &directory);
+// Whether the package installed on this device can be held for a debugger, and if so the
+// bundle name its application process has.
+Utils::Result<QString> checkInstalledDebugging(const ProjectExplorer::BuildConfiguration *bc);
+
 void setupHarmonyOsDeployStep();
 void setupHarmonyOsDeployConfiguration();
 
