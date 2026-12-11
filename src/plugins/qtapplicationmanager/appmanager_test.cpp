@@ -15,7 +15,7 @@
 #include <projectexplorer/taskhub.h>
 
 #include <remote/linuxdevice.h>
-#include <remote/remotelinux_constants.h>
+#include <remote/remote_constants.h>
 
 #include <utils/filepath.h>
 #include <utils/globalfilechangeblocker.h>
