@@ -296,7 +296,7 @@ static QStringList additionalFilesToCopy(const QtVersion *qt)
     const int major = qt->qtVersion().majorVersion();
     if (major >= 6) {
         if (HostOsInfo::isMacHost()) {
-            return {qt->libraryPath().pathAppended("/QtCore.framework/Versions/A/QtCore").toUrlishString()};
+            return {qt->libraryPath().pathAppended("/QtCore.framework").toUrlishString()};
         } else if (HostOsInfo::isWindowsHost()) {
             const QString release = QString("bin/Qt%1Core.dll").arg(major);
             const QString debug = QString("bin/Qt%1Cored.dll").arg(major);
@@ -341,7 +341,9 @@ static Utils::FilePath setupQmake(const QtVersion *qt, const QString &path)
     for (const QString &file : filesToCopy) {
         const FilePath sourceFile = FilePath::fromString(file);
         const FilePath targetFile = target.pathAppended(removeDriveLetter(sourceFile));
-        if (!targetFile.parentDir().ensureWritableDir() || !sourceFile.copyFile(targetFile)) {
+        if (!targetFile.parentDir().ensureWritableDir()
+            || !(sourceFile.isDir() ? sourceFile.copyRecursively(targetFile)
+                                    : sourceFile.copyFile(targetFile))) {
             qDebug() << "Failed to copy" << sourceFile.toUrlishString() << "to" << targetFile.toUrlishString();
             return {};
         }
