@@ -869,6 +869,9 @@ public:
         , m_editor(editor)
     {
         connectView(m_editor);
+        connectHighlighter();
+        connect(m_editor->textDocument(), &TextDocument::syntaxHighlighterChanged,
+                this, &CollapseController::connectHighlighter);
         m_lastBlockCount = m_editor->document()->blockCount();
         // Like the decorator, drop the hidden state on edits that recycle the
         // anchor blocks' fragment indexes, and wait for the next refresh().
@@ -1029,11 +1032,10 @@ private:
         if (!m_model.computed)
             return;
         const ChangeIntervals changes = editorChanges(m_model);
+        m_keptLines = declarationLines(changes, declarationLineFunction());
+        m_collapsedRevision = m_editor->document()->revision();
         const QList<QPair<int, int>> editorRuns
-            = collapsibleRuns(changes,
-                              m_editor->document(),
-                              m_contextLines,
-                              declarationLines(changes, declarationLineFunction()));
+            = collapsibleRuns(changes, m_editor->document(), m_contextLines, m_keptLines);
 
         const bool collapseBaseline = m_baselineActive && m_baseline;
         const int baselineBlockCount = collapseBaseline ? m_baseline->document()->blockCount() : 0;
@@ -1070,8 +1072,7 @@ private:
     // of its signature, git's rule finds the line with its name. Git's rule also
     // stands in where no fold encloses the change, as in languages whose
     // definitions fold little or nothing, or before the highlighter is through.
-    // Highlighting changes formats, which updates the diff and with it the
-    // collapsed runs, so the folds it finds are used once it is through.
+    // The folds it finds are used once it is through, see connectHighlighter().
     std::function<QList<int>(int)> declarationLineFunction() const
     {
         const QTextDocument *document = m_editor->document();
@@ -1094,6 +1095,29 @@ private:
             }
             return QList<int>{inlineDiffDeclarationLine(document, line)};
         };
+    }
+
+    // The folds come with the highlighting, which may be through only after the
+    // collapse, or start over with another highlighter. Collapse again if that
+    // changes the lines to keep, but not on every pass, which would hide the
+    // runs the user revealed. After an edit the diff update collapses again.
+    void connectHighlighter()
+    {
+        disconnect(m_highlighterConnection);
+        SyntaxHighlighter *highlighter = m_editor ? m_editor->textDocument()->syntaxHighlighter()
+                                                  : nullptr;
+        if (!highlighter)
+            return;
+        m_highlighterConnection = connect(highlighter, &SyntaxHighlighter::finished, this, [this] {
+            if (!m_editor || m_units.isEmpty()
+                || m_editor->document()->revision() != m_collapsedRevision) {
+                return;
+            }
+            if (declarationLines(editorChanges(m_model), declarationLineFunction())
+                != m_keptLines) {
+                scheduleRefresh();
+            }
+        });
     }
 
     // Code folding is a document level flag, so the editor side of the side by
@@ -1318,6 +1342,9 @@ private:
     int m_nextUnitId = 0;
     bool m_repositionScheduled = false;
     bool m_refreshScheduled = false;
+    QList<int> m_keptLines; // the declaration lines of the last collapse
+    int m_collapsedRevision = -1; // the document revision of the last collapse
+    QMetaObject::Connection m_highlighterConnection;
 };
 
 // A thin document for the inline diff editor: it carries the diff title and
