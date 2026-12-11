@@ -252,6 +252,11 @@ public:
 
     void setUseTerminal(bool on) { m_useTerminal = on; }
     bool useTerminal() const { return m_useTerminal; }
+    bool pdbOwnsTerminal() const
+    {
+        return m_useTerminal && m_isPythonDebugging && !isCppDebugging()
+               && m_interpreter.isLocal();
+    }
 
     QString runAsUser() const { return m_runAsUser; }
 

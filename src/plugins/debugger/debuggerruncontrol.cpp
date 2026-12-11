@@ -212,7 +212,8 @@ static ExecutableItem terminalRecipe(const Storage<DebuggerData> &storage, const
                                    && settings().useCdbConsole();
         if (useCdbConsole)
             runParameters.setUseTerminal(false);
-        if (!runParameters.useTerminal()) {
+        // pdb starts the script itself, in a terminal of its own if needed.
+        if (!runParameters.useTerminal() || runParameters.pdbOwnsTerminal()) {
             barrier->advance();
             return;
         }
@@ -638,7 +639,7 @@ static Result<QList<QPointer<Internal::DebuggerEngine>>> createEngines(
     }
 
     if (rp.isPythonDebugging())
-        engines << createPdbEngine(rp);
+        engines << createPdbEngine(rp, runControl);
 
     if (rp.isJavaDebugging()) {
         if (rp.javaDebugChannel().isEmpty()) {

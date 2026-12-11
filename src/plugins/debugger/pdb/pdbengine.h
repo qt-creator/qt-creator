@@ -7,6 +7,6 @@
 
 namespace Debugger::Internal {
 
-DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp);
+DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp, QObject *terminalOwner);
 
 } // Debugger::Internal

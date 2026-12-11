@@ -18,6 +18,11 @@ import threading
 import time
 
 
+# Where the bridge talks to Creator. Without a channel of its own, that is the
+# stdout the script shares.
+__qtc_channel__ = sys.stdout
+
+
 class QuitException(Exception):
     pass
 
@@ -333,7 +338,7 @@ class QtcInternalDumper():
             return self.trace_dispatch
         if event == 'c_return':
             return self.trace_dispatch
-        print('Bdb.dispatch: unknown debugging event:', repr(event))
+        self.message('Bdb.dispatch: unknown debugging event: %r' % event)
         return self.trace_dispatch
 
     def dispatch_line(self, frame):
@@ -793,22 +798,22 @@ class QtcInternalDumper():
 
                 if self._user_requested_quit:
                     break
-                print('The program finished')
+                self.message('The program finished')
                 sys.exit(0)
             except SystemExit:
                 # In most cases SystemExit does not warrant a post-mortem session.
-                print('The program exited via sys.exit(). Exit status:')
-                print(sys.exc_info()[1])
+                self.message('The program exited via sys.exit(). Exit status:')
+                self.message(str(sys.exc_info()[1]))
                 t = sys.exc_info()[2]
-                print('Post-mortem debugging is finished - ending debug session.')
+                self.message('Post-mortem debugging is finished - ending debug session.')
                 sys.exit(0)
 
             except Exception:
                 traceback.print_exc()
-                print('Uncaught exception. Entering post mortem debugging')
+                self.message('Uncaught exception. Entering post mortem debugging')
                 t = sys.exc_info()[2]
                 self.curframe_locals['__exception__'] = t
-                print('Post mortem debugger finished - ending debug session.')
+                self.message('Post mortem debugger finished - ending debug session.')
                 sys.exit(0)
 
     def sigint_handler(self, signum, frame):
@@ -1009,7 +1014,8 @@ class QtcInternalDumper():
 
     @staticmethod
     def message(msg):
-        print(msg)
+        __qtc_channel__.write('%s\n' % msg)
+        __qtc_channel__.flush()
 
     def error(self, msg):
         self.report('commanderror={msg="%s"}' % self.hexencode(msg))
@@ -1628,6 +1634,7 @@ class QtcInternalDumper():
         for var in locals_dict.keys():
             if var in ('__file__', '__name__', '__package__', '__spec__',
                        '__doc__', '__loader__', '__cached__', '__the_dumper__',
+                       '__qtc_channel__', '__qtc_connect_channel__',
                        '__annotations__', 'QtcInternalBreakpoint', 'QtcInternalDumper'):
                 continue
             if partialName is not None and var != partialName:
@@ -1673,8 +1680,8 @@ class QtcInternalDumper():
         self.flushOutput()
 
     def flushOutput(self):
-        sys.stdout.write('@\n' + self.output + '@\n')
-        sys.stdout.flush()
+        __qtc_channel__.write('@\n' + self.output + '@\n')
+        __qtc_channel__.flush()
         self.output = ''
 
     def put(self, value):
@@ -2246,8 +2253,8 @@ class QtcInternalDumper():
 
     @staticmethod
     def report(stuff):
-        sys.stdout.write('@\n' + stuff + '@\n')
-        sys.stdout.flush()
+        __qtc_channel__.write('@\n' + stuff + '@\n')
+        __qtc_channel__.flush()
 
 
 def qdebug(cmd, args):
@@ -2256,5 +2263,23 @@ def qdebug(cmd, args):
     method(args)
 
 
-__the_dumper__ = QtcInternalDumper()
+def __qtc_connect_channel__():
+    # Set when the script runs in a terminal, which then owns stdin and stdout.
+    # The token proves to Creator that the connection is ours.
+    setting = os.environ.pop('QTC_PDB_CHANNEL', None)
+    if not setting:
+        return None, None
+    import socket
+    port, token = setting.split(' ', 1)
+    connection = socket.create_connection(('127.0.0.1', int(port)))
+    reader = connection.makefile('r', encoding='utf-8', newline='\n')
+    writer = connection.makefile('w', encoding='utf-8', newline='\n')
+    writer.write(token + '\n')
+    writer.flush()
+    global __qtc_channel__
+    __qtc_channel__ = writer
+    return reader, writer
+
+
+__the_dumper__ = QtcInternalDumper(*__qtc_connect_channel__())
 __the_dumper__.runit()

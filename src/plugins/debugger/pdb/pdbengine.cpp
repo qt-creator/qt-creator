@@ -21,7 +21,7 @@ using namespace Utils;
 
 namespace Debugger::Internal {
 
-DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp)
+DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp, QObject *terminalOwner)
 {
     ProcessRunData scriptRunData = rp.inferior();
     scriptRunData.command = CommandLine(rp.mainScript(), rp.mainScriptArguments());
@@ -52,6 +52,9 @@ DebuggerEngine *createPdbEngine(const DebuggerRunParameters &rp)
                          [](const QString &line) { return !line.trimmed().startsWith('#'); }),
                      .forResetCommands = rp.commandsForReset(),
                      .breakOnMain = rp.breakOnMain(),
+                     .useChannel = rp.pdbOwnsTerminal(),
+                     .useTerminal = rp.pdbOwnsTerminal(),
+                     .terminalOwner = terminalOwner,
                      .watchdogTimeout = std::chrono::seconds(settings().gdbWatchdogTimeout()),
                      .logTimeStamps = settings().logTimeStamps()}));
     // Not native code, so nothing to hand a Java method over to.

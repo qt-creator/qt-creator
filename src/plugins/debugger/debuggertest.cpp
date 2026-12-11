@@ -440,6 +440,7 @@ private slots:
     void testJavaOnlyEnablesNoOtherDebugger();
     void testProjectSourcePathMap();
     void testAutomaticDebugsAJavaLaunchAsJava();
+    void testPdbOwnsTheTerminalOnlyForALocalPythonRun();
     void testNativeMixedEnvironmentVariableWins();
     void testOverrideKitDebugger();
     void testPluginBringsTheBackend();
@@ -11681,6 +11682,25 @@ void DebuggerUnitTests::testAutomaticDebugsAJavaLaunchAsJava()
     // Attaching to the process of the virtual machine stays native debugging.
     QVERIFY(!fixedUp("/nonexistent/java", AttachToLocalProcess).isJavaDebugging());
     QVERIFY(!fixedUp("/nonexistent/javac", NoStartMode).isJavaDebugging());
+}
+
+void DebuggerUnitTests::testPdbOwnsTheTerminalOnlyForALocalPythonRun()
+{
+    const auto owns = [](bool useTerminal, bool cpp, const FilePath &interpreter) {
+        DebuggerRunParameters rp;
+        rp.m_isPythonDebugging = true;
+        rp.setUseTerminal(useTerminal);
+        rp.setCppEngineType(cpp ? GdbEngineType : NoEngineType);
+        rp.setInterpreter(interpreter);
+        return rp.pdbOwnsTerminal();
+    };
+    const FilePath local = FilePath::fromString("/usr/bin/python3");
+    const FilePath remote = FilePath::fromParts(u"device", u"remote", u"/usr/bin/python3");
+
+    QVERIFY(owns(true, false, local));
+    QVERIFY(!owns(false, false, local));
+    QVERIFY(!owns(true, true, local));
+    QVERIFY(!owns(true, false, remote));
 }
 
 void DebuggerUnitTests::testOverrideKitDebugger()

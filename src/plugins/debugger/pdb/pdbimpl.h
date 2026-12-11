@@ -9,6 +9,9 @@
 #include <utils/processinterface.h>
 #include <utils/qtcprocess.h>
 
+#include <QStringDecoder>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTime>
 #include <QTimer>
 
@@ -46,6 +49,12 @@ public:
     // Whether stepping carries on through frames outside the script, which for
     // python is the standard library and the bridge itself.
     bool skipKnownFrames = false;
+    // The bridge talks to us over a local socket instead of its standard streams.
+    bool useChannel = false;
+    // The script then owns the terminal's input and output.
+    bool useTerminal = false;
+    // Keeps the terminal open after the session. Null leaves it to the application.
+    QObject *terminalOwner = nullptr;
     // Zero leaves the commands unwatched.
     std::chrono::seconds watchdogTimeout{0};
     bool logTimeStamps = false;
@@ -162,6 +171,8 @@ private:
 
     void runCommand(const DebuggerCommand &command);
     void postDirectCommand(const QString &command);
+    void writeToBridge(const QString &line);
+    void handleChannelData(QTcpSocket *socket);
     // pdb answers nothing it can be asked about, so a command is watched by
     // bracketing it with a round trip: while a fence is outstanding, whatever
     // was sent before it has not been dealt with.
@@ -191,7 +202,13 @@ private:
     PdbImplStartData m_startData;
     Utils::Process m_pdbProc;
     QString m_inbuffer;
+    QTcpServer m_channelServer;
+    QTcpSocket *m_channel = nullptr;
+    QByteArray m_channelToken;
+    QByteArray m_pendingChannelData;
+    QStringDecoder m_channelDecoder{QStringDecoder::Utf8};
 
+    bool m_pdbStarted = false;
     bool m_inferiorRunning = false;
     bool m_sawInitialLocation = false;
     bool m_interruptRequested = false;

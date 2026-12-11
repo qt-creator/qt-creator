@@ -2180,6 +2180,8 @@ private slots:
     void logsTheResponseTimeWhenConfigured();
     void stopsAtMainWhenConfigured_data() { addBackendRows(); }
     void stopsAtMainWhenConfigured();
+    void stopsAtMainOverPdbsSocketChannel_data();
+    void stopsAtMainOverPdbsSocketChannel();
     void stopsAtTheConfiguredEntryPoint_data() { addBackendRows(); }
     void stopsAtTheConfiguredEntryPoint();
     void stopsBeforeRunningWhenConfigured_data() { addBackendRows(); }
@@ -10940,6 +10942,82 @@ void tst_backends::stopsAtMainWhenConfigured()
     QTRY_VERIFY2_WITH_TIMEOUT(stopped->contains(InferiorEvent::SpontaneousStop),
                               "the inferior never stopped at the main function", s_timeout);
     QCOMPARE(stopped->stoppedFile(), inferiorTestData(backend).source);
+}
+
+void tst_backends::stopsAtMainOverPdbsSocketChannel_data()
+{
+    QTest::addColumn<Backend>("backend");
+    QTest::addColumn<QString>("strayFirstLine");
+    if (m_backendData.contains(Backend::Pdb)) {
+        QTest::newRow("pdb") << Backend::Pdb << QString();
+        QTest::newRow("pdb, wrong token") << Backend::Pdb << "b'not-the-token\\n'";
+        QTest::newRow("pdb, overlong first line") << Backend::Pdb << "b'x' * 200";
+    }
+}
+
+// The channel is what the bridge talks over when the script owns a terminal.
+// A stop at main takes the handshake with the token, the commands queued
+// before the connection and the bridge's answers coming back over it.
+// A stranger that connects first has to be turned away without costing the
+// bridge its commands.
+void tst_backends::stopsAtMainOverPdbsSocketChannel()
+{
+    QFETCH(Backend, backend);
+    QFETCH(QString, strayFirstLine);
+
+    FilePath debuggerCommand = m_backendData[backend].path;
+    if (!strayFirstLine.isEmpty()) {
+        if (HostOsInfo::isWindowsHost())
+            QSKIP("The stray connection comes from a script run through its shebang line.");
+        // Stands in for the interpreter: connects to the channel the way the bridge
+        // does but sends something else, waits for the engine to drop it, then runs
+        // the real interpreter with the arguments it was given.
+        const FilePath wrapper = FilePath::fromString(m_tempDir.path()) / "pdb-channel-stranger";
+        QFile file(wrapper.toFSPathString());
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        file.write(QString(R"(#!%1
+import os, socket, sys
+port, _ = os.environ['QTC_PDB_CHANNEL'].split(' ', 1)
+stranger = socket.create_connection(('127.0.0.1', int(port)))
+stranger.sendall(%2)
+stranger.settimeout(2)
+try:
+    stranger.recv(1)
+except socket.timeout:
+    sys.exit(1)
+except OSError:
+    pass
+stranger.close()
+os.execv('%1', ['%1'] + sys.argv[1:])
+)").arg(debuggerCommand.path(), strayFirstLine).toUtf8());
+        file.close();
+        QVERIFY(file.setPermissions(file.permissions() | QFileDevice::ExeUser));
+        debuggerCommand = wrapper;
+    }
+
+    const ProcessRunData debuggerRunData{{debuggerCommand, {}}, {},
+                                         Environment::systemEnvironment()};
+    auto debuggerBackend = std::make_unique<DebuggerBackend>(
+        std::make_unique<PdbImpl>(PdbImplStartData{
+            .debuggerRunData = debuggerRunData,
+            .inferiorStartData = ProcessRunData{{inferiorTestData(backend).executable, {}}, {},
+                                                debuggerRunData.environment},
+            .dumperScriptsDir = FilePath::fromUserInput(DUMPERDIR),
+            .breakOnMain = true,
+            .skipKnownFrames = true,
+            .useChannel = true}));
+    DebuggerEngineInterface *engine = debuggerBackend->engine();
+    engine->start();
+    QTRY_VERIFY2_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::SpontaneousStop),
+                              "the inferior never stopped at the main function over the channel",
+                              s_timeout);
+    QCOMPARE(debuggerBackend->stoppedFile(), inferiorTestData(backend).source);
+
+    debuggerBackend->clearEvents();
+    engine->shutdownInferior(ShutdownMode::Kill);
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::ShutdownFinished),
+                             s_timeout);
+    engine->shutdownEngine();
 }
 
 // Which symbol main() is is the toolchain's business: a Windows Qt application

@@ -10,10 +10,12 @@
 
 #include <utils/environment.h>
 #include <utils/qtcassert.h>
+#include <utils/shutdownguard.h>
 
 #include <QJsonArray>
 #include <QSet>
 #include <QStringDecoder>
+#include <QUuid>
 
 #include <utility>
 
@@ -225,6 +227,18 @@ PdbImpl::PdbImpl(const PdbImplStartData &startData)
             return;
         }
     });
+    connect(&m_channelServer, &QTcpServer::newConnection, this, [this] {
+        while (QTcpSocket *socket = m_channelServer.nextPendingConnection()) {
+            connect(socket, &QTcpSocket::readyRead, this, [this, socket] {
+                handleChannelData(socket);
+            });
+            connect(socket, &QTcpSocket::disconnected, this, [this, socket] {
+                if (socket == m_channel)
+                    m_channel = nullptr;
+                socket->deleteLater();
+            });
+        }
+    });
     connect(&m_pdbProc, &Process::readyReadStandardOutput, this, [this] {
         handlePdbOutput(m_pdbProc.readAllStandardOutput());
     });
@@ -255,8 +269,16 @@ PdbImpl::PdbImpl(const PdbImplStartData &startData)
 
 PdbImpl::~PdbImpl()
 {
-    if (m_pdbProc.isRunning())
+    if (m_pdbProc.isRunning()) {
         m_pdbProc.kill();
+    } else if (m_pdbStarted && m_pdbProc.usesTerminal()
+               && m_pdbProc.state() == ProcessState::NotRunning) {
+        // Destroying the interface closes the terminal, and with it the script's
+        // last output. Let the window stay until the user closes it.
+        if (ProcessInterface *processInterface = m_pdbProc.takeProcessInterface())
+            processInterface->setParent(m_startData.terminalOwner ? m_startData.terminalOwner
+                                                                  : shutdownGuard());
+    }
 }
 
 void PdbImpl::start()
@@ -295,12 +317,36 @@ void PdbImpl::startPdbProcess()
     cmd.addArgs(inferiorRunData.command.arguments(), CommandLine::Raw);
     m_pdbProc.setCommand(cmd);
 
-    m_pdbProc.setEnvironment(inferiorRunData.environment.appliedToEnvironment(
-        m_startData.debuggerRunData.environment));
+    Environment environment = inferiorRunData.environment.appliedToEnvironment(
+        m_startData.debuggerRunData.environment);
+    if (m_startData.useChannel) {
+        if (m_channel) {
+            m_channel->disconnect(this);
+            m_channel->abort();
+            m_channel->deleteLater();
+            m_channel = nullptr;
+        }
+        m_pendingChannelData.clear();
+        m_channelDecoder.resetState();
+        if (!m_channelServer.isListening() && !m_channelServer.listen(QHostAddress::LocalHost)) {
+            emit message(Tr::tr("Cannot open a port for the Python debugger to connect to: %1")
+                             .arg(m_channelServer.errorString()), LogError);
+            emit inferiorEvent(InferiorEvent::EngineSetupFailed);
+            return;
+        }
+        m_channelToken = QUuid::createUuid().toByteArray(QUuid::WithoutBraces);
+        environment.set("QTC_PDB_CHANNEL",
+                        QString("%1 %2").arg(m_channelServer.serverPort())
+                            .arg(QString::fromLatin1(m_channelToken)));
+    }
+    if (m_startData.useTerminal)
+        m_pdbProc.setTerminalMode(TerminalMode::Run);
+    m_pdbProc.setEnvironment(environment);
     if (inferiorRunData.workingDirectory.isDir())
         m_pdbProc.setWorkingDirectory(inferiorRunData.workingDirectory);
     m_pdbProc.setRunAsUser(m_startData.runAsUser);
     m_pdbProc.start();
+    m_pdbStarted = true;
 }
 
 // The setup is over once pdb has reached the script's first line and said so,
@@ -963,7 +1009,40 @@ void PdbImpl::postDirectCommand(const QString &command)
 {
     QTC_ASSERT(m_pdbProc.isRunning(), return);
     emit message(command, LogInput);
-    m_pdbProc.write(command + '\n');
+    writeToBridge(command);
+}
+
+void PdbImpl::writeToBridge(const QString &line)
+{
+    if (!m_startData.useChannel) {
+        m_pdbProc.write(line + '\n');
+        return;
+    }
+    const QByteArray data = (line + '\n').toUtf8();
+    if (m_channel)
+        m_channel->write(data);
+    else
+        m_pendingChannelData.append(data);
+}
+
+void PdbImpl::handleChannelData(QTcpSocket *socket)
+{
+    if (socket != m_channel) {
+        // The first line of a connection has to be the token the bridge was given.
+        if (!socket->canReadLine()) {
+            if (socket->bytesAvailable() > m_channelToken.size() + 2)
+                socket->abort();
+            return;
+        }
+        if (m_channel || socket->readLine().trimmed() != m_channelToken) {
+            socket->abort();
+            return;
+        }
+        m_channel = socket;
+        m_channel->write(m_pendingChannelData);
+        m_pendingChannelData.clear();
+    }
+    handlePdbOutput(QString(m_channelDecoder.decode(socket->readAll())));
 }
 
 void PdbImpl::watchCommand(const QString &description)
@@ -975,7 +1054,7 @@ void PdbImpl::watchCommand(const QString &description)
     DebuggerCommand fence("watchdogFence");
     fence.arg("token", QString::number(token));
     const QString command = "qdebug('" + fence.function + "'," + fence.argsToPython() + ")";
-    m_pdbProc.write(command + '\n');
+    writeToBridge(command);
     restartWatchdog();
 }
 
@@ -998,7 +1077,7 @@ void PdbImpl::timeCommand(const QString &description)
     m_timedCommands.append({token, description, QTime::currentTime()});
     DebuggerCommand fence("timeFence");
     fence.arg("token", QString::number(token));
-    m_pdbProc.write("qdebug('" + fence.function + "'," + fence.argsToPython() + ")\n");
+    writeToBridge("qdebug('" + fence.function + "'," + fence.argsToPython() + ")");
 }
 
 void PdbImpl::handleTimeFence(quint64 token)
@@ -1028,7 +1107,7 @@ void PdbImpl::runCommand(const DebuggerCommand &cmd)
     QTC_ASSERT(m_pdbProc.isRunning(), return);
     const QString command = "qdebug('" + cmd.function + "'," + cmd.argsToPython() + ")";
     emit message(command, LogInput);
-    m_pdbProc.write(command + '\n');
+    writeToBridge(command);
     // The fences are the engine's own bookkeeping, nobody waits for their answer.
     if (!cmd.function.endsWith("Fence"))
         timeCommand(cmd.function);
