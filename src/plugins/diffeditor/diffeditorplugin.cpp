@@ -3719,11 +3719,13 @@ void DiffEditor::Internal::DiffEditorPlugin::testRangeComparisonActions()
     QTextCursor scratchPrefix(secondEditor->editorWidget()->document());
     scratchPrefix.setPosition(0);
     scratchPrefix.insertText("prefix\n");
-    QTRY_COMPARE(diffDocument->diffFiles().first().fileInfo[LeftSide].typeInfo,
-                 QString("Lines 2-3"));
+    QTRY_VERIFY(diffDocument->diffFiles().size() == 1
+                && diffDocument->diffFiles().first().fileInfo[LeftSide].typeInfo
+                       == "Lines 2-3");
     EditorManager::closeEditors({secondEditor}, false);
     diffDocument->controller()->requestReload();
     QTRY_COMPARE(diffDocument->state(), DiffEditorDocument::LoadOK);
+    QCOMPARE(diffDocument->diffFiles().size(), 1);
     QCOMPARE(diffDocument->diffFiles().first().fileInfo[LeftSide].typeInfo,
              QString("Lines 2-3"));
     QVERIFY(!m_selectedRange);
