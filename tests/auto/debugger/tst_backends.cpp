@@ -2214,6 +2214,8 @@ private slots:
     void reportsWhichThreadTheConsoleResumed();
     void reportsWhatTakesItSoLongToStart_data() { addBackendRows(); }
     void reportsWhatTakesItSoLongToStart();
+    void reportsARunningStartOnlyAsRunning_data() { addBackendRows(); }
+    void reportsARunningStartOnlyAsRunning();
     void testOperateByInstructionCapability_data() { addBackendRows(); }
     void testOperateByInstructionCapability();
     void testRegisterCapability_data() { addBackendRows(); }
@@ -6483,6 +6485,25 @@ void tst_backends::reportsWhatTakesItSoLongToStart()
     const QStringList reported = debuggerBackend->progressMessages();
     QVERIFY2(!reported.isEmpty(), "the start reported nothing it was busy with");
     QVERIFY(!reported.constFirst().isEmpty());
+}
+
+// The engine leaves its run state with the first of the two, so a stop reported
+// on the way to running is one the engine cannot take.
+void tst_backends::reportsARunningStartOnlyAsRunning()
+{
+    QFETCH(Backend, backend);
+
+    if (auto result = checkStartMode(backend, DebuggerStartModeFlag::Launch); !result)
+        QSKIP(qPrintable(result.error()));
+
+    std::unique_ptr<DebuggerBackend> debuggerBackend = createEngine(backend);
+    QVERIFY(debuggerBackend);
+    debuggerBackend->engine()->start();
+    QTRY_VERIFY_WITH_TIMEOUT(debuggerBackend->contains(InferiorEvent::RunAndInferiorRunOk)
+                             || debuggerBackend->contains(InferiorEvent::EngineSetupFailed),
+                             s_timeout);
+    QVERIFY2(!debuggerBackend->contains(InferiorEvent::EngineSetupFailed), "the engine never ran");
+    QVERIFY(!debuggerBackend->containsAttachStop());
 }
 
 void tst_backends::testOperateByInstructionCapability()

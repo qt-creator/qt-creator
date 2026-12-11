@@ -366,10 +366,10 @@ void PdbImpl::reportInitialStop(const FilePath &file, int lineNumber)
     runUserStartupCommands();
     loadExtraDumpers();
     emit inferiorEvent(InferiorEvent::EngineSetupOk);
-    emit inferiorEvent(InferiorEvent::RunAndInferiorStopOk);
     if (m_startData.breakOnMain && m_startData.mainFunctionName.isEmpty()) {
         // pdb stops on the script's first line by itself, and that is the stop
         // the setting asks for, so it is reported as one.
+        emit inferiorEvent(InferiorEvent::RunAndInferiorStopOk);
         reportThreadsStopped();
         if (file.exists())
             emit locationChanged(file, lineNumber);
