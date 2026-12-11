@@ -91,6 +91,7 @@ Utils::Result<Utils::FilePath> deviceToolchainPackage(
 // kits name it as something to link against and every build resolves that same path.
 // Returns an empty path when the SDK does not have what it takes to build it.
 Utils::FilePath waitLibrary(const Utils::FilePath &sdkRoot);
+Utils::FilePath waitLibraryUnlessFailed(const Utils::FilePath &sdkRoot);
 
 // The library that stands in for the application in a package that is installed once and
 // then runs whatever the channel offers it. Built for the device from the sources shipped

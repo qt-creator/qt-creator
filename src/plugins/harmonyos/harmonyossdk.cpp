@@ -9,6 +9,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QSysInfo>
 #include <QVersionNumber>
 #include <QXmlStreamReader>
@@ -243,6 +244,11 @@ static QByteArray waitLibraryStamp(const FilePath &compiler, const QStringList &
     return QCryptographicHash::hash(inputs, QCryptographicHash::Sha256).toHex();
 }
 
+static FilePath builtWaitLibrary()
+{
+    return Core::ICore::userResourcePath("harmonyos").pathAppended(Constants::HARMONYOS_WAIT_LIBRARY);
+}
+
 FilePath waitLibrary(const FilePath &sdkRoot)
 {
     const FilePath source = Core::ICore::resourcePath("harmonyos/qtcwait.cpp");
@@ -254,8 +260,7 @@ FilePath waitLibrary(const FilePath &sdkRoot)
     if (!contents)
         return {};
 
-    const FilePath library = Core::ICore::userResourcePath("harmonyos")
-                                 .pathAppended(Constants::HARMONYOS_WAIT_LIBRARY);
+    const FilePath library = builtWaitLibrary();
     const QStringList arguments = {
         "--target=aarch64-linux-ohos",
         "--sysroot=" + sysroot.path(),
@@ -300,6 +305,18 @@ FilePath waitLibrary(const FilePath &sdkRoot)
     previous.removeFile();
     if (!stamp.writeFileContents(state))
         stamp.removeFile();
+    return library;
+}
+
+FilePath waitLibraryUnlessFailed(const FilePath &sdkRoot)
+{
+    static FilePaths failedSdkRoots;
+    if (failedSdkRoots.contains(sdkRoot) && !builtWaitLibrary().exists())
+        return {};
+    const FilePath library = waitLibrary(sdkRoot);
+    failedSdkRoots.removeAll(sdkRoot);
+    if (library.isEmpty())
+        failedSdkRoots.append(sdkRoot);
     return library;
 }
 
@@ -812,6 +829,36 @@ private slots:
                 != stamp);
         QVERIFY(waitLibraryStamp(FilePath::fromString("/other/bin/clang++"), arguments, "source")
                 != stamp);
+    }
+
+    void testWaitLibraryBuildFailsOnlyUntilBuilt()
+    {
+        if (HostOsInfo::isWindowsHost())
+            QSKIP("The failing compiler of this test is a shell script.");
+        if (!Core::ICore::resourcePath("harmonyos/qtcwait.cpp").exists())
+            QSKIP("The wait library's source is not in the resource folder.");
+        const FilePath built = builtWaitLibrary();
+        if (built.exists())
+            QSKIP("A wait library built before is returned instead of a failed build.");
+        const TemporaryDirectory sdkRoot("harmonyos-failing-sdk");
+        const FilePath native = sdkRoot.path().pathAppended("native");
+        QVERIFY(native.pathAppended("sysroot").ensureWritableDir());
+        const FilePath compiler = native.pathAppended("bin/clang++");
+        QVERIFY(compiler.parentDir().ensureWritableDir());
+        const FilePath calls = sdkRoot.path().pathAppended("calls");
+        QVERIFY(compiler.writeFileContents(
+            "#!/bin/sh\necho call >> '" + calls.path().toUtf8() + "'\nexit 1\n"));
+        QVERIFY(compiler.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+        QVERIFY(waitLibraryUnlessFailed(sdkRoot.path()).isEmpty());
+        QVERIFY(waitLibraryUnlessFailed(sdkRoot.path()).isEmpty());
+        QCOMPARE(calls.fileContents().value_or(QByteArray()), QByteArray("call\n"));
+
+        const auto removeBuilt = qScopeGuard([built] { built.removeFile(); });
+        QVERIFY(built.parentDir().ensureWritableDir());
+        QVERIFY(built.writeFileContents("wait"));
+        QCOMPARE(waitLibraryUnlessFailed(sdkRoot.path()), built);
+        QCOMPARE(calls.fileContents().value_or(QByteArray()), QByteArray("call\ncall\n"));
     }
 
     void testCompatibleSdkVersion()

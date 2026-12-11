@@ -55,6 +55,10 @@ using namespace ProjectExplorer;
 using namespace Utils;
 
 #ifdef WITH_TESTS
+#include "harmonyosconfigurations.h"
+
+#include <cmakeprojectmanager/cmakeconfigitem.h>
+
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QTest>
@@ -4169,6 +4173,27 @@ private slots:
         QVERIFY(server.removeRecursively());
         QVERIFY(server.writeFileContents("server"));
         QCOMPARE(debugServerSource(toolchain), server);
+    }
+
+    void testLinkWaitLibrary()
+    {
+        const FilePath waitLibrary = FilePath::fromString("/wait/libqtcwait.so");
+        const QByteArray flags = "-Wl,--no-as-needed /wait/libqtcwait.so -Wl,--as-needed";
+        CMakeProjectManager::CMakeConfig config;
+        linkWaitLibrary(config, waitLibrary, WaitLibraryLink::ExecutablesAndLibraries);
+        QCOMPARE(config.valueOf("CMAKE_EXE_LINKER_FLAGS_DEBUG"), flags);
+        QCOMPARE(config.valueOf("CMAKE_MODULE_LINKER_FLAGS_DEBUG"), flags);
+        QCOMPARE(config.valueOf("CMAKE_SHARED_LINKER_FLAGS_DEBUG"), flags);
+
+        CMakeProjectManager::CMakeConfig libraries;
+        linkWaitLibrary(libraries, waitLibrary, WaitLibraryLink::LibrariesOnly);
+        QVERIFY(libraries.valueOf("CMAKE_EXE_LINKER_FLAGS_DEBUG").isEmpty());
+        QCOMPARE(libraries.valueOf("CMAKE_MODULE_LINKER_FLAGS_DEBUG"), flags);
+        QCOMPARE(libraries.valueOf("CMAKE_SHARED_LINKER_FLAGS_DEBUG"), flags);
+
+        CMakeProjectManager::CMakeConfig untouched;
+        linkWaitLibrary(untouched, {}, WaitLibraryLink::ExecutablesAndLibraries);
+        QVERIFY(untouched.isEmpty());
     }
 
     void testDeviceToolchainPackage()

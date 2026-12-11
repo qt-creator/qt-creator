@@ -342,6 +342,8 @@ static void completeKit(Kit *kit)
         config.insert(CMakeConfigItem("QT_CREATOR_ENABLE_MAINTENANCE_TOOL_PROVIDER",
                                       CMakeConfigItem::BOOL, "OFF"));
     }
+    if (config.valueOf("CMAKE_SHARED_LINKER_FLAGS_DEBUG").isEmpty())
+        linkWaitLibrary(config, Sdk::waitLibraryUnlessFailed(sdkRoot), WaitLibraryLink::LibrariesOnly);
     // The toolchain file picks the compiler itself, under the package's path. The toolchain
     // of the kit is the same file under the name the platform links it as, and a kit naming
     // that differs from what lands in the cache forever, so every build would ask whether

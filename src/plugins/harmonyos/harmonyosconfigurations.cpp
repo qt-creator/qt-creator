@@ -42,6 +42,26 @@ namespace HarmonyOs::Internal {
 
 static Q_LOGGING_CATEGORY(kitsLog, "qtc.harmonyos.kits", QtWarningMsg)
 
+// Nothing may start an application under a debugger here, so a debug build carries a
+// library that holds itself until the debugger is attached. Only being a dependency makes
+// the loader initialize it before the application, and nothing references it, so the
+// linker has to be told to record the dependency anyway.
+void linkWaitLibrary(CMakeProjectManager::CMakeConfig &config, const FilePath &waitLibrary,
+                     WaitLibraryLink link)
+{
+    using namespace CMakeProjectManager;
+    if (waitLibrary.isEmpty())
+        return;
+    const QByteArray flags = "-Wl,--no-as-needed " + waitLibrary.path().toUtf8()
+                             + " -Wl,--as-needed";
+    if (link == WaitLibraryLink::ExecutablesAndLibraries) {
+        config.insert(CMakeConfigItem("CMAKE_EXE_LINKER_FLAGS_DEBUG", CMakeConfigItem::STRING,
+                                      flags));
+    }
+    for (const char *name : {"CMAKE_MODULE_LINKER_FLAGS_DEBUG", "CMAKE_SHARED_LINKER_FLAGS_DEBUG"})
+        config.insert(CMakeConfigItem(name, CMakeConfigItem::STRING, flags));
+}
+
 void registerNewToolchains()
 {
     const Toolchains existingToolchains = ToolchainManager::toolchains(
@@ -219,22 +239,7 @@ void updateAutomaticKitList()
                                                       CMakeConfigItem::PATH,
                                                       additionalPackages.path().toUtf8()));
                     }
-                    // Nothing may start an application under a debugger here, so a debug
-                    // build carries a library that holds itself until the debugger is
-                    // attached. Only being a dependency makes the loader initialize it
-                    // before the application, and nothing references it, so the linker
-                    // has to be told to record the dependency anyway.
-                    if (!waitLibrary.isEmpty()) {
-                        const QByteArray flags = "-Wl,--no-as-needed "
-                                                 + waitLibrary.path().toUtf8()
-                                                 + " -Wl,--as-needed";
-                        config.insert(CMakeConfigItem("CMAKE_EXE_LINKER_FLAGS_DEBUG",
-                                                      CMakeConfigItem::STRING, flags));
-                        config.insert(CMakeConfigItem("CMAKE_MODULE_LINKER_FLAGS_DEBUG",
-                                                      CMakeConfigItem::STRING, flags));
-                        config.insert(CMakeConfigItem("CMAKE_SHARED_LINKER_FLAGS_DEBUG",
-                                                      CMakeConfigItem::STRING, flags));
-                    }
+                    linkWaitLibrary(config, waitLibrary, WaitLibraryLink::ExecutablesAndLibraries);
                     CMakeConfigurationKitAspect::setConfiguration(k, config);
                 }
                 const auto desktopDevice = DeviceManager::defaultDesktopDevice();
