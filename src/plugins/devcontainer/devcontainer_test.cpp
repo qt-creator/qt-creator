@@ -22,6 +22,7 @@
 #include <utils/algorithm.h>
 #include <utils/filepath.h>
 #include <utils/infobar.h>
+#include <utils/macroexpander.h>
 #include <utils/mimeutils.h>
 #include <utils/qtcprocess.h>
 #include <coreplugin/icore.h>
@@ -60,6 +61,13 @@ static bool testDockerMount(const FilePath &executable, const FilePath &testDir)
         return false;
     }
     return p.result() == ProcessResult::FinishedWithSuccess;
+}
+
+// The Qt version is read through the kit's variables, which saves the plugin a
+// dependency on QtSupport. It is only set on a kit when it is valid.
+static QString qmakeOfKit(ProjectExplorer::Kit *kit)
+{
+    return kit->macroExpander()->expand(QString("%{Qt:qmakeExecutable}"));
 }
 
 class Tests : public QObject
@@ -210,6 +218,10 @@ private slots:
             ProjectExplorer::KitManager::instance()->kits(),
             [](ProjectExplorer::Kit *k) { return k->displayName() == QLatin1String("DevKit2"); });
         QVERIFY(kit2);
+
+        // DevKit1 names the Qt by the aspect's id, DevKit2 by its JSON key.
+        QCOMPARE(qmakeOfKit(kit1), QString("/usr/bin/qmake6"));
+        QCOMPARE(qmakeOfKit(kit2), QString("/usr/bin/qmake6"));
     }
 
     void testWithKitAndAutoDetect()
@@ -269,6 +281,7 @@ private slots:
                 = ProjectExplorer::ToolchainKitAspect::cToolchain(kit);
             QVERIFY(c);
             QCOMPARE(c->compilerCommand().path(), QString("/usr/bin/clang"));
+            QCOMPARE(qmakeOfKit(kit), QString("/usr/bin/qmake6"));
         }
 
         // Detection must not adopt one of the declared kits, so the device ends

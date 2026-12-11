@@ -12,7 +12,7 @@
             "kits": [
                 {
                     "name": "DevKit1",
-                    "QtSupport.QtInformation": "/6.7.0/gcc_64/bin/qmake6",
+                    "QtSupport.QtInformation": "/usr/bin/qmake6",
                     "PE.Profile.ToolChainsV3": {
                         "Cxx": "/usr/bin/clang++",
                         "C": "/usr/bin/clang"
@@ -25,7 +25,7 @@
                 },
                 {
                     "name": "DevKit2",
-                    "qt": "/6.7.0/gcc_64/bin/qmake6",
+                    "qt": "/usr/bin/qmake6",
                     "compiler": {
                         "Cxx": "/usr/bin/clang++",
                         "C": "/usr/bin/clang"
