@@ -13,6 +13,7 @@
 #include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/deployconfiguration.h>
+#include <projectexplorer/devicesupport/devicekitaspects.h>
 #include <projectexplorer/project.h>
 #include <projectexplorer/target.h>
 
@@ -31,6 +32,10 @@ public:
         addSupportedTargetDeviceType(Remote::Constants::GenericWindowsOsType);
         setDefaultDisplayName(Tr::tr("Deploy to Remote Host"));
         setUseDeploymentDataView();
+        setIsPreferred([](BuildConfiguration *bc) {
+            return BuildDeviceKitAspect::deviceId(bc->kit())
+                   != RunDeviceKitAspect::deviceId(bc->kit());
+        });
 
         const auto needsMakeInstall = [](BuildConfiguration *bc)
         {

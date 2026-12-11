@@ -169,6 +169,9 @@ public:
     void setupWidget();
     void restoreWidget(int tabSize);
 
+    // Takes the editor's cursor as it is, without recording a jump from the old one.
+    void acceptExternalCursor();
+
     // Test only
     int physicalIndentation(const QString &line) const;
     int logicalIndentation(const QString &line) const;

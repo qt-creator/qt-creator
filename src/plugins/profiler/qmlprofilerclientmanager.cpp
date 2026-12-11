@@ -21,6 +21,14 @@ QmlProfilerClientManager::QmlProfilerClientManager(QObject *parent)
     setObjectName(QLatin1String("QML Profiler Connections"));
 }
 
+QmlProfilerClientManager::~QmlProfilerClientManager()
+{
+    // Delete the client before the base class deletes the connection. The connection's
+    // destructor would otherwise make the client flush the events it still buffers into
+    // the models, which may be gone by now.
+    delete m_clientPlugin.data();
+}
+
 void QmlProfilerClientManager::setModelManager(QmlProfilerModelManager *modelManager)
 {
     QTC_ASSERT(!connection() && !m_clientPlugin, disconnectFromServer());

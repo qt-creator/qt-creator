@@ -7,6 +7,7 @@ Project {
         "correctplugins1/correctplugins1.qbs",
         "slowplugins/slowplugins.qbs",
         "softloadableplugins/softloadableplugins.qbs",
+        "failingdependency/failingdependency.qbs",
         "test.qbs"
     ]
 }

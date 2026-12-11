@@ -1098,8 +1098,6 @@ void MarkdownBrowser::postProcessDocument(bool firstTime)
     };
     document()->setDefaultFont(scaledFont(contentFont));
 
-    // Every format change outside an edit block lays out the whole document again,
-    // which makes formatting a table's cells quadratic in its size.
     QTextCursor updateBlocker(document());
     updateBlocker.beginEditBlock();
 

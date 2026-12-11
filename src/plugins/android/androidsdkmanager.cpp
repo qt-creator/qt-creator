@@ -600,9 +600,10 @@ void AndroidSdkManager::runInstallationChange(const InstallationChange &change,
     if (!extraMessage.isEmpty())
         message.prepend(extraMessage + "\n\n");
 
-    QMessageBox messageDlg(QMessageBox::Information, Tr::tr("Android SDK Changes"),
-                           message, QMessageBox::Ok | QMessageBox::Cancel,
-                           Core::ICore::dialogParent());
+    auto messageDlg = new QMessageBox(QMessageBox::Information, Tr::tr("Android SDK Changes"),
+                                      message, QMessageBox::Ok | QMessageBox::Cancel,
+                                      Core::ICore::dialogParent());
+    messageDlg->setAttribute(Qt::WA_DeleteOnClose);
 
     QString details;
     if (!change.toUninstall.isEmpty()) {
@@ -617,14 +618,17 @@ void AndroidSdkManager::runInstallationChange(const InstallationChange &change,
         toInstall += change.toInstall;
         details += toInstall.join("\n   ");
     }
-    messageDlg.setDetailedText(details);
-    if (messageDlg.exec() == QMessageBox::Cancel)
-        return;
+    messageDlg->setDetailedText(details);
+    connect(messageDlg, &QDialog::finished, this, [this, change](int result) {
+        if (result != QMessageBox::Ok)
+            return;
 
-    const Storage<DialogStorage> dialogStorage;
-    m_d->runDialogRecipe(dialogStorage,
-        change.toInstall.count() ? licensesRecipe(dialogStorage) : nullItem,
-        installationRecipe(dialogStorage, change));
+        const Storage<DialogStorage> dialogStorage;
+        m_d->runDialogRecipe(dialogStorage,
+            change.toInstall.count() ? licensesRecipe(dialogStorage) : nullItem,
+            installationRecipe(dialogStorage, change));
+    });
+    messageDlg->open();
 }
 
 void AndroidSdkManager::runUpdate()

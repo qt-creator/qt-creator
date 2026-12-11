@@ -1,0 +1,11 @@
+{
+    "Id" : "dependent",
+    "Name" : "dependent",
+    "VendorId" : "theqtcompany",
+    "Version" : "1.0.0",
+    "CompatVersion" : "1.0.0",
+    "SoftLoadable" : true,
+    "Dependencies" : [
+        { "Id" : "failing", "Version" : "1.0.0" }
+    ]
+}

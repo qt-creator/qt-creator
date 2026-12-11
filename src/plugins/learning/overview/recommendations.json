@@ -475,17 +475,17 @@
         },
 
         {
+            "id_url": "https://www.qt.io/blog/qt-creator-21-released",
+            "name": "Qt Creator 21 Released",
+            "thumbnail": "blogpostqtcreator21released.webp",
+            "thumbnailurl": "https://www.qt.io/hubfs/qtcreator_profile_feature.png",
+            "itemtype": "blogpost"
+        },
+        {
             "id_url": "https://www.qt.io/blog/qt-6.12-released",
             "name": "Qt 6.12 LTS Released!",
             "thumbnail": "blogpostqt612released.webp",
             "thumbnailurl": "https://www.qt.io/hubfs/Qt612-ReleaseBlog-Featured-1200x628.webp",
-            "itemtype": "blogpost"
-        },
-        {
-            "id_url": "https://www.qt.io/blog/meet-clate-the-first-design-tool-for-real-world-experiences",
-            "name": "Meet Clate: the First Design Tool",
-            "thumbnail": "blogpostmeetclate.webp",
-            "thumbnailurl": "https://www.qt.io/hubfs/clate-ux-design-tools-icon.png",
             "itemtype": "blogpost"
         },
         {

@@ -85,8 +85,10 @@ private:
     {
         FSEngine::unregisterDeviceScheme(Constants::DOCKER_DEVICE_SCHEME);
         FSEngine::unregisterDeviceScheme(Podman::Constants::PODMAN_DEVICE_SCHEME);
-        m_dockerDeviceFactory->shutdownExistingDevices();
-        m_podmanDeviceFactory->shutdownExistingDevices();
+        if (m_dockerDeviceFactory)
+            m_dockerDeviceFactory->shutdownExistingDevices();
+        if (m_podmanDeviceFactory)
+            m_podmanDeviceFactory->shutdownExistingDevices();
     }
 
     void initialize() final

@@ -337,10 +337,9 @@ MesonProjectParser::MesonProjectParser(const Id &meson, const Environment &env, 
     // TODO re-think the way all BuildSystem/ProjectParser are tied
     // I take project info here, I also take build and src dir later from
     // functions args.
-    auto fileFinder = new FileInProjectFinder;
-    fileFinder->setProjectDirectory(project->projectDirectory());
-    fileFinder->setProjectFiles(project->files(Project::AllFiles));
-    m_outputParser.setFileFinder(fileFinder);
+    m_fileFinder.setProjectDirectory(project->projectDirectory());
+    m_fileFinder.setProjectFiles(project->files(Project::AllFiles));
+    m_outputParser.setFileFinder(&m_fileFinder);
 }
 
 bool MesonProjectParser::configure(
@@ -556,7 +555,7 @@ RawProjectPart MesonProjectParser::buildRawPart(
     const Toolchain *cToolchain)
 {
     RawProjectPart part;
-    part.setDisplayName(target.name);
+    part.setDisplayName(sourceGroupDisplayName(target, sources));
     part.setBuildSystemTarget(target.name);
     part.setFiles(FilePaths::fromStrings(sources.sources + sources.generatedSources));
     CompilerArgs flags = splitArgs(sources.parameters);
