@@ -447,7 +447,8 @@ void QtProjectImporterTest::testQtProjectImporter_oneProject()
     QVERIFY(defaultKit);
 
     QtVersion *defaultQt = QtKitAspect::qtVersion(defaultKit);
-    QVERIFY(defaultQt);
+    if (!defaultQt || !defaultQt->isValid())
+        QSKIP("The default kit has no valid Qt version");
 
     const Utils::TemporaryDirectory tempDir1("tmp1");
     const Utils::TemporaryDirectory tempDir2("tmp2");
