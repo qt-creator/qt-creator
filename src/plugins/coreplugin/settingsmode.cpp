@@ -18,6 +18,7 @@
 #include <utils/algorithm.h>
 #include <utils/environment.h>
 #include <utils/fancylineedit.h>
+#include <utils/guard.h>
 #include <utils/guiutils.h>
 #include <utils/hostosinfo.h>
 #include <utils/icon.h>
@@ -541,6 +542,7 @@ private:
     bool m_isDirty = false;
     bool m_currentlySwitching = false;
     bool m_askingAboutUnappliedChanges = false;
+    Utils::Guard m_applyOrCancelGuard;
     Id m_previousPage;
 };
 
@@ -934,6 +936,10 @@ bool SettingsWidget::askToLeave(bool aboutToShutdown)
 {
     QTC_ASSERT(!m_currentlySwitching || aboutToShutdown, return false);
 
+    // Applying or cancelling a page can trigger a mode switch, e.g. by showing an output pane.
+    if (m_applyOrCancelGuard.isLocked())
+        return true;
+
     // Leaving is not on offer while the page change that is already being asked about waits
     // for its answer.
     if (m_askingAboutUnappliedChanges && !aboutToShutdown)
@@ -1049,13 +1055,13 @@ void SettingsWidget::scanKeywords()
 
 void SettingsWidget::apply()
 {
-    for (const Id page : std::as_const(m_visitedPages)) {
+    const GuardLocker locker(m_applyOrCancelGuard);
+    const QSet<Id> visitedPages = std::exchange(m_visitedPages, {m_currentPage});
+    for (const Id page : visitedPages) {
         SettingsTab *tab = s_tabForPage.value(page);
         QTC_ASSERT(tab, continue);
         tab->apply();
     }
-
-    m_visitedPages = { m_currentPage };
 
     ICore::saveSettings(ICore::SettingsDialogDone); // save all settings
 
@@ -1064,12 +1070,13 @@ void SettingsWidget::apply()
 
 void SettingsWidget::cancel()
 {
-    for (const Id page : std::as_const(m_visitedPages)) {
+    const GuardLocker locker(m_applyOrCancelGuard);
+    const QSet<Id> visitedPages = std::exchange(m_visitedPages, {m_currentPage});
+    for (const Id page : visitedPages) {
         SettingsTab *tab = s_tabForPage.value(page);
+        QTC_ASSERT(tab, continue);
         tab->cancel();
     }
-
-    m_visitedPages = { m_currentPage };
 
     ICore::saveSettings(ICore::SettingsDialogDone); // save all settings
 

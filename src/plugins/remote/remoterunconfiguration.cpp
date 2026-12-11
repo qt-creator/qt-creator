@@ -7,8 +7,10 @@
 #include "remoteenvironmentaspect.h"
 #include "remotetr.h"
 
+#include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/buildsystem.h>
 #include <projectexplorer/buildtargetinfo.h>
+#include <projectexplorer/deployconfiguration.h>
 #include <projectexplorer/deploymentdata.h>
 #include <projectexplorer/devicesupport/devicekitaspects.h>
 #include <projectexplorer/devicesupport/idevice.h>
@@ -57,6 +59,8 @@ RemoteRunConfiguration::RemoteRunConfiguration(BuildConfiguration *bc, Id id)
 
     workingDir.setEnvironment(&environment);
 
+    connect(bc, &BuildConfiguration::activeDeployConfigurationChanged,
+            this, &RunConfiguration::update);
     connect(&useLibraryPath, &BaseAspect::changed,
             &environment, &EnvironmentAspect::environmentChanged);
     connect(&useVncDisplay, &BaseAspect::changed,
@@ -72,8 +76,13 @@ RemoteRunConfiguration::RemoteRunConfiguration(BuildConfiguration *bc, Id id)
         const DeploymentData deploymentData = buildSystem()->deploymentData();
         const DeployableFile depFile = deploymentData.deployableForLocalFile(localExecutable);
 
+        // TODO: Checking the deploy configuration's id is a workaround. Ideally the deploy
+        // configuration provides the information where to find the executable on the device.
+        const DeployConfiguration * const dc = buildConfiguration()->activeDeployConfiguration();
+        const bool deploys = dc && dc->id() == Constants::DeployToGenericLinux;
+
         executable.setExecutable(runDevice->filePath(depFile.remoteFilePath()));
-        if (executable().isEmpty() && buildDevice == runDevice)
+        if (buildDevice == runDevice && (!deploys || executable().isEmpty()))
             executable.setExecutable(localExecutable);
         symbolFile.setValue(localExecutable);
 

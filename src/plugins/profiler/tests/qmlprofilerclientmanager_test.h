@@ -34,6 +34,7 @@ private slots:
     void testInvalidData();
     void testStopRecording();
     void testConnectionDrop();
+    void testDeleteWithBufferedEvents();
 
 private:
     QmlProfilerClientManager clientManager;

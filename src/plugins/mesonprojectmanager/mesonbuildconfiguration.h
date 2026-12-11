@@ -22,9 +22,6 @@ public:
     const QString &parameters() const;
     void setParameters(const QString &params);
 
-signals:
-    void parametersChanged();
-
 private:
     void toMap(Utils::Store &map) const override;
     void fromMap(const Utils::Store &map) override;

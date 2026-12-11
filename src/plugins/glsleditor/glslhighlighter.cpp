@@ -38,8 +38,8 @@ void GlslHighlighter::highlightBlock(const QString &text)
     const int previousState = previousBlockState();
     int state = 0, initialBraceDepth = 0;
     if (previousState != -1) {
-        state = previousState & 0xff;
-        initialBraceDepth = previousState >> 8;
+        state = previousState;
+        initialBraceDepth = TextBlockUserData::braceDepth(currentBlock().previous());
     }
 
     int braceDepth = initialBraceDepth;
@@ -55,10 +55,8 @@ void GlslHighlighter::highlightBlock(const QString &text)
 
     QList<GLSL::Token> tokens;
     GLSL::Token tk;
-    do {
-        lex.yylex(&tk);
+    for (lex.yylex(&tk); tk.isNot(GLSL::Parser::EOF_SYMBOL); lex.yylex(&tk))
         tokens.append(tk);
-    } while (tk.isNot(GLSL::Parser::EOF_SYMBOL));
 
     state = lex.state(); // refresh the state
 
@@ -69,6 +67,7 @@ void GlslHighlighter::highlightBlock(const QString &text)
 
     if (tokens.isEmpty()) {
         setCurrentBlockState(previousState);
+        TextBlockUserData::setBraceDepth(currentBlock(), braceDepth);
         TextBlockUserData::clearParentheses(currentBlock());
         if (!text.isEmpty()) // the empty line can still contain whitespace
             setFormat(0, text.size(), formatForCategory(C_VISUAL_WHITESPACE));

@@ -39,6 +39,8 @@ private slots:
     void loadRefusedForOptionalDependent();
     void unloadWhileAnotherFinishes();
     void shutdownWhileUnloading();
+    void failingDependencyAtStartup();
+    void failingDependencyAtRuntime();
 
 private:
     PluginManager *m_pm;
@@ -447,6 +449,49 @@ void tst_PluginManager::correctPlugins1()
     QVERIFY(plugin1running);
     QVERIFY(plugin2running);
     QVERIFY(plugin3running);
+}
+
+static PluginSpec *pluginById(const QString &id)
+{
+    for (PluginSpec *spec : PluginManager::plugins()) {
+        if (spec->id() == id)
+            return spec;
+    }
+    return nullptr;
+}
+
+void tst_PluginManager::failingDependencyAtStartup()
+{
+    PluginManager::setPluginPaths({pluginFolder(QLatin1String("failingdependency"))});
+    PluginSpec *failing = pluginById("failing");
+    PluginSpec *dependent = pluginById("dependent");
+    QVERIFY(failing);
+    QVERIFY(dependent);
+
+    PluginManager::loadPlugins();
+    QVERIFY(failing->hasError());
+    QVERIFY(dependent->hasError());
+    QVERIFY(dependent->state() != PluginSpec::Running);
+}
+
+void tst_PluginManager::failingDependencyAtRuntime()
+{
+    PluginManager::setPluginPaths({pluginFolder(QLatin1String("failingdependency"))});
+    PluginSpec *failing = pluginById("failing");
+    PluginSpec *dependent = pluginById("dependent");
+    QVERIFY(failing);
+    QVERIFY(dependent);
+
+    dependent->setEnabledBySettings(false);
+    PluginManager::loadPlugins();
+    QVERIFY(failing->hasError());
+    QCOMPARE(failing->state(), PluginSpec::Deleted);
+    QVERIFY(!dependent->hasError());
+
+    dependent->setEnabledBySettings(true);
+    PluginManager::loadPluginsAtRuntime({dependent});
+    QVERIFY(dependent->hasError());
+    QVERIFY(dependent->state() != PluginSpec::Running);
 }
 
 QTEST_GUILESS_MAIN(tst_PluginManager)

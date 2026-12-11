@@ -266,14 +266,18 @@ int ToolchainModel::rowForBundleId(const Id &id) const
 
 void ToolchainModel::markRemoved(int row)
 {
-    if (isAdded(row)) {
-        ToolchainTreeItem it = item(row);
-        if (it.bundle) {
-            delete m_widgets.take(it.bundle->bundleId());
-            it.bundle->deleteToolchains();
-        }
+    if (!isAdded(row)) {
+        GroupedModel::markRemoved(row);
+        return;
     }
+
+    // The views query the row while it is being removed, so delete its toolchains only after.
+    ToolchainTreeItem it = item(row);
     GroupedModel::markRemoved(row);
+    if (it.bundle) {
+        delete m_widgets.take(it.bundle->bundleId());
+        it.bundle->deleteToolchains();
+    }
 }
 
 void ToolchainModel::destroyBundle(int row)
@@ -643,7 +647,9 @@ void ToolChainOptionsWidget::redetectToolchains()
     //    Instead, delete the re-discovered toolchains.
     //    Conversely, if not all toolchains of the bundle were re-discovered, we remove the existing
     //    item and the newly discovered toolchains are marked for re-bundling.
-    for (const auto &[row, newToolchains] : std::as_const(itemsToRemove)) {
+    //    Go backwards, as removing an added item shifts the rows after it.
+    for (auto i = itemsToRemove.crbegin(); i != itemsToRemove.crend(); ++i) {
+        const auto &[row, newToolchains] = *i;
         const ToolchainTreeItem it = m_model.item(row);
         if (it.bundle && it.bundle->toolchains().size() == newToolchains.size()) {
             qDeleteAll(newToolchains);

@@ -27,7 +27,8 @@ struct ProjectData
 };
 
 static const ProjectData projectList[] =
-    {{"Simple C Project", "simplecproject", {"SimpleCProject"}}};
+    {{"Simple C Project", "simplecproject", {"SimpleCProject"}},
+     {"Mixed C and C++ Project", "mixedcandcppproject", {"MixedCAndCppProject"}}};
 
 
 class AMesonInfoParser : public QObject
@@ -97,6 +98,29 @@ private slots:
                            [](const auto &target) { return target.name; });
             QVERIFY(targetsNames == expectedTargets);
         }
+    }
+
+    void shouldGiveSourceGroupsDistinctNames()
+    {
+        const QString srcDir = QString("%1/mixedcandcppproject").arg(MESON_SAMPLES_DIR);
+        QTemporaryDir build_dir{srcDir + "/test-meson"};
+        const FilePath buildDir = FilePath::fromString(build_dir.path());
+        const auto tool = findMeson();
+        QVERIFY(tool.has_value());
+        MesonToolWrapper meson("name", *tool);
+        run_meson(meson.setup(FilePath::fromString(srcDir), buildDir));
+        QVERIFY(isSetup(buildDir));
+
+        const MesonInfoParser::Result result = MesonInfoParser::parse(buildDir);
+        QCOMPARE(result.targets.size(), size_t(1));
+        const Target &target = result.targets.front();
+        QStringList names;
+        for (const Target::SourceGroup &group : target.sources) {
+            if (!group.language.isEmpty()) // The linker entry has no language.
+                names << sourceGroupDisplayName(target, group);
+        }
+        names.sort();
+        QCOMPARE(names, QStringList({"MixedCAndCppProject_c", "MixedCAndCppProject_cpp"}));
     }
 
     void cleanupTestCase()

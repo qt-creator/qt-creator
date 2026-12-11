@@ -1592,7 +1592,7 @@ void EditorManagerPrivate::removeEditorsFromViews(
     for (const std::pair<EditorView *, IEditor *> &item : editorsPerView) {
         EditorView *view = item.first;
         IEditor *editor = item.second;
-        QTC_ASSERT(view->hasEditor(editor), continue);
+        QTC_ASSERT(view && view->hasEditor(editor), continue);
         if (flag == RemoveEditorFlag::None || editor != view->currentEditor()
             || option == EditorView::KeepTab) {
             view->removeEditor(editor, option);
@@ -1683,10 +1683,13 @@ void EditorManagerPrivate::closeEditorOrDocument(IEditor *editor)
             // It's the only editor for that file, but tabs are still open somewhere
             // so we need to keep it around (--> in the editor model).
             // If the view doesn't show tabs, we do not end up in this code.
+            EditorView *view = viewForEditor(editor);
             removeEditorsFromViews(
-                {{viewForEditor(editor), editor}},
-                EditorView::RemoveTab,
-                RemoveEditorFlag::EnsureNewEditor);
+                {{view, editor}}, EditorView::RemoveTab, RemoveEditorFlag::EnsureNewEditor);
+            if (view && editor == d->m_currentEditor) {
+                // we don't want a current editor that is not open in a view
+                setCurrentEditor(view->currentEditor(), /*ignoreNavigationHistory=*/true);
+            }
         } else {
             EditorManagerPrivate::closeEditors(
                 {editor}, EditorManagerPrivate::CloseFlag::SuspendRemoveTab);

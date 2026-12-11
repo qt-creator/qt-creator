@@ -320,7 +320,8 @@ void KitModel::removeKit(Kit *k)
 
 void KitModel::changeDefaultKit()
 {
-    setVolatileDefaultRow(rowForOriginalKit(KitManager::defaultKit()));
+    Kit *defaultKit = KitManager::defaultKit();
+    setVolatileDefaultRow(defaultKit ? rowForOriginalKit(defaultKit) : -1);
 }
 
 bool KitModel::isNameUnique(int row) const
@@ -812,6 +813,7 @@ private slots:
     void testRemoveDefaultAutoSwitches();
     void testApplyCommitsDefault();
     void testApplyWithRemovedKit();
+    void testNoDefaultKit();
 };
 
 void KitModelTest::testDefaultSuffix()
@@ -933,6 +935,24 @@ void KitModelTest::testApplyWithRemovedKit()
     QVERIFY(!KitManager::kits().contains(kit1));
     QVERIFY(KitManager::kits().contains(kit2));
     KitManager::deregisterKit(kit2);
+}
+
+void KitModelTest::testNoDefaultKit()
+{
+    const DirtySettingsGuard guard;
+    Kit *oldDefault = KitManager::defaultKit();
+    Kit *kit = addTestKit("NoDefaultKit");
+    KitManager::setDefaultKit(nullptr);
+    QCOMPARE(KitManager::defaultKit(), nullptr);
+
+    {
+        KitModel model;
+        QVERIFY(model.rowForOriginalKit(kit) >= 0);
+        QCOMPARE(model.defaultRow(), -1);
+    }
+
+    KitManager::setDefaultKit(oldDefault);
+    KitManager::deregisterKit(kit);
 }
 
 QObject *createKitModelTest()

@@ -13,7 +13,9 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QCursor>
+#include <QDesignerFormEditorInterface>
 #include <QDesignerFormWindowInterface>
+#include <QDesignerMetaDataBaseInterface>
 #include <QScopeGuard>
 #include <QSignalBlocker>
 #include <QTest>
@@ -32,6 +34,7 @@ class FormWindowFileTest final : public QObject
 private slots:
     void testSyncOnSave();
     void testCursorDuringLoad();
+    void testReloadWithoutTabStops();
 };
 
 // Check: Saving a form refreshes its text representation, so editors showing
@@ -109,8 +112,7 @@ void FormWindowFileTest::testCursorDuringLoad()
     const QSignalBlocker blocker(form);
 
     QString xml = file->formWindowContents();
-    xml.replace("<resources/>",
-                "<resources><include location=\"missing-resource.qrc\"/></resources>");
+    xml.replace("<resources/>", "<resources><include location=\"missing-resource.qrc\"/></resources>");
     QVERIFY(xml.contains("missing-resource.qrc"));
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
@@ -145,6 +147,71 @@ void FormWindowFileTest::testCursorDuringLoad()
     QApplication::restoreOverrideCursor();
     QVERIFY(QApplication::overrideCursor());
     QCOMPARE(QApplication::overrideCursor()->shape(), Qt::WaitCursor);
+}
+
+static const char formWithTabStops[] = R"(<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Form</class>
+ <widget class="QWidget" name="Form">
+  <widget class="QLineEdit" name="first"/>
+  <widget class="QLineEdit" name="second"/>
+ </widget>
+ <tabstops>
+  <tabstop>second</tabstop>
+  <tabstop>first</tabstop>
+ </tabstops>
+ <resources/>
+ <connections/>
+</ui>
+)";
+
+static const char formWithoutTabStops[] = R"(<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Form</class>
+ <widget class="QWidget" name="Form"/>
+ <resources/>
+ <connections/>
+</ui>
+)";
+
+// Check: Replacing the contents of a form that has a tab order with contents
+// that have none must not leave the deleted widgets in the tab order, which
+// saving the form (for a preview or to disk) would access. Contents that fail
+// to load must not lose the tab order of the form that stays.
+void FormWindowFileTest::testReloadWithoutTabStops()
+{
+    const FilePath source = FilePath::fromUserInput(
+        SRCDIR "/../../../tests/designer/gotoslot_withoutProject/form.ui");
+    QVERIFY(source.exists());
+
+    TemporaryDirectory tempDir("qtc-designer-test");
+    QVERIFY(tempDir.isValid());
+    const FilePath target = tempDir.filePath("form.ui");
+    QVERIFY(source.copyFile(target));
+
+    IEditor *editor = EditorManager::openEditor(target);
+    QVERIFY(editor);
+    const QScopeGuard closeEditor([editor] { EditorManager::closeEditors({editor}, false); });
+
+    auto formEditor = qobject_cast<FormWindowEditor *>(editor);
+    QVERIFY(formEditor);
+    FormWindowFile *file = formEditor->formWindowFile();
+    QVERIFY(file);
+    QDesignerFormWindowInterface *form = file->formWindow();
+    QVERIFY(form);
+    QDesignerMetaDataBaseItemInterface *item = form->core()->metaDataBase()->item(form);
+    QVERIFY(item);
+
+    QVERIFY(file->setContents(formWithTabStops));
+    QCOMPARE(item->tabOrder().size(), 2);
+
+    QVERIFY(!file->setContents("<ui"));
+    QCOMPARE(item->tabOrder().size(), 2);
+    QVERIFY(file->formWindowContents().contains("<tabstops>"));
+
+    QVERIFY(file->setContents(formWithoutTabStops));
+    QVERIFY(!file->formWindowContents().contains("<tabstops>"));
+    QVERIFY(item->tabOrder().isEmpty());
 }
 
 QObject *createFormWindowFileTest()

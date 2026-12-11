@@ -6,6 +6,7 @@
 #include "designerconstants.h"
 #include "resourcehandler.h"
 
+#include <utils/algorithm.h>
 #include <utils/filepath.h>
 #include <utils/mimeconstants.h>
 #include <utils/qtcassert.h>
@@ -16,6 +17,8 @@
 #include <QDesignerFormWindowInterface>
 #include <QDesignerFormWindowManagerInterface>
 #include <QDesignerFormEditorInterface>
+#include <QDesignerMetaDataBaseInterface>
+#include <QPointer>
 #include <QScopeGuard>
 #include <QTextDocument>
 #include <QUndoStack>
@@ -48,8 +51,35 @@ private:
     QList<QCursor> m_cursors;
 };
 
+// Workaround issue in Qt Designer
+// TODO fix upstream
+// Designer keeps the tab order of a form when loading contents without tab
+// stops into it, even though it deletes the widgets the tab order refers to.
+static bool setFormContents(
+    QDesignerFormWindowInterface *form, const std::function<bool()> &setContents)
+{
+    QDesignerMetaDataBaseItemInterface *item = form->core()->metaDataBase()->item(form);
+    QTC_ASSERT(item, return setContents());
+
+    const QList<QPointer<QWidget>> oldTabOrder = Utils::transform(item->tabOrder(), [](QWidget *w) {
+        return QPointer<QWidget>(w);
+    });
+    item->setTabOrder({});
+    if (setContents())
+        return true;
+
+    // Loading can fail before or after the old widgets are deleted.
+    QWidgetList tabOrder;
+    for (const QPointer<QWidget> &w : oldTabOrder) {
+        if (w)
+            tabOrder.append(w);
+    }
+    item->setTabOrder(tabOrder);
+    return false;
+}
+
 FormWindowFile::FormWindowFile(QDesignerFormWindowInterface *form, QObject *parent)
-  : m_formWindow(form)
+    : m_formWindow(form)
 {
     setMimeType(Utils::Constants::FORM_MIMETYPE);
     setParent(parent);
@@ -96,7 +126,7 @@ Result<> FormWindowFile::open(const FilePath &filePath, const FilePath &realFile
     QString errorString;
     {
         CursorOverrideReset cursorReset;
-        if (!form->setContents(&str, &errorString))
+        if (!setFormContents(form, [&] { return form->setContents(&str, &errorString); }))
             return ResultError(errorString);
     }
     form->setDirty(filePath != realFilePath);
@@ -161,7 +191,9 @@ Result<> FormWindowFile::setContents(const QByteArray &contents)
     bool success = false;
     {
         CursorOverrideReset cursorReset;
-        success = m_formWindow->setContents(QString::fromUtf8(contents));
+        success = setFormContents(m_formWindow, [&] {
+            return m_formWindow->setContents(QString::fromUtf8(contents));
+        });
     }
 
     if (!success)

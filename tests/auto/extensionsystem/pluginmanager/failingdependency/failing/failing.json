@@ -1,0 +1,8 @@
+{
+    "Id" : "failing",
+    "Name" : "failing",
+    "VendorId" : "theqtcompany",
+    "Version" : "1.0.0",
+    "CompatVersion" : "1.0.0",
+    "SoftLoadable" : true
+}

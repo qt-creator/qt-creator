@@ -257,6 +257,9 @@ private slots:
     void test_vim_plugin_switch_split_in_visual_mode();
     void test_vim_plugin_move_to_split_ignores_other_modes();
     void test_vim_plugin_autocmd_on_entering_split_keeps_cursor();
+    void test_vim_plugin_jump_back_from_file_opened_at_line();
+    void test_vim_plugin_jump_back_from_open_file_opened_at_line();
+    void test_vim_plugin_jump_back_after_cursor_moved_outside();
     void test_vim_plugin_exit_events();
     void test_vim_visual_selection_focus_out();
     void test_vim_tagstack();
@@ -14065,6 +14068,110 @@ void FakeVimTester::test_vim_plugin_autocmd_on_entering_split_keeps_cursor()
     QCOMPARE(split->textCursor().blockNumber(), 3);
     QTest::keyClick(split, Qt::Key_J);
     QCOMPARE(split->textCursor().blockNumber(), 4);
+}
+
+void FakeVimTester::test_vim_plugin_jump_back_from_file_opened_at_line()
+{
+    // Following a symbol into another file opens it, and only then moves the
+    // cursor to the symbol. Where the cursor stood before that is no jump.
+    FvBoolAspect &useFakeVim = FakeVim::Internal::settings().useFakeVim;
+    const bool savedUseFakeVim = useFakeVim.value();
+    useFakeVim.setValue(true);
+    const QScopeGuard restore([&] { useFakeVim.setValue(savedUseFakeVim); });
+
+    TestData data;
+    setup(&data);
+
+    TemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath first = Utils::FilePath::fromString(dir.path()).pathAppended("a.txt");
+    const Utils::FilePath second = Utils::FilePath::fromString(dir.path()).pathAppended("b.txt");
+    QVERIFY(first.writeFileContents("1\n2\n3\n4\n5\n6\n"));
+    QVERIFY(second.writeFileContents("1\n2\n3\n4\n5\n6\n"));
+
+    Core::EditorManager::openEditorAt({first, 2, 0});
+    auto firstEdit = TextEditor::TextEditorWidget::fromEditor(Core::EditorManager::currentEditor());
+    QVERIFY(firstEdit);
+    QCoreApplication::processEvents();
+    QTest::keyClick(firstEdit, Qt::Key_J);
+    QCOMPARE(firstEdit->textCursor().blockNumber(), 2);
+
+    Core::EditorManager::openEditorAt({second, 5, 0});
+    auto secondEdit = TextEditor::TextEditorWidget::fromEditor(Core::EditorManager::currentEditor());
+    QVERIFY(secondEdit);
+    QVERIFY(secondEdit != firstEdit);
+    QCOMPARE(secondEdit->textCursor().blockNumber(), 4);
+    QCoreApplication::processEvents();
+
+    QTest::keyClick(secondEdit, Qt::Key_O, Qt::ControlModifier);
+    QCOMPARE(Core::EditorManager::currentDocument()->filePath(), first);
+    QCOMPARE(firstEdit->textCursor().blockNumber(), 2);
+}
+
+void FakeVimTester::test_vim_plugin_jump_back_from_open_file_opened_at_line()
+{
+    FvBoolAspect &useFakeVim = FakeVim::Internal::settings().useFakeVim;
+    const bool savedUseFakeVim = useFakeVim.value();
+    useFakeVim.setValue(true);
+    const QScopeGuard restore([&] { useFakeVim.setValue(savedUseFakeVim); });
+
+    TestData data;
+    setup(&data);
+
+    TemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath first = Utils::FilePath::fromString(dir.path()).pathAppended("a.txt");
+    const Utils::FilePath second = Utils::FilePath::fromString(dir.path()).pathAppended("b.txt");
+    QVERIFY(first.writeFileContents("1\n2\n3\n4\n5\n6\n"));
+    QVERIFY(second.writeFileContents("1\n2\n3\n4\n5\n6\n"));
+
+    Core::EditorManager::openEditorAt({first, 2, 0});
+    auto firstEdit = TextEditor::TextEditorWidget::fromEditor(Core::EditorManager::currentEditor());
+    QVERIFY(firstEdit);
+    QCoreApplication::processEvents();
+    QTest::keyClick(firstEdit, Qt::Key_J);
+    QCOMPARE(firstEdit->textCursor().blockNumber(), 2);
+
+    Core::EditorManager::openEditorAt({second, 1, 0});
+    QCoreApplication::processEvents();
+    Core::EditorManager::openEditorAt({first, 5, 0});
+    QCOMPARE(Core::EditorManager::currentDocument()->filePath(), first);
+    QCOMPARE(firstEdit->textCursor().blockNumber(), 4);
+    QCoreApplication::processEvents();
+
+    QTest::keyClick(firstEdit, Qt::Key_O, Qt::ControlModifier);
+    QCOMPARE(Core::EditorManager::currentDocument()->filePath(), second);
+}
+
+void FakeVimTester::test_vim_plugin_jump_back_after_cursor_moved_outside()
+{
+    // A move made by the Find toolbar or the outline is a jump, also when no
+    // key went to the editor before it.
+    FvBoolAspect &useFakeVim = FakeVim::Internal::settings().useFakeVim;
+    const bool savedUseFakeVim = useFakeVim.value();
+    useFakeVim.setValue(true);
+    const QScopeGuard restore([&] { useFakeVim.setValue(savedUseFakeVim); });
+
+    TestData data;
+    setup(&data);
+
+    TemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const Utils::FilePath file = Utils::FilePath::fromString(dir.path()).pathAppended("a.txt");
+    QVERIFY(file.writeFileContents("1\n2\n3\n4\n5\n6\n"));
+
+    Core::EditorManager::openEditorAt({file, 1, 0});
+    auto edit = TextEditor::TextEditorWidget::fromEditor(Core::EditorManager::currentEditor());
+    QVERIFY(edit);
+    QCoreApplication::processEvents();
+
+    QTextCursor tc = edit->textCursor();
+    tc.setPosition(edit->document()->findBlockByNumber(4).position());
+    edit->setTextCursor(tc);
+
+    QTest::keyClick(edit, Qt::Key_O, Qt::ControlModifier);
+    QCOMPARE(Core::EditorManager::currentDocument()->filePath(), file);
+    QCOMPARE(edit->textCursor().blockNumber(), 0);
 }
 
 class ModeWithEditorArea final : public Core::IMode

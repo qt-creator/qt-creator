@@ -26,6 +26,7 @@ class QmlProfilerClientManager final : public QmlDebug::QmlDebugConnectionManage
 
 public:
     explicit QmlProfilerClientManager(QObject *parent = nullptr);
+    ~QmlProfilerClientManager() final;
 
     void setProfilerStateManager(QmlProfilerStateManager *profilerState);
     void clearEvents();
