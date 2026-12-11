@@ -105,9 +105,7 @@ when the run ended either.
 3. `aa start -a QAbility -b <bundle> -m entry`. Launch arguments come from the
    project's `<target>-harmonyos-extras.json` and are passed as
    `--ps io.qt.appArgsJson '<json>'`, quoted because `hdc` hands the whole line
-   to a shell on the device. `--pb io.qt.useUriAsArg false` goes with it, or
-   the launch URI arrives as the first argument and an application that opens
-   file names tries to open it.
+   to a shell on the device.
 4. `pidof -s <bundle>` until it answers.
 5. In parallel: `hilog -P <pid>` feeds the application output pane and keeps
    the run alive, and a one-second `pidof` loop is what ends the run when the

@@ -1159,9 +1159,6 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
             // it cannot parse - and an application that dies in onCreate.
             arguments << "--ps" << "io.qt.appArgsJson"
                       << '\'' + QString::fromUtf8(json) + '\'';
-            // Without this the launch URI arrives as the first argument, which an
-            // application that takes file names on the command line tries to open.
-            arguments << "--pb" << "io.qt.useUriAsArg" << "false";
         }
         process.setCommand(command(arguments));
     };
