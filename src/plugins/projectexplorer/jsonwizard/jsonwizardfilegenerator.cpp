@@ -9,7 +9,10 @@
 #include "jsonwizard.h"
 #include "jsonwizardfactory.h"
 
+#include <coreplugin/icore.h>
+
 #include <utils/algorithm.h>
+#include <utils/hostosinfo.h>
 #include <utils/macroexpander.h>
 #include <utils/stringutils.h>
 #include <utils/templateengine.h>
@@ -153,7 +156,11 @@ Result<Core::GeneratedFile> JsonWizardFileGenerator::generateFile(const File &fi
                         .arg(file.source.toUserOutput(), res.error()));
             }
         }
-        if (!file.source.isResourceFile()) // resource files mess up permissions, stay with default
+        // Resource files and, on HarmonyOS, the files installed with Qt Creator mess up
+        // permissions: stay with the default.
+        const bool fromHarmonyOsPackage = HostOsInfo::isHarmonyHost()
+                                          && file.source.isChildOf(Core::ICore::resourcePath());
+        if (!file.source.isResourceFile() && !fromHarmonyOsPackage)
             gf.setPermissions(file.source.permissions());
     }
 
