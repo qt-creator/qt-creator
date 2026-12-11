@@ -34,7 +34,6 @@
 #include <utils/infobar.h>
 #include <utils/theme/theme.h>
 
-#include <QMessageBox>
 #include <QTimer>
 
 #ifdef WITH_TESTS
@@ -437,13 +436,8 @@ void DevContainerPlugin::onEditorCreated(Core::IEditor *editor, const FilePath &
         auto existingDevice = this->device(project, filePath);
         if (existingDevice) {
             existingDevice->restart([](Result<> result) {
-                if (!result) {
-                    QMessageBox box(Core::ICore::dialogParent());
-                    box.setWindowTitle(Tr::tr("Development Container Error"));
-                    box.setIcon(QMessageBox::Critical);
-                    box.setText(result.error());
-                    box.exec();
-                }
+                if (!result)
+                    showStartError(result.error());
             });
             return;
         }
@@ -499,14 +493,8 @@ void DevContainerPlugin::startDeviceForProject(
 
         // Refusing to run the host command is an answer, not a failure, and the
         // user has just given it in a dialog of its own.
-        if (!device->hostCommandDeclined()) {
-            QMessageBox box(Core::ICore::dialogParent());
-            box.setWindowTitle(Tr::tr("Development Container Error"));
-            box.setIcon(QMessageBox::Critical);
-            box.setText(result.error());
-            box.setDetailedText(*log);
-            box.exec();
-        }
+        if (!device->hostCommandDeclined())
+            showStartError(result.error(), *log);
 
 #ifdef WITH_TESTS
         emit deviceUpDone();

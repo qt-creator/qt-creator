@@ -82,4 +82,6 @@ private:
     QPointer<ProjectExplorer::Project> m_project;
 };
 
+void showStartError(const QString &error, const QString &log = {});
+
 } // namespace DevContainer

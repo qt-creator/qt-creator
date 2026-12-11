@@ -48,6 +48,20 @@ using namespace Utils;
 
 namespace DevContainer {
 
+// Does not block, so that whoever waits for the device to come up learns
+// that it failed right away.
+void showStartError(const QString &error, const QString &log)
+{
+    auto box = new QMessageBox(Core::ICore::dialogParent());
+    box->setAttribute(Qt::WA_DeleteOnClose);
+    box->setWindowTitle(Tr::tr("Development Container Error"));
+    box->setIcon(QMessageBox::Critical);
+    box->setText(error);
+    if (!log.isEmpty())
+        box->setDetailedText(log);
+    box->open();
+}
+
 Device::Device()
 {
     setDisplayType(Tr::tr("Development Container"));
@@ -191,14 +205,8 @@ void Device::onConfigChanged()
             restart([this, log, oldLogFunction](Result<> result) {
                 m_instanceConfig.logFunction = oldLogFunction;
 
-                if (!result && !m_hostCommandDeclined) {
-                    QMessageBox box(Core::ICore::dialogParent());
-                    box.setWindowTitle(Tr::tr("Development Container Error"));
-                    box.setIcon(QMessageBox::Critical);
-                    box.setText(result.error());
-                    box.setDetailedText(*log);
-                    box.exec();
-                }
+                if (!result && !m_hostCommandDeclined)
+                    showStartError(result.error(), *log);
             });
         },
         Tr::tr("Rebuild and restart the development container."));
