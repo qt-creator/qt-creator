@@ -17,6 +17,54 @@
 
 #include <QHelpEngine>
 #include <QHelpContentModel>
+#include <QHelpFilterEngine>
+#include <QStyledItemDelegate>
+#include <QVersionNumber>
+
+#include <optional>
+
+namespace Help::Internal {
+
+class VersionedTitleDelegate final : public QStyledItemDelegate
+{
+public:
+    VersionedTitleDelegate(QHelpContentModel *model, QObject *parent)
+        : QStyledItemDelegate(parent)
+        , m_model(model)
+    {
+        connect(model, &QHelpContentModel::contentsCreated, this, [this] { m_versions.reset(); });
+    }
+
+protected:
+    void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const final
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        if (index.parent().isValid())
+            return;
+        const QHelpContentItem *item = m_model->contentItemAt(index);
+        if (!item)
+            return;
+        if (!m_versions) {
+            m_versions.emplace();
+            const QMap<QString, QVersionNumber> map
+                = LocalHelpManager::helpEngine().filterEngine()->namespaceToVersion();
+            for (auto it = map.cbegin(); it != map.cend(); ++it)
+                m_versions->insert(it.key().toLower(), it.value());
+        }
+        const QVersionNumber version = m_versions->value(item->url().host());
+        if (version.isNull())
+            return;
+        const QString versionString = version.toString();
+        if (!option->text.contains(versionString))
+            option->text += ' ' + versionString;
+    }
+
+private:
+    QHelpContentModel *m_model;
+    mutable std::optional<QMap<QString, QVersionNumber>> m_versions;
+};
+
+} // namespace Help::Internal
 
 using namespace Help::Internal;
 
@@ -29,6 +77,7 @@ ContentWindow::ContentWindow()
     m_contentWidget = new Utils::NavigationTreeView;
     m_contentWidget->setObjectName("helpContentWidget"); // used by Squish
     m_contentWidget->setModel(m_contentModel);
+    m_contentWidget->setItemDelegate(new VersionedTitleDelegate(m_contentModel, m_contentWidget));
     m_contentWidget->setActivationMode(Utils::DoubleClickActivation);
     m_contentWidget->installEventFilter(this);
     m_contentWidget->viewport()->installEventFilter(this);
