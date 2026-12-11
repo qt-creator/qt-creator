@@ -360,6 +360,12 @@ private slots:
     void testQtProjectImporter_oneProject_data();
     void testQtProjectImporter_oneProject();
     void testQtProjectImporter_qtFromFiles();
+
+private:
+    const Utils::TemporaryDirectory m_tempDir1{"tmp1"};
+    const Utils::TemporaryDirectory m_tempDir2{"tmp2"};
+    Utils::FilePath m_qmake1;
+    Utils::FilePath m_qmake2;
 };
 
 void QtProjectImporterTest::testQtProjectImporter_oneProject_data()
@@ -450,8 +456,10 @@ void QtProjectImporterTest::testQtProjectImporter_oneProject()
     if (!defaultQt || !defaultQt->isValid())
         QSKIP("The default kit has no valid Qt version");
 
-    const Utils::TemporaryDirectory tempDir1("tmp1");
-    const Utils::TemporaryDirectory tempDir2("tmp2");
+    if (m_qmake1.isEmpty()) {
+        m_qmake1 = setupQmake(defaultQt, m_tempDir1.path().path());
+        m_qmake2 = setupQmake(defaultQt, m_tempDir2.path().path());
+    }
 
     const QString appDir = QCoreApplication::applicationDirPath();
 
@@ -463,9 +471,16 @@ void QtProjectImporterTest::testQtProjectImporter_oneProject()
     SysRootKitAspect::setSysRoot(kitTemplates[1], "/some/path");
     SysRootKitAspect::setSysRoot(kitTemplates[2], "/some/other/path");
 
-    QVector<Utils::FilePath> qmakePaths = {defaultQt->qmakeFilePath(),
-                                           setupQmake(defaultQt, tempDir1.path().path()),
-                                           setupQmake(defaultQt, tempDir2.path().path())};
+    QVector<Utils::FilePath> qmakePaths = {defaultQt->qmakeFilePath(), m_qmake1, m_qmake2};
+
+    const auto removeQts = qScopeGuard([&qmakePaths] {
+        for (int i = 1; i < qmakePaths.count(); ++i) {
+            if (QtVersion *qt = QtVersionManager::version(
+                    Utils::equal(&QtVersion::qmakeFilePath, qmakePaths.at(i)))) {
+                QtVersionManager::removeVersion(qt);
+            }
+        }
+    });
 
     for (int i = 1; i < qmakePaths.count(); ++i)
         QVERIFY(!QtVersionManager::version(Utils::equal(&QtVersion::qmakeFilePath, qmakePaths.at(i))));
@@ -496,7 +511,7 @@ void QtProjectImporterTest::testQtProjectImporter_oneProject()
 
     // Finally set up importer:
     // Copy the directoryData so that importer is free to delete it later.
-    TestQtProjectImporter importer(tempDir1.filePath("test.pro"),
+    TestQtProjectImporter importer(m_tempDir1.filePath("test.pro"),
                                    Utils::transform(testData, [](DirectoryData *i) {
                                        return static_cast<void *>(new DirectoryData(*i));
                                    }));
@@ -509,7 +524,7 @@ void QtProjectImporterTest::testQtProjectImporter_oneProject()
     const QList<BuildInfo> buildInfo = importer.import(Utils::FilePath::fromString(appDir), true);
 
     // VALIDATE: Basic TestImporter state:
-    QCOMPARE(importer.projectFilePath(), tempDir1.filePath("test.pro"));
+    QCOMPARE(importer.projectFilePath(), m_tempDir1.filePath("test.pro"));
     QCOMPARE(importer.allDeleted(), true);
 
     // VALIDATE: Result looks reasonable:
@@ -613,7 +628,7 @@ void QtProjectImporterTest::testQtProjectImporter_oneProject()
         QCOMPARE(newKitId, newKitIdAfterImport);
 
         // VALIDATE: Importer state
-        QCOMPARE(importer.projectFilePath(), tempDir1.filePath("test.pro"));
+        QCOMPARE(importer.projectFilePath(), m_tempDir1.filePath("test.pro"));
         QCOMPARE(importer.allDeleted(), true);
 
         if (kitIsPersistent) {
