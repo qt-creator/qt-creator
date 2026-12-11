@@ -350,12 +350,13 @@ public:
 
     ~HierarchyWidgetHelper()
     {
-        if (m_runningRequest && m_runningRequest->first)
-            m_runningRequest->first->cancelRequest(m_runningRequest->second);
+        cancelRunningRequest();
     }
 
     void updateHierarchyAtCursorPosition()
     {
+        // A request that is still running would add its result to the new hierarchy.
+        cancelRunningRequest();
         m_model.clear();
 
         TextEditorWidget *editorWidget = TextEditorWidget::currentTextEditorWidget();
@@ -395,6 +396,13 @@ protected:
 private:
     virtual void sendRequest(
         Client *client, const HierarchyPosition &position, const IDocument *document) = 0;
+
+    void cancelRunningRequest()
+    {
+        if (m_runningRequest && m_runningRequest->first)
+            m_runningRequest->first->cancelRequest(m_runningRequest->second);
+        m_runningRequest.reset();
+    }
 
     void onItemDoubleClicked(const QModelIndex &index)
     {
