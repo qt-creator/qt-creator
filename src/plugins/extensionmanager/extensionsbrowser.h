@@ -8,6 +8,7 @@
 #include <utils/stylehelper.h>
 
 QT_FORWARD_DECLARE_CLASS(QLabel)
+QT_FORWARD_DECLARE_CLASS(QUrl)
 
 namespace ExtensionManager::Internal {
 
@@ -52,6 +53,8 @@ enum Size {
 };
 QPixmap itemIcon(const QModelIndex &index, Size size);
 QPixmap itemBadge(const QModelIndex &index, Size size);
+
+QUrl remoteRepositoryUrl(const QString &entry);
 
 constexpr static int bigSpacing = Utils::StyleHelper::SpacingTokens::PrimitiveXl;
 
