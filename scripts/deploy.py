@@ -20,7 +20,7 @@ encoding = locale.getdefaultlocale()[1]
 def get_args():
     parser = argparse.ArgumentParser(description='Deploy Qt Creator dependencies for packaging')
     parser.add_argument('--elfutils-path',
-                        help='Path to elfutils installation for use by perfprofiler (Windows, Linux)')
+                        help='Path to elfutils installation for use by perfprofiler')
     parser.add_argument('--llvm-path',
                         help='Path to LLVM installation')
     parser.add_argument('qtcreator_binary', help='Path to Qt Creator binary (or the app bundle on macOS)')
@@ -346,15 +346,15 @@ def deploy_clang(qtc_binary_path, llvm_install_dir, chrpath_bin):
     common.copytree(resourcesource, resourcetarget, symlinks=True)
 
 def deploy_elfutils(qtc_install_dir, chrpath_bin, args):
-    if common.is_mac_platform():
-        return
-
     libs = ['elf', 'dw']
     version = '1'
 
     def lib_name(name, version):
-        return ('lib' + name + '.so.' + version if common.is_linux_platform()
-                else name + '.dll')
+        if common.is_linux_platform():
+            return 'lib' + name + '.so.' + version
+        if common.is_mac_platform():
+            return 'lib' + name + '.' + version + '.dylib'
+        return name + '.dll'
 
     def find_elfutils_lib_path(path):
         for lib_dir in ['lib', 'lib64']:
@@ -371,6 +371,10 @@ def deploy_elfutils(qtc_install_dir, chrpath_bin, args):
         install_path = os.path.join(qtc_install_dir, 'bin')
         backends_install_path = os.path.join(qtc_install_dir, 'lib', 'elfutils')
         libs.append('eu_compat')
+    else:
+        # <qtc_install_dir> is the app bundle
+        install_path = os.path.join(qtc_install_dir, 'Contents', 'Frameworks')
+        backends_install_path = install_path
     if not os.path.exists(install_path):
         os.makedirs(install_path)
     if not os.path.exists(backends_install_path):
@@ -527,6 +531,8 @@ def main():
         deploy_clang(qtcreator_binary_path, args.llvm_path, chrpath_bin)
 
     if common.is_mac_platform():
+        if args.elfutils_path:
+            deploy_elfutils(qtcreator_binary_path, chrpath_bin, args)
         deploy_qt_mac(qtcreator_binary_path, qt_install)
     else:
         install_dir = os.path.abspath(os.path.join(qtcreator_binary_path, '..'))
