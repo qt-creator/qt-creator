@@ -25,7 +25,7 @@ void EnvironmentChangesAspect::addToLayoutImpl(Layouting::Layout &parent)
         changesLabel->setText(EnvironmentItem::toShortSummary(items, false));
     };
     updateChangesLabel();
-    connect(this, &EnvironmentChangesAspect::volatileValueChanged, this, updateChangesLabel);
+    connect(this, &EnvironmentChangesAspect::volatileValueChanged, changesLabel, updateChangesLabel);
     registerSubWidget(changesLabel);
 
     QPushButton *changeButton = new QPushButton(Tr::tr("Change..."));
