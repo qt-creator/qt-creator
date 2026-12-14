@@ -52,6 +52,11 @@ BUNDLE = "org.qtproject.qtcreator"
 # Lua plugins that Qt Creator on HarmonyOS leaves out, as build_creator.py does with
 # UNSUPPORTED_PLUGINS.
 UNSUPPORTED_LUA_PLUGINS = ["tellajoke"]
+# Defaults of the package that differ from those of the plugins. HarmonyOS is off by
+# default, and on the device it is what finds the build device beside Qt Creator.
+# CodePaster is not supported, but build_creator.py has to build it.
+ENABLED_PLUGINS = ["emacskeys", "harmonyos"]
+DISABLED_PLUGINS = ["acpclient", "codepaster", "mcpserver", "rustlanguageserver"]
 
 
 def absolute(path: str) -> Path:
@@ -581,23 +586,24 @@ def main() -> int:
         shutil.rmtree(resources / "lua-plugins" / plugin, ignore_errors=True)
 
     source = args.source or Path(__file__).resolve().parents[2]
-    arguments = [["-pluginpath", DEVICE_PLUGINS], ["-resourcepath", DEVICE_RESOURCES],
-                 # Off by default, and on the device it is what finds the build device
-                 # beside Qt Creator.
-                 ["-load", "HarmonyOS"]]
+    arguments = [["-pluginpath", DEVICE_PLUGINS], ["-resourcepath", DEVICE_RESOURCES]]
     if args.load_all:
         arguments.append(["-load", "all"])
+    # The install settings are the defaults the user settings fall back to, so what a
+    # user chooses in About Plugins still wins.
+    settings = ["[Plugins]\n",
+                "ForceEnabled={}\n".format(", ".join(ENABLED_PLUGINS)),
+                "Ignored={}\n".format(", ".join(DISABLED_PLUGINS))]
     if args.mcp_port is not None:
         arguments.append(["-load", "McpServer", "-mcp-port", str(args.mcp_port)])
-        # The install settings are the defaults the user settings fall back to, so the
-        # ui_* tools are on from the first run.
+        # The ui_* tools are on from the first run.
         tools = set()
         for file in (source / "src/plugins/mcpserver").glob("*.cpp"):
             tools |= set(re.findall(r'\.name\("(ui_[a-z_]*)"\)', file.read_text()))
-        (resources / "QtProject").mkdir(exist_ok=True)
-        (resources / "QtProject/QtCreator.ini").write_text(
-            "[McpServer]\n" + "".join("EnabledTools\\{}=true\n".format(tool)
-                                      for tool in sorted(tools)))
+        settings.append("[McpServer]\n")
+        settings += ["EnabledTools\\{}=true\n".format(tool) for tool in sorted(tools)]
+    (resources / "QtProject").mkdir(exist_ok=True)
+    (resources / "QtProject/QtCreator.ini").write_text("".join(settings))
     token_file = None
     if args.mcp_token_file is not None:
         arguments.append(["-mcp-token", args.mcp_token_file.read_text().strip()])
