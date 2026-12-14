@@ -1692,6 +1692,9 @@ int QtDesignStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
     case PM_MenuHMargin:
         return PaddingHM - 1;
     case PM_MenuVMargin:
+        // The popup of a combo box gets no horizontal margin, its items reach the frame.
+        if (qobject_cast<const QComboBox *>(widget))
+            return 0;
         return PaddingVM - 1;
     case PM_MenuDesktopFrameWidth:
         return 0;
