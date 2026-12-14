@@ -5,6 +5,8 @@
 
 #include "qmljsreformat_test.h"
 
+#include "qmljseditorsettings.h"
+
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/editormanager/ieditor.h>
 #include <coreplugin/idocument.h>
@@ -37,6 +39,7 @@ private slots:
     void initTestCase();
     void cleanupTestCase();
     void testReformatFormatsADocumentThatIsNotCurrent();
+    void testFormatOnSaveFormatsTheSavedDocument();
     void testReformatKeepsTheSelection();
     void testReformatReportsAFailingCustomFormatter();
 
@@ -92,6 +95,31 @@ void QmlJSReformatTest::testReformatFormatsADocumentThatIsNotCurrent()
     QVERIFY2(*result, *result ? "" : qPrintable(result->error()));
 
     QCOMPARE(target->document()->contents(),
+             QByteArray("import QtQuick\n\nItem {\n    width: 10\n}\n"));
+    QCOMPARE(current->document()->contents(), QByteArray(unformatted));
+}
+
+void QmlJSReformatTest::testFormatOnSaveFormatsTheSavedDocument()
+{
+    const QScopeGuard closeEditors([] { EditorManager::closeAllEditors(false); });
+    const bool savedOnSave = settings().autoFormatOnSave();
+    const bool savedOnlyCurrentProject = settings().autoFormatOnlyCurrentProject();
+    const QScopeGuard restoreSettings([savedOnSave, savedOnlyCurrentProject] {
+        settings().autoFormatOnSave.setValue(savedOnSave);
+        settings().autoFormatOnlyCurrentProject.setValue(savedOnlyCurrentProject);
+    });
+    settings().autoFormatOnSave.setValue(true);
+    settings().autoFormatOnlyCurrentProject.setValue(false);
+
+    IEditor *saved = open("saved.qml", unformatted);
+    QVERIFY(saved);
+    IEditor *current = open("current.qml", unformatted);
+    QVERIFY(current);
+    QCOMPARE(EditorManager::currentEditor(), current);
+
+    QVERIFY(EditorManager::saveDocument(saved->document()));
+
+    QCOMPARE(saved->document()->filePath().fileContents().value_or(QByteArray()),
              QByteArray("import QtQuick\n\nItem {\n    width: 10\n}\n"));
     QCOMPARE(current->document()->contents(), QByteArray(unformatted));
 }
