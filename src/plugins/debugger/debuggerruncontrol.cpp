@@ -155,7 +155,7 @@ static ExecutableItem coreFileRecipe(const Storage<DebuggerData> &storage)
 
     const auto onSetup = [storage, fileStorage](Process &process) {
         const FilePath coreFile = storage->runParameters.coreFile();
-        if (!coreFile.endsWith(".gz") && !coreFile.endsWith(".lzo"))
+        if (!coreFile.endsWith(".gz") && !coreFile.endsWith(".lzo") && !coreFile.endsWith(".zst"))
             return SetupResult::StopWithSuccess;
 
         {
@@ -170,6 +170,9 @@ static ExecutableItem coreFileRecipe(const Storage<DebuggerData> &storage)
 
         if (coreFile.endsWith(".lzo")) {
             process.setCommand({"lzop", {"-o", storage->tempCoreFile.path(), "-x", coreFile.path()}});
+        } else if (coreFile.endsWith(".zst")) {
+            process.setCommand(
+                {"unzstd", {"-f", "-o", storage->tempCoreFile.path(), coreFile.path()}});
         } else { // ".gz"
             tempCoreFile->setFileName(storage->tempCoreFile.path());
             QTC_CHECK(tempCoreFile->open(QFile::WriteOnly));

@@ -16,6 +16,7 @@
 
 #include <utils/aspects.h>
 #include <utils/async.h>
+#include <utils/hostosinfo.h>
 #include <utils/layoutbuilder.h>
 #include <utils/pathchooser.h>
 #include <utils/processinterface.h>
@@ -50,6 +51,9 @@ public:
         coreFile.setPromptDialogTitle(Tr::tr("Select Core File"));
         coreFile.setAllowPathFromDevice(true);
         coreFile.setLabelText(Tr::tr("Core file:"));
+        const FilePath systemdCores = FilePath::fromString("/var/lib/systemd/coredump");
+        if (HostOsInfo::isLinuxHost() && systemdCores.isDir())
+            coreFile.setInitialBrowsePathBackup(systemdCores);
 
         symbolFile.setSettingsKey("LastExternalExecutableFile");
         symbolFile.setHistoryCompleter("Executable");
