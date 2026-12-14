@@ -1211,6 +1211,11 @@ static QWidget *componentsPage(BackgroundChoice *background)
     addPage("QtcTabBar", {
         {"Tabs", [] { return tabBar(false); }},
         {"Closable tabs", [] { return tabBar(true); }},
+        {"Auto-hide close buttons", [] {
+            QtcTabBar *closableTabBar = tabBar(true);
+            closableTabBar->setProperty("tabBarAutoHideCloseButtons", true);
+            return closableTabBar;
+        }},
     });
     addPage("QtcPageIndicator", {
         {"Five pages", [] { return new QtcPageIndicator; }},

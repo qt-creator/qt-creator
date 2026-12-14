@@ -60,9 +60,14 @@ using namespace QtDesign::SizeTokens;
     loaded from a JSON file with loadTokens(), or from the file that the
     QT_DESIGN_STYLE_TOKENS environment variable names when the first instance
     of the style is created.
+
+    A QTabBar with the "tabBarAutoHideCloseButtons" property set to \c true
+    shows the close button only on the current tab and on the tab that the
+    pointer is over.
 */
 
 constexpr char sizeProperty[] = "qtDesignSize";
+constexpr char autoHideCloseButtonsProperty[] = "tabBarAutoHideCloseButtons";
 
 constexpr TextFormat tabBarTf {Token::Text_Muted, UiElementH5};
 constexpr TextFormat smallTabBarTf {Token::Text_Muted, UiElementLabelMediumDefault};
@@ -166,19 +171,24 @@ static void drawCenteredPixmap(QPainter *painter, const QRect &rect, const QPixm
                         rect.y() + (rect.height() - size.height()) / 2, pixmap);
 }
 
-static bool isTabHovered(const QWidget *tabButton)
+static bool autoHidesCloseButtons(const QWidget *tabButton)
+{
+    const QWidget *tabBar = tabButton ? tabButton->parentWidget() : nullptr;
+    return tabBar && tabBar->property(autoHideCloseButtonsProperty).toBool();
+}
+
+static bool isCurrentOrHoveredTab(const QWidget *tabButton)
 {
     const auto tabBar = tabButton ? qobject_cast<const QTabBar *>(tabButton->parentWidget())
                                   : nullptr;
     if (!tabBar)
         return true;
-    if (!tabBar->underMouse())
-        return false;
     const QPoint position = tabBar->mapFromGlobal(QCursor::pos());
     for (int i = 0, count = tabBar->count(); i < count; ++i) {
         if (tabBar->tabButton(i, QTabBar::RightSide) == tabButton
             || tabBar->tabButton(i, QTabBar::LeftSide) == tabButton) {
-            return tabBar->tabRect(i).contains(position);
+            return i == tabBar->currentIndex()
+                   || (tabBar->underMouse() && tabBar->tabRect(i).contains(position));
         }
     }
     return true;
@@ -698,11 +708,15 @@ void QtDesignStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
                                  option->state);
         return;
     case PE_IndicatorTabClose: {
-        if (!isTabHovered(widget))
+        const bool autoHide = autoHidesCloseButtons(widget);
+        if (autoHide && !isCurrentOrHoveredTab(widget))
             return;
         const bool enabled = option->state & State_Enabled;
-        if (enabled)
-            drawButtonBackground(painter, option->rect, ButtonKind::Tertiary, option->state);
+        if (enabled) {
+            drawButtonBackground(painter, option->rect,
+                                 autoHide ? ButtonKind::Tertiary : ButtonKind::Ghost,
+                                 option->state);
+        }
         proxy()->standardIcon(SP_TabCloseButton, option, widget)
             .paint(painter, centeredRect(option->rect, {glyphSize, glyphSize}), Qt::AlignCenter,
                    enabled ? QIcon::Normal : QIcon::Disabled);

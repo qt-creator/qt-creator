@@ -24,6 +24,7 @@
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -215,6 +216,7 @@ static QWidget *centralWidget()
         tabWidget->addTab(inputs(), "Inputs");
         tabWidget->addTab(views(), "Views");
         tabWidget->setTabsClosable(true);
+        tabWidget->tabBar()->setProperty("tabBarAutoHideCloseButtons", true);
         auto groupBoxLayout = new QVBoxLayout(groupBox);
         groupBoxLayout->addWidget(tabWidget);
         groupBox->setEnabled(enabled);
