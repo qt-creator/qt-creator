@@ -322,12 +322,12 @@ static FilePaths getFilePaths(
         || options.testFlag(QFileDialog::DontUseNativeDialog)) {
         FileDialog dialog(dialogParent());
         dialog.setMode(fileMode);
+        dialog.setAcceptMode(acceptMode);
         if (!caption.isEmpty())
             dialog.setWindowTitle(caption);
         dialog.setDirectory(dir.isEmpty() ? FilePath::fromString(QDir::homePath()) : dir);
         if (!filter.isEmpty())
             dialog.setNameFilters({filter});
-        dialog.setAcceptMode(acceptMode);
         dialog.setOptions(options);
         if (dialog.exec() == QDialog::Accepted) {
             if (selectedFilter)
