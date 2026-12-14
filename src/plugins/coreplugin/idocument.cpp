@@ -397,6 +397,30 @@ void IDocument::formatContents()
 }
 
 /*!
+    \typealias Core::IDocument::ReformatCallback
+
+    The function that reformat() reports its result to.
+*/
+
+/*!
+    Formats the whole document with the formatter the user chose for its type, as
+    an explicit request to reformat it does, and calls \a onDone with the result.
+
+    Unlike formatContents(), which lays out newly generated files, this may run an
+    external formatter or ask a language server, so the result can arrive after
+    the function returns. \a onDone is called exactly once, either before
+    reformat() returns or later, from the event loop. Once it is called with
+    success, the document holds the formatted text and can be saved.
+
+    The default implementation reports that there is no formatter for the
+    document.
+*/
+void IDocument::reformat(const ReformatCallback &onDone)
+{
+    onDone(ResultError(Tr::tr("There is no formatter for \"%1\".").arg(displayName())));
+}
+
+/*!
     Returns the absolute path of the file that this document refers to. May be
     empty for documents that are not backed by a file.
 

@@ -31,7 +31,7 @@ public:
     QJsonObject writeFileContentsBase64(const QString &path, const QString &base64);
     bool saveFile(const QString &path);
     bool closeFile(const QString &path);
-    QJsonObject reformatFile(const QString &path);
+    void reformatFile(const QString &path, const ResponseCallback &callback);
     void searchInFile(
         const QString &path,
         const QString &pattern,

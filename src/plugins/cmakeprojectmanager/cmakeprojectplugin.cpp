@@ -218,6 +218,7 @@ class CMakeProjectPlugin final : public ExtensionSystem::IPlugin
         addTestCreator(createTracepointFilesTest);
         addTestCreator(createCMakeUsagesTest);
         addTestCreator(createCMakeCodeStyleTest);
+        addTestCreator(createCMakeFormatterTest);
         addTestCreator(createTestPresetsInheritanceTest);
         addTestCreator(createOpenCMakeCacheTest);
 #endif

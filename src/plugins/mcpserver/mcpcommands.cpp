@@ -802,65 +802,87 @@ QJsonObject McpCommands::applyPatch(
         {"output", log.join('\n')}};
 }
 
-QJsonObject McpCommands::reformatFile(const QString &path)
+void McpCommands::reformatFile(const QString &path, const ResponseCallback &callback)
 {
-    auto result = [](bool success, const QString &reason, const QString &message,
-                     bool changed = false) {
+    const auto result = [](bool success, const QString &reason, const QString &message,
+                           bool changed = false) {
         return QJsonObject{{"success", success},
                            {"reason", reason},
                            {"message", message},
                            {"changed", changed}};
     };
 
-    if (path.isEmpty())
-        return result(false, "empty_path", "File path is empty.");
+    if (path.isEmpty()) {
+        callback(result(false, "empty_path", "File path is empty."));
+        return;
+    }
 
     const FilePath filePath = urlishToFilePath(path);
     // A suspended entry in Open Documents holds a placeholder without the text.
     const Core::DocumentModel::Entry *entry = Core::DocumentModel::entryForFilePath(filePath);
     Core::IDocument *document = entry && !entry->isSuspended ? entry->document : nullptr;
-    const bool wasListed = entry != nullptr;
-
     if (document && document->isModified()) {
-        return result(false, "modified",
-                      "The file has unsaved changes in Qt Creator. Save or revert them first.");
+        callback(result(false, "modified",
+                        "The file has unsaved changes in Qt Creator. Save or revert them first."));
+        return;
     }
-    if (!document && !filePath.isFile())
-        return result(false, "not_found", "The file does not exist.");
-    if (filePath.exists() && !filePath.isWritableFile())
-        return result(false, "read_only", "The file is not writable.");
+    if (!document && !filePath.isFile()) {
+        callback(result(false, "not_found", "The file does not exist."));
+        return;
+    }
+    if (filePath.exists() && !filePath.isWritableFile()) {
+        callback(result(false, "read_only", "The file is not writable."));
+        return;
+    }
 
+    // Only the editor opened here is closed again, and only while nobody uses
+    // it: opening the file while a language server formats it shows this very
+    // editor. A file listed in Open Documents stays listed, and loaded.
+    QPointer<Core::IEditor> openedEditor;
     if (!document) {
         Core::IEditor *editor = Core::EditorManager::openEditor(
             filePath, {},
             Core::EditorManager::DoNotChangeCurrentEditor
                 | Core::EditorManager::DoNotMakeVisible);
-        if (!editor)
-            return result(false, "open_failed", "Qt Creator could not open the file.");
+        if (!editor) {
+            callback(result(false, "open_failed", "Qt Creator could not open the file."));
+            return;
+        }
+        if (!entry)
+            openedEditor = editor;
         document = editor->document();
     }
 
-    // A file listed in Open Documents stays listed, and loaded.
-    const QScopeGuard closeAgain([document, wasListed] {
-        if (!wasListed)
-            Core::EditorManager::closeDocuments({document}, false);
-    });
-
+    const QPointer<Core::IDocument> guardedDocument(document);
     const QByteArray before = document->contents();
-    document->formatContents();
-    if (document->contents() == before) {
-        return result(true, "unchanged",
-                      "The file is unchanged: it is formatted already, or Qt Creator has no "
-                      "formatter for this file type.");
-    }
-
-    if (!Core::DocumentManager::saveDocument(document)) {
-        // The file on disk still has the text from before formatting.
-        if (wasListed)
-            document->reload(Core::IDocument::FlagReload, Core::IDocument::TypeContents);
-        return result(false, "save_failed", "Saving the formatted file failed.");
-    }
-    return result(true, "ok", "The file was formatted and saved.", true);
+    document->reformat([=](const Result<> &formatted) {
+        const auto finish = [&](const QJsonObject &response) {
+            if (openedEditor && !openedEditor->document()->isModified()
+                && !Core::EditorManager::visibleEditors().contains(openedEditor.data())) {
+                Core::EditorManager::closeEditors({openedEditor.data()}, false);
+            }
+            callback(response);
+        };
+        if (!formatted) {
+            finish(result(false, "format_failed", formatted.error()));
+            return;
+        }
+        if (!guardedDocument) {
+            finish(result(false, "format_failed", "The file was closed while it was formatted."));
+            return;
+        }
+        if (guardedDocument->contents() == before) {
+            finish(result(true, "unchanged", "The file is formatted already."));
+            return;
+        }
+        if (!Core::DocumentManager::saveDocument(guardedDocument)) {
+            // The file on disk still has the text from before formatting.
+            guardedDocument->reload(Core::IDocument::FlagReload, Core::IDocument::TypeContents);
+            finish(result(false, "save_failed", "Saving the formatted file failed."));
+            return;
+        }
+        finish(result(true, "ok", "The file was formatted and saved.", true));
+    });
 }
 
 static QString pluginStateName(ExtensionSystem::PluginSpec::State state)
@@ -3037,13 +3059,15 @@ void McpCommands::registerCommands()
             .name("editor_reformat")
             .title("Reformat a file")
             .description(
-                "Formats a file with the formatter that Qt Creator applies to new files of its "
-                "type, such as ClangFormat for C++, and saves it, so the result is on disk. "
-                "The user's cursor and selection stay as they are. A file that is not open "
-                "in Qt Creator is not left open. Fails without changing anything if the file "
-                "has unsaved changes in Qt Creator, if it is not writable (reason "
-                "\"read_only\") or if saving it fails. File types without such a formatter, "
-                "QML among them, are reported as unchanged.")
+                "Formats a file with the formatter the user chose for its type in Qt Creator, "
+                "such as ClangFormat for C++, qmlformat for QML, or the language server for "
+                "languages whose server can format, and saves it, so the result is on disk. "
+                "Answers once formatting is done, which can take a while for a language "
+                "server. The user's cursor and selection stay as they are. A file that is not "
+                "open in Qt Creator is not left open. Fails without changing anything if the "
+                "file has unsaved changes in Qt Creator, if it is not writable (reason "
+                "\"read_only\") or if saving it fails, and with reason \"format_failed\" if "
+                "there is no formatter for the file or the formatter fails.")
             .annotations(ToolAnnotations{}.readOnlyHint(false))
             .inputSchema(
                 Tool::InputSchema{}
@@ -3063,7 +3087,7 @@ void McpCommands::registerCommands()
                             {"enum",
                              QJsonArray{"ok", "unchanged", "empty_path", "not_found",
                                         "open_failed", "modified", "read_only",
-                                        "save_failed"}}})
+                                        "format_failed", "save_failed"}}})
                     .addProperty("message", QJsonObject{{"type", "string"}})
                     .addProperty(
                         "changed",
@@ -3073,8 +3097,8 @@ void McpCommands::registerCommands()
                     .addRequired("success")
                     .addRequired("reason")
                     .addRequired("changed")),
-        wrap([](const QJsonObject &p) {
-            return commands.reformatFile(p.value("path").toString());
+        wrapAsync([](const QJsonObject &p, const Callback &callback) {
+            commands.reformatFile(p.value("path").toString(), callback);
         }));
 
     ToolRegistry::registerTool(

@@ -36,6 +36,7 @@ public:
                     int cursorPositionInEditor = -1) override;
     Utils::EditOperations format(const TextEditor::RangesInLines &rangesInLines,
                                  FormattingMode mode = FormattingMode::Forced) override;
+    bool canFormat() const override { return true; }
 
     void indentBlock(const QTextBlock &block,
                      const QChar &typedChar,

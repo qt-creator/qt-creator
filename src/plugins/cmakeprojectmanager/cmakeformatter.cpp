@@ -35,6 +35,14 @@
 
 #include <QMenu>
 
+#ifdef WITH_TESTS
+#include <utils/hostosinfo.h>
+#include <utils/temporarydirectory.h>
+
+#include <QScopeGuard>
+#include <QTest>
+#endif
+
 using namespace Core;
 using namespace TextEditor;
 using namespace Utils;
@@ -324,6 +332,13 @@ bool cmakeFormatIsFormatter()
     return formatterSettings().formatter() == CMakeFormatterSettings::CMakeFormat;
 }
 
+Result<> formatWithCMakeFormat(TextDocument *document)
+{
+    TextEditor::Command command = formatterSettings().formatCommand();
+    CMakeFormatterSettings::extendCommandWithConfigs(command, document->filePath());
+    return TextEditor::formatDocument(document, command);
+}
+
 void onFormatterChanged(QObject *guard, const std::function<void()> &handler)
 {
     formatterSettings().formatter.addOnChanged(guard, handler);
@@ -348,4 +363,74 @@ void setupCMakeFormatter()
     formatterSettings();
 };
 
+#ifdef WITH_TESTS
+
+class CMakeFormatterTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testReformatRunsCMakeFormat();
+};
+
+// With cmake-format chosen, reformatting a CMake file runs it, with the
+// configuration files next to the file, rather than the built-in formatter.
+void CMakeFormatterTest::testReformatRunsCMakeFormat()
+{
+    if (HostOsInfo::isWindowsHost())
+        QSKIP("The cmake-format that the test runs is a shell script.");
+
+    const TemporaryDirectory directory("cmakeformattertest-XXXXXX");
+    // Writes the arguments it gets into the file it is to format, which comes
+    // right after --in-place.
+    const FilePath fakeCMakeFormat = directory.path() / "fake-cmake-format";
+    QVERIFY(fakeCMakeFormat.writeFileContents("#!/bin/sh\necho \"$*\" > \"$2\"\n"));
+    QVERIFY(fakeCMakeFormat.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    QVERIFY((directory.path() / ".cmake-format.py").writeFileContents("\n"));
+    const FilePath cmakeLists = directory.path() / "CMakeLists.txt";
+    QVERIFY(cmakeLists.writeFileContents("project(foo)\n"));
+
+    CMakeFormatterSettings &settings = formatterSettings();
+    const int savedFormatter = settings.formatter();
+    const FilePath savedCommand = settings.command();
+    const QScopeGuard restoreSettings([&settings, savedFormatter, savedCommand] {
+        settings.formatter.setValue(savedFormatter);
+        settings.command.setValue(savedCommand);
+    });
+    settings.formatter.setValue(CMakeFormatterSettings::CMakeFormat);
+    settings.command.setValue(fakeCMakeFormat);
+    QVERIFY(cmakeFormatIsFormatter());
+
+    IEditor *editor = EditorManager::openEditor(cmakeLists);
+    QVERIFY(editor);
+    const QScopeGuard closeEditor([editor] { EditorManager::closeEditors({editor}, false); });
+    IDocument *document = editor->document();
+
+    int calls = 0;
+    Result<> result = ResultOk;
+    document->reformat([&calls, &result](const Result<> &r) {
+        ++calls;
+        result = r;
+    });
+    QTRY_COMPARE(calls, 1);
+    if (!result)
+        QFAIL(qPrintable(result.error()));
+
+    const QString config = (document->filePath().parentDir() / ".cmake-format.py").nativePath();
+    const QString text = QString::fromUtf8(document->contents());
+    QVERIFY2(text.startsWith("--in-place "), qPrintable(text));
+    QVERIFY2(text.endsWith(" --config-files " + config + '\n'), qPrintable(text));
+}
+
+QObject *createCMakeFormatterTest()
+{
+    return new CMakeFormatterTest;
+}
+
+#endif // WITH_TESTS
+
 } // CMakeProjectManager::Internal
+
+#ifdef WITH_TESTS
+#include "cmakeformatter.moc"
+#endif

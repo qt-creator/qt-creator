@@ -86,6 +86,8 @@ QtcPlugin {
             "qmllsclientsettings_test.h",
             "qmljsquickfix_test.cpp",
             "qmljsquickfix_test.h",
+            "qmljsreformat_test.cpp",
+            "qmljsreformat_test.h",
             "qmljsscopeend_test.cpp",
             "qmljsscopeend_test.h",
         ]

@@ -68,6 +68,8 @@ public:
                 const TextEditor::FormatCallback &callback) override;
 
     void setMode(FormatMode mode) override;
+    bool formatDocument(const TextEditor::TabSettingsData &tabSettings,
+                        const TextEditor::FormatDocumentCallback &onDone) override;
     void handleResponse(const Utils::Result<ResultType> &result);
 
 private:

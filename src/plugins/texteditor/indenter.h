@@ -73,6 +73,9 @@ public:
 
     virtual bool formatOnSave() const { return false; }
 
+    // Whether format() formats code rather than doing nothing.
+    virtual bool canFormat() const { return false; }
+
     // Expects a list of blocks in order of occurrence in the document.
     virtual IndentationForBlock indentationForBlocks(const QList<QTextBlock> &blocks,
                                                      const TabSettingsData &tabSettings,

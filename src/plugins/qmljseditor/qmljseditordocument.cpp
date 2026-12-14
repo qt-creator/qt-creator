@@ -762,6 +762,11 @@ void QmlJSEditorDocument::autoFormat(const QTextCursor &cursor)
     });
 }
 
+void QmlJSEditorDocument::reformat(const ReformatCallback &onDone)
+{
+    Internal::reformatDocument(this, onDone);
+}
+
 QmlJSEditorDocument::~QmlJSEditorDocument()
 {
     delete d;

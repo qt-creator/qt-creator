@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <utils/changeset.h>
+#include <utils/result.h>
+
 #include <QtGlobal>
 
 #include <functional>
@@ -11,13 +14,12 @@ QT_BEGIN_NAMESPACE
 class QTextCursor;
 QT_END_NAMESPACE
 
-namespace Utils { class ChangeSet; }
-
 namespace TextEditor {
 
 class TabSettingsData;
 
 using FormatCallback = std::function<void(const Utils::ChangeSet &)>;
+using FormatDocumentCallback = std::function<void(const Utils::Result<Utils::ChangeSet> &)>;
 
 class Formatter
 {
@@ -33,6 +35,15 @@ public:
                         const TabSettingsData & /*tabSettings*/,
                         const FormatCallback & /*callback*/) {}
     virtual void setMode(FormatMode) {}
+
+    // Asks for the edits that format the whole document. Returns false, without
+    // calling onDone, if this formatter cannot do that for the document.
+    // Otherwise calls onDone exactly once, after returning.
+    virtual bool formatDocument(const TabSettingsData & /*tabSettings*/,
+                                const FormatDocumentCallback & /*onDone*/)
+    {
+        return false;
+    }
 };
 
 } // namespace TextEditor

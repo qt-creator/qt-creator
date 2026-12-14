@@ -258,6 +258,65 @@ static void showError(const QString &error)
 }
 
 /**
+ * Sets the text of @a document to @a text, changing only the parts that differ.
+ * The edits go through the document, so the cursors and selections of the
+ * editors that show it follow them.
+ */
+void updateDocumentText(QTextDocument *document, const QString &text)
+{
+    const QString documentText = document->toPlainText();
+    if (documentText == text)
+        return;
+
+    Differ differ;
+    const QList<Diff> diff = differ.diff(documentText, text);
+    QTextCursor cursor(document);
+    cursor.beginEditBlock();
+    int position = 0;
+    for (const Diff &d : diff) {
+        switch (d.command) {
+        case Diff::Insert:
+            cursor.setPosition(position);
+            cursor.insertText(d.text);
+            position += d.text.size();
+            break;
+        case Diff::Delete:
+            cursor.setPosition(position);
+            cursor.setPosition(position + d.text.size(), QTextCursor::KeepAnchor);
+            cursor.removeSelectedText();
+            break;
+        case Diff::Equal:
+            position += d.text.size();
+            break;
+        }
+    }
+    cursor.endEditBlock();
+}
+
+/**
+ * Formats the whole text of @a document using @a command and applies the result
+ * with updateDocumentText(). Returns an error, and changes nothing, if the
+ * formatter fails. An empty document is left as it is, without running the
+ * formatter.
+ */
+Result<> formatDocument(TextDocument *document, const Command &command)
+{
+    QTC_ASSERT(document, return ResultError(QString()));
+    const FormatInput input{document->filePath(), document->plainText(), command};
+    // There is nothing to format, and formatters answer an empty file with
+    // nothing, which would read as a failure.
+    if (input.sourceData.isEmpty())
+        return ResultOk;
+    const FormatOutput output = format(input);
+    if (!output)
+        return ResultError(output.error());
+    if (output->isEmpty())
+        return ResultError(Tr::tr("Could not format file %1.").arg(input.filePath.displayName()));
+    updateDocumentText(document->document(), *output);
+    return ResultOk;
+}
+
+/**
  * Checks the state of @a task and if the formatting was successful calls updateEditorText() with
  * the respective members of @a task.
  */
@@ -347,6 +406,7 @@ class FormatTextTest final : public QObject
 private slots:
     void testFormatting_data();
     void testFormatting();
+    void testFormatDocumentLeavesAnEmptyDocument();
 };
 
 void FormatTextTest::testFormatting_data()
@@ -390,6 +450,31 @@ void FormatTextTest::testFormatting()
     TextEditor::updateEditorText(editor.get(), result);
 
     QCOMPARE(editor->toPlainText(), result);
+}
+
+// An empty document is formatted already, so it takes no formatter, not even
+// one that would fail, to format it.
+void FormatTextTest::testFormatDocumentLeavesAnEmptyDocument()
+{
+    const TemporaryDirectory directory("formattexttest-XXXXXX");
+    Command failingCommand;
+    failingCommand.setExecutable(directory.path() / "no-such-formatter");
+    failingCommand.setProcessing(Command::PipeProcessing);
+
+    TextDocument document;
+    document.setFilePath(directory.path() / "file.txt");
+
+    // The formatter does fail on text...
+    document.setPlainText("text\n");
+    QVERIFY(!formatDocument(&document, failingCommand));
+    QCOMPARE(document.plainText(), QString("text\n"));
+
+    // ...but is not asked about an empty document.
+    document.setPlainText({});
+    const Result<> result = formatDocument(&document, failingCommand);
+    if (!result)
+        QFAIL(qPrintable(result.error()));
+    QCOMPARE(document.plainText(), QString());
 }
 
 QObject *createFormatTextTest()

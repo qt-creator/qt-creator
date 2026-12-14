@@ -7,6 +7,7 @@
 #include "editorconfig.h"
 #include "extraencodingsettings.h"
 #include "fontsettings.h"
+#include "formattexteditor.h"
 #include "icodestylepreferences.h"
 #include "refactoringchanges.h"
 #include "storagesettings.h"
@@ -36,6 +37,7 @@
 #include <QApplication>
 #include <QFontMetricsF>
 #include <QFutureInterface>
+#include <QPointer>
 #include <QScrollBar>
 #include <QStringList>
 
@@ -946,6 +948,51 @@ void TextDocument::formatContents()
 {
     d->m_indenter->format({{document()->firstBlock().blockNumber() + 1,
                             document()->lastBlock().blockNumber() + 1}});
+}
+
+/*!
+    Formats the document with its indenter if that can format code, such as the
+    one for ClangFormat. Otherwise asks the document's formatter, such as a
+    language server, for the edits that format the whole document.
+*/
+void TextDocument::reformat(const ReformatCallback &onDone)
+{
+    if (d->m_indenter->canFormat()) {
+        formatContents();
+        onDone(ResultOk);
+        return;
+    }
+    if (!reformatWithFormatter(onDone))
+        IDocument::reformat(onDone);
+}
+
+/*!
+    Asks the formatter() for the edits that format the whole document and
+    applies them. Returns false, without calling \a onDone, if there is no
+    formatter or it cannot format the whole document. Otherwise \a onDone is
+    called once the edits arrive.
+*/
+bool TextDocument::reformatWithFormatter(const ReformatCallback &onDone)
+{
+    if (!d->m_formatter)
+        return false;
+    QPointer<TextDocument> self(this);
+    const auto apply = [self, onDone](const Result<ChangeSet> &edits) {
+        if (!edits) {
+            onDone(ResultError(edits.error()));
+            return;
+        }
+        if (!self) {
+            onDone(ResultError(Tr::tr("The document was closed while it was being formatted.")));
+            return;
+        }
+        QString text = self->plainText();
+        ChangeSet changeSet = *edits;
+        changeSet.apply(&text);
+        updateDocumentText(self->document(), text);
+        onDone(ResultOk);
+    };
+    return d->m_formatter->formatDocument(tabSettings(), apply);
 }
 
 bool TextDocument::shouldAutoSave() const

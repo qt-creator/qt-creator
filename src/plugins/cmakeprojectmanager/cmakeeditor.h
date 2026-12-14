@@ -22,6 +22,8 @@ public:
 
     CMakeOutlineModel *outlineModel() const { return m_outlineModel; }
 
+    void reformat(const ReformatCallback &onDone) final;
+
 private:
     CMakeOutlineModel * const m_outlineModel;
 };

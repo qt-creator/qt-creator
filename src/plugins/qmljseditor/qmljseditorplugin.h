@@ -3,13 +3,18 @@
 
 #pragma once
 
+#include <utils/result.h>
+
 #include <QtGlobal>
+
+#include <functional>
 
 QT_BEGIN_NAMESPACE
 class QThreadPool;
 QT_END_NAMESPACE
 
 namespace QmlJS { class JsonSchemaManager; }
+namespace QmlJSEditor { class QmlJSEditorDocument; }
 
 namespace QmlJSEditor::Internal {
 
@@ -27,5 +32,14 @@ enum class FormatResult {
     Success,
     Failed
 };
+
+enum class FormatTiming {
+    Interactive,
+    Synchronous // Done when the call returns, for a save.
+};
+
+FormatResult reformatDocument(QmlJSEditorDocument *document, FormatTiming timing);
+void reformatDocument(QmlJSEditorDocument *document,
+                      const std::function<void(const Utils::Result<> &)> &onDone);
 
 } // QmlJSEditor::Internal

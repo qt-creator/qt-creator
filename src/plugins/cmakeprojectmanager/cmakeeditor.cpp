@@ -8,6 +8,7 @@
 #include "cmakebuildsystem.h"
 #include "cmakecodestyle.h"
 #include "cmakefilecompletionassist.h"
+#include "cmakeformatter.h"
 #include "cmakeindenter.h"
 #include "cmakeoutline.h"
 #include "cmakeprojectconstants.h"
@@ -444,6 +445,16 @@ CMakeTextDocument::CMakeTextDocument()
     // of CMake, and they are read while the file is being opened: a hover
     // would otherwise wait for the whole Help of CMake to be read.
     CMakeToolManager::readKeywords();
+}
+
+// The built-in formatter is the indenter of the document, which
+// TextDocument::reformat() uses. cmake-format runs on the text instead.
+void CMakeTextDocument::reformat(const ReformatCallback &onDone)
+{
+    if (cmakeFormatIsFormatter())
+        onDone(formatWithCMakeFormat(this));
+    else
+        TextDocument::reformat(onDone);
 }
 
 //

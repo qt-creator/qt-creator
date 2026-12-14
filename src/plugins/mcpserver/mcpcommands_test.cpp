@@ -11,6 +11,7 @@
 
 #include <mcp/server/toolregistry.h>
 
+#include <texteditor/formatter.h>
 #include <texteditor/textdocument.h>
 #include <texteditor/texteditor.h>
 #include <texteditor/textindenter.h>
@@ -52,6 +53,9 @@
 #include <QTreeView>
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <utility>
 
 using namespace Utils;
 
@@ -72,6 +76,28 @@ static QJsonObject callTool(const QString &name, const QJsonObject &arguments, Q
     return result->structuredContentAsObject();
 }
 
+struct ToolAnswer
+{
+    std::optional<QJsonObject> result;
+    QString error;
+};
+
+// Calls a tool that may answer later; the answer fills the returned object.
+static std::shared_ptr<ToolAnswer> startTool(const QString &name, const QJsonObject &arguments)
+{
+    const auto answer = std::make_shared<ToolAnswer>();
+    ToolRegistry::callToolForTests(
+        name,
+        Schema::CallToolRequestParams{}.arguments(arguments),
+        [answer](const Result<Schema::CallToolResult> &result) {
+            if (result)
+                answer->result = result->structuredContentAsObject();
+            else
+                answer->error = result.error();
+        });
+    return answer;
+}
+
 static TextEditor::TextEditorWidget *openText(const TemporaryDirectory &dir, const QByteArray &text)
 {
     const FilePath filePath = dir.filePath("selection.txt");
@@ -87,6 +113,8 @@ class CollapsingSpacesIndenter final : public TextEditor::TextIndenter
 public:
     using TextEditor::TextIndenter::TextIndenter;
 
+    bool canFormat() const final { return true; }
+
     EditOperations format(const TextEditor::RangesInLines &, FormattingMode) final
     {
         QTextCursor cursor(m_doc);
@@ -98,6 +126,24 @@ public:
         cursor.endEditBlock();
         return {};
     }
+};
+
+// Stands in for a language server: answers only when the test calls answer().
+class DeferredFormatter final : public TextEditor::Formatter
+{
+public:
+    bool formatDocument(const TextEditor::TabSettingsData &,
+                        const TextEditor::FormatDocumentCallback &onDone) final
+    {
+        m_onDone = onDone;
+        return true;
+    }
+
+    bool isAsked() const { return bool(m_onDone); }
+    void answer(const Result<ChangeSet> &edits) { std::exchange(m_onDone, {})(edits); }
+
+private:
+    TextEditor::FormatDocumentCallback m_onDone;
 };
 
 class McpCommandsTest final : public QObject
@@ -138,10 +184,16 @@ private slots:
     void testReformatSavesAndKeepsTheSelection();
     void testReformatRefusesUnsavedChanges();
     void testReformatLeavesAClosedFileClosed();
+    void testReformatAnswersOnceTheFormatterHas();
+    void testReformatReportsAFailingFormatter();
+    void testReformatKeepsAnEditorTheUserOpened();
+    void testReformatKeepsAnEditorTheUserTypesIn();
     void testReformatLoadsASuspendedDocument();
     void testReformatRefusesAReadOnlyFile();
     void testReformatSavesAnOpenFileThatWasDeleted();
     void testReformatRestoresTheTextWhenSavingFails();
+    void testReformatClosesTheEditorWhenSavingFails();
+    void testReformatIgnoresEditsThatChangeNothing();
     void testActivateMenuItemGoesThroughTheMenu();
     void testActivateMenuItemRefusesADisabledItem();
     void testClickWidgetReportsTheStateAfterTheClick();
@@ -1051,9 +1103,10 @@ void McpCommandsTest::testReformatSavesAndKeepsTheSelection()
     widget->setTextCursor(cursor);
 
     const FilePath filePath = dir.filePath("selection.txt");
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", filePath.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
+    const QJsonObject result = *answer->result;
 
     QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha one\nbeta two\n"));
     QVERIFY(!widget->textDocument()->isModified());
@@ -1079,9 +1132,10 @@ void McpCommandsTest::testReformatRefusesUnsavedChanges()
     QVERIFY(widget->textDocument()->isModified());
 
     const FilePath filePath = dir.filePath("selection.txt");
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", filePath.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
+    const QJsonObject result = *answer->result;
 
     QCOMPARE(widget->document()->toPlainText(), QString("alpha one\nbeta  two\ngamma  three\n"));
     QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha one\nbeta  two\n"));
@@ -1102,16 +1156,144 @@ void McpCommandsTest::testReformatLeavesAClosedFileClosed()
     const FilePath closed = dir.filePath("closed.txt");
     QVERIFY(closed.writeFileContents("beta  two\n"));
 
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", closed.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", closed.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
+    const QJsonObject result = *answer->result;
 
     QVERIFY(!Core::DocumentModel::documentForFilePath(closed));
     QCOMPARE(Core::EditorManager::currentEditor(), current);
     QCOMPARE(closed.fileContents().value_or(QByteArray()), QByteArray("beta  two\n"));
-    QVERIFY(result.value("success").toBool());
-    QCOMPARE(result.value("reason").toString(), QString("unchanged"));
-    QVERIFY(!result.value("changed").toBool());
+    // Plain text has no formatter.
+    QVERIFY(!result.value("success").toBool());
+    QCOMPARE(result.value("reason").toString(), QString("format_failed"));
+}
+
+void McpCommandsTest::testReformatAnswersOnceTheFormatterHas()
+{
+    TemporaryDirectory dir("qtc-mcpcommands-XXXXXX");
+    QVERIFY(dir.isValid());
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    TextEditor::TextEditorWidget *widget = openText(dir, "alpha  one\n");
+    QVERIFY(widget);
+    auto formatter = new DeferredFormatter;
+    widget->textDocument()->setFormatter(formatter);
+
+    const FilePath filePath = dir.filePath("selection.txt");
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY(formatter->isAsked());
+    QVERIFY(!answer->result);
+
+    formatter->answer(ChangeSet::makeReplace(5, 7, " "));
+
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
+    QCOMPARE(answer->result->value("reason").toString(), QString("ok"));
+    QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha one\n"));
+    QVERIFY(!widget->textDocument()->isModified());
+}
+
+void McpCommandsTest::testReformatReportsAFailingFormatter()
+{
+    TemporaryDirectory dir("qtc-mcpcommands-XXXXXX");
+    QVERIFY(dir.isValid());
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    TextEditor::TextEditorWidget *widget = openText(dir, "alpha  one\n");
+    QVERIFY(widget);
+    auto formatter = new DeferredFormatter;
+    widget->textDocument()->setFormatter(formatter);
+
+    const FilePath filePath = dir.filePath("selection.txt");
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY(formatter->isAsked());
+    formatter->answer(ResultError("The server crashed."));
+
+    QVERIFY(answer->result);
+    QVERIFY(!answer->result->value("success").toBool());
+    QCOMPARE(answer->result->value("reason").toString(), QString("format_failed"));
+    QCOMPARE(answer->result->value("message").toString(), QString("The server crashed."));
+    QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha  one\n"));
+    QCOMPARE(widget->document()->toPlainText(), QString("alpha  one\n"));
+}
+
+// Gives the editor that editor_reformat opens for a closed file a formatter
+// that answers only when the test says so.
+static QMetaObject::Connection installDeferredFormatter(
+    QObject *context, const FilePath &filePath, DeferredFormatter **formatter)
+{
+    return QObject::connect(
+        Core::EditorManager::instance(), &Core::EditorManager::editorOpened, context,
+        [filePath, formatter](Core::IEditor *editor) {
+            if (editor->document()->filePath() != filePath)
+                return;
+            if (TextEditor::TextEditorWidget *widget = TextEditor::TextEditorWidget::fromEditor(editor)) {
+                *formatter = new DeferredFormatter;
+                widget->textDocument()->setFormatter(*formatter);
+            }
+        });
+}
+
+void McpCommandsTest::testReformatKeepsAnEditorTheUserOpened()
+{
+    TemporaryDirectory dir("qtc-mcpcommands-XXXXXX");
+    QVERIFY(dir.isValid());
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    const FilePath filePath = dir.filePath("closed.txt");
+    QVERIFY(filePath.writeFileContents("alpha  one\n"));
+    DeferredFormatter *formatter = nullptr;
+    const QMetaObject::Connection install = installDeferredFormatter(this, filePath, &formatter);
+    const QScopeGuard uninstall([install] { disconnect(install); });
+
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY(formatter);
+    QVERIFY(formatter->isAsked());
+
+    // Opening the file while the formatter works shows the editor the tool opened.
+    Core::IEditor *userEditor = Core::EditorManager::openEditor(filePath);
+    QVERIFY(userEditor);
+    QVERIFY(Core::EditorManager::visibleEditors().contains(userEditor));
+    formatter->answer(ChangeSet::makeReplace(5, 7, " "));
+
+    QVERIFY(answer->result);
+    QCOMPARE(answer->result->value("reason").toString(), QString("ok"));
+    QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha one\n"));
+    QVERIFY(Core::DocumentModel::editorsForFilePath(filePath).contains(userEditor));
+}
+
+void McpCommandsTest::testReformatKeepsAnEditorTheUserTypesIn()
+{
+    TemporaryDirectory dir("qtc-mcpcommands-XXXXXX");
+    QVERIFY(dir.isValid());
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    const FilePath filePath = dir.filePath("closed.txt");
+    QVERIFY(filePath.writeFileContents("alpha  one\n"));
+    DeferredFormatter *formatter = nullptr;
+    const QMetaObject::Connection install = installDeferredFormatter(this, filePath, &formatter);
+    const QScopeGuard uninstall([install] { disconnect(install); });
+
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY(formatter);
+    QVERIFY(formatter->isAsked());
+
+    Core::IEditor *userEditor = Core::EditorManager::openEditor(filePath);
+    QVERIFY(userEditor);
+    TextEditor::TextEditorWidget *widget = TextEditor::TextEditorWidget::fromEditor(userEditor);
+    QVERIFY(widget);
+    QTextCursor cursor(widget->document());
+    cursor.movePosition(QTextCursor::End);
+    cursor.insertText("beta\n");
+    // Hide the editor again, so that only the unsaved typing keeps it open.
+    const FilePath other = dir.filePath("other.txt");
+    QVERIFY(other.writeFileContents("other\n"));
+    QVERIFY(Core::EditorManager::openEditor(other));
+    QVERIFY(!Core::EditorManager::visibleEditors().contains(userEditor));
+    // A language server notices the typing and refuses to apply its edits.
+    formatter->answer(ResultError("The document changed while it was being formatted."));
+
+    QVERIFY(answer->result);
+    QCOMPARE(answer->result->value("reason").toString(), QString("format_failed"));
+    QVERIFY(Core::DocumentModel::editorsForFilePath(filePath).contains(userEditor));
+    QCOMPARE(widget->document()->toPlainText(), QString("alpha  one\nbeta\n"));
 }
 
 void McpCommandsTest::testReformatLoadsASuspendedDocument()
@@ -1141,11 +1323,11 @@ void McpCommandsTest::testReformatLoadsASuspendedDocument()
         });
     const QScopeGuard disconnectFormatter([installFormatter] { disconnect(installFormatter); });
 
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", suspended.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", suspended.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
 
-    QCOMPARE(result.value("reason").toString(), QString("ok"));
+    QCOMPARE(answer->result->value("reason").toString(), QString("ok"));
     QCOMPARE(suspended.fileContents().value_or(QByteArray()), QByteArray("beta two\n"));
     QVERIFY(Core::DocumentModel::entryForFilePath(suspended));
 }
@@ -1164,12 +1346,12 @@ void McpCommandsTest::testReformatRefusesAReadOnlyFile()
     const QScopeGuard restorePermissions(
         [filePath, permissions] { filePath.setPermissions(permissions); });
 
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", filePath.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
 
-    QVERIFY(!result.value("success").toBool());
-    QCOMPARE(result.value("reason").toString(), QString("read_only"));
+    QVERIFY(!answer->result->value("success").toBool());
+    QCOMPARE(answer->result->value("reason").toString(), QString("read_only"));
     QCOMPARE(widget->document()->toPlainText(), QString("alpha  one\n"));
     QVERIFY(!widget->textDocument()->isModified());
 }
@@ -1187,11 +1369,11 @@ void McpCommandsTest::testReformatSavesAnOpenFileThatWasDeleted()
     const FilePath filePath = dir.filePath("selection.txt").canonicalPath();
     QVERIFY(filePath.removeFile());
 
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", filePath.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
 
-    QCOMPARE(result.value("reason").toString(), QString("ok"));
+    QCOMPARE(answer->result->value("reason").toString(), QString("ok"));
     QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha one\n"));
 }
 
@@ -1211,15 +1393,72 @@ void McpCommandsTest::testReformatRestoresTheTextWhenSavingFails()
     const QScopeGuard restorePermissions(
         [directory, permissions] { directory.setPermissions(permissions); });
 
-    QString error;
-    const QJsonObject result = callTool("editor_reformat", {{"path", filePath.path()}}, &error);
-    QVERIFY2(error.isEmpty(), qPrintable(error));
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
 
-    QVERIFY(!result.value("success").toBool());
-    QCOMPARE(result.value("reason").toString(), QString("save_failed"));
+    QVERIFY(!answer->result->value("success").toBool());
+    QCOMPARE(answer->result->value("reason").toString(), QString("save_failed"));
     QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha  one\n"));
     QCOMPARE(widget->document()->toPlainText(), QString("alpha  one\n"));
     QVERIFY(!widget->textDocument()->isModified());
+}
+
+void McpCommandsTest::testReformatClosesTheEditorWhenSavingFails()
+{
+    TemporaryDirectory dir("qtc-mcpcommands-XXXXXX");
+    QVERIFY(dir.isValid());
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    const FilePath filePath = dir.filePath("closed.txt");
+    QVERIFY(filePath.writeFileContents("alpha  one\n"));
+    const QMetaObject::Connection installIndenter = connect(
+        Core::EditorManager::instance(), &Core::EditorManager::editorOpened, this,
+        [filePath](Core::IEditor *editor) {
+            if (editor->document()->filePath() != filePath)
+                return;
+            if (TextEditor::TextEditorWidget *widget = TextEditor::TextEditorWidget::fromEditor(editor))
+                widget->textDocument()->setIndenter(new CollapsingSpacesIndenter(widget->document()));
+        });
+    const QScopeGuard uninstall([installIndenter] { disconnect(installIndenter); });
+    // The file stays writable, but saving writes a temporary file next to it.
+    const FilePath directory = dir.path();
+    const QFile::Permissions permissions = directory.permissions();
+    QVERIFY(directory.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+    const QScopeGuard restorePermissions(
+        [directory, permissions] { directory.setPermissions(permissions); });
+
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
+
+    QCOMPARE(answer->result->value("reason").toString(), QString("save_failed"));
+    QVERIFY(!Core::DocumentModel::documentForFilePath(filePath));
+    QCOMPARE(filePath.fileContents().value_or(QByteArray()), QByteArray("alpha  one\n"));
+}
+
+void McpCommandsTest::testReformatIgnoresEditsThatChangeNothing()
+{
+    TemporaryDirectory dir("qtc-mcpcommands-XXXXXX");
+    QVERIFY(dir.isValid());
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    const FilePath filePath = dir.filePath("closed.txt");
+    const QString text("alpha one\n");
+    QVERIFY(filePath.writeFileContents(text.toUtf8()));
+    DeferredFormatter *formatter = nullptr;
+    const QMetaObject::Connection install = installDeferredFormatter(this, filePath, &formatter);
+    const QScopeGuard uninstall([install] { disconnect(install); });
+
+    const auto answer = startTool("editor_reformat", {{"path", filePath.path()}});
+    QVERIFY(formatter);
+    QVERIFY(formatter->isAsked());
+    // Language servers may replace the whole text with itself.
+    formatter->answer(ChangeSet::makeReplace(0, text.size(), text));
+
+    QVERIFY2(answer->error.isEmpty(), qPrintable(answer->error));
+    QVERIFY(answer->result);
+    QCOMPARE(answer->result->value("reason").toString(), QString("unchanged"));
+    QVERIFY(!Core::DocumentModel::documentForFilePath(filePath));
+    QCOMPARE(filePath.fileContents().value_or(QByteArray()), text.toUtf8());
 }
 
 void McpCommandsTest::testActivateMenuItemGoesThroughTheMenu()

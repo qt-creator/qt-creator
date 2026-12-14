@@ -107,6 +107,8 @@ public:
     QByteArray contents() const override;
     Utils::Result<> setContents(const QByteArray &contents) override;
     void formatContents() override;
+    void reformat(const ReformatCallback &onDone) override;
+    bool reformatWithFormatter(const ReformatCallback &onDone);
     bool shouldAutoSave() const override;
     bool isModified() const override;
     bool isSaveAsAllowed() const override;

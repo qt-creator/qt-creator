@@ -690,7 +690,7 @@
 \row
     \li \c {editor_reformat}
         \target mcp-editor_reformat
-    \li Formats a file with the formatter that Qt Creator applies to new files of its type, such as \c {ClangFormat} for C++, and saves it, so the result is on disk. The user's cursor and selection stay as they are. A file that is not open in Qt Creator is not left open. Fails without changing anything if the file has unsaved changes in Qt Creator, if it is not writable (reason \c {read_only}) or if saving it fails. File types without such a formatter, QML among them, are reported as unchanged.
+    \li Formats a file with the formatter the user chose for its type in Qt Creator, such as \c {ClangFormat} for C++, qmlformat for QML, or the language server for languages whose server can format, and saves it, so the result is on disk. Answers once formatting is done, which can take a while for a language server. The user's cursor and selection stay as they are. A file that is not open in Qt Creator is not left open. Fails without changing anything if the file has unsaved changes in Qt Creator, if it is not writable (reason \c {read_only}) or if saving it fails, and with reason \c {format_failed} if there is no formatter for the file or the formatter fails.
         \list
             \li \c {path} (string, required) - Absolute path to the file to reformat.
         \endlist

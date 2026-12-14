@@ -10,6 +10,8 @@
 
 #include <QObject>
 
+#include <functional>
+
 namespace Utils {
 class InfoBar;
 class MinimizableInfoBars;
@@ -68,6 +70,8 @@ public:
     virtual QByteArray contents() const;
     virtual Utils::Result<> setContents(const QByteArray &contents);
     virtual void formatContents();
+    using ReformatCallback = std::function<void(const Utils::Result<> &)>;
+    virtual void reformat(const ReformatCallback &onDone);
 
     const Utils::FilePath &filePath() const;
     virtual void setFilePath(const Utils::FilePath &filePath);

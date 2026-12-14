@@ -5,6 +5,7 @@
 
 #include "cmakecodestyle.h"
 #include "cmakecommandkeywords.h"
+#include "cmakeformatter.h"
 
 #include <cmakelang/cmakeformatter.h>
 #include <cmakelang/cmakeindentation.h>
@@ -46,6 +47,8 @@ public:
                   int cursorPositionInEditor = -1) final;
     Utils::EditOperations format(const RangesInLines &rangesInLines,
                                  FormattingMode mode = FormattingMode::Forced) final;
+    // When cmake-format lays the files out, the document runs it instead.
+    bool canFormat() const final { return !cmakeFormatIsFormatter(); }
     void setCodeStylePreferences(ICodeStylePreferences *preferences) final;
     void setOverriddenPreferences(ICodeStylePreferences *preferences) final;
     void invalidateCache() final;

@@ -5,6 +5,7 @@
 
 #include "client.h"
 #include "dynamiccapabilities.h"
+#include "languageclienttr.h"
 #include "languageclientutils.h"
 
 #include <languageserverprotocol/lsputils.h>
@@ -13,7 +14,10 @@
 #include <texteditor/textdocument.h>
 #include <utils/mimeutils.h>
 
+#include <QCoreApplication>
 #include <QTextDocument>
+
+#include <utility>
 
 using namespace LanguageServerProtocol;
 using namespace Utils;
@@ -107,6 +111,73 @@ void LanguageClientFormatter::setMode(FormatMode mode)
         m_formattingRequester = std::make_unique<RangeFormattingRequest>(m_client, m_document);
         break;
     }
+}
+
+// Answers a whole-document request exactly once. The client drops the handlers
+// of pending requests without calling them when the server restarts or the
+// client goes away, so a request that is destroyed unanswered reports that.
+class PendingDocumentFormat
+{
+public:
+    explicit PendingDocumentFormat(const TextEditor::FormatDocumentCallback &onDone)
+        : m_onDone(onDone)
+    {}
+
+    ~PendingDocumentFormat()
+    {
+        if (!m_onDone)
+            return;
+        QMetaObject::invokeMethod(
+            qApp,
+            [onDone = m_onDone] {
+                onDone(ResultError(
+                    Tr::tr("The language server stopped before it answered the request to "
+                           "format the document.")));
+            },
+            Qt::QueuedConnection);
+    }
+
+    void finish(const Result<ChangeSet> &result) { std::exchange(m_onDone, {})(result); }
+
+private:
+    TextEditor::FormatDocumentCallback m_onDone;
+};
+
+bool LanguageClientFormatter::formatDocument(const TextEditor::TabSettingsData &tabSettings,
+                                             const TextEditor::FormatDocumentCallback &onDone)
+{
+    if (!canRequest<DocumentFormattingRequest>(m_client, m_document))
+        return false;
+
+    DocumentFormattingParams params;
+    params.textDocument(TextDocumentIdentifier().uri(m_client->uriFor(m_document->filePath())));
+    params.options(formattingOptions(tabSettings));
+    const auto pending = std::make_shared<PendingDocumentFormat>(onDone);
+    const QPointer<TextEditor::TextDocument> document(m_document);
+    const int revision = m_document->document()->revision();
+    m_client->sendRequest<DocumentFormattingRequest>(
+        params, [pending, document, revision](const Result<ResultType> &result) {
+            if (!result) {
+                pending->finish(ResultError(result.error()));
+                return;
+            }
+            if (!document) {
+                pending->finish(ResultError(
+                    Tr::tr("The document was closed while it was being formatted.")));
+                return;
+            }
+            // The edits are for the text the server was sent.
+            if (document->document()->revision() != revision) {
+                pending->finish(ResultError(
+                    Tr::tr("The document changed while it was being formatted.")));
+                return;
+            }
+            ChangeSet changeSet;
+            if (const auto edits = std::get_if<QList<TextEdit>>(&*result))
+                changeSet = editsToChangeSet(*edits, document->document());
+            pending->finish(changeSet);
+        });
+    return true;
 }
 
 void LanguageClientFormatter::format(const QTextCursor &cursor,

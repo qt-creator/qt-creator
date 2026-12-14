@@ -43,5 +43,6 @@ extend_qtc_plugin(QmlJSEditor
     qmljsindenter_test.cpp qmljsindenter_test.h
     qmllsclientsettings_test.cpp qmllsclientsettings_test.h
     qmljsquickfix_test.cpp qmljsquickfix_test.h
+    qmljsreformat_test.cpp qmljsreformat_test.h
     qmljsscopeend_test.cpp qmljsscopeend_test.h
 )

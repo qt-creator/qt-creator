@@ -191,6 +191,11 @@ bool ClangFormatForwardingIndenter::formatOnSave() const
     return currentIndenter()->formatOnSave();
 }
 
+bool ClangFormatForwardingIndenter::canFormat() const
+{
+    return currentIndenter()->canFormat();
+}
+
 TextEditor::IndentationForBlock ClangFormatForwardingIndenter::indentationForBlocks(
     const QList<QTextBlock> &blocks,
     const TextEditor::TabSettingsData &tabSettings,

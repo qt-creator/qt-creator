@@ -41,6 +41,7 @@ public:
     Utils::EditOperations format(const TextEditor::RangesInLines &rangesInLines,
                                  FormattingMode mode) override;
     bool formatOnSave() const override;
+    bool canFormat() const override;
     TextEditor::IndentationForBlock indentationForBlocks(const QList<QTextBlock> &blocks,
                                                          const TextEditor::TabSettingsData &tabSettings,
                                                          int cursorPositionInEditor = -1) override;

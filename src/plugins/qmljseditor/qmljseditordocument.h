@@ -27,6 +27,7 @@ public:
     ~QmlJSEditorDocument() override;
 
     void autoFormat(const QTextCursor &cursor) override;
+    void reformat(const ReformatCallback &onDone) override;
 
     const QmlJSTools::SemanticInfo &semanticInfo() const;
     bool isSemanticInfoOutdated() const;

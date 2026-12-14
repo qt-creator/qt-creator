@@ -7,6 +7,7 @@
 
 #include "client.h"
 #include "languageclient_global.h"
+#include "languageclientformatter.h"
 #include "languageclientinterface.h"
 #include "languageclientmanager.h"
 #include "languageclientsettings.h"
@@ -23,6 +24,7 @@
 #include <projectexplorer/projectnodes.h>
 #include <projectexplorer/target.h>
 
+#include <texteditor/tabsettings.h>
 #include <texteditor/textdocument.h>
 
 #include <utils/algorithm.h>
@@ -34,7 +36,9 @@
 #include <QJsonObject>
 #include <QMimeData>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QTest>
+#include <QTextCursor>
 #include <QTimer>
 #include <QTreeView>
 
@@ -76,6 +80,14 @@ public:
         m_pendingFoldingId = QJsonValue::Undefined;
     }
 
+    bool hasPendingFormattingRequest() const { return !m_pendingFormattingId.isUndefined(); }
+
+    void answerFormattingRequest(const QJsonArray &edits)
+    {
+        reply(m_pendingFormattingId, edits);
+        m_pendingFormattingId = QJsonValue::Undefined;
+    }
+
     static inline QList<FakeServerInterface *> instances;
     static inline int createdCount = 0;
     static inline std::atomic_bool holdShutdown = false;
@@ -109,9 +121,14 @@ private:
         if (method == "initialize") {
             reply(
                 message.value("id"),
-                QJsonObject{{"capabilities", QJsonObject{{"foldingRangeProvider", true}}}});
+                QJsonObject{
+                    {"capabilities",
+                     QJsonObject{
+                         {"foldingRangeProvider", true}, {"documentFormattingProvider", true}}}});
         } else if (method == "textDocument/foldingRange") {
             m_pendingFoldingId = message.value("id");
+        } else if (method == "textDocument/formatting") {
+            m_pendingFormattingId = message.value("id");
         } else if (method == "shutdown") {
             m_pendingShutdownId = message.value("id");
             if (!holdShutdown)
@@ -136,6 +153,7 @@ private:
     QByteArray m_received;
     QJsonValue m_pendingShutdownId = QJsonValue::Undefined;
     QJsonValue m_pendingFoldingId = QJsonValue::Undefined;
+    QJsonValue m_pendingFormattingId = QJsonValue::Undefined;
 };
 
 class FakeServerSettings final : public BaseSettings
@@ -235,6 +253,10 @@ private slots:
     void testMovingSettingsRowKeepsClient();
     void testCopyKeepsId();
     void testHighlighterFoldsUntilServerSendsRanges();
+    void testReformatAppliesTheServerEdits();
+    void testReformatRefusesEditsForAChangedDocument();
+    void testReformatReportsAClientGoneBeforeTheAnswer();
+    void testFormatDocumentAnswersAnUnreachableServerLater();
 
 private:
     QList<Client *> clients() const
@@ -264,6 +286,25 @@ private:
         auto root = std::make_unique<ProjectNode>(m_directory->path());
         root->addNode(std::make_unique<FileNode>(m_directory->path() / fileName, FileType::Source));
         m_project->setRootProjectNode(std::move(root));
+    }
+    FakeServerInterface *initializedServer()
+    {
+        if (!QTest::qWaitFor([this] {
+                const QList<Client *> live = liveClientsFor(m_firstBc);
+                return live.size() == 1 && live.first()->state() == Client::Initialized;
+            })) {
+            return nullptr;
+        }
+        return FakeServerInterface::instances.size() == 1 ? FakeServerInterface::instances.first()
+                                                          : nullptr;
+    }
+    // Replaces the "int" that the file opened by openFile() starts with.
+    static QJsonArray replaceIntEdits()
+    {
+        const QJsonObject range{
+            {"start", QJsonObject{{"line", 0}, {"character", 0}}},
+            {"end", QJsonObject{{"line", 0}, {"character", 3}}}};
+        return QJsonArray{QJsonObject{{"range", range}, {"newText", "INT"}}};
     }
     void releaseAllServers()
     {
@@ -613,6 +654,114 @@ void LanguageClientManagerTest::testHighlighterFoldsUntilServerSendsRanges()
     server->answerFoldingRequest();
 
     QTRY_VERIFY(m_document->isFoldingIndentExternallyProvided());
+}
+
+void LanguageClientManagerTest::testReformatAppliesTheServerEdits()
+{
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    FakeServerInterface *const server = initializedServer();
+    QVERIFY(server);
+
+    int calls = 0;
+    Utils::Result<> result = Utils::ResultOk;
+    m_document->reformat([&calls, &result](const Utils::Result<> &r) {
+        ++calls;
+        result = r;
+    });
+    QTRY_VERIFY(server->hasPendingFormattingRequest());
+    QCOMPARE(calls, 0);
+
+    server->answerFormattingRequest(replaceIntEdits());
+
+    QTRY_COMPARE(calls, 1);
+    if (!result)
+        QFAIL(qPrintable(result.error()));
+    QCOMPARE(m_document->plainText(), QString("INT main() {}\n"));
+}
+
+// The edits a server sends are for the text it was sent. Applied to a document
+// that changed meanwhile, they would land in the wrong places.
+void LanguageClientManagerTest::testReformatRefusesEditsForAChangedDocument()
+{
+    const QScopeGuard closeEditors([] { Core::EditorManager::closeAllEditors(false); });
+    FakeServerInterface *const server = initializedServer();
+    QVERIFY(server);
+
+    int calls = 0;
+    Utils::Result<> result = Utils::ResultOk;
+    m_document->reformat([&calls, &result](const Utils::Result<> &r) {
+        ++calls;
+        result = r;
+    });
+    QTRY_VERIFY(server->hasPendingFormattingRequest());
+
+    QTextCursor cursor(m_document->document());
+    cursor.insertText("// ");
+
+    server->answerFormattingRequest(replaceIntEdits());
+
+    QTRY_COMPARE(calls, 1);
+    QVERIFY(!result);
+    QVERIFY2(result.error().contains("changed"), qPrintable(result.error()));
+    QCOMPARE(m_document->plainText(), QString("// int main() {}\n"));
+}
+
+// A client that goes away drops the handlers of its pending requests without
+// calling them. The request still has to answer, once, and not from inside the
+// destruction of the client.
+void LanguageClientManagerTest::testReformatReportsAClientGoneBeforeTheAnswer()
+{
+    FakeServerInterface *const server = initializedServer();
+    QVERIFY(server);
+    QPointer<Client> client = liveClientsFor(m_firstBc).first();
+
+    int calls = 0;
+    Utils::Result<> result = Utils::ResultOk;
+    bool clientGoneWhenCalled = false;
+    m_document->reformat([&calls, &result, &clientGoneWhenCalled, client](const Utils::Result<> &r) {
+        ++calls;
+        result = r;
+        clientGoneWhenCalled = client.isNull();
+    });
+    QTRY_VERIFY(server->hasPendingFormattingRequest());
+
+    LanguageClientManager::shutdownClient(client);
+    QTRY_VERIFY(client.isNull());
+
+    QTRY_COMPARE(calls, 1);
+    QVERIFY(clientGoneWhenCalled);
+    QVERIFY(!result);
+    QCOMPARE(m_document->plainText(), QString("int main() {}\n"));
+    QTest::qWait(50);
+    QCOMPARE(calls, 1);
+}
+
+// formatDocument() promises to answer after it returns. A client that cannot
+// reach its server answers requests right away, but through the event loop.
+void LanguageClientManagerTest::testFormatDocumentAnswersAnUnreachableServerLater()
+{
+    QVERIFY(initializedServer());
+    QPointer<Client> client = liveClientsFor(m_firstBc).first();
+
+    FakeServerInterface::holdShutdown = true;
+    LanguageClientManager::shutdownClient(client);
+    QVERIFY(client);
+    QVERIFY(!client->reachable());
+
+    LanguageClientFormatter formatter(m_document, client);
+    int calls = 0;
+    Utils::Result<Utils::ChangeSet> result;
+    QVERIFY(formatter.formatDocument(
+        m_document->tabSettings(), [&calls, &result](const Utils::Result<Utils::ChangeSet> &r) {
+            ++calls;
+            result = r;
+        }));
+    QCOMPARE(calls, 0);
+
+    QTRY_COMPARE(calls, 1);
+    QVERIFY(!result);
+    QTest::qWait(50);
+    QCOMPARE(calls, 1);
 }
 
 QObject *createLanguageClientManagerTest()
