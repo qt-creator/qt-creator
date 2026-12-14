@@ -18019,26 +18019,64 @@ void tst_backends::splicesQmlFramesIntoPlainFullStackWhenNativeMixed()
         }();
         if (QTest::currentTestFailed())
             return {};
+        const QStringList messagesUpToStop = debuggerBackend->messages();
 
-        GdbMi response;
+        QHash<int, GdbMi> responses;
         connect(engine, &DebuggerEngineInterface::refreshDataReceived, this,
-                [&response](quint64, RefreshKind kind, const GdbMi &data) {
-            if (kind == RefreshKind::FullStack)
-                response = data;
+                [&responses](quint64, RefreshKind kind, const GdbMi &data) {
+            responses[int(kind)] = data;
         });
         RefreshRequest request;
         request.kind = RefreshKind::FullStack;
         request.requestId = 1;
         engine->refresh(request);
-        [&response] { QTRY_VERIFY_WITH_TIMEOUT(response.isValid(), s_qmlStackTimeout); }();
-        return response.toString();
+        [&responses] {
+            QTRY_VERIFY_WITH_TIMEOUT(responses.contains(int(RefreshKind::FullStack)),
+                                     s_qmlStackTimeout);
+        }();
+        if (QTest::currentTestFailed())
+            return {};
+
+        // Without a stop in process() there are no QML frames to splice, and
+        // the stack of one thread does not tell which thread stopped where.
+        const GdbMi stack = responses.value(int(RefreshKind::FullStack));
+        const bool stoppedInProcess = Utils::anyOf(stack["stack"]["frames"], [](const GdbMi &frame) {
+            return frame["function"].data().contains("QmlEntryPoint::process");
+        });
+        if (!stoppedInProcess) {
+            RefreshRequest threadsRequest;
+            threadsRequest.kind = RefreshKind::Threads;
+            threadsRequest.requestId = 2;
+            engine->refresh(threadsRequest);
+            const bool gotThreads = QTest::qWaitFor(
+                [&responses] { return responses.contains(int(RefreshKind::Threads)); }, s_timeout);
+            const QString threads
+                = gotThreads ? responses.value(int(RefreshKind::Threads)).toString()
+                             : QString("(no answer within %1 s)").arg(s_timeout.count());
+            const QString triggeredThread
+                = debuggerBackend->triggeredThread(debuggerBackend->breakpointResponseId());
+            const QString explanation
+                = "Not stopped in QmlEntryPoint::process with nativeMixed="
+                  + QString(nativeMixed ? "true" : "false") + ".\nthreads: " + threads
+                  + "\ntriggered on thread: "
+                  + (triggeredThread.isEmpty() ? QString("(none)") : triggeredThread)
+                  + "\nengine messages up to the stop:\n  " + wireTail(messagesUpToStop, 30)
+                  + "\nstack: " + stack.toString();
+            [&explanation] { QFAIL(qPrintable(explanation)); }();
+            return {};
+        }
+        return stack.toString();
     };
 
     const QString nativeMixedStack = fetchFullStack(true);
+    if (QTest::currentTestFailed())
+        return;
     QVERIFY2(nativeMixedStack.contains("language=\"js\""),
              qPrintable("nativeMixed=true should splice QML frames into a plain "
                         "FullStack refresh - stack: " + nativeMixedStack));
     const QString plainStack = fetchFullStack(false);
+    if (QTest::currentTestFailed())
+        return;
     QVERIFY2(!plainStack.contains("language=\"js\""),
              qPrintable("nativeMixed=false should not splice QML frames into a plain "
                         "FullStack refresh - stack: " + plainStack));
