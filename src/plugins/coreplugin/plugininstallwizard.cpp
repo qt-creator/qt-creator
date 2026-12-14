@@ -124,6 +124,9 @@ using CheckResult = Result<PluginSpec *>;
 
 static Result<> checkPlugin(PluginSpec *spec, bool update)
 {
+    if (const Result<> result = checkHostCanLoadPlugin(*spec); !result)
+        return result;
+
     const bool pluginAlreadyExists = PluginManager::specExists(spec->id());
 
     if (!update && pluginAlreadyExists) {
@@ -618,6 +621,19 @@ InstallResult executePluginInstallWizard(const FilePath &archive, bool prepareFo
         return InstallResult::NeedsRestart;
 
     return InstallResult::Success;
+}
+
+Result<> checkHostCanLoadPlugin(const PluginSpec &spec)
+{
+    if (!HostOsInfo::isHarmonyHost()
+        || spec.metaData().value("Type").toString().toLower() == "script") {
+        return ResultOk;
+    }
+    return ResultError(
+        Tr::tr(
+            "%1 on HarmonyOS cannot load C++ plugins that are not shipped "
+            "with it. Only Lua plugins can be installed.")
+            .arg(QGuiApplication::applicationDisplayName()));
 }
 
 QString msgPluginChangesRequireRestart()

@@ -54,6 +54,7 @@ public:
     QString vendorId() const override;
 
     std::optional<Source> compatibleSource() const;
+    QString incompatibilityReason() const;
     const QList<Source> sources() const;
     std::vector<std::unique_ptr<RemoteSpec>> versions() const;
 

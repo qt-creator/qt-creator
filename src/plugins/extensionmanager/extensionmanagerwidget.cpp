@@ -317,8 +317,13 @@ public:
             }
 
             const std::optional<Source> source = spec->compatibleSource();
-            if (!source)
+            if (!source) {
+                const QString reason = spec->incompatibilityReason();
+                installButton->setToolTip(
+                    reason.isEmpty() ? QString()
+                                     : Tr::tr("Cannot install extension: %1").arg(reason));
                 return;
+            }
 
             installButton->setEnabled(true);
             installButton->setToolTip(source->url);
@@ -362,15 +367,15 @@ public:
         const bool isRemotePlugin = !(isPack || pluginSpec);
         removeButton->setVisible(!isRemotePlugin && pluginSpec && !pluginSpec->isSystemPlugin());
 
-        updateButton->setVisible(
-            pluginSpec
-            && PluginSpec::versionCompare(pluginSpec->version(), current.data(RoleVersion).toString())
-                   < 0);
-
         m_versionSelector->setVisible(isRemotePlugin);
 
         //const RemoteSpec *remoteSpec = dynamic_cast<RemoteSpec *>(pluginSpec);
         m_versionSelector->setExtension(remoteSpec);
+
+        const RemoteSpec *selectedSpec = m_versionSelector->selectedVersion();
+        updateButton->setVisible(
+            pluginSpec && selectedSpec && selectedSpec->compatibleSource()
+            && PluginSpec::versionCompare(pluginSpec->version(), selectedSpec->version()) < 0);
 
         if (isRemotePlugin) {
             auto spec = m_versionSelector->selectedVersion();

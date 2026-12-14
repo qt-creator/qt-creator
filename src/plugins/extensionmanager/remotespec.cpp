@@ -3,6 +3,8 @@
 
 #include "remotespec.h"
 
+#include <coreplugin/plugininstallwizard.h>
+
 #include <utils/algorithm.h>
 #include <utils/stringutils.h>
 
@@ -95,8 +97,16 @@ std::vector<std::unique_ptr<RemoteSpec>> RemoteSpec::versions() const
     return versionList;
 }
 
+static Result<> checkInstallableOnHost(const RemoteSpec &spec)
+{
+    return spec.isPack() ? ResultOk : Core::checkHostCanLoadPlugin(spec);
+}
+
 std::optional<Source> RemoteSpec::compatibleSource() const
 {
+    if (!checkInstallableOnHost(*this))
+        return std::nullopt;
+
     return Utils::findOr(sources(), std::nullopt, [](const auto &source) {
         if (!source.platform)
             return true;
@@ -107,6 +117,12 @@ std::optional<Source> RemoteSpec::compatibleSource() const
 
         return false;
     });
+}
+
+QString RemoteSpec::incompatibilityReason() const
+{
+    const Result<> result = checkInstallableOnHost(*this);
+    return result ? QString() : result.error();
 }
 
 const QList<Source> RemoteSpec::sources() const

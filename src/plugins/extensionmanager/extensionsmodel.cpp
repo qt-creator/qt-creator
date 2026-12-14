@@ -7,7 +7,6 @@
 #include "remotespec.h"
 
 #include <utils/algorithm.h>
-#include <utils/hostosinfo.h>
 
 #include <extensionsystem/pluginspec.h>
 #include <extensionsystem/pluginview.h>
@@ -84,14 +83,9 @@ QVariant ExtensionsModelPrivate::dataFromRemoteExtension(int index, int role) co
     case RoleExperimental:
         return remoteSpec->isExperimental();
     case RoleDownloadUrl: {
-        for (const auto &source : remoteSpec->sources()) {
-            if (!source.platform)
-                return source.url;
-
-            if (source.platform->os == HostOsInfo::hostOs()
-                && source.platform->architecture == HostOsInfo::hostArchitecture())
-                return source.url;
-        }
+        const std::optional<Source> source = remoteSpec->compatibleSource();
+        if (source)
+            return source->url;
         return {};
     }
     case RoleDependencies: {
