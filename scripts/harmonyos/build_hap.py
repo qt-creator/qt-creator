@@ -49,6 +49,9 @@ APPLICATION = "qtcreator"
 # on the device does not offer it, so the package leaves it out.
 DESKTOP_RUNNER_SOURCES = ("qtcchannel.h", "qtcrunner.cpp", "qtcshim.cpp", "qtcshim.h")
 BUNDLE = "org.qtproject.qtcreator"
+# Lua plugins that Qt Creator on HarmonyOS leaves out, as build_creator.py does with
+# UNSUPPORTED_PLUGINS.
+UNSUPPORTED_LUA_PLUGINS = ["tellajoke"]
 
 
 def absolute(path: str) -> Path:
@@ -574,6 +577,8 @@ def main() -> int:
 
     resources = project / "entry/src/main/resources/resfile/qtcreator"
     copy_resources(args.build / "share/qtcreator", resources)
+    for plugin in UNSUPPORTED_LUA_PLUGINS:
+        shutil.rmtree(resources / "lua-plugins" / plugin, ignore_errors=True)
 
     source = args.source or Path(__file__).resolve().parents[2]
     arguments = [["-pluginpath", DEVICE_PLUGINS], ["-resourcepath", DEVICE_RESOURCES],

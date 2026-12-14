@@ -221,6 +221,11 @@
     an earlier one left in the output directory, so after the first run, a
     stage takes little time unless its inputs changed.
 
+    The package leaves out the plugins that \QC does not support on
+    HarmonyOS, such as those for other target platforms.
+    \c build_creator.py does not build the plugins in its
+    \c UNSUPPORTED_PLUGINS list.
+
     \section2 Building on macOS
 
     On macOS, the stages also run without Docker, directly on the host. This

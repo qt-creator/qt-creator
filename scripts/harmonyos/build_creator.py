@@ -32,6 +32,24 @@ from pathlib import Path
 from build_hap import (absolute, clang_version, desktop_qt, openharmony_path,
                        qt_configure_arguments, run, sdk_version)
 
+# Plugins that Qt Creator on HarmonyOS leaves out. Not CodePaster, which it does not support
+# either: VcsBase recommends it, and the configure step fails if a recommended plugin is
+# not built.
+UNSUPPORTED_PLUGINS = [
+    # Other target platforms and devices.
+    "Android", "BareMetal", "Boot2Qt", "DevContainerPlugin", "Docker", "Ios", "McuSupport",
+    "Qnx", "QtApplicationManagerIntegration", "SafeRenderer", "WebAssembly", "Zephyr",
+    # Build systems and languages without tools on HarmonyOS.
+    "Ant", "Dotnet", "Gradle", "Java", "Nim", "Python", "QbsProjectManager", "Swift",
+    # Version control systems without clients on HarmonyOS.
+    "Bazaar", "ClearCase", "CVS", "Fossil", "Mercurial", "Perforce", "Subversion",
+    # Tools and services without a HarmonyOS version.
+    "Axivion", "Coco", "Copilot", "IncrediBuild", "Ripgrep", "SilverSearcher",
+    "Squish", "Valgrind",
+    # Not in the feature set of Qt Creator on HarmonyOS.
+    "QDoc",
+]
+
 CONFIGURE_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
     "-DWITH_TESTS=OFF",
@@ -44,7 +62,7 @@ CONFIGURE_ARGUMENTS = [
     "-DBUILD_LIBRARY_SQLITE=OFF",
     "-DBUILD_LIBRARY_SQLITEINTERNAL=OFF",
     "-DBUILD_LIBRARY_ASTCHECK=OFF",
-]
+] + ["-DBUILD_PLUGIN_{}=OFF".format(name.upper()) for name in UNSUPPORTED_PLUGINS]
 
 TOOLCHAIN = """\
 include("{openharmony}/native/build/cmake/ohos.toolchain.cmake")
@@ -171,6 +189,12 @@ def main() -> int:
                + ["-DQTC_HARMONYOS_TARGET_SDK_VERSION={}".format(sdk_version(args.sdk))]
                + CONFIGURE_ARGUMENTS)
     run(command + args.cmake_arguments)
+
+    # A build directory configured before keeps the libraries of the plugins it built,
+    # and build_hap.py packages every plugin library it finds.
+    for name in UNSUPPORTED_PLUGINS:
+        (args.path / "lib/qtcreator/plugins" / "lib{}.so".format(name)).unlink(
+            missing_ok=True)
 
     command = [args.cmake, "--build", args.path]
     if args.jobs:
