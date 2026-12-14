@@ -279,6 +279,114 @@ static Group keepsRunningRecipe(RunControl *runControl, const HdcCommand &comman
     }.withCancel(runControl->canceler(), {forceStopTask(command, bundle)});
 }
 
+const std::chrono::milliseconds applicationEndGrace = 2s;
+const std::chrono::milliseconds debuggerStopTimeout = 3s;
+
+static Group endingWithApplicationRecipe(
+    const ExecutableItem &debugger,
+    const ExecutableItem &stopRequested,
+    const ExecutableItem &untilGone,
+    const ExecutableItem &deviceAnswers,
+    const ExecutableItem &stillGone,
+    const std::function<void()> &onEnded,
+    const std::function<void()> &onStopForced,
+    std::chrono::milliseconds grace,
+    std::chrono::milliseconds stopTimeout)
+{
+    const Storage<bool> stopping;
+    const Storage<bool> deviceLost;
+    const ExecutableItem untilDeviceAnswers = Forever {
+        stopOnSuccess,
+        deviceAnswers,
+        timeoutTask(grace)
+    };
+    const auto onGone = [stopping, onEnded] {
+        if (!*stopping)
+            onEnded();
+    };
+    return Group {
+        parallel,
+        stopOnSuccessOrError,
+        stopping,
+        deviceLost,
+        debugger,
+        Group {
+            stopRequested,
+            QSyncTask([stopping] { *stopping = true; }),
+            Forever {
+                stopOnSuccess,
+                QSyncTask([deviceLost] { return *deviceLost; }),
+                timeoutTask(grace)
+            },
+            timeoutTask(stopTimeout, DoneResult::Success),
+            QSyncTask(onStopForced),
+            errorItem
+        },
+        Group {
+            Forever {
+                stopOnSuccess,
+                Group {
+                    untilGone || Group {
+                        QSyncTask([deviceLost] { *deviceLost = true; }),
+                        untilDeviceAnswers,
+                        QSyncTask([deviceLost] { *deviceLost = false; })
+                    },
+                    timeoutTask(grace, DoneResult::Success),
+                    stillGone
+                }
+            },
+            QSyncTask(onGone),
+            timeoutTask(stopTimeout, DoneResult::Success)
+        }
+    };
+}
+
+static ExecutableItem stopRequestTask(RunControl *runControl)
+{
+    return QBarrierTask([runControl](QBarrier &barrier) {
+        QObject::connect(
+            runControl,
+            &RunControl::canceled,
+            &barrier,
+            &QBarrier::advance,
+            Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
+    });
+}
+
+static Group watchedDebuggerRecipe(
+    RunControl *runControl,
+    const HdcCommand &command,
+    const QString &bundle,
+    const Storage<QString> &pidStorage,
+    const ExecutableItem &debugger)
+{
+    const auto isStillGone = [pidStorage](const QString &output) {
+        return applicationState(output, *pidStorage) == ApplicationState::Ended;
+    };
+    const auto isAnswer = [pidStorage](const QString &output) {
+        return applicationState(output, *pidStorage) != ApplicationState::Unknown;
+    };
+    const auto onEnded = [runControl, bundle] {
+        reportApplicationEnded(runControl, bundle);
+        runControl->initiateStop();
+    };
+    const auto onStopForced = [runControl] {
+        runControl->postMessage(
+            Tr::tr("Stopping the debugging session because the device does not answer."),
+            NormalMessageFormat);
+    };
+    return endingWithApplicationRecipe(
+        debugger,
+        stopRequestTask(runControl),
+        untilApplicationGone(runControl, command, bundle, pidStorage),
+        pidOfProcessTask(command, bundle, isAnswer),
+        pidOfProcessTask(command, bundle, isStillGone),
+        onEnded,
+        onStopForced,
+        applicationEndGrace,
+        debuggerStopTimeout);
+}
+
 // hdc exits with 0 whatever happened, so what it prints is what tells. A command on the
 // device that prints nothing when it works has nothing expected of it.
 static Result<> checkHdcAnswer(const QString &output, const QString &expected)
@@ -588,7 +696,12 @@ static Group platformDebugRecipe(RunControl *runControl,
                     checkedHdcTask(runControl, command, forwardArk, forwardAnswer,
                                    Tr::tr("Could not forward the ArkTS debugger: %1"))
                 }.withCancel(runControl->canceler()),
-                debuggerRecipe(runControl, rp, modifier),
+                watchedDebuggerRecipe(
+                    runControl,
+                    command,
+                    bundle,
+                    pidStorage,
+                    debuggerRecipe(runControl, rp, modifier)),
                 onGroupDone([command, pidStorage, arkPortStorage] {
                     if (*arkPortStorage != 0) {
                         Process::startDetached(command({"fport", "rm",
@@ -793,7 +906,13 @@ public:
                         })
                     },
                     ProcessTask(onForwardSetup, onForwardDone),
-                    debuggerRecipe(runControl, debuggerRunParameters(runControl), setAttachPid),
+                    watchedDebuggerRecipe(
+                        runControl,
+                        command,
+                        bundle,
+                        pidStorage,
+                        debuggerRecipe(
+                            runControl, debuggerRunParameters(runControl), setAttachPid)),
                     onGroupDone([command, forward, gate, gateStorage] {
                         Process::startDetached(command({"fport", "rm", forward, forward}));
                         if (*gateStorage) {
@@ -1317,6 +1436,15 @@ void setupHarmonyOsDebugSupport()
 
 #ifdef WITH_TESTS
 
+enum class FakeDebugger {
+    Succeeds,
+    Fails,
+    Never,
+    EndsWhenStopped,
+    EndsAfterDeviceLost,
+    EndsAtSecondWatch
+};
+
 class HarmonyOsDebugSupportTest final : public QObject
 {
     Q_OBJECT
@@ -1449,6 +1577,145 @@ private slots:
             heldConnectionTask(portStorage)
         };
         QCOMPARE(QTaskTree::runBlocking(recipe) == DoneWith::Success, held);
+    }
+
+    void testEndingWithApplication_data()
+    {
+        QTest::addColumn<FakeDebugger>("debugger");
+        QTest::addColumn<bool>("stopRequested");
+        QTest::addColumn<QList<ApplicationState>>("watches");
+        QTest::addColumn<ApplicationState>("secondAnswer");
+        QTest::addColumn<std::chrono::milliseconds>("grace");
+        QTest::addColumn<std::chrono::milliseconds>("stopTimeout");
+        QTest::addColumn<DoneWith>("result");
+        QTest::addColumn<DoneWith>("debuggerResult");
+        QTest::addColumn<int>("ended");
+        QTest::addColumn<int>("watchCount");
+        QTest::addColumn<bool>("stopForced");
+
+        const ApplicationState gone = ApplicationState::Ended;
+        const ApplicationState running = ApplicationState::Running;
+        const ApplicationState lost = ApplicationState::Unknown;
+        const std::chrono::milliseconds late = 1h;
+        QTest::newRow("gone while paused, stopped")
+            << FakeDebugger::EndsWhenStopped << false << QList{gone} << gone << 0ms << late
+            << DoneWith::Success << DoneWith::Success << 1 << 1 << false;
+        QTest::newRow("gone while paused, stop hangs")
+            << FakeDebugger::Never << false << QList{gone} << gone << 0ms << 0ms
+            << DoneWith::Success << DoneWith::Cancel << 1 << 1 << false;
+        QTest::newRow("gone after a stop request")
+            << FakeDebugger::Never << true << QList{gone} << gone << 0ms << 0ms
+            << DoneWith::Success << DoneWith::Cancel << 0 << 1 << false;
+        QTest::newRow("detached or ended")
+            << FakeDebugger::Succeeds << false << QList{running} << gone << 0ms << 0ms
+            << DoneWith::Success << DoneWith::Success << 0 << 1 << false;
+        QTest::newRow("debugger failed")
+            << FakeDebugger::Fails << false << QList{running} << gone << 0ms << 0ms
+            << DoneWith::Error << DoneWith::Error << 0 << 1 << false;
+        QTest::newRow("debugger saw the end")
+            << FakeDebugger::Fails << false << QList{gone} << gone << late << 0ms
+            << DoneWith::Error << DoneWith::Error << 0 << 1 << false;
+        QTest::newRow("device lost")
+            << FakeDebugger::EndsAfterDeviceLost << false << QList{lost} << lost << 0ms << 0ms
+            << DoneWith::Success << DoneWith::Success << 0 << 1 << false;
+        QTest::newRow("stopped while the device is lost")
+            << FakeDebugger::Never << true << QList{lost} << lost << 0ms << 0ms
+            << DoneWith::Error << DoneWith::Cancel << 0 << 1 << true;
+        QTest::newRow("device back, application gone")
+            << FakeDebugger::EndsWhenStopped << false << QList{lost} << gone << 0ms << late
+            << DoneWith::Success << DoneWith::Success << 1 << 1 << false;
+        QTest::newRow("still running at the second answer")
+            << FakeDebugger::EndsAtSecondWatch << false << QList{gone, running} << running << 0ms
+            << 0ms << DoneWith::Success << DoneWith::Success << 0 << 2 << false;
+        QTest::newRow("stopped after the device is back")
+            << FakeDebugger::EndsAtSecondWatch << true << QList{lost, running} << running << 0ms
+            << 0ms << DoneWith::Success << DoneWith::Success << 0 << 2 << false;
+    }
+
+    void testEndingWithApplication()
+    {
+        QFETCH(FakeDebugger, debugger);
+        QFETCH(bool, stopRequested);
+        QFETCH(QList<ApplicationState>, watches);
+        QFETCH(ApplicationState, secondAnswer);
+        QFETCH(std::chrono::milliseconds, grace);
+        QFETCH(std::chrono::milliseconds, stopTimeout);
+        QFETCH(DoneWith, result);
+        QFETCH(DoneWith, debuggerResult);
+        QFETCH(int, ended);
+        QFETCH(int, watchCount);
+        QFETCH(bool, stopForced);
+
+        QBarrier *debuggerBarrier = nullptr;
+        std::optional<DoneWith> debuggerDone;
+        int endedCount = 0;
+        int endedWhenDebuggerDone = -1;
+        int watchesStarted = 0;
+        int forcedStops = 0;
+        std::optional<DoneWith> done;
+
+        const auto endDebugger = [&debuggerBarrier] {
+            QMetaObject::invokeMethod(debuggerBarrier, &QBarrier::advance, Qt::QueuedConnection);
+        };
+        const auto fakeDebugger = [&]() -> ExecutableItem {
+            if (debugger == FakeDebugger::Succeeds)
+                return timeoutTask(0ms, DoneResult::Success);
+            if (debugger == FakeDebugger::Fails)
+                return timeoutTask(0ms, DoneResult::Error);
+            return QBarrierTask(
+                [&debuggerBarrier](QBarrier &barrier) { debuggerBarrier = &barrier; });
+        };
+        const auto onDebuggerDone = [&](DoneWith doneWith) {
+            debuggerDone = doneWith;
+            endedWhenDebuggerDone = endedCount;
+        };
+        const auto onWatchSetup = [&](QBarrier &) {
+            if (debugger == FakeDebugger::EndsAtSecondWatch && watchesStarted == 1)
+                endDebugger();
+            switch (watches.value(watchesStarted++, ApplicationState::Running)) {
+            case ApplicationState::Ended:
+                return SetupResult::StopWithSuccess;
+            case ApplicationState::Unknown:
+                if (debugger == FakeDebugger::EndsAfterDeviceLost)
+                    endDebugger();
+                return SetupResult::StopWithError;
+            case ApplicationState::Running:
+                break;
+            }
+            return SetupResult::Continue;
+        };
+        RunControl runControl(ProjectExplorer::Constants::DEBUG_RUN_MODE);
+        const auto onEnded = [&] {
+            ++endedCount;
+            runControl.initiateStop();
+            if (debugger == FakeDebugger::EndsWhenStopped)
+                endDebugger();
+        };
+
+        QTest::failOnWarning(QRegularExpression("Nested execution of handlers"));
+        QTaskTree taskTree(endingWithApplicationRecipe(
+            Group {fakeDebugger(), onGroupDone(onDebuggerDone)},
+            stopRequested ? ExecutableItem(QSyncTask([] {})) : stopRequestTask(&runControl),
+            QBarrierTask(onWatchSetup),
+            QSyncTask([secondAnswer] { return secondAnswer != ApplicationState::Unknown; }),
+            QSyncTask([secondAnswer] { return secondAnswer == ApplicationState::Ended; }),
+            onEnded,
+            [&forcedStops] { ++forcedStops; },
+            grace,
+            stopTimeout));
+        QObject::connect(&taskTree, &QTaskTree::done, &taskTree, [&done](DoneWith doneWith) {
+            done = doneWith;
+        });
+        taskTree.start();
+
+        QTRY_VERIFY(done);
+        QCOMPARE(*done, result);
+        QVERIFY(debuggerDone);
+        QCOMPARE(*debuggerDone, debuggerResult);
+        QCOMPARE(endedCount, ended);
+        QCOMPARE(endedWhenDebuggerDone, ended);
+        QCOMPARE(watchesStarted, watchCount);
+        QCOMPARE(forcedStops, stopForced ? 1 : 0);
     }
 
     void testPlatformDebugStartSelection()

@@ -131,6 +131,12 @@ using HdcCommand = std::function<Utils::CommandLine(const QStringList &)>;
 
 // Ends the application on the device, if it runs.
 QtTaskTree::Group forceStopTask(const HdcCommand &command, const QString &bundle);
+// Asks the device for the application's pid and hands what "pidof" printed to onOutput, which
+// decides the result.
+QtTaskTree::ExecutableItem pidOfProcessTask(
+    const HdcCommand &command,
+    const QString &bundle,
+    const std::function<bool(const QString &output)> &onOutput);
 // Asks the device for the application's pid and hands it to onPid, which decides the result.
 // The pid is empty when the application has no process, and when hdc failed, which it
 // reports on stdout as well.

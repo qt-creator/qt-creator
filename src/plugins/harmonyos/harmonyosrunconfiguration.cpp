@@ -1171,7 +1171,7 @@ static std::optional<QString> pidFromAnswer(const QString &output)
     return {};
 }
 
-static ProcessTask pidOfProcessTask(
+ExecutableItem pidOfProcessTask(
     const HdcCommand &command,
     const QString &bundle,
     const std::function<bool(const QString &output)> &onOutput)
