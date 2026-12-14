@@ -6,6 +6,7 @@
 
 #include <coreplugin/actionmanager/actionmanager.h>
 #include <coreplugin/dialogs/ioptionspage.h>
+#include <coreplugin/documentmanager.h>
 #include <coreplugin/editormanager/documentmodel.h>
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/editormanager/ieditor.h>
@@ -31,7 +32,6 @@
 #include <texteditor/textdocument.h>
 #include <texteditor/textdocumentlayout.h>
 #include <texteditor/texteditor.h>
-#include <texteditor/texteditorconstants.h>
 #include <texteditor/codeassist/assistenums.h>
 #include <texteditor/codeassist/assistinterface.h>
 #include <texteditor/codeassist/assistproposaliteminterface.h>
@@ -103,6 +103,7 @@
 #include <QMessageBox>
 #include <QMetaEnum>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
@@ -801,37 +802,65 @@ QJsonObject McpCommands::applyPatch(
         {"output", log.join('\n')}};
 }
 
-bool McpCommands::reformatFile(const QString &path)
+QJsonObject McpCommands::reformatFile(const QString &path)
 {
+    auto result = [](bool success, const QString &reason, const QString &message,
+                     bool changed = false) {
+        return QJsonObject{{"success", success},
+                           {"reason", reason},
+                           {"message", message},
+                           {"changed", changed}};
+    };
+
     if (path.isEmpty())
-        return false;
+        return result(false, "empty_path", "File path is empty.");
 
-    const FilePath filePath = FilePath::fromUserInput(path);
+    const FilePath filePath = urlishToFilePath(path);
+    // A suspended entry in Open Documents holds a placeholder without the text.
+    const Core::DocumentModel::Entry *entry = Core::DocumentModel::entryForFilePath(filePath);
+    Core::IDocument *document = entry && !entry->isSuspended ? entry->document : nullptr;
+    const bool wasListed = entry != nullptr;
 
-    // If not already open, open it
-    Core::IEditor *editor = Core::EditorManager::openEditor(filePath);
-    if (!editor)
-        return false;
+    if (document && document->isModified()) {
+        return result(false, "modified",
+                      "The file has unsaved changes in Qt Creator. Save or revert them first.");
+    }
+    if (!document && !filePath.isFile())
+        return result(false, "not_found", "The file does not exist.");
+    if (filePath.exists() && !filePath.isWritableFile())
+        return result(false, "read_only", "The file is not writable.");
 
-    auto *textEditor = qobject_cast<TextEditor::TextEditorWidget *>(editor->widget());
-    if (!textEditor)
-        return false;
-
-    // Select all text and reformat
-    QTextCursor cursor = textEditor->textCursor();
-    cursor.select(QTextCursor::Document);
-    textEditor->setTextCursor(cursor);
-
-    // Trigger the TextEditor.ReformatFile action
-    Core::Command *cmd = Core::ActionManager::command(TextEditor::Constants::REFORMAT_FILE);
-    if (cmd && cmd->action() && cmd->action()->isEnabled()) {
-        cmd->action()->trigger();
-        return true;
+    if (!document) {
+        Core::IEditor *editor = Core::EditorManager::openEditor(
+            filePath, {},
+            Core::EditorManager::DoNotChangeCurrentEditor
+                | Core::EditorManager::DoNotMakeVisible);
+        if (!editor)
+            return result(false, "open_failed", "Qt Creator could not open the file.");
+        document = editor->document();
     }
 
-    // Fallback: use auto-indent on the whole document
-    textEditor->autoIndent();
-    return true;
+    // A file listed in Open Documents stays listed, and loaded.
+    const QScopeGuard closeAgain([document, wasListed] {
+        if (!wasListed)
+            Core::EditorManager::closeDocuments({document}, false);
+    });
+
+    const QByteArray before = document->contents();
+    document->formatContents();
+    if (document->contents() == before) {
+        return result(true, "unchanged",
+                      "The file is unchanged: it is formatted already, or Qt Creator has no "
+                      "formatter for this file type.");
+    }
+
+    if (!Core::DocumentManager::saveDocument(document)) {
+        // The file on disk still has the text from before formatting.
+        if (wasListed)
+            document->reload(Core::IDocument::FlagReload, Core::IDocument::TypeContents);
+        return result(false, "save_failed", "Saving the formatted file failed.");
+    }
+    return result(true, "ok", "The file was formatted and saved.", true);
 }
 
 static QString pluginStateName(ExtensionSystem::PluginSpec::State state)
@@ -3007,8 +3036,13 @@ void McpCommands::registerCommands()
             .name("editor_reformat")
             .title("Reformat a file")
             .description(
-                "Reformats a specified file using Qt Creator's code formatting rules. "
-                "Opens the file if not already open.")
+                "Formats a file with the formatter that Qt Creator applies to new files of its "
+                "type, such as ClangFormat for C++, and saves it, so the result is on disk. "
+                "The user's cursor and selection stay as they are. A file that is not open "
+                "in Qt Creator is not left open. Fails without changing anything if the file "
+                "has unsaved changes in Qt Creator, if it is not writable (reason "
+                "\"read_only\") or if saving it fails. File types without such a formatter, "
+                "QML among them, are reported as unchanged.")
             .annotations(ToolAnnotations{}.readOnlyHint(false))
             .inputSchema(
                 Tool::InputSchema{}
@@ -3021,11 +3055,25 @@ void McpCommands::registerCommands()
             .outputSchema(
                 Tool::OutputSchema{}
                     .addProperty("success", QJsonObject{{"type", "boolean"}})
-                    .addRequired("success")),
+                    .addProperty(
+                        "reason",
+                        QJsonObject{
+                            {"type", "string"},
+                            {"enum",
+                             QJsonArray{"ok", "unchanged", "empty_path", "not_found",
+                                        "open_failed", "modified", "read_only",
+                                        "save_failed"}}})
+                    .addProperty("message", QJsonObject{{"type", "string"}})
+                    .addProperty(
+                        "changed",
+                        QJsonObject{
+                            {"type", "boolean"},
+                            {"description", "Whether formatting changed the text."}})
+                    .addRequired("success")
+                    .addRequired("reason")
+                    .addRequired("changed")),
         wrap([](const QJsonObject &p) {
-            const QString path = p.value("path").toString();
-            bool ok = commands.reformatFile(path);
-            return QJsonObject{{"success", ok}};
+            return commands.reformatFile(p.value("path").toString());
         }));
 
     ToolRegistry::registerTool(
