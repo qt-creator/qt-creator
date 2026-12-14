@@ -22,6 +22,7 @@ Project {
         "guiutils/guiutils.qbs",
         "id/id.qbs",
         "indexedcontainerproxyconstiterator/indexedcontainerproxyconstiterator.qbs",
+        "infobar/infobar.qbs",
         "markdown/markdown.qbs",
         "mathutils/mathutils.qbs",
         "multicursor/multicursor.qbs",
