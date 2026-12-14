@@ -85,6 +85,7 @@ private:
     CppEditor::Tests::TemporaryCopiedDir *m_tmpDir = nullptr;
     bool m_isQt4 = false;
     bool m_checkBoost = false;
+    bool m_hasQbs = false;
     ProjectExplorer::Kit *m_kit = nullptr;
 };
 
@@ -122,6 +123,14 @@ void AutotestUnitTests::initTestCase()
         }
     }
 
+    const QString qbsFileName = HostOsInfo::withExecutableSuffix("qbs");
+    m_hasQbs = FilePath::fromString(QCoreApplication::applicationDirPath())
+                   .pathAppended(qbsFileName)
+                   .exists()
+               || !Environment::systemEnvironment().searchInPath(qbsFileName).isEmpty();
+    if (!m_hasQbs)
+        qDebug() << "No qbs found - will skip qbs projects.";
+
     // Enable quick check for derived tests
     theQtTestFramework().quickCheckForDerivedTests.setValue(true);
 }
@@ -139,7 +148,7 @@ static bool findGoogleTest()
     const QString qcSource = QString(QTCREATORDIR);
     const FilePath gtestSrc = FilePath::fromUserInput(qcSource)
                                   .pathAppended("src/libs/3rdparty/googletest");
-    if (!gtestSrc.exists())
+    if (!gtestSrc.pathAppended("googletest").exists())
         return false;
     qDebug() << "Trying to use googletest submodule in" << gtestSrc.toUserOutput() << ".";
     Environment::modifySystemEnvironment({EnvironmentItem{"GOOGLETEST_DIR",
@@ -245,6 +254,8 @@ void AutotestUnitTests::testCodeParser()
     QFETCH(int, expectedNamedQuickTestsCount);
     QFETCH(int, expectedUnnamedQuickTestsCount);
     QFETCH(int, expectedDataTagsCount);
+    if (projectFilePath.suffix() == "qbs" && !m_hasQbs)
+        QSKIP("This test needs qbs");
 
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
     QVERIFY(projectManager.open(projectFilePath, m_kit));
@@ -303,6 +314,8 @@ void AutotestUnitTests::testCodeParserSwitchStartup()
 
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
     for (int i = 0; i < projectFilePaths.size(); ++i) {
+        if (projectFilePaths.at(i).suffix() == "qbs" && !m_hasQbs)
+            continue;
         qDebug() << "Opening project" << projectFilePaths.at(i);
         QVERIFY(projectManager.open(projectFilePaths.at(i), m_kit));
 
@@ -353,6 +366,8 @@ void AutotestUnitTests::testCodeParserGTest()
         QSKIP("This test needs googletest - set GOOGLETEST_DIR (point to googletest repository)");
 
     QFETCH(FilePath, projectFilePath);
+    if (projectFilePath.suffix() == "qbs" && !m_hasQbs)
+        QSKIP("This test needs qbs");
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
     QVERIFY(projectManager.open(projectFilePath, m_kit));
 
@@ -441,6 +456,8 @@ void AutotestUnitTests::testCodeParserBoostTest()
 
     QFETCH(FilePath, projectFilePath);
     QFETCH(QString, extension);
+    if (projectFilePath.suffix() == "qbs" && !m_hasQbs)
+        QSKIP("This test needs qbs");
     CppEditor::Tests::ProjectOpenerAndCloser projectManager;
     const CppEditor::ProjectInfo::ConstPtr projectInfo
             = projectManager.open(projectFilePath, m_kit);
