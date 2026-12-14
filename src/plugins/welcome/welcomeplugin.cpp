@@ -28,7 +28,6 @@
 #include <utils/theme/theme.h>
 #include <utils/widgets.h>
 
-#include <QButtonGroup>
 #include <QDesktopServices>
 #include <QGuiApplication>
 #include <QLabel>
@@ -58,9 +57,10 @@ public:
     {
         setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
 
-        m_pluginButtons = new QHBoxLayout;
-        m_pluginButtons->setSpacing(GapVM);
-        m_pluginButtons->setContentsMargins({});
+        m_pageTabs = new QtcTabBar;
+        m_pageTabs->setProperty("qtDesignTabBarType", "filled");
+        m_pageTabs->setExpanding(false);
+        m_pageTabs->setDrawBase(false);
 
         auto newButton = new QtcButton(Tr::tr("Create Project..."), QtcButton::MediumPrimary);
         auto openButton = new QtcButton(Tr::tr("Open Project..."), QtcButton::MediumSecondary);
@@ -68,7 +68,7 @@ public:
         using namespace Layouting;
         Column {
             Row {
-                m_pluginButtons,
+                m_pageTabs,
                 st,
                 openButton,
                 newButton,
@@ -89,7 +89,7 @@ public:
         });
     }
 
-    QHBoxLayout *m_pluginButtons = nullptr;
+    QtcTabBar *m_pageTabs = nullptr;
 };
 
 class WelcomeModeWidget final : public QWidget
@@ -98,9 +98,6 @@ public:
     WelcomeModeWidget()
     {
         StyleHelper::setBackgroundColor(this, Theme::Token_Background_Default);
-
-        m_buttonGroup = new QButtonGroup(this);
-        m_buttonGroup->setExclusive(true);
 
         m_pageStack = new QStackedWidget(this);
         m_pageStack->setObjectName("WelcomeScreenStackedWidget");
@@ -136,15 +133,29 @@ public:
         for (IWelcomePage *page : IWelcomePage::allWelcomePages())
             addPage(page);
 
-        if (!m_pageButtons.isEmpty()) {
+        QtcTabBar *pageTabs = m_topArea->m_pageTabs;
+        if (!m_pluginList.isEmpty()) {
             const int welcomeIndex = Utils::indexOf(m_pluginList,
                                                     Utils::equal(&IWelcomePage::id,
                                                                  Utils::Id("Examples")));
             const int defaultIndex = welcomeIndex >= 0 ? welcomeIndex : 0;
             m_defaultPage = m_pluginList.at(defaultIndex)->id();
             if (!m_activePage.isValid())
-                m_pageButtons.at(defaultIndex)->click();
+                m_activePage = m_defaultPage;
+            const int activeIndex = Utils::indexOf(m_pluginList,
+                                                   Utils::equal(&IWelcomePage::id, m_activePage));
+            const int currentIndex = activeIndex >= 0 ? activeIndex : defaultIndex;
+            pageTabs->setCurrentIndex(currentIndex);
+            m_pageStack->setCurrentIndex(currentIndex);
         }
+
+        // Inserting the first tab makes it current, which must not override the stored page.
+        connect(pageTabs, &QTabBar::currentChanged, this, [this](int index) {
+            if (index < 0)
+                return;
+            m_activePage = m_pluginList.at(index)->id();
+            m_pageStack->setCurrentIndex(index);
+        });
     }
 
     void addPage(IWelcomePage *page)
@@ -155,49 +166,33 @@ public:
             if (m_pluginList.at(idx)->priority() >= pagePriority)
                 break;
         }
-        auto pageButton = new QtcButton(page->title(), QtcButton::SmallList, m_topArea);
-        auto pageId = page->id();
-        pageButton->setText(page->title());
 
-        m_buttonGroup->addButton(pageButton);
         m_pluginList.insert(idx, page);
-        m_pageButtons.insert(idx, pageButton);
-
-        m_topArea->m_pluginButtons->insertWidget(idx, pageButton);
 
         QWidget *stackPage = page->createWidget();
         stackPage->setAutoFillBackground(true);
         m_pageStack->insertWidget(idx, stackPage);
 
-        connect(page, &QObject::destroyed, this, [this, page, stackPage, pageButton] {
-            m_buttonGroup->removeButton(pageButton);
-            m_pluginList.removeOne(page);
-            m_pageButtons.removeOne(pageButton);
-            delete pageButton;
+        m_topArea->m_pageTabs->insertTab(idx, page->title());
+
+        connect(page, &QObject::destroyed, this, [this, page, stackPage] {
+            const int index = m_pluginList.indexOf(page);
+            m_pluginList.removeAt(index);
             delete stackPage;
+            // Removing the current tab selects another one, which must not change the stored page.
+            const Id activePage = m_activePage;
+            m_topArea->m_pageTabs->removeTab(index);
+            m_activePage = activePage;
         });
 
-        auto onClicked = [this, pageId, stackPage] {
-            m_activePage = pageId;
-            m_pageStack->setCurrentWidget(stackPage);
-        };
-
-        connect(pageButton, &QtcButton::clicked, this, onClicked);
-        if (pageId == m_activePage) {
-            onClicked();
-            pageButton->setChecked(true);
-        }
-
-        connect(page, &IWelcomePage::requestedBeingCurrent, this, [pageButton] {
-            pageButton->click();
+        connect(page, &IWelcomePage::requestedBeingCurrent, this, [this, page] {
+            m_topArea->m_pageTabs->setCurrentIndex(m_pluginList.indexOf(page));
         });
     }
 
     QStackedWidget *m_pageStack;
     TopArea *m_topArea;
     QList<IWelcomePage *> m_pluginList;
-    QList<QAbstractButton *> m_pageButtons;
-    QButtonGroup *m_buttonGroup;
 
     Id m_activePage;
     Id m_defaultPage;
