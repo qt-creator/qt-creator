@@ -829,7 +829,9 @@ void QtDesignStyle::drawControl(ControlElement element, const QStyleOption *opti
         if (const auto item = qstyleoption_cast<const QStyleOptionMenuItem *>(option)) {
             const QRect r = option->rect;
             switch (item->menuItemType) {
-            case QStyleOptionMenuItem::Margin:
+#if QT_VERSION < QT_VERSION_CHECK(6, 11, 0)
+            case QStyleOptionMenuItem::Margin: // Deprecated in Qt 6.11 as unused.
+#endif
             case QStyleOptionMenuItem::EmptyArea:
                 return;
             case QStyleOptionMenuItem::Separator: {
