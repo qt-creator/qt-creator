@@ -1071,10 +1071,10 @@ function(add_qtc_plugin target_name)
   endif()
 
   if (WITH_SANITIZE)
-    qtc_enable_sanitize("${name}" ${SANITIZE_FLAGS})
+    qtc_enable_sanitize("${target_name}" ${SANITIZE_FLAGS})
   endif()
 
-  qtc_deeper_concept_diagnostic_depth("${name}")
+  qtc_deeper_concept_diagnostic_depth("${target_name}")
 
   extend_qtc_target(${target_name}
     INCLUDES ${_arg_INCLUDES}
@@ -1195,12 +1195,12 @@ function(add_qtc_plugin target_name)
     endif()
   endif()
 
-  qtc_mark_for_deferred_finalization("${name}" qtc_finalize_plugin)
+  qtc_mark_for_deferred_finalization("${target_name}" qtc_finalize_plugin)
 
   if(QT_GENERATE_SBOM)
     set(sbom_args "")
 
-    get_target_property(target_type "${name}" TYPE)
+    get_target_property(target_type "${target_name}" TYPE)
     if(NOT (will_install_target AND target_type STREQUAL "SHARED_LIBRARY"))
        list(APPEND sbom_args NO_INSTALL)
     endif()
@@ -1213,7 +1213,7 @@ function(add_qtc_plugin target_name)
       ${_arg_SBOM_ARGS}
     )
 
-    qtc_extend_qtc_entity_sbom(${name} ${sbom_args})
+    qtc_extend_qtc_entity_sbom(${target_name} ${sbom_args})
   endif()
 endfunction()
 

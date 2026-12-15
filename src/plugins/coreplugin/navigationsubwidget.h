@@ -6,6 +6,7 @@
 #include <QComboBox>
 
 #include <QList>
+#include <QPointer>
 
 QT_BEGIN_NAMESPACE
 class QMenu;
@@ -60,7 +61,7 @@ private:
     QComboBox *m_navigationComboBox;
     QMenu *m_splitMenu;
     QToolButton *m_closeButton;
-    QWidget *m_navigationWidget;
+    QPointer<QWidget> m_navigationWidget;
     INavigationWidgetFactory *m_navigationWidgetFactory;
     Utils::StyledBar *m_toolBar;
     QList<QToolButton *> m_additionalToolBarWidgets;
