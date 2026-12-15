@@ -25,6 +25,7 @@
 #include "collapsibleframe.h"
 #include "contextitem.h"
 #include "configselectpopup.h"
+#include "scheduledtasks.h"
 #include "sessionpickerwidget.h"
 #include "toolcalldetailwidget.h"
 
@@ -44,7 +45,11 @@
 #include <coreplugin/iwizardfactory.h>
 #include <coreplugin/rightpane.h>
 
+#include <coreplugin/mcp/mcpmanager.h>
+
 #include <extensionsystem/pluginmanager.h>
+
+#include <mcp/server/toolregistry.h>
 #include <extensionsystem/pluginspec.h>
 
 #include <projectexplorer/projectexplorer.h>
@@ -80,8 +85,10 @@
 #include <QLineEdit>
 #include <QLibraryInfo>
 #include <QLocale>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSignalSpy>
 #include <QAbstractButton>
 #include <QAbstractItemView>
@@ -732,6 +739,20 @@ private slots:
     void testChatWidgetSessionTitle();
     void testChatWidgetServerIconClearedOnDisconnect();
     void testChatTabResponseCommands();
+    void testScheduledTaskManager();
+    void testScheduledTaskTools();
+    void testScheduledTasksButtonDial();
+    void testScheduledTasksButtonMenu();
+    void testScheduledTaskRunNowOrder();
+    void testScheduledTaskHeaderOnlyForBuiltinServer();
+    void testChatTabRunsScheduledTask();
+    void testChatTabHoldsScheduledTaskAfterFailedPrompt();
+    void testChatTabRunsHeldScheduledTaskOnRunNow();
+    void testChatTabRunNowGoesFirst();
+    void testChatTabNewSessionEndsHold();
+    void testChatTabRunNowDuringCancel();
+    void testChatTabHoldsScheduledTaskAfterErrorTurn();
+    void testChatTabRunsScheduledTaskAfterSurvivedError();
     void testChatWidgetOverviewHeight();
     void testChatEditorRoundTrip();
     void testChatEditorsInOverview();
@@ -5584,6 +5605,880 @@ void AcpClientTest::testChatTabResponseCommands()
     controller->createNewSession();
     QTRY_COMPARE(created.count(), 1);
     QVERIFY(!commandsButton->isHidden());
+}
+
+// A due task is handed out once, however often it came due while waiting,
+// and a task that does not repeat is gone once handed out.
+void AcpClientTest::testScheduledTaskManager()
+{
+    using namespace std::chrono_literals;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+    const QString chatId = "test-chat-manager";
+    QVERIFY(!manager->addTask(chatId, {}, "prompt", 1min, true));
+    manager->registerChat(chatId);
+    const QScopeGuard unregister([manager, chatId] { manager->unregisterChat(chatId); });
+
+    QVERIFY(!manager->addTask(chatId, {}, "  ", 1min, true));
+    QVERIFY(!manager->addTask(chatId, {}, "prompt", 0ms, true));
+
+    QSignalSpy due(manager, &ScheduledTaskManager::taskDue);
+    const Utils::Result<ScheduledTask> repeating
+        = manager->addTask(chatId, {}, "Check the build\nand report", 20ms, true);
+    QVERIFY(repeating);
+    QCOMPARE(repeating->title, "Check the build");
+    QTRY_VERIFY(due.count() >= 2);
+    QVERIFY(manager->task(repeating->id)->due);
+    const std::optional<ScheduledTask> taken = manager->takeDueTask(chatId);
+    QVERIFY(taken);
+    QCOMPARE(taken->id, repeating->id);
+    QCOMPARE(taken->runCount, 1);
+    QVERIFY(!manager->takeDueTask(chatId));
+    QVERIFY(manager->cancelTask(repeating->id));
+    QVERIFY(!manager->task(repeating->id));
+
+    const Utils::Result<ScheduledTask> once
+        = manager->addTask(chatId, "Drink", "Remind the user to drink.", 1h, false);
+    QVERIFY(once);
+    QVERIFY(manager->runNow(once->id));
+    const std::optional<ScheduledTask> onceTaken = manager->takeDueTask(chatId);
+    QVERIFY(onceTaken);
+    QCOMPARE(ScheduledTaskManager::promptText(*onceTaken),
+             QString("Scheduled task \"Drink\" (%1, once):\nRemind the user to drink.")
+                 .arg(onceTaken->id));
+
+    // The agent reads the header, in English whatever the user's language.
+    ScheduledTask header;
+    header.id = "task-7";
+    header.title = "Drink";
+    header.prompt = "Remind the user.";
+    header.repeat = true;
+    header.runCount = 3;
+    header.interval = 1min;
+    QCOMPARE(ScheduledTaskManager::promptText(header),
+             "Scheduled task \"Drink\" (task-7, every minute, run 3):\nRemind the user.");
+    header.interval = 90min;
+    QVERIFY(ScheduledTaskManager::promptText(header).contains("(task-7, every 90 minutes, run 3)"));
+    header.interval = 2h;
+    QVERIFY(ScheduledTaskManager::promptText(header).contains("(task-7, every 2 hours, run 3)"));
+    QVERIFY(!manager->task(once->id));
+
+    for (int i = 0; i < ScheduledTaskManager::MaxTasksPerChat; ++i)
+        QVERIFY(manager->addTask(chatId, {}, "prompt", 1h, true));
+    QVERIFY(!manager->addTask(chatId, {}, "prompt", 1h, true));
+    manager->cancelTasksOf(chatId);
+    QVERIFY(manager->tasks(chatId).isEmpty());
+}
+
+static Utils::Result<QJsonObject> callScheduledTaskTool(const QString &name,
+                                                        const QJsonObject &arguments,
+                                                        const QString &chatId)
+{
+    QMap<QByteArray, QByteArray> headers;
+    if (!chatId.isEmpty())
+        headers.insert(QByteArray(Constants::CHAT_ID_HEADER).toLower(), chatId.toUtf8());
+    std::optional<Utils::Result<Mcp::Schema::CallToolResult>> answer;
+    Mcp::ToolRegistry::callToolForTests(
+        name,
+        Mcp::Schema::CallToolRequestParams().name(name).arguments(arguments),
+        [&answer](const Utils::Result<Mcp::Schema::CallToolResult> &result) { answer = result; },
+        headers);
+    if (!answer)
+        return Utils::ResultError(QString("no answer"));
+    if (!*answer)
+        return Utils::ResultError(answer->error());
+    QJsonObject content;
+    if (const auto structured = (*answer)->structuredContent()) {
+        for (auto it = structured->cbegin(); it != structured->cend(); ++it)
+            content.insert(it.key(), it.value());
+    }
+    return content;
+}
+
+// The tools act on the chat that the request header names, and refuse
+// clients that are not a chat.
+void AcpClientTest::testScheduledTaskTools()
+{
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+    const QString chatId = "test-chat-tools";
+    const QString otherChatId = "test-chat-tools-other";
+    manager->registerChat(chatId);
+    manager->registerChat(otherChatId);
+    const QScopeGuard unregister([manager, chatId, otherChatId] {
+        manager->unregisterChat(chatId);
+        manager->unregisterChat(otherChatId);
+    });
+
+    const QJsonObject args{{"prompt", "Remind the user to drink."}, {"interval_minutes", 10}};
+    // Agents bring schedulers of their own, which post nothing into the chat.
+    // Only the chat's own agent is told to prefer the tools: no other client
+    // can use them.
+    const auto mentionsTools = [](const QString &paragraph) {
+        return paragraph.contains("scheduled_task_create") && paragraph.contains("CronCreate")
+               && paragraph.contains("automation");
+    };
+    const auto chatHeader = [&chatId](const QByteArray &name) {
+        return name.compare(Constants::CHAT_ID_HEADER, Qt::CaseInsensitive) == 0
+                   ? chatId.toUtf8()
+                   : QByteArray();
+    };
+    QVERIFY(Utils::anyOf(Mcp::ToolRegistry::instructions(chatHeader), mentionsTools));
+    QVERIFY(!Utils::anyOf(Mcp::ToolRegistry::instructions([](const QByteArray &) {
+        return QByteArray();
+    }), mentionsTools));
+    // Nor while the user has disabled the tool.
+    {
+        const QScopeGuard enableAgain(
+            [] { Mcp::ToolRegistry::enableTool("scheduled_task_create", true); });
+        Mcp::ToolRegistry::enableTool("scheduled_task_create", false);
+        QVERIFY(!Utils::anyOf(Mcp::ToolRegistry::instructions(chatHeader), mentionsTools));
+    }
+
+    const auto refusal = [&args](const QString &callerChatId) {
+        const Utils::Result<QJsonObject> result
+            = callScheduledTaskTool("scheduled_task_create", args, callerChatId);
+        return result ? QString() : result.error();
+    };
+    QVERIFY2(refusal({}).contains("This connection does not identify such a chat."),
+             qPrintable(refusal({})));
+    QVERIFY(refusal("no-such-chat").contains("This connection does not identify such a chat."));
+    for (const double minutes : {0.5, 10081.0}) {
+        const Utils::Result<QJsonObject> outOfRange = callScheduledTaskTool(
+            "scheduled_task_create", {{"prompt", "x"}, {"interval_minutes", minutes}}, chatId);
+        QVERIFY(!outOfRange);
+        QVERIFY2(outOfRange.error().startsWith("interval_minutes must be between 1 and 10080"),
+                 qPrintable(outOfRange.error()));
+    }
+    const Utils::Result<QJsonObject> blank = callScheduledTaskTool(
+        "scheduled_task_create", {{"prompt", "   "}, {"interval_minutes", 10}}, chatId);
+    QVERIFY(!blank);
+    QCOMPARE(blank.error(), "The task has no prompt.");
+    QVERIFY(manager->tasks(chatId).isEmpty());
+
+    const Utils::Result<QJsonObject> created
+        = callScheduledTaskTool("scheduled_task_create", args, chatId);
+    QVERIFY2(created, qPrintable(created ? QString() : created.error()));
+    const QJsonObject task = created->value("task").toObject();
+    const QString id = task.value("id").toString();
+    QVERIFY(!id.isEmpty());
+    QCOMPARE(task.value("interval_minutes").toDouble(), 10.0);
+    QCOMPARE(task.value("repeat").toBool(), true);
+    QCOMPARE(manager->tasks(chatId).size(), 1);
+    QCOMPARE(manager->tasks(chatId).first().interval, std::chrono::minutes(10));
+
+    const Utils::Result<QJsonObject> listed
+        = callScheduledTaskTool("scheduled_task_list", {}, chatId);
+    QVERIFY(listed);
+    QCOMPARE(listed->value("tasks").toArray().size(), 1);
+    const Utils::Result<QJsonObject> otherListed
+        = callScheduledTaskTool("scheduled_task_list", {}, otherChatId);
+    QVERIFY(otherListed);
+    QCOMPARE(otherListed->value("tasks").toArray().size(), 0);
+
+    QVERIFY(!callScheduledTaskTool("scheduled_task_cancel", {{"id", id}}, otherChatId));
+    QCOMPARE(manager->tasks(chatId).size(), 1);
+    QVERIFY(callScheduledTaskTool("scheduled_task_cancel", {{"id", id}}, chatId));
+    QVERIFY(manager->tasks(chatId).isEmpty());
+
+    // A title is one short line. Times carry their offset from UTC.
+    const QJsonObject titledArgs{{"prompt", "x"},
+                                 {"interval_minutes", 10},
+                                 {"repeat", false},
+                                 {"title", QString("Check\tthe build\nand " + QString(80, 'x'))}};
+    const Utils::Result<QJsonObject> titled
+        = callScheduledTaskTool("scheduled_task_create", titledArgs, chatId);
+    QVERIFY(titled);
+    const QJsonObject titledTask = titled->value("task").toObject();
+    const QString title = titledTask.value("title").toString();
+    QCOMPARE(title.size(), ScheduledTaskManager::MaxTitleLength);
+    QVERIFY2(title.startsWith("Check the build and xxx"), qPrintable(title));
+    QCOMPARE(titledTask.value("repeat").toBool(), false);
+    const QString nextRun = titledTask.value("next_run").toString();
+    QVERIFY2(QRegularExpression("(Z|[+-]\\d\\d:\\d\\d)$").match(nextRun).hasMatch(),
+             qPrintable(nextRun));
+    manager->cancelTasksOf(chatId);
+}
+
+// The button's dial follows the task that comes due next, and is full while
+// a task waits for the agent.
+void AcpClientTest::testScheduledTasksButtonDial()
+{
+    using namespace std::chrono_literals;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+    const QString chatId = "test-chat-dial";
+    manager->registerChat(chatId);
+    const QScopeGuard unregister([manager, chatId] { manager->unregisterChat(chatId); });
+
+    QWidget hiddenParent;
+    ScheduledTasksButton button(chatId, &hiddenParent);
+    QCOMPARE(button.progress(), 0.0);
+    QVERIFY(manager->addTask(chatId, {}, "Far away", 1h, true));
+    const Utils::Result<ScheduledTask> soon = manager->addTask(chatId, {}, "Soon", 6s, true);
+    QVERIFY(soon);
+    QVERIFY(button.progress() < 0.5);
+    const qint64 iconAtStart = button.icon().cacheKey();
+    // The hour-long task would barely move the dial; the soon one fills it.
+    // That holds only while it is not due yet: a due task fills the dial anyway.
+    QTRY_VERIFY(button.progress() > 0.5);
+    QVERIFY(!manager->nextDueTask(chatId));
+    QVERIFY(button.progress() < 1.0);
+    QVERIFY(button.icon().cacheKey() != iconAtStart);
+    QVERIFY2(button.toolTip().contains("\"Soon\", next run"), qPrintable(button.toolTip()));
+
+    QVERIFY(manager->runNow(soon->id));
+    QCOMPARE(button.progress(), 1.0);
+}
+
+// Each opening of the menu rebuilds the per-task submenus, and leaves none of
+// the earlier ones behind.
+void AcpClientTest::testScheduledTasksButtonMenu()
+{
+    using namespace std::chrono_literals;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+    const QString chatId = "test-chat-menu";
+    manager->registerChat(chatId);
+    const QScopeGuard unregister([manager, chatId] { manager->unregisterChat(chatId); });
+
+    QWidget hiddenParent;
+    ScheduledTasksButton button(chatId, &hiddenParent);
+    QVERIFY(manager->addTask(chatId, "First", "First task.", 1h, true));
+    QVERIFY(manager->addTask(chatId, "Second", "Second task.", 2h, true));
+    QMenu *menu = button.menu();
+    QVERIFY(menu);
+    const auto taskMenus = [menu] {
+        return menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly);
+    };
+    for (int opening = 0; opening < 3; ++opening) {
+        emit menu->aboutToShow();
+        QCOMPARE(taskMenus().size(), 2);
+    }
+    QVERIFY(taskMenus().at(0)->title().startsWith("First"));
+    QVERIFY(taskMenus().at(1)->title().startsWith("Second"));
+
+    // An agent's '&' is text, not a mnemonic.
+    QVERIFY(manager->addTask(chatId, "Build & test", "Run build & tests.\nThen report.", 3h, true));
+    emit menu->aboutToShow();
+    QCOMPARE(taskMenus().size(), 3);
+    QVERIFY2(taskMenus().at(2)->title().startsWith("Build && test - "),
+             qPrintable(taskMenus().at(2)->title()));
+    const QList<QAction *> actions = taskMenus().at(2)->actions();
+    QVERIFY(!actions.isEmpty());
+    QCOMPARE(actions.first()->text(), "Run build && tests.");
+}
+
+// The tasks the user runs go first, in the order they were run, then those
+// that came due by themselves. The tool bar names the one that goes next.
+void AcpClientTest::testScheduledTaskRunNowOrder()
+{
+    using namespace std::chrono_literals;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+    const QString chatId = "test-chat-order";
+    manager->registerChat(chatId);
+    const QScopeGuard unregister([manager, chatId] { manager->unregisterChat(chatId); });
+    QWidget hiddenParent;
+    ScheduledTasksButton button(chatId, &hiddenParent);
+
+    const Utils::Result<ScheduledTask> queued = manager->addTask(chatId, "Queued", "Q", 1s, false);
+    QVERIFY(queued);
+    QTRY_VERIFY(manager->task(queued->id) && manager->task(queued->id)->due);
+    const Utils::Result<ScheduledTask> first = manager->addTask(chatId, "First", "F", 1h, false);
+    QVERIFY(first);
+    const Utils::Result<ScheduledTask> second = manager->addTask(chatId, "Second", "S", 1h, false);
+    QVERIFY(second);
+    QVERIFY(button.toolTip().contains("Next: \"Queued\""));
+
+    QVERIFY(manager->runNow(first->id));
+    QVERIFY(manager->runNow(second->id));
+    const auto idOf = [](const std::optional<ScheduledTask> &task) {
+        return task ? task->id : QString();
+    };
+    QCOMPARE(idOf(manager->nextDueTask(chatId)), first->id);
+    QVERIFY2(button.toolTip().contains("Next: \"First\""), qPrintable(button.toolTip()));
+
+    QCOMPARE(idOf(manager->takeDueTask(chatId)), first->id);
+    QCOMPARE(idOf(manager->takeDueTask(chatId)), second->id);
+    QCOMPARE(idOf(manager->takeDueTask(chatId)), queued->id);
+    QVERIFY(!manager->takeDueTask(chatId));
+}
+
+// Only Qt Creator's own MCP server learns which chat is calling.
+void AcpClientTest::testScheduledTaskHeaderOnlyForBuiltinServer()
+{
+    const QList<Core::McpManager::ServerInfo> servers{
+        {Core::McpManager::BuiltinServerId, "Qt Creator builtin",
+         Core::McpManager::Streamable_Http, QUrl("http://127.0.0.1:1"),
+         {"Authorization: Bearer secret"}, {}},
+        {"other", "Other", Core::McpManager::Streamable_Http, QUrl("http://127.0.0.1:2"), {}, {}},
+    };
+    const QJsonArray json = AcpChatController::mcpServersJson(servers, "the-chat");
+    QCOMPARE(json.size(), 2);
+    const auto headerValue = [](const QJsonValue &server, const QString &name) {
+        for (const QJsonValue &header : server.toObject().value("headers").toArray()) {
+            if (header.toObject().value("name").toString() == name)
+                return header.toObject().value("value").toString();
+        }
+        return QString();
+    };
+    QCOMPARE(headerValue(json.at(0), Constants::CHAT_ID_HEADER), "the-chat");
+
+    QCOMPARE(headerValue(json.at(0), "Authorization"), "Bearer secret");
+    QVERIFY(headerValue(json.at(1), Constants::CHAT_ID_HEADER).isEmpty());
+
+    // A controller outside a chat tab, such as a headless run, cannot receive
+    // scheduled tasks, so it does not claim a chat.
+    const AcpChatController headless;
+    QVERIFY(headless.chatId().isEmpty());
+    const QJsonArray headlessJson = AcpChatController::mcpServersJson(servers, headless.chatId());
+    QCOMPARE(headlessJson.size(), 2);
+    QVERIFY(headerValue(headlessJson.at(0), Constants::CHAT_ID_HEADER).isEmpty());
+    QCOMPARE(headerValue(headlessJson.at(0), "Authorization"), "Bearer secret");
+}
+
+// A due task's prompt goes to the agent of its chat, and the tool bar shows
+// the tasks while there are any. Ending the session ends its tasks.
+void AcpClientTest::testChatTabRunsScheduledTask()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info = ControllerFixture::serverInfo({});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *button = tab->toolBarWidget()->findChild<ScheduledTasksButton *>(
+        "scheduledTasksButton");
+    QVERIFY(button);
+    QVERIFY(button->isHidden());
+    QVERIFY(manager->isChatRegistered(controller->chatId()));
+
+    QStringList agentTexts;
+    connect(controller, &AcpChatController::sessionUpdate, controller,
+            [&agentTexts](const QString &, const V2::SessionUpdate &update) {
+                if (const auto *chunk = update.get<V2::ContentChunk>()) {
+                    if (const auto *text = std::get_if<V2::TextContent>(&chunk->content()))
+                        agentTexts.append(text->text());
+                }
+            });
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(controller->isInitialized(), 15000);
+    controller->createNewSession();
+    QTRY_COMPARE(created.count(), 1);
+
+    // Due while the chat is idle, so it is sent at once.
+    const Utils::Result<ScheduledTask> task = manager->addTask(
+        controller->chatId(), "Drink", "Remind the user to drink.", 1h, false);
+    QVERIFY(task);
+    QVERIFY(!button->isHidden());
+    QCOMPARE(button->text(), "1");
+    QVERIFY(manager->runNow(task->id));
+    QTRY_COMPARE(finished.count(), 1);
+    QVERIFY2(Utils::anyOf(agentTexts, [](const QString &text) {
+                 return text.contains("Scheduled task \"Drink\"")
+                        && text.contains("Remind the user to drink.");
+             }),
+             qPrintable(agentTexts.join(" | ")));
+    QVERIFY(manager->tasks(controller->chatId()).isEmpty());
+    QVERIFY(button->isHidden());
+
+    QVERIFY(manager->addTask(controller->chatId(), {}, "Check the build.", 1h, true));
+    QVERIFY(!button->isHidden());
+    controller->disconnectFromServer();
+    QVERIFY(manager->tasks(controller->chatId()).isEmpty());
+    QVERIFY(button->isHidden());
+}
+
+// A task that becomes due while a turn runs waits for that turn to end. If the
+// turn failed, it waits for the user instead, so that it does not take the
+// place of the prompt the user can retry. The retry lets it run.
+void AcpClientTest::testChatTabHoldsScheduledTaskAfterFailedPrompt()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--protocol-version", "2", "--fail-prompt-once"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+    const auto retryButtons = [panel] {
+        return Utils::filtered(panel->findChildren<QAbstractButton *>(),
+                               [](const QAbstractButton *button) {
+                                   return button->text() == Tr::tr("Retry");
+                               });
+    };
+
+    QStringList agentTexts;
+    connect(controller, &AcpChatController::sessionUpdate, controller,
+            [&agentTexts](const QString &, const V2::SessionUpdate &update) {
+                if (const auto *chunk = update.get<V2::ContentChunk>()) {
+                    if (const auto *text = std::get_if<V2::TextContent>(&chunk->content()))
+                        agentTexts.append(text->text());
+                }
+            });
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy failed(controller, &AcpChatController::promptFailed);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+
+    // The prompt typed in the picker is sent as the session is created, and the
+    // agent fails it. The task comes due by itself meanwhile: its timer fires on
+    // the next pass of the event loop. Run Now would not do, being the user's
+    // decision.
+    std::optional<ScheduledTask> task;
+    connect(controller, &AcpChatController::sessionCreated, controller,
+            [&task, manager, panel, controller] {
+                QVERIFY(panel->isPrompting());
+                const Utils::Result<ScheduledTask> added = manager->addTask(
+                    controller->chatId(), "Drink", "Remind the user to drink.", 1ms, false);
+                QVERIFY(added);
+                task = *added;
+            });
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QVERIFY(task);
+    QTRY_VERIFY(!finished.isEmpty());
+    QCOMPARE(failed.count(), 1);
+    QVERIFY(failed.first().at(1).toBool());
+
+    // The end of the turn queued the check for due tasks. A call queued now
+    // runs after it.
+    bool checked = false;
+    QMetaObject::invokeMethod(tab, [&checked] { checked = true; }, Qt::QueuedConnection);
+    QTRY_VERIFY(checked);
+    QCOMPARE(retryButtons().size(), 1);
+    QTRY_VERIFY(manager->task(task->id) && manager->task(task->id)->due);
+    QCOMPARE(retryButtons().size(), 1);
+    const std::optional<ScheduledTask> waiting = manager->task(task->id);
+    QVERIFY(waiting);
+    QVERIFY(waiting->due);
+    QVERIFY(!panel->isPrompting());
+    QCOMPARE(finished.count(), 1);
+
+    // The retried prompt goes first, then the task.
+    retryButtons().first()->click();
+    QTRY_COMPARE(finished.count(), 3);
+    QVERIFY(retryButtons().isEmpty());
+    QCOMPARE(failed.count(), 1);
+    const auto indexOf = [&agentTexts](const QString &part) {
+        for (int i = 0; i < agentTexts.size(); ++i) {
+            if (agentTexts.at(i).contains(part))
+                return i;
+        }
+        return -1;
+    };
+    const int retried = indexOf("retried with same key");
+    const int scheduled = indexOf("Scheduled task \"Drink\"");
+    QVERIFY2(retried >= 0 && scheduled > retried, qPrintable(agentTexts.join(" | ")));
+    QVERIFY(!manager->task(task->id));
+}
+
+// A task that comes due by itself after a failed turn is held. Run Now in the
+// tasks menu is the user's decision, so it stays enabled and sends the task.
+void AcpClientTest::testChatTabRunsHeldScheduledTaskOnRunNow()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--protocol-version", "2", "--fail-prompt-once"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+    auto *button = tab->toolBarWidget()->findChild<ScheduledTasksButton *>(
+        "scheduledTasksButton");
+    QVERIFY(button);
+
+    QStringList agentTexts;
+    connect(controller, &AcpChatController::sessionUpdate, controller,
+            [&agentTexts](const QString &, const V2::SessionUpdate &update) {
+                if (const auto *chunk = update.get<V2::ContentChunk>()) {
+                    if (const auto *text = std::get_if<V2::TextContent>(&chunk->content()))
+                        agentTexts.append(text->text());
+                }
+            });
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy failed(controller, &AcpChatController::promptFailed);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QTRY_VERIFY(!finished.isEmpty());
+    QCOMPARE(failed.count(), 1);
+    QVERIFY(!panel->isPrompting());
+
+    // The chat checks for a due task as the task comes due, so once it is due
+    // the chat has held it.
+    const Utils::Result<ScheduledTask> task = manager->addTask(
+        controller->chatId(), "Drink", "Remind the user to drink.", 1s, false);
+    QVERIFY(task);
+    QTRY_VERIFY(manager->task(task->id) && manager->task(task->id)->due);
+    QVERIFY(!panel->isPrompting());
+
+    QMenu *menu = button->menu();
+    QVERIFY(menu);
+    emit menu->aboutToShow();
+    const QList<QMenu *> taskMenus = menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly);
+    QCOMPARE(taskMenus.size(), 1);
+    QAction *runNow = Utils::findOrDefault(taskMenus.first()->actions(), [](QAction *action) {
+        return action->text() == Tr::tr("Run Now");
+    });
+    QVERIFY(runNow);
+    QVERIFY(runNow->isEnabled());
+    runNow->trigger();
+    QTRY_COMPARE(finished.count(), 2);
+    QCOMPARE(failed.count(), 1);
+    QVERIFY2(Utils::anyOf(agentTexts, [](const QString &text) {
+                 return text.contains("Scheduled task \"Drink\"");
+             }),
+             qPrintable(agentTexts.join(" | ")));
+    QVERIFY(!manager->task(task->id));
+}
+
+// Run Now sends the task the user picked, ahead of one that was already
+// waiting. The waiting one follows once that turn ends.
+void AcpClientTest::testChatTabRunNowGoesFirst()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--protocol-version", "2", "--fail-prompt-once"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+    auto *button = tab->toolBarWidget()->findChild<ScheduledTasksButton *>(
+        "scheduledTasksButton");
+    QVERIFY(button);
+
+    QStringList agentTexts;
+    connect(controller, &AcpChatController::sessionUpdate, controller,
+            [&agentTexts](const QString &, const V2::SessionUpdate &update) {
+                if (const auto *chunk = update.get<V2::ContentChunk>()) {
+                    if (const auto *text = std::get_if<V2::TextContent>(&chunk->content()))
+                        agentTexts.append(text->text());
+                }
+            });
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy failed(controller, &AcpChatController::promptFailed);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QTRY_VERIFY(!finished.isEmpty());
+    QCOMPARE(failed.count(), 1);
+
+    const Utils::Result<ScheduledTask> waiting = manager->addTask(
+        controller->chatId(), "Waiting", "The task that waited.", 1s, false);
+    QVERIFY(waiting);
+    QTRY_VERIFY(manager->task(waiting->id) && manager->task(waiting->id)->due);
+    const Utils::Result<ScheduledTask> picked = manager->addTask(
+        controller->chatId(), "Picked", "The task the user picked.", 1h, false);
+    QVERIFY(picked);
+    QVERIFY(!panel->isPrompting());
+
+    QMenu *menu = button->menu();
+    QVERIFY(menu);
+    emit menu->aboutToShow();
+    QMenu *pickedMenu = Utils::findOrDefault(
+        menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly),
+        [](QMenu *taskMenu) { return taskMenu->title().startsWith("Picked"); });
+    QVERIFY(pickedMenu);
+    QAction *runNow = Utils::findOrDefault(pickedMenu->actions(), [](QAction *action) {
+        return action->text() == Tr::tr("Run Now");
+    });
+    QVERIFY(runNow);
+    runNow->trigger();
+    QTRY_COMPARE(finished.count(), 3);
+    QCOMPARE(failed.count(), 1);
+    const auto indexOf = [&agentTexts](const QString &part) {
+        for (int i = 0; i < agentTexts.size(); ++i) {
+            if (agentTexts.at(i).contains(part))
+                return i;
+        }
+        return -1;
+    };
+    const int pickedAt = indexOf("Scheduled task \"Picked\"");
+    const int waitingAt = indexOf("Scheduled task \"Waiting\"");
+    QVERIFY2(pickedAt >= 0 && waitingAt > pickedAt, qPrintable(agentTexts.join(" | ")));
+    QVERIFY(manager->tasks(controller->chatId()).isEmpty());
+}
+
+// Run Now while a cancelled turn is still ending is the user's decision after
+// the cancel, so the end of the turn does not hold the task.
+void AcpClientTest::testChatTabRunNowDuringCancel()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--protocol-version", "2", "--cancel"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+
+    QStringList agentTexts;
+    connect(controller, &AcpChatController::sessionUpdate, controller,
+            [&agentTexts](const QString &, const V2::SessionUpdate &update) {
+                if (const auto *chunk = update.get<V2::ContentChunk>()) {
+                    if (const auto *text = std::get_if<V2::TextContent>(&chunk->content()))
+                        agentTexts.append(text->text());
+                }
+            });
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QTRY_VERIFY(Utils::anyOf(agentTexts, [](const QString &text) {
+        return text.contains("chunk-1:hello");
+    }));
+    QVERIFY(panel->isPrompting());
+
+    const Utils::Result<ScheduledTask> task = manager->addTask(
+        controller->chatId(), "Drink", "Remind the user to drink.", 1h, false);
+    QVERIFY(task);
+    emit panel->cancelRequested();
+    // The agent has not answered the cancel yet.
+    QVERIFY(panel->isPrompting());
+    QVERIFY(manager->runNow(task->id));
+    QTRY_COMPARE(finished.count(), 1);
+    // This agent waits for a cancel in every prompt, so the task's turn runs on.
+    QTRY_VERIFY2(Utils::anyOf(agentTexts, [](const QString &text) {
+                     return text.contains("Scheduled task \"Drink\"");
+                 }),
+                 qPrintable(agentTexts.join(" | ")));
+    QVERIFY(panel->isPrompting());
+    QVERIFY(!manager->task(task->id));
+}
+
+// A turn that ends with an error holds the due tasks like a failed prompt, and
+// the tool bar says that the task waits for the user, not for the agent.
+void AcpClientTest::testChatTabHoldsScheduledTaskAfterErrorTurn()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--protocol-version", "2", "--idle-error"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+    auto *button = tab->toolBarWidget()->findChild<ScheduledTasksButton *>(
+        "scheduledTasksButton");
+    QVERIFY(button);
+
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy errors(controller, &AcpChatController::errorOccurred);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QTRY_VERIFY(!finished.isEmpty());
+    QVERIFY(!errors.isEmpty());
+    QVERIFY(manager->isChatHeld(controller->chatId()));
+
+    // The chat checks for a due task as the task comes due, so once it is due
+    // the chat has held it.
+    const Utils::Result<ScheduledTask> task = manager->addTask(
+        controller->chatId(), "Drink", "Remind the user to drink.", 1s, false);
+    QVERIFY(task);
+    QTRY_VERIFY(manager->task(task->id) && manager->task(task->id)->due);
+    QVERIFY(!panel->isPrompting());
+    QVERIFY2(button->toolTip().contains("held until you send a prompt"),
+             qPrintable(button->toolTip()));
+}
+
+// An error that the turn survives, such as a stray line on the agent's
+// output, does not hold the due tasks: they run when the turn ends normally.
+void AcpClientTest::testChatTabRunsScheduledTaskAfterSurvivedError()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--invalid-response-on-prompt"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    QStringList stopReasons;
+    connect(controller, &AcpChatController::promptFinished, controller,
+            [&stopReasons](const std::optional<QString> &stopReason) {
+                stopReasons.append(stopReason.value_or(QString()));
+            });
+    int errorsDuringTurn = 0;
+    connect(controller, &AcpChatController::errorOccurred, controller,
+            [&errorsDuringTurn, panel] {
+                if (panel->isPrompting())
+                    ++errorsDuringTurn;
+            });
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+
+    // The task comes due by itself while the first turn runs.
+    std::optional<ScheduledTask> task;
+    connect(controller, &AcpChatController::sessionCreated, controller,
+            [&task, manager, panel, controller] {
+                QVERIFY(panel->isPrompting());
+                const Utils::Result<ScheduledTask> added = manager->addTask(
+                    controller->chatId(), "Drink", "Remind the user to drink.", 1ms, false);
+                QVERIFY(added);
+                task = *added;
+            });
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QVERIFY(task);
+    QTRY_VERIFY(!finished.isEmpty());
+    QCOMPARE(stopReasons.first(), QString("end_turn"));
+    QVERIFY(errorsDuringTurn > 0);
+
+    // The end of the turn sends the due task, which starts a turn of its own.
+    QTRY_COMPARE(finished.count(), 2);
+    QVERIFY(!manager->task(task->id));
+    QVERIFY(!manager->isChatHeld(controller->chatId()));
+}
+
+// A hold that a failed turn leaves behind ends with its session: the next
+// session's tasks run when they come due.
+void AcpClientTest::testChatTabNewSessionEndsHold()
+{
+    using namespace std::chrono_literals;
+    const bool wasAccepted = acpTermsAccepted();
+    const QScopeGuard restoreAcceptance([wasAccepted] { setAcpTermsAccepted(wasAccepted); });
+    setAcpTermsAccepted(true);
+
+    const AcpSettings::ServerInfo info
+        = ControllerFixture::serverInfo({"--protocol-version", "2", "--fail-prompt-once"});
+    if (QTest::currentTestFailed())
+        return;
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    QVERIFY(manager);
+
+    AcpChatWidget widget;
+    auto *tab = widget.findChild<AcpChatTab *>();
+    QVERIFY(tab);
+    auto *controller = tab->findChild<AcpChatController *>();
+    QVERIFY(controller);
+    auto *panel = tab->findChild<ChatPanel *>();
+    QVERIFY(panel);
+
+    QStringList agentTexts;
+    connect(controller, &AcpChatController::sessionUpdate, controller,
+            [&agentTexts](const QString &, const V2::SessionUpdate &update) {
+                if (const auto *chunk = update.get<V2::ContentChunk>()) {
+                    if (const auto *text = std::get_if<V2::TextContent>(&chunk->content()))
+                        agentTexts.append(text->text());
+                }
+            });
+    QSignalSpy created(controller, &AcpChatController::sessionCreated);
+    QSignalSpy failed(controller, &AcpChatController::promptFailed);
+    QSignalSpy finished(controller, &AcpChatController::promptFinished);
+    controller->connectToServer(info);
+    QTRY_VERIFY_WITH_TIMEOUT(!tab->findChildren<SessionPickerWidget *>().isEmpty(), 15000);
+    emit panel->sendRequested("hello");
+    QTRY_COMPARE(created.count(), 1);
+    QTRY_VERIFY(!finished.isEmpty());
+    QCOMPARE(failed.count(), 1);
+
+    controller->createNewSession();
+    QTRY_COMPARE(created.count(), 2);
+    const Utils::Result<ScheduledTask> task = manager->addTask(
+        controller->chatId(), "Drink", "Remind the user to drink.", 1s, false);
+    QVERIFY(task);
+    QTRY_COMPARE(finished.count(), 2);
+    QVERIFY2(Utils::anyOf(agentTexts, [](const QString &text) {
+                 return text.contains("Scheduled task \"Drink\"");
+             }),
+             qPrintable(agentTexts.join(" | ")));
+    QVERIFY(!manager->task(task->id));
 }
 
 static QList<Core::IDocument *> chatEditorDocuments()

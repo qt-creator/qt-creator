@@ -11,6 +11,7 @@
 #include "acpsettings.h"
 #include "agentprojectwizard.h"
 #include "chatfontscale.h"
+#include "scheduledtasks.h"
 
 #ifdef WITH_TESTS
 #include "acpclienttest.h"
@@ -56,6 +57,7 @@ public:
         delete m_aiProvider;
         delete m_rightPaneChatWidget;
         delete m_inspector;
+        delete m_scheduledTasks;
     }
 
     void initialize() final
@@ -67,6 +69,8 @@ public:
 #endif
 
         setupAcpSettings();
+        m_scheduledTasks = new ScheduledTaskManager;
+        registerScheduledTaskTools();
         setupChatZoomActions(this);
 
 #ifdef WITH_VOICE_INPUT
@@ -151,6 +155,10 @@ public:
 
     ShutdownFlag aboutToShutdown() final
     {
+        // Closing the chats below runs the event loop, where a task could
+        // still come due and send its prompt.
+        if (m_scheduledTasks)
+            m_scheduledTasks->cancelAllTasks();
         closeAllChatEditors();
         return SynchronousShutdown;
     }
@@ -179,6 +187,7 @@ private:
     }
 
     AcpInspector *m_inspector = nullptr;
+    ScheduledTaskManager *m_scheduledTasks = nullptr;
     AcpChatWidget *m_rightPaneChatWidget = nullptr;
     Utils::AiProvider *m_aiProvider = nullptr;
 };

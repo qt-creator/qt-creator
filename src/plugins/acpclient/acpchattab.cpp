@@ -11,6 +11,7 @@
 #include "chatinputedit.h"
 #include "chatpanel.h"
 #include "collapsibleframe.h"
+#include "scheduledtasks.h"
 #include "sessionpickerwidget.h"
 
 #include <coreplugin/editormanager/editormanager.h>
@@ -32,9 +33,11 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QStackedWidget>
+#include <QUuid>
 #include <QVBoxLayout>
 
 using namespace Acp::V2;
@@ -382,6 +385,7 @@ AcpChatTab::AcpChatTab(QWidget *parent)
 
     // --- Connections: ChatPanel -> Controller ---
     connect(m_chatPanel, &ChatPanel::sendRequested, this, [this](const QString &text) {
+        setHoldDueTasks(false);
         if (m_sessionPending) {
             // A session is already being created/loaded (e.g. the user picked a
             // session in the picker). Remember the prompt; it is sent once the
@@ -420,7 +424,10 @@ AcpChatTab::AcpChatTab(QWidget *parent)
             m_chatPanel->textContexts(), m_chatPanel->imageContexts());
         m_chatPanel->clearImageContexts();
     });
-    connect(m_chatPanel, &ChatPanel::cancelRequested, m_controller, &AcpChatController::cancelPrompt);
+    connect(m_chatPanel, &ChatPanel::cancelRequested, this, [this] {
+        setHoldDueTasks(true);
+        m_controller->cancelPrompt();
+    });
     connect(m_chatPanel, &ChatPanel::toolCallCancelRequested,
             m_controller, &AcpChatController::cancelToolCall);
     connect(m_chatPanel, &ChatPanel::terminalCancelRequested,
@@ -430,11 +437,17 @@ AcpChatTab::AcpChatTab(QWidget *parent)
     connect(m_chatPanel, &ChatPanel::retryPromptRequested, this, [this] {
         if (!m_controller->canRetryPrompt())
             return;
+        setHoldDueTasks(false);
         m_chatPanel->setPrompting(true);
         m_controller->retryPrompt();
     });
     connect(m_controller, &AcpChatController::promptFailed,
-            m_chatPanel, &ChatPanel::addPromptError);
+            this, [this](const QString &error, bool retryable) {
+        setHoldDueTasks(true);
+        m_chatPanel->addPromptError(error, retryable);
+    });
+    connect(m_controller, &AcpChatController::promptEndedInError,
+            this, [this] { setHoldDueTasks(true); });
     connect(m_chatPanel, &ChatPanel::configOptionChanged,
             m_controller, &AcpChatController::setConfigOption);
     connect(m_chatPanel, &ChatPanel::inspectRequested,
@@ -645,6 +658,13 @@ AcpChatTab::AcpChatTab(QWidget *parent)
             this, [this](const std::optional<QString> &stopReason) {
         m_chatPanel->setPrompting(false);
         m_chatPanel->finishAgentMessage();
+        if (stopReason == QLatin1String("cancelled"))
+            setHoldDueTasks(true);
+        // Run Now during the turn is the user's decision after whatever ended it.
+        if (m_runNowDuringTurn) {
+            m_runNowDuringTurn = false;
+            setHoldDueTasks(false);
+        }
         if (stopReason)
             m_chatPanel->addStopReason(*stopReason);
         if (m_autoStartedSession)
@@ -659,6 +679,46 @@ AcpChatTab::AcpChatTab(QWidget *parent)
     connect(m_controller, &AcpChatController::sessionClosed, this, &AcpChatTab::updateActivity);
     connect(m_controller, &AcpChatController::sessionSelectionRequired,
             this, &AcpChatTab::updateActivity);
+
+    // Tasks belong to the session whose agent scheduled them, and end with it.
+    if (ScheduledTaskManager *manager = ScheduledTaskManager::instance()) {
+        const QString chatId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        m_controller->setChatId(chatId);
+        manager->registerChat(chatId);
+        m_chatPanel->addToolBarWidget(new ScheduledTasksButton(chatId));
+        // A hold that the old session's turn left behind ends with it, too.
+        const QPointer<ScheduledTaskManager> guardedManager(manager);
+        const auto dropTasks = [this, guardedManager, chatId] {
+            m_runNowDuringTurn = false;
+            setHoldDueTasks(false);
+            if (guardedManager)
+                guardedManager->cancelTasksOf(chatId);
+        };
+        connect(m_controller, &AcpChatController::sessionCreated, this, dropTasks);
+        connect(m_controller, &AcpChatController::sessionLoaded, this, dropTasks);
+        connect(m_controller, &AcpChatController::sessionClosed, this, dropTasks);
+        connect(m_controller, &AcpChatController::sessionSelectionRequired, this, dropTasks);
+        connect(m_controller, &AcpChatController::connectionStateChanged,
+                this, [dropTasks](AcpClientObject::State state) {
+                    if (state == AcpClientObject::State::Disconnected)
+                        dropTasks();
+                });
+        connect(manager, &ScheduledTaskManager::runRequested,
+                this, [this](const QString &requestingChatId) {
+            if (requestingChatId != m_controller->chatId())
+                return;
+            setHoldDueTasks(false);
+            if (m_chatPanel->isPrompting())
+                m_runNowDuringTurn = true;
+        });
+        connect(manager, &ScheduledTaskManager::taskDue, this, [this](const QString &dueChatId) {
+            if (dueChatId == m_controller->chatId())
+                sendDueTask();
+        });
+        // Queued, so that the turn that ended is rendered as finished first.
+        connect(m_controller, &AcpChatController::promptFinished,
+                this, &AcpChatTab::sendDueTask, Qt::QueuedConnection);
+    }
     // A failed startup keeps the connecting page up. Some errors do not end
     // the connection, though, and once the tab has left that page the startup
     // is over either way.
@@ -698,7 +758,36 @@ AcpChatTab::~AcpChatTab()
     // half-destroyed widget and its already-destroyed siblings.
     m_controller->disconnect(this);
     m_chatPanel->disconnect(this);
+    if (ScheduledTaskManager *manager = ScheduledTaskManager::instance())
+        manager->unregisterChat(m_controller->chatId());
     m_controller->disconnectFromServer();
+}
+
+// Sends the prompt of a due scheduled task, unless the agent is busy. Then it
+// waits for the turn to end. After a failed or canceled turn it waits for the
+// user's next prompt, retry or Run Now instead: a task sent then would end the
+// chance to retry the prompt.
+void AcpChatTab::sendDueTask()
+{
+    ScheduledTaskManager *manager = ScheduledTaskManager::instance();
+    if (!manager || m_holdDueTasks || m_sessionPending || m_controller->sessionId().isEmpty()
+        || m_chatPanel->isPrompting()) {
+        return;
+    }
+    const std::optional<ScheduledTask> task = manager->takeDueTask(m_controller->chatId());
+    if (!task)
+        return;
+    const QString text = ScheduledTaskManager::promptText(*task);
+    m_chatPanel->addUserMessage(text);
+    m_chatPanel->setPrompting(true);
+    m_controller->sendPrompt(text, {}, false);
+}
+
+void AcpChatTab::setHoldDueTasks(bool hold)
+{
+    m_holdDueTasks = hold;
+    if (ScheduledTaskManager *manager = ScheduledTaskManager::instance())
+        manager->setChatHeld(m_controller->chatId(), hold);
 }
 
 void AcpChatTab::setInspector(AcpInspector *inspector)

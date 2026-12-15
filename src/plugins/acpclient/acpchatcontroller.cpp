@@ -4,6 +4,7 @@
 #include "acpchatcontroller.h"
 
 #include "acpaiprovider.h"
+#include "acpclientconstants.h"
 #include "acpclientobject.h"
 #include "acpclienttr.h"
 #include "acpfilesystemhandler.h"
@@ -694,6 +695,8 @@ void AcpChatController::connectAdapter()
     connect(m_adapter, &AcpProtocolAdapter::promptFailed, this, [this](const QString &error) {
         emit promptFailed(error, canRetryPrompt());
     });
+    connect(m_adapter, &AcpProtocolAdapter::promptEndedInError,
+            this, &AcpChatController::promptEndedInError);
     connect(m_adapter, &AcpProtocolAdapter::errorOccurred,
             this, &AcpChatController::errorOccurred);
 }
@@ -711,20 +714,26 @@ static QString mcpServerName(const QString &name)
     return result;
 }
 
-static QList<McpServer> buildMcpServers()
+static QList<McpServer> buildMcpServers(const QList<Core::McpManager::ServerInfo> &servers,
+                                        const QString &chatId)
 {
-    auto generateHeaders = [](const QStringList &headers) {
-        return Utils::transform(headers, [](const QString &h) -> HttpHeader {
-            HttpHeader header;
-            int split = h.indexOf(':');
-            header.name(h.left(split).trimmed());
-            header.value(h.mid(split + 1).trimmed());
-            return header;
-        });
+    auto generateHeaders = [&chatId](const Core::McpManager::ServerInfo &info) {
+        QList<HttpHeader> headers
+            = Utils::transform(info.httpHeaders, [](const QString &h) -> HttpHeader {
+                  HttpHeader header;
+                  int split = h.indexOf(':');
+                  header.name(h.left(split).trimmed());
+                  header.value(h.mid(split + 1).trimmed());
+                  return header;
+              });
+        // Only Qt Creator's own server is told which chat is calling.
+        if (info.id == QLatin1String(Core::McpManager::BuiltinServerId) && !chatId.isEmpty())
+            headers.append(HttpHeader().name(Constants::CHAT_ID_HEADER).value(chatId));
+        return headers;
     };
 
     QList<McpServer> mcpServers;
-    for (const Core::McpManager::ServerInfo &info : Core::McpManager::mcpServers()) {
+    for (const Core::McpManager::ServerInfo &info : servers) {
         switch (info.connectionType) {
         case Core::McpManager::Stdio: {
             QTC_ASSERT(std::holds_alternative<CommandLine>(info.launchInfo), continue);
@@ -748,7 +757,7 @@ static QList<McpServer> buildMcpServers()
         case Core::McpManager::Sse: {
             QTC_ASSERT(std::holds_alternative<QUrl>(info.launchInfo), continue);
             const QString url = std::get<QUrl>(info.launchInfo).toString();
-            const QList<HttpHeader> headers = generateHeaders(info.httpHeaders);
+            const QList<HttpHeader> headers = generateHeaders(info);
             mcpServers.append(
                 McpServerSse().name(mcpServerName(info.name)).url(url).headers(headers));
             break;
@@ -756,7 +765,7 @@ static QList<McpServer> buildMcpServers()
         case Core::McpManager::Streamable_Http: {
             QTC_ASSERT(std::holds_alternative<QUrl>(info.launchInfo), continue);
             const QString url = std::get<QUrl>(info.launchInfo).toString();
-            const QList<HttpHeader> headers = generateHeaders(info.httpHeaders);
+            const QList<HttpHeader> headers = generateHeaders(info);
             mcpServers.append(
                 McpServerHttp().name(mcpServerName(info.name)).url(url).headers(headers));
             break;
@@ -770,8 +779,14 @@ static QList<McpServer> buildMcpServers()
 // exists there) and passed to the adapter as an opaque JSON array.
 QJsonArray AcpChatController::buildMcpServersJson() const
 {
+    return mcpServersJson(Core::McpManager::mcpServers(), m_chatId);
+}
+
+QJsonArray AcpChatController::mcpServersJson(const QList<Core::McpManager::ServerInfo> &servers,
+                                             const QString &chatId)
+{
     QJsonArray result;
-    const QList<McpServer> mcpServers = buildMcpServers();
+    const QList<McpServer> mcpServers = buildMcpServers(servers, chatId);
     for (const McpServer &server : mcpServers)
         result.append(Acp::toJsonValue(server));
     return result;

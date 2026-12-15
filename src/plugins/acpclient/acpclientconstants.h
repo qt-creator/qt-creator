@@ -14,5 +14,8 @@ inline constexpr char SHOW_CHAT_SIDEPANEL_ACTION_ID[] = "AcpClient.ShowChatSideP
 inline constexpr char C_ACP_CHAT[] = "AcpClient.Chat";
 inline constexpr char CHAT_EDITOR_ID[] = "AcpClient.ChatEditor";
 inline constexpr char AGENT_PROJECT_WIZARD_CATEGORY[] = "C.AI";
+// Sent to Qt Creator's own MCP server by the agent of a chat, so that a tool
+// call can tell which chat it came from.
+inline constexpr char CHAT_ID_HEADER[] = "X-Qt-Creator-Chat";
 
 } // namespace AcpClient::Constants

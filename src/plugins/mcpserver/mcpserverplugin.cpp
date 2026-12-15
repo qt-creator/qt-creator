@@ -613,8 +613,6 @@ public:
 
 void setupResources(QObject *guard, Mcp::Server &server, QParallelTaskTreeRunner *runner);
 
-static const char QT_MCPSERVER_MANAGER_ID[] = "QTCREATOR.BUILTIN.MCP.SERVER";
-
 // Reads newline-delimited JSON-RPC messages from stdin on a dedicated thread
 // (stdin has no portable readyRead notifier), handing each line and the final
 // EOF to the caller-supplied callbacks. The callbacks are invoked on this
@@ -803,7 +801,7 @@ public:
         m_server.setCorsEnabled(settings.enableCors());
         m_server.setAuthToken(token);
 
-        McpManager::removeMcpServer(QT_MCPSERVER_MANAGER_ID);
+        McpManager::removeMcpServer(McpManager::BuiltinServerId);
 
         if (!settings.enabled()) {
             qCInfo(mcpPlugin) << "MCP server is disabled in settings, not starting.";
@@ -846,7 +844,7 @@ public:
                                                           + QString::fromUtf8(token)};
 
             const auto serverInfo = McpManager::ServerInfo{
-                QT_MCPSERVER_MANAGER_ID,
+                McpManager::BuiltinServerId,
                 "Qt Creator builtin",
                 McpManager::ConnectionType::Streamable_Http,
                 url,

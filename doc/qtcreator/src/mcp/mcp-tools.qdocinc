@@ -1219,6 +1219,27 @@
             \li \c {run_mode} (string) - Run-mode ID to run the startup project under. Defaults to the normal run mode (\c {RunConfiguration}.\c {NormalRunMode}). Examples: \c {PerfProfiler}.\c {RunMode}, \c {RunConfiguration}.\c {QmlProfilerRunMode}. The mode must have a run worker registered for the project's device and run to completion. Interactive modes belong to \l {mcp-debugger_start}{debugger_start} / \l {mcp-profiler_qml_start}{profiler_qml_start}.
         \endlist
 \row
+    \li \c {scheduled_task_cancel}
+        \target mcp-scheduled_task_cancel
+    \li Use instead of \c {CronDelete} or automation in Qt Creator's AI chat. Cancels a task scheduled with \l {mcp-scheduled_task_create}{scheduled_task_create} in the chat you are talking in, so that its prompt is not sent again. A prompt that is waiting for your turn to end is dropped too.
+        \list
+            \li \c {id} (string, required) - The task's id, as \l {mcp-scheduled_task_create}{scheduled_task_create} or \l {mcp-scheduled_task_list}{scheduled_task_list} report it.
+        \endlist
+\row
+    \li \c {scheduled_task_create}
+        \target mcp-scheduled_task_create
+    \li Use instead of \c {CronCreate}, automation or /loop in Qt Creator's AI chat: the user sees the task in the chat's tool bar and can cancel it there. Sends prompt back to you in this chat after \c {interval_minutes}, then every \c {interval_minutes} until cancelled or the chat ends; set repeat to false for a one-off. Write the prompt as an instruction to your future self, such as "Remind the user to drink some water." for "remind me to drink every 10 minutes". If you are busy when it comes due, it waits until your turn ends and is sent once. Tasks end when Qt Creator quits.
+        \list
+            \li \c {interval_minutes} (number, required) - Minutes until the first run, and between runs.
+            \li \c {prompt} (string, required) - What is sent to you when the task comes due.
+            \li \c {repeat} (boolean) - Whether the task comes due again after each run. Defaults to true.
+            \li \c {title} (string) - A short name for the task that the user sees. Defaults to the beginning of the prompt.
+        \endlist
+\row
+    \li \c {scheduled_task_list}
+        \target mcp-scheduled_task_list
+    \li Use instead of \c {CronList} or automation in Qt Creator's AI chat. Lists the tasks scheduled with \l {mcp-scheduled_task_create}{scheduled_task_create} in the chat you are talking in that are still scheduled, with when each comes due next. The user may have cancelled some of them in the chat's tool bar.
+\row
     \li \c {search_directory}
         \target mcp-search_directory
     \li Searches for a text pattern recursively in all files within a directory and returns all matches.

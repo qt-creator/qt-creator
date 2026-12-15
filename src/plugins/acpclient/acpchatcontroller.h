@@ -11,6 +11,8 @@
 #include <acp/acp.h>
 #include <acp/acpv2.h>
 
+#include <coreplugin/mcp/mcpmanager.h>
+
 #include <QJsonValue>
 #include <QMap>
 #include <QObject>
@@ -82,6 +84,9 @@ public:
     const QString &iconUrl() const { return m_iconUrl; }
     const QString &serverName() const { return m_serverName; }
     const QString &serverId() const { return m_serverId; }
+    // Identifies this chat to Qt Creator's MCP server. Empty unless set.
+    const QString &chatId() const { return m_chatId; }
+    void setChatId(const QString &chatId) { m_chatId = chatId; }
 
 signals:
     void connectionStateChanged(AcpClientObject::State state);
@@ -108,11 +113,15 @@ signals:
     void elicitationCompletedByAgent(const QJsonValue &id);
     void promptFinished(const std::optional<QString> &stopReason);
     void promptFailed(const QString &error, bool retryable);
+    void promptEndedInError();
     void errorOccurred(const QString &error);
 
 public:
     // The hybrid v1+v2 initialize request parameters. Exposed for testing.
     static QJsonObject buildInitializeParams();
+    // The MCP servers offered to the agent of the chat chatId. Exposed for testing.
+    static QJsonArray mcpServersJson(const QList<Core::McpManager::ServerInfo> &servers,
+                                     const QString &chatId);
 
 private:
     void startFallback();
@@ -141,6 +150,7 @@ private:
     AcpPermissionHandler *m_permissionHandler = nullptr;
     AcpElicitationHandler *m_elicitationHandler = nullptr;
 
+    QString m_chatId;
     Utils::FilePath m_workingDirectory;
     QString m_sessionId;
     QString m_agentName;

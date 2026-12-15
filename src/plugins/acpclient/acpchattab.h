@@ -78,6 +78,8 @@ private:
     void populateServerButtons();
     void connectToServer(const AcpSettings::ServerInfo &serverInfo);
     void sendPendingPrompt();
+    void sendDueTask();
+    void setHoldDueTasks(bool hold);
     void sendRequest();
     void finishRequest(const Utils::Result<> &result);
     void abandonStartup();
@@ -127,6 +129,12 @@ private:
     bool m_autoStartedSession = false;
     std::optional<AcpPromptRequest> m_request;
     bool m_configuringRequest = false;
+    // Set when a turn failed or was canceled, so that a due task does not take
+    // the place of what the user decides next. The user's next prompt, retry or
+    // Run Now clears it.
+    bool m_holdDueTasks = false;
+    // Run Now came while a turn ran, so the end of that turn does not hold.
+    bool m_runNowDuringTurn = false;
     SessionActivity m_activity = SessionActivity::None;
     QIcon m_serverIcon;
 };

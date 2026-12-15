@@ -71,6 +71,7 @@ public:
     AcpMessageView *messageView() const { return m_messageView; }
     ChatInputEdit *inputEdit() const { return m_inputEdit; }
     QWidget *toolBarWidget() const { return m_toolBarWidget; }
+    void addToolBarWidget(QWidget *widget);
 
     void setAgentIcon(const QString &iconUrl = {});
     void setAgentId(const QString &agentId);

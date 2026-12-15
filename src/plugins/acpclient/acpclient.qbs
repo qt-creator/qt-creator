@@ -9,6 +9,7 @@ Project {
 
         Depends { name: "Qt"; submodules: ["core", "widgets", "network"] }
         Depends { name: "AcpLib" }
+        Depends { name: "McpServerLib" }
         Depends { name: "TerminalLib" }
         Depends { name: "Utils" }
         Depends { name: "ExtensionSystem" }
@@ -81,6 +82,8 @@ Project {
             "configselectpopup.h",
             "contextitem.cpp",
             "contextitem.h",
+            "scheduledtasks.cpp",
+            "scheduledtasks.h",
             "sessionpickerwidget.cpp",
             "sessionpickerwidget.h",
             "toolcalldetailwidget.cpp",

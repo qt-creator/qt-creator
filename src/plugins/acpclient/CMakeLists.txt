@@ -8,6 +8,7 @@ add_qtc_plugin(AcpClient
     Qt::Network
     QtCreator::ExtensionSystem
     QtCreator::Utils
+    McpServerLib
     TerminalLib
   PUBLIC_DEPENDS
     AcpLib
@@ -44,6 +45,7 @@ add_qtc_plugin(AcpClient
     chatpanel.cpp chatpanel.h
     configselectpopup.cpp configselectpopup.h
     contextitem.cpp contextitem.h
+    scheduledtasks.cpp scheduledtasks.h
     sessionpickerwidget.cpp sessionpickerwidget.h
     collapsibleframe.cpp collapsibleframe.h
     toolcalldetailwidget.cpp toolcalldetailwidget.h

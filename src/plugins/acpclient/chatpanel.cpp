@@ -30,6 +30,7 @@
 #include <utils/fsengine/fileiconprovider.h>
 #include <utils/infolabel.h>
 #include <utils/plaintextedit/texteditorlayout.h>
+#include <utils/qtcassert.h>
 #include <utils/settingsdatabase.h>
 #include <utils/layoutbuilder.h>
 #include <utils/qtdesignwidgets.h>
@@ -757,6 +758,12 @@ ChatPanel::~ChatPanel()
 void ChatPanel::setAgentIcon(const QString &iconUrl)
 {
     m_messageView->setAgentIconUrl(iconUrl);
+}
+
+void ChatPanel::addToolBarWidget(QWidget *widget)
+{
+    QTC_ASSERT(m_toolBarWidget, return);
+    m_toolBarWidget->layout()->addWidget(widget);
 }
 
 void ChatPanel::setPrompting(bool prompting)

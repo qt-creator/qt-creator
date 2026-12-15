@@ -298,8 +298,10 @@ void AcpProtocolV2Adapter::reportIdleError(const QJsonObject &update)
     if (!m_turnActive)
         return;
     const QString message = update.value("error").toObject().value("message").toString();
-    if (!message.isEmpty())
-        emit errorOccurred(message);
+    if (message.isEmpty())
+        return;
+    emit errorOccurred(message);
+    emit promptEndedInError();
 }
 
 void AcpProtocolV2Adapter::cancel(const QString &sessionId)

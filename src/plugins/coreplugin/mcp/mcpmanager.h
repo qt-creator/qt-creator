@@ -31,6 +31,9 @@ public:
         Utils::EnvironmentChanges envChanges;
     };
 
+    // The id of the MCP server that Qt Creator itself runs.
+    static constexpr char BuiltinServerId[] = "QTCREATOR.BUILTIN.MCP.SERVER";
+
 public:
     ~McpManager();
 

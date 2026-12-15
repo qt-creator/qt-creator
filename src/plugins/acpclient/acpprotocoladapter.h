@@ -75,6 +75,9 @@ signals:
     void authenticated();
     void promptFinished(const std::optional<QString> &stopReason);
     void promptFailed(const QString &error);
+    // The agent ended the turn with an error, which errorOccurred reports.
+    // Comes right before promptFinished.
+    void promptEndedInError();
     void errorOccurred(const QString &error);
 
 protected:
