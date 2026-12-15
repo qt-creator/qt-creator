@@ -46,6 +46,17 @@ static void killPidHard(qint64 pid)
 #endif
 }
 
+static bool inferiorRunsOnHost(const LldbImplStartData &startData)
+{
+    if (!startData.debuggerRunData.command.executable().isLocal())
+        return false;
+    const InferiorStartData &inferior = startData.inferiorStartData;
+    if (std::holds_alternative<AttachToProcessData>(inferior))
+        return startData.deviceUuid.isEmpty();
+    return std::holds_alternative<ProcessRunData>(inferior)
+           || std::holds_alternative<AttachToTerminalStubData>(inferior);
+}
+
 static DebuggerEngineSetupData lldbImplSetupData()
 {
     DebuggerEngineSetupData data;
@@ -621,7 +632,8 @@ LldbImpl::~LldbImpl()
         return;
     if (m_lldbProc.isRunning())
         m_lldbProc.write("script theDumper.shutdownInferior({})\n\n");
-    killPidHard(m_inferiorPid);
+    if (inferiorRunsOnHost(m_startData))
+        killPidHard(m_inferiorPid);
 }
 
 void LldbImpl::addLaunchArguments(DebuggerCommand &command, const QString &arguments,
