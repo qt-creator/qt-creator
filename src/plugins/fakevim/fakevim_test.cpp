@@ -14105,7 +14105,7 @@ void FakeVimTester::test_vim_plugin_jump_back_from_file_opened_at_line()
     QCOMPARE(secondEdit->textCursor().blockNumber(), 4);
     QCoreApplication::processEvents();
 
-    QTest::keyClick(secondEdit, Qt::Key_O, Qt::ControlModifier);
+    QTest::keyClick(secondEdit, Qt::Key_O, Utils::HostOsInfo::controlModifier());
     QCOMPARE(Core::EditorManager::currentDocument()->filePath(), first);
     QCOMPARE(firstEdit->textCursor().blockNumber(), 2);
 }
@@ -14141,7 +14141,7 @@ void FakeVimTester::test_vim_plugin_jump_back_from_open_file_opened_at_line()
     QCOMPARE(firstEdit->textCursor().blockNumber(), 4);
     QCoreApplication::processEvents();
 
-    QTest::keyClick(firstEdit, Qt::Key_O, Qt::ControlModifier);
+    QTest::keyClick(firstEdit, Qt::Key_O, Utils::HostOsInfo::controlModifier());
     QCOMPARE(Core::EditorManager::currentDocument()->filePath(), second);
 }
 
@@ -14171,7 +14171,7 @@ void FakeVimTester::test_vim_plugin_jump_back_after_cursor_moved_outside()
     tc.setPosition(edit->document()->findBlockByNumber(4).position());
     edit->setTextCursor(tc);
 
-    QTest::keyClick(edit, Qt::Key_O, Qt::ControlModifier);
+    QTest::keyClick(edit, Qt::Key_O, Utils::HostOsInfo::controlModifier());
     QCOMPARE(Core::EditorManager::currentDocument()->filePath(), file);
     QCOMPARE(edit->textCursor().blockNumber(), 0);
 }
