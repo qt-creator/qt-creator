@@ -409,6 +409,53 @@
     The template asks for the \c ohos.permission.INTERNET permission for the
     connection, so every package made from it has network access.
 
+    \section1 Developing Plugins on the Device
+
+    \QC on HarmonyOS runs Lua plugins, and you can develop and test them on
+    the device. It runs C++ plugins only if they are part of its package, so
+    you cannot develop C++ plugins on the device.
+
+    To develop a Lua plugin, create a project with \uicontrol File >
+    \uicontrol {New Project} > \uicontrol {\QC} > \uicontrol {\QC Lua Plugin}.
+    Running the project does not work on HarmonyOS: it starts a second
+    instance of \QC with the project directory as a plugin path, but on
+    HarmonyOS, \QC is a library in the application's process, not a program
+    that can be started. Install the plugin instead. In the project
+    directory, pack the plugin directory, which has the name of the plugin
+    and holds its \c .lua files, into an archive. For example, enter the
+    following command in the \uicontrol Terminal view:
+
+    \badcode
+    tar czf <name>.tar.gz <name>
+    \endcode
+
+    The plugin directory must be at the top level of the archive. A \c .zip
+    archive works as well, but the device has no \c zip tool. Install the
+    archive in \uicontrol Help > \uicontrol {About Plugins} >
+    \uicontrol {Install Plugin}. With \uicontrol {Load plugin immediately},
+    the plugin runs at once. A Lua plugin that you develop on a desktop host
+    installs on the device in the same way.
+
+    \QC refuses an archive with the ID of a plugin that is already installed.
+    To try a changed version, first select the plugin in \uicontrol Extensions
+    mode and select \uicontrol Remove, restart \QC, and then install the new
+    archive. If \QC does not start again after
+    \uicontrol {Restart \QC Now}, start it from the launcher.
+
+    On other platforms, \QC downloads the Lua language server. The device
+    executes nothing that an application writes itself, so the server does
+    not run there, and the editor offers no code completion or diagnostics
+    for Lua. For the same reason, a Lua plugin can start the tools that come
+    with \QC, but not programs that it downloads.
+
+    \QC on the device loads only the native libraries that come with its
+    package, so it cannot load a C++ plugin that is installed later. The
+    \uicontrol {\QC C++ Plugin} wizard also needs a build of \QC with its
+    development files, which the package does not have. Develop C++ plugins
+    with \QC on a desktop host. A C++ plugin runs on the device only as part
+    of \c qtcreator.hap, and the build scripts package the plugins that are
+    built in the \QC sources.
+
     \section1 Controlling \QC over MCP
 
     In the package, the MCP server of \QC is off by default. When you turn

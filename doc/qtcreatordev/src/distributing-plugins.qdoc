@@ -43,6 +43,10 @@
     See the toplevel \l{BUILDING.md} file in \QC's sources for a more
     detailed list.
 
+    \QC on HarmonyOS loads only the C++ plugins that are part of its package,
+    so it cannot install binaries of your plugin. For more information, see
+    \l {Developing Plugins on the Device}.
+
     The \uicontrol {\QC Plugin} wizard already creates a template for
     \l{GitHub Actions} which can be used to create binaries if you host your
     plugin sources on GitHub. See the \c {README.md} that is created at the
