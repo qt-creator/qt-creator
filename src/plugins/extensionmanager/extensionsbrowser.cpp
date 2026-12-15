@@ -45,6 +45,7 @@
 #include <QStyle>
 #include <QTemporaryFile>
 #include <QToolTip>
+#include <QUrl>
 
 using namespace Core;
 using namespace ExtensionSystem;
@@ -753,6 +754,28 @@ bool ExtensionsBrowser::selectId(const QString &id)
     selectIndex(index);
     return true;
 }
+
+/*!
+    Returns \a entry of the repository URL setting as a URL to download, or an
+    invalid URL if \a entry is not an http(s) URL.
+
+    User info and query are kept, as a registry may need them to grant access.
+*/
+QUrl remoteRepositoryUrl(const QString &entry)
+{
+    const QUrl url(entry.trimmed());
+    if (url.scheme() != QLatin1String("http") && url.scheme() != QLatin1String("https"))
+        return {};
+    if (url.host().isEmpty())
+        return {};
+    return url;
+}
+
+static QString displayUrl(const QUrl &url)
+{
+    return url.toDisplayString(QUrl::RemoveUserInfo | QUrl::RemoveQuery);
+}
+
 class Downloader : public QObject
 {
     Q_OBJECT
@@ -795,10 +818,17 @@ public:
 #endif
         connect(m_reply, &QNetworkReply::finished, this, [this] {
             m_file->close();
-            if (m_reply->error() == QNetworkReply::NoError)
+            if (m_reply->error() == QNetworkReply::NoError) {
                 emit done(QtTaskTree::DoneResult::Success);
-            else
-                emit done(QtTaskTree::DoneResult::Error);
+                return;
+            }
+            qCWarning(browserLog) << "Downloading" << displayUrl(m_url)
+                                  << "failed:" << m_reply->error()
+                                  << m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute)
+                                         .toInt()
+                                  << m_reply->attribute(QNetworkRequest::HttpReasonPhraseAttribute)
+                                         .toString();
+            emit done(QtTaskTree::DoneResult::Error);
         });
 
         if (m_reply->isRunning())
@@ -828,7 +858,7 @@ void ExtensionsBrowser::fetchExtensions()
     // d->model->setRepositoryPath(testData("defaultdata")); return;
 #endif // WITH_TESTS
 
-    FilePaths urls = Utils::transform(settings().repositoryUrls(), &FilePath::fromUserInput);
+    const QStringList urls = settings().repositoryUrls();
 
     if (!settings().useExternalRepo() || urls.isEmpty()) {
         d->model->setRepositoryPaths({});
@@ -848,12 +878,14 @@ void ExtensionsBrowser::fetchExtensions()
     ListIterator urlIterator(urls);
 
     const auto setupDownloader = [storage, urlIterator](Downloader &downloader) {
+        const QUrl url = remoteRepositoryUrl(*urlIterator);
         storage->setFileTemplate(
-            QDir::tempPath() + "/extensionstore-XXXXXX." + urlIterator->completeSuffix());
+            QDir::tempPath() + "/extensionstore-XXXXXX."
+            + FilePath::fromString(url.path()).completeSuffix());
         if (!storage->open())
             return SetupResult::StopWithError;
-        qCDebug(browserLog) << "Downloading" << *urlIterator << "to" << storage->fileName();
-        downloader.setUrl(urlIterator->toUrl());
+        qCDebug(browserLog) << "Downloading" << displayUrl(url) << "to" << storage->fileName();
+        downloader.setUrl(url);
         downloader.setDestination(&*storage);
         return SetupResult::Continue;
     };
@@ -880,20 +912,19 @@ void ExtensionsBrowser::fetchExtensions()
         return DoneResult::Error;
     };
 
-    const auto isRemoteUrl = [urlIterator]() {
-        return urlIterator->scheme() == QLatin1String("http")
-               || urlIterator->scheme() == QLatin1String("https");
+    const auto isRemoteUrl = [urlIterator]() { return remoteRepositoryUrl(*urlIterator).isValid(); };
+
+    const auto isDirectory = [urlIterator]() {
+        return FilePath::fromUserInput(*urlIterator).isReadableDir();
     };
 
-    const auto isDirectory = [urlIterator]() { return urlIterator->isReadableDir(); };
-
     const auto warnInvalidUrl = [urlIterator] {
-        qCWarning(browserLog) << *urlIterator
+        qCWarning(browserLog) << displayUrl(QUrl(*urlIterator))
                               << "is not a http(s) url or an existing directory, skipping";
     };
 
     const auto addDirectory = [urlIterator, unpackedRepositories] {
-        *unpackedRepositories << *urlIterator;
+        *unpackedRepositories << FilePath::fromUserInput(*urlIterator);
     };
 
     // clang-format off

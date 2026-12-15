@@ -349,7 +349,7 @@ void setupInstallModule()
                         {},
                         InfoBarEntry::ButtonAction::Hide);
 
-                    entry.setCancelButtonInfo(denied);
+                    entry.setCancelButtonInfo(guardedCallback(guard, denied));
 
                     const QString details
                         = Tr::tr(

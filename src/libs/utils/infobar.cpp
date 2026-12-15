@@ -392,6 +392,13 @@ void InfoBarDisplay::update()
 {
     for (QWidget *widget : std::as_const(m_infoWidgets)) {
         widget->hide(); // Late deletion can cause duplicate infos. Hide immediately to prevent it.
+        // The connections hold copies of the entry's callbacks. Release them now, the deferred
+        // delete might never happen, e.g. during shutdown, and the callbacks can capture
+        // resources that are gone by the time the widget is finally destroyed.
+        for (QAbstractButton *button : widget->findChildren<QAbstractButton *>())
+            disconnect(button, &QAbstractButton::clicked, this, nullptr);
+        for (QComboBox *comboBox : widget->findChildren<QComboBox *>())
+            disconnect(comboBox, &QComboBox::currentIndexChanged, this, nullptr);
         widget->deleteLater();
     }
     m_infoWidgets.clear();
@@ -504,13 +511,13 @@ void InfoBarDisplay::update()
         if (info.hasCancelButton()) {
             infoWidgetCloseButton = new QToolButton;
             infoWidgetCloseButton->setObjectName("infoBarCloseButton." + id.toString());
-            // need to connect to cancelObjectbefore connecting to cancelButtonClicked,
-            // because the latter removes the button and with it any connect
-            if (info.cancelButtonCallback())
-                connect(infoWidgetCloseButton, &QAbstractButton::clicked, info.cancelButtonCallback());
-            connect(infoWidgetCloseButton, &QAbstractButton::clicked, this, [this, id] {
-                m_infoBar->removeInfo(id);
-            });
+            connect(infoWidgetCloseButton, &QAbstractButton::clicked, this,
+                    [this, id, cancel = info.cancelButtonCallback()] {
+                        if (cancel)
+                            cancel();
+                        m_infoBar->removeInfo(id);
+                    }
+            );
         }
 
         if (infoWidgetCloseButton) {
