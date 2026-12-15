@@ -662,7 +662,7 @@ public:
         });
 
         m_server.setInspector(&inspector);
-        m_server.setInstructions(
+        m_server.setOwnInstructions(
             "File and directory tools accept both local paths and remote device paths in "
             "Qt Creator's urlish form (e.g. ssh://user@host/path, docker://id/path); remote "
             "access is handled transparently, so there is no need for device-specific file "

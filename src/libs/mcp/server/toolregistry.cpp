@@ -18,9 +18,17 @@ struct Tool
     bool enabled = true;
 };
 
+struct Instructions
+{
+    QString paragraph;
+    QByteArray onlyWithHeader;
+    QStringList forTools;
+};
+
 struct Registry
 {
     std::vector<Tool> tools;
+    QList<Instructions> instructions;
 };
 
 static Registry &registry()
@@ -49,6 +57,29 @@ void ToolRegistry::registerTool(
 {
     Internal::registry().tools.push_back({tool, callback});
     emit toolRegistry().toolRegistered();
+}
+
+void ToolRegistry::addInstructions(const QString &paragraph,
+                                   const QByteArray &onlyWithHeader,
+                                   const QStringList &forTools)
+{
+    Internal::registry().instructions.append({paragraph, onlyWithHeader, forTools});
+}
+
+QStringList ToolRegistry::instructions(const Server::RequestHeader &requestHeader)
+{
+    QStringList paragraphs;
+    for (const Internal::Instructions &instructions :
+         std::as_const(Internal::registry().instructions)) {
+        if (!instructions.onlyWithHeader.isEmpty()
+            && (!requestHeader || requestHeader(instructions.onlyWithHeader).isEmpty())) {
+            continue;
+        }
+        if (!Utils::allOf(instructions.forTools, &ToolRegistry::isToolEnabled))
+            continue;
+        paragraphs.append(instructions.paragraph);
+    }
+    return paragraphs;
 }
 
 const ToolRegistry &ToolRegistry::instance()
@@ -82,7 +113,8 @@ Utils::Result<Schema::CallToolResult> ToolRegistry::callToolForTests(
 void ToolRegistry::callToolForTests(
     const QString &name,
     const Schema::CallToolRequestParams &params,
-    const ToolInterface::FinishCallback &onResult)
+    const ToolInterface::FinishCallback &onResult,
+    const QMap<QByteArray, QByteArray> &requestHeaders)
 {
     for (const auto &tool : Internal::registry().tools) {
         if (tool.metadata.name() != name)
@@ -97,7 +129,8 @@ void ToolRegistry::callToolForTests(
         const auto &callback = std::get<Server::ToolInterfaceCallback>(tool.callback);
         // An error returned instead of an answer is what the server reports
         // to the client in place of one.
-        const ToolInterface toolInterface = ToolInterface::createForTests(params, onResult);
+        const ToolInterface toolInterface = ToolInterface::createForTests(
+            params, onResult, requestHeaders);
         if (const Utils::Result<> ok = callback(params, toolInterface); !ok)
             toolInterface.finish(Utils::ResultError(ok.error()));
         return;
@@ -142,6 +175,13 @@ AutoRegisteringServer::AutoRegisteringServer(
     }
     m_nTools = Internal::registry().tools.size();
 
+    setInstructions([this](const RequestHeader &requestHeader) {
+        QStringList paragraphs = ToolRegistry::instructions(requestHeader);
+        if (!m_ownInstructions.isEmpty())
+            paragraphs.prepend(m_ownInstructions);
+        return paragraphs.join("\n\n");
+    });
+
     QObject::connect(&ToolRegistry::instance(), &ToolRegistry::toolRegistered, this, [this]() {
         for (auto i = m_nTools; i < Internal::registry().tools.size(); ++i) {
             const auto &tool = Internal::registry().tools[i];
@@ -172,6 +212,11 @@ AutoRegisteringServer::AutoRegisteringServer(
                 removeTool(toolName);
             }
         });
+}
+
+void AutoRegisteringServer::setOwnInstructions(const QString &instructions)
+{
+    m_ownInstructions = instructions;
 }
 
 } // namespace Mcp

@@ -7,6 +7,8 @@
 
 #include "../schemas/schema_2025_11_25.h"
 
+#include <QMap>
+
 class QTcpServer;
 
 namespace Mcp {
@@ -106,6 +108,18 @@ public:
         \param instructions Free-form guidance for clients.
     */
     void setInstructions(const QString &instructions);
+
+    /*! The value of a header of the HTTP request being answered, or an empty
+        value if the request has no such header or came over a transport that
+        has no headers.
+    */
+    using RequestHeader = std::function<QByteArray(const QByteArray &name)>;
+    using InstructionsCallback = std::function<QString(const RequestHeader &requestHeader)>;
+
+    /*! \brief Sets instructions that depend on the request asking for them.
+        \a instructions is called for each initialize or discover request.
+    */
+    void setInstructions(const InstructionsCallback &instructions);
 
     /*! \brief Binds the server to the given QTcpServer for incoming connections.
         \param server The QTcpServer to bind to.
@@ -280,12 +294,23 @@ public:
         Starting a task and requests to the client, such as elicitation, fail.
     */
     static ToolInterface createForTests(
-        const Schema::CallToolRequestParams &params, const FinishCallback &onFinish);
+        const Schema::CallToolRequestParams &params,
+        const FinishCallback &onFinish,
+        const QMap<QByteArray, QByteArray> &requestHeaders = {});
 
     /*!
         \brief Returns the capabilities reported by the connected client.
     */
     const Schema::ClientCapabilities &clientCapabilities() const;
+
+    /*!
+        \brief Returns the value of the header \a name of the HTTP request that
+        made this tool call, compared case-insensitively.
+
+        Returns an empty value when the request carried no such header, or when
+        the call did not come over HTTP at all.
+    */
+    QByteArray requestHeader(const QByteArray &name) const;
 
     /*!
         \brief Sends the tool call result to the client and closes the connection.

@@ -384,6 +384,9 @@ struct Responder
     // nothing to keep alive, the IO one among them.
     std::function<bool()> pingSSE;
     std::function<bool()> isCanceled;
+    // The value of a header of the HTTP request being answered. Unset on a
+    // transport that has no headers, the IO one among them.
+    std::function<QByteArray(const QByteArray &)> requestHeader;
     bool overIO = false;
 };
 
@@ -585,7 +588,16 @@ class ServerPrivate : public std::enable_shared_from_this<ServerPrivate>
     Schema::Implementation serverInfo;
 
 public:
-    QString instructions;
+    Server::InstructionsCallback instructions;
+
+    QString instructionsFor(const Responder &responder) const
+    {
+        if (!instructions)
+            return {};
+        if (responder.requestHeader)
+            return instructions(responder.requestHeader);
+        return instructions([](const QByteArray &) { return QByteArray(); });
+    }
 
     // 2026-07-28 removed the initialize handshake, so it can never be the
     // outcome of one: a client that gets here speaks an older revision.
@@ -1030,8 +1042,8 @@ public:
                               .serverInfo(serverInfo)
                               .capabilities(caps);
 
-        if (!instructions.isEmpty())
-            initResult.instructions(instructions);
+        if (const QString text = instructionsFor(responder); !text.isEmpty())
+            initResult.instructions(text);
 
         qCDebug(mcpServerLog) << "Assigning session ID" << sessionId << "to new client";
         m_sessions.insert(
@@ -1150,8 +1162,8 @@ public:
                           ._meta(V2026::ResultMetaObject()
                                      .iodotmodelcontextprotocolslashserverInfo(serverInfo2026()));
 
-        if (!instructions.isEmpty())
-            result.instructions(instructions);
+        if (const QString text = instructionsFor(responder); !text.isEmpty())
+            result.instructions(text);
 
         responder.write(QJsonDocument(QJsonObject{
             {"jsonrpc", "2.0"}, {"id", id}, {"result", V2026::toJson(result)}}));
@@ -2194,7 +2206,9 @@ public:
             if (m_inspector) {
                 auto dataFunc = m_inspector->onRequest(jsonDoc, sessionId);
 
-                Responder responderForInspector;
+                // Starts as a copy, so that whatever is not written through
+                // here, such as the request's headers, stays the request's.
+                Responder responderForInspector = responder;
                 responderForInspector.write = [responder, dataFunc](QJsonDocument doc) {
                     dataFunc(doc.toJson(QJsonDocument::Compact));
                     responder.write(doc);
@@ -2218,7 +2232,6 @@ public:
                     dataFunc(data);
                     responder.writeSSE(data);
                 };
-                responderForInspector.isCanceled = [responder]() { return responder.isCanceled(); };
                 onRequest(request->_id, *clientRequest, responderForInspector, sessionId);
                 return;
             }
@@ -2741,6 +2754,9 @@ Server::Server(Schema::Implementation serverInfo)
             r.writeSSE = [sessionId, this](QByteArray data) {
                 d->sendDataTo(data, sessionId);
             };
+            r.requestHeader = [headers = req.headers()](const QByteArray &name) {
+                return QByteArray(QByteArrayView(headers.value(name)));
+            };
 
             if (const std::optional<QJsonObject> message = parseRequestBody(req.body(), r)) {
                 const QString versionHeader
@@ -2940,6 +2956,9 @@ Server::Server(Schema::Implementation serverInfo)
 
             auto corsHeaders = d->corsHeaders(sessionId);
             Responder r;
+            r.requestHeader = [headers = req.headers()](const QByteArray &name) {
+                return QByteArray(QByteArrayView(headers.value(name)));
+            };
             auto http = std::make_shared<QHttpServerResponder>(std::move(responder));
 
             r.write = [corsHeaders, http](QJsonDocument json) {
@@ -2985,6 +3004,14 @@ Server::Server(Schema::Implementation serverInfo)
 Server::~Server() = default;
 
 void Server::setInstructions(const QString &instructions)
+{
+    if (instructions.isEmpty())
+        d->instructions = {};
+    else
+        d->instructions = [instructions](const RequestHeader &) { return instructions; };
+}
+
+void Server::setInstructions(const InstructionsCallback &instructions)
 {
     d->instructions = instructions;
 }
@@ -3391,10 +3418,21 @@ ToolInterface::ToolInterface(
 ToolInterface::~ToolInterface() {}
 
 ToolInterface ToolInterface::createForTests(
-    const Schema::CallToolRequestParams &params, const FinishCallback &onFinish)
+    const Schema::CallToolRequestParams &params,
+    const FinishCallback &onFinish,
+    const QMap<QByteArray, QByteArray> &requestHeaders)
 {
+    Responder responder;
+    if (!requestHeaders.isEmpty()) {
+        QMap<QByteArray, QByteArray> lowerCased;
+        for (auto it = requestHeaders.cbegin(); it != requestHeaders.cend(); ++it)
+            lowerCased.insert(it.key().toLower(), it.value());
+        responder.requestHeader = [lowerCased](const QByteArray &name) {
+            return lowerCased.value(name.toLower());
+        };
+    }
     ToolInterface toolInterface(
-        {}, {}, Schema::CallToolRequest().params(params), QString(), Responder());
+        {}, {}, Schema::CallToolRequest().params(params), QString(), responder);
     toolInterface.d->_onFinishForTests = onFinish;
     return toolInterface;
 }
@@ -3402,6 +3440,13 @@ ToolInterface ToolInterface::createForTests(
 const Schema::ClientCapabilities &ToolInterface::clientCapabilities() const
 {
     return d->_clientCapabilities;
+}
+
+QByteArray ToolInterface::requestHeader(const QByteArray &name) const
+{
+    if (!d->_responder.requestHeader)
+        return {};
+    return d->_responder.requestHeader(name);
 }
 
 // Suspends a tool call under the multi round-trip request pattern: the client
