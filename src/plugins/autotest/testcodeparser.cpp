@@ -322,13 +322,23 @@ static QSet<FilePath> filesOfApplicationTargets(Project *project, const CPlusPlu
     }
     // the source belonging to a header of the closure is not part of it, but can hold the test the
     // header only declares - do not follow its includes, they lead away from the application target
+    // an include can resolve to another spelling of a project file's directory, e.g. qmake
+    // canonicalizes $$PWD, so match on canonical directories and keep the project's spelling
+    QHash<FilePath, FilePath> canonicalDirs;
+    const auto canonicalStem = [&canonicalDirs](const FilePath &file) {
+        const FilePath dir = file.parentDir();
+        auto it = canonicalDirs.constFind(dir);
+        if (it == canonicalDirs.constEnd())
+            it = canonicalDirs.insert(dir, dir.canonicalPath());
+        return *it / file.completeBaseName();
+    };
     QMultiHash<FilePath, FilePath> projectFilesByStem;
     const QSet<FilePath> &projectFiles = info->sourceFiles();
     for (const FilePath &file : projectFiles)
-        projectFilesByStem.insert(file.parentDir() / file.completeBaseName(), file);
+        projectFilesByStem.insert(canonicalStem(file), file);
     QSet<FilePath> counterparts;
     for (const FilePath &file : std::as_const(result)) {
-        const FilePath stem = file.parentDir() / file.completeBaseName();
+        const FilePath stem = canonicalStem(file);
         for (auto it = projectFilesByStem.constFind(stem);
              it != projectFilesByStem.constEnd() && it.key() == stem; ++it) {
             if (it.value() != file)
