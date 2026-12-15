@@ -5,8 +5,7 @@
 // not need a package. Installing one costs a minute of packaging, signing and installing
 // per run, and the device refuses to dlopen a library that was not installed with it - so
 // the application arrives over the channel the IDE holds open, is mapped into this process
-// by hand, and its main() is called as if the loader had done it. An IDE running on the
-// device itself would have no other option at all: it cannot install what it builds.
+// by hand, and its main() is called as if the loader had done it.
 //
 // Nothing here creates a QApplication: the application being run does that, exactly as it
 // would if the platform had loaded it. Everything the Qt template set up - the Qt main
@@ -38,9 +37,9 @@ static QtcShim *shim()
     return theShim;
 }
 
-// The IDE announces the application as a length and that many bytes, and can send the
-// arguments ahead of it, announced by a length no application can have, as is a debugger
-// waiting for it. The shim has read what came before, and maybe the first header after it.
+// The IDE announces the application as a length and that many bytes, and can announce a
+// debugger waiting for it ahead of it, by a length no application can have. The shim has
+// read what came before, and maybe the first header after it.
 static bool receive(int fd, QtcShim *shim, bool *debugging, std::string *error)
 {
     for (;;) {
@@ -51,11 +50,6 @@ static bool receive(int fd, QtcShim *shim, bool *debugging, std::string *error)
         } else if (!readSize(fd, &size)) {
             *error = "no application on the channel";
             return false;
-        }
-        if (size == ArgumentsAnnouncement) {
-            if (!receiveArguments(fd, shim->launch, error))
-                return false;
-            continue;
         }
         if (size == DebugAnnouncement) {
             *debugging = true;
@@ -326,17 +320,6 @@ extern "C" __attribute__((visibility("default"))) int main(int argc, char **argv
             closeChannel(fd);
         }
         return 1;
-    }
-
-    static char self[] = "qtcrunner";
-    std::vector<char *> values;
-    if (launch.argumentsGiven) {
-        values.push_back(argc > 0 ? argv[0] : self);
-        for (std::string &argument : launch.arguments)
-            values.push_back(&argument[0]);
-        values.push_back(nullptr);
-        argc = int(values.size()) - 1;
-        argv = values.data();
     }
 
     note("calling the application's main()");

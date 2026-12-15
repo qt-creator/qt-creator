@@ -40,6 +40,7 @@ private:
 };
 
 HarmonyOsSettings &settings();
+bool isRunWithoutInstalling();
 
 void setupHarmonyOsSettingsPage();
 

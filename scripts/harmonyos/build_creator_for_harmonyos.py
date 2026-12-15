@@ -16,9 +16,7 @@ host tools only and is built locally. The inputs are mounted read-only:
   build and package: the command-line tools for HarmonyOS hosts as a tarball
   or unpacked. Without it, the toolchain stage downloads a pinned version,
 - optionally the signing profile, certificate and keystore, and a file with
-  the passphrase of the keystore, and the profile and certificate for the
-  runner, whose bundle name is a different one. The runner uses the same
-  keystore unless it is given one of its own,
+  the passphrase of the keystore,
 - this checkout, as the Qt Creator sources and the scripts.
 
 The image is for x86-64, because so are the command-line tools for Linux, and
@@ -37,15 +35,13 @@ The stages, each a script beside this one, and what they leave in --path:
     creator     build_creator.py            creator
     toolchain   build_device_toolchain.py   toolchain
     hap         build_hap.py                qtcreator.hap, or qtcreator-unsigned.hap
-    runner      build_runner_hap.py         qtcrunner.hap, or qtcrunner-unsigned.hap
 
 All other sources are pinned downloads. A later run reuses what the earlier
 one left in --path, so after the first run a stage costs little unless its
 inputs changed.
 
-The packages are installed with "hdc install -r <path>/qtcreator.hap" and
-"hdc install -r <path>/qtcrunner.hap". Qt Creator on the device runs what it
-builds through the runner.
+The package is installed with "hdc install -r <path>/qtcreator.hap". Qt Creator on
+the device runs what it builds as an installed package.
 """
 
 from __future__ import annotations
@@ -62,12 +58,11 @@ from pathlib import Path
 import build_device_toolchain
 import build_hap
 import build_qt_tools
-import build_runner_hap
 
 IMAGE = "qtc-harmonyos"
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1]
-STAGES = ["packages", "tools", "creator", "toolchain", "hap", "runner"]
+STAGES = ["packages", "tools", "creator", "toolchain", "hap"]
 PLATFORM = "linux/amd64"
 
 
@@ -184,21 +179,6 @@ def main() -> int:
     parser.add_argument("--keystore-password-file", type=absolute,
                         help="file holding the passphrase of the keystore and the key")
     parser.add_argument("--bundle", help="bundle name, the one the signing profile is for")
-    parser.add_argument("--runner-profile", type=absolute,
-                        help="signing profile for the runner, .p7b")
-    parser.add_argument("--runner-certificate", type=absolute,
-                        help="signing certificate for the runner, .cer")
-    parser.add_argument("--runner-keystore", type=absolute,
-                        help="keystore with the key for the runner, .p12. The one of "
-                             "--keystore by default")
-    parser.add_argument("--runner-key-alias",
-                        help="alias of the key for the runner. The one of --key-alias by "
-                             "default")
-    parser.add_argument("--runner-keystore-password-file", type=absolute,
-                        help="file holding the passphrase of the runner's keystore and key. "
-                             "The one of --keystore-password-file by default")
-    parser.add_argument("--runner-bundle",
-                        help="bundle name of the runner, the one its profile is for")
     parser.add_argument("--mcp-port", type=build_hap.port,
                         help="start the MCP server on this port. For development packages")
     parser.add_argument("--mcp-token-file", type=absolute,
@@ -234,10 +214,6 @@ def main() -> int:
     if args.profile and "hap" in stages:
         build_hap.check_profile(args.profile, args.bundle or build_hap.BUNDLE,
                                 with_mcp_options=build_hap.has_mcp_options(args))
-    if args.runner_profile and "runner" in stages:
-        build_hap.check_profile(args.runner_profile,
-                                args.runner_bundle or build_runner_hap.BUNDLE,
-                                with_mcp_options=False)
     args.path.mkdir(parents=True, exist_ok=True)
     volume = args.work_volume
     if not volume and not is_case_sensitive(args.path):
@@ -272,9 +248,6 @@ def main() -> int:
         "hap": ["/scripts/build_hap.py", "--build", "/out/creator", "--qt", qt,
                 "--sdk", sdk, "--packages", "/out/packages/arm64-ohos",
                 "--source", "/source"],
-        "runner": ["/scripts/build_runner_hap.py", "--qt", qt, "--sdk", sdk,
-                   "--packages", "/out/packages/arm64-ohos", "--source", "/source",
-                   "--path", "/out/runner"],
     }
 
     if args.device_sdk:
@@ -293,33 +266,14 @@ def main() -> int:
             inside = "/inputs/{}/{}".format(option.lstrip("-"), value.name)
             mounts[inside] = value
             commands["hap"] += [option, inside]
-    # The runner has a profile of its own, and uses Qt Creator's key unless it is given one.
-    runner_signing = [("--profile", args.runner_profile),
-                      ("--certificate", args.runner_certificate)]
-    if args.runner_profile:
-        runner_signing += [("--keystore", args.runner_keystore or args.keystore),
-                           ("--keystore-password-file", args.runner_keystore_password_file
-                            or args.keystore_password_file)]
-    for option, value in runner_signing:
-        if value:
-            inside = "/inputs/runner-{}/{}".format(option.lstrip("-"), value.name)
-            mounts[inside] = value
-            commands["runner"] += [option, inside]
     if args.key_alias:
         commands["hap"] += ["--key-alias", args.key_alias]
-    if args.runner_profile and (args.runner_key_alias or args.key_alias):
-        commands["runner"] += ["--key-alias", args.runner_key_alias or args.key_alias]
-    if args.runner_bundle:
-        commands["runner"] += ["--bundle", args.runner_bundle]
     if args.bundle:
         commands["hap"] += ["--bundle", args.bundle]
     if args.mcp_port is not None:
         commands["hap"] += ["--mcp-port", str(args.mcp_port)]
-    outputs = {"hap": "/out/qtcreator.hap" if args.keystore else "/out/qtcreator-unsigned.hap",
-               "runner": "/out/qtcrunner.hap" if args.runner_profile
-               else "/out/qtcrunner-unsigned.hap"}
-    for stage, output in outputs.items():
-        commands[stage] += ["--output", output]
+    output = "/out/qtcreator.hap" if args.keystore else "/out/qtcreator-unsigned.hap"
+    commands["hap"] += ["--output", output]
 
     run([args.docker, "build", "--platform", PLATFORM, "-t", IMAGE, HERE / "docker"])
 
@@ -344,10 +298,8 @@ def main() -> int:
                 + mount("volume", volume, "/out")
                 + [IMAGE, "chown", user[1], "/out"])
         command += mount("volume", volume, "/out") + mount("bind", args.path, "/results")
-        results = [output for stage, output in outputs.items() if stage in stages]
         if "hap" in stages:
-            results.append(Path(outputs["hap"]).with_suffix(".mcp-token").as_posix())
-        if results:
+            results = [output, Path(output).with_suffix(".mcp-token").as_posix()]
             script += " && for file in {}; do test ! -e $file || cp $file /results/; " \
                       "done".format(" ".join(results))
     else:

@@ -18,9 +18,6 @@
 #include <projectexplorer/runconfiguration.h>
 #include <projectexplorer/runcontrol.h>
 
-#include <qtsupport/baseqtversion.h>
-#include <qtsupport/qtkitaspect.h>
-
 #include <utils/algorithm.h>
 #include <utils/elfreader.h>
 #include <utils/hostosinfo.h>
@@ -208,7 +205,6 @@ HarmonyOsExtras harmonyOsExtras(const FilePath &buildDir, const QString &buildKe
 }
 
 // Lengths no application can have, so what follows one of them is not one.
-constexpr quint32 argumentsAnnouncement = 0xffffffff;
 constexpr quint32 qtAnnouncement = 0xfffffffe;
 constexpr quint32 debugAnnouncement = 0xfffffffd;
 
@@ -531,20 +527,14 @@ QList<QtLibrary> missingLibraries(const QtLibraries &qt, const QString &listing)
 // The libraries go first, because only the runner knows which of them it needs: it is
 // offered the whole set by name and size and answers, one letter per library, what it can
 // neither get from the platform nor find where an earlier run of the same set left it.
-//
-// Arguments go next, ahead of the application and only where the launch cannot carry them:
-// an empty list there is an answer too, and takes the launch URI the platform passes out of
-// the application's way.
 class Handover final : public QObject
 {
 public:
-    Handover(QTcpSocket *socket, const FilePath &library,
-             const std::optional<QStringList> &arguments, const QtLibraries &qt,
+    Handover(QTcpSocket *socket, const FilePath &library, const QtLibraries &qt,
              RunControl *runControl, RunnerHold *hold = nullptr, QBarrier *held = nullptr)
         : QObject(socket)
         , m_socket(socket)
         , m_library(library)
-        , m_arguments(arguments)
         , m_qt(qt)
         , m_runControl(runControl)
         , m_hold(hold)
@@ -618,13 +608,6 @@ private:
         }
         if (m_hold)
             announce(m_socket, debugAnnouncement);
-        if (m_arguments) {
-            QByteArray payload;
-            for (const QString &argument : *m_arguments)
-                payload += argument.toUtf8() + '\0';
-            announce(m_socket, argumentsAnnouncement);
-            announceText(m_socket, payload);
-        }
         const quint32 size = quint32(contents->size());
         announce(m_socket, size);
         m_socket->write(*contents);
@@ -719,17 +702,9 @@ private:
         }
     }
 
-public:
-    // Whether the runner took the Qt and ended the start it took it in, which is what a
-    // runner without a Qt of its own does: the platform does not wait for the time a Qt
-    // takes to arrive.
-    bool staged() const { return m_staged; }
-
 private:
-
     QTcpSocket * const m_socket;
     const FilePath m_library;
-    const std::optional<QStringList> m_arguments;
     const QtLibraries m_qt;
     RunControl * const m_runControl;
     RunnerHold * const m_hold;
@@ -737,6 +712,9 @@ private:
     qsizetype m_expected = 0;
     QByteArray m_answer;
     QByteArray m_text;
+    // Whether the runner took the Qt and ended the start it took it in, which is what a
+    // runner without a Qt of its own does: the platform does not wait for the time a Qt
+    // takes to arrive.
     bool m_staged = false;
     bool m_called = false;
     std::optional<int> m_returned;
@@ -785,8 +763,8 @@ public:
     }
 };
 
-// The channel is a fixed port and the runner a single instance, so a run that holds it
-// has to end before the next one can start.
+// An installed application is a single instance, so a run that holds it has to end before
+// the next one can start.
 static QPointer<RunControl> &channelHolder()
 {
     static QPointer<RunControl> holder;
@@ -809,119 +787,6 @@ static auto stopEarlierRun(RunControl *runControl)
     };
 }
 
-// Building for the platform produces an application module rather than a program, and the
-// only thing that loads one is the runner in an installed package. So a run offers it over
-// the same channel a run from a host does, and needs no forward for it: an application's
-// loopback is the device's own, and the port the runner asks on can be bound here. Nothing
-// else of the host route is available - hdc is on the other side of it, and from an
-// application sandbox the "aa" command can neither start the runner nor stop it again.
-static Group handoverRecipe(RunControl *runControl, const FilePath &library,
-                            const QStringList &arguments, const QtLibraries &qt,
-                            const std::optional<RunnerDebugging> &debugging)
-{
-    const Storage<std::unique_ptr<QTcpServer>> channelStorage;
-    const QStoredBarrier answeredBarrier;
-    const QStoredBarrier finishedBarrier;
-
-    // An implicit want is all an application may send, so the runner is reached through the
-    // scheme its package declares rather than by name.
-    const auto askForTheRunner = [runControl] {
-        const QUrl url(QString("%1://run")
-                           .arg(QString::fromLatin1(Constants::HARMONYOS_RUN_SCHEME)));
-        if (QDesktopServices::openUrl(url))
-            return true;
-        runControl->postMessage(
-            Tr::tr("The device did not accept \"%1\". Install the runner package, qtcrunner.hap.")
-                .arg(url.toString()),
-            ErrorMessageFormat);
-        return false;
-    };
-
-    const auto openChannel = [runControl, library, arguments, qt, channelStorage, answeredBarrier,
-                              finishedBarrier, askForTheRunner, debugging] {
-        QBarrier * const answered = answeredBarrier.activeStorage();
-        QBarrier * const finished = finishedBarrier.activeStorage();
-        RunnerHold * const hold = debugging ? debugging->hold.activeStorage() : nullptr;
-        QBarrier * const held = debugging ? debugging->held.activeStorage() : nullptr;
-        auto server = std::make_unique<QTcpServer>();
-        if (!server->listen(QHostAddress::LocalHost, Constants::HARMONYOS_CHANNEL_PORT)) {
-            runControl->postMessage(Tr::tr("Could not open the channel the runner asks on: %1")
-                                        .arg(server->errorString()), ErrorMessageFormat);
-            return false;
-        }
-        server->setMaxPendingConnections(1);
-        QTcpServer * const channel = server.get();
-        QObject::connect(channel, &QTcpServer::newConnection, channel,
-                         [channel, runControl, library, arguments, qt, answered, finished,
-                          askForTheRunner, hold, held] {
-            QTcpSocket * const socket = channel->nextPendingConnection();
-            QTC_ASSERT(socket, return);
-            const Handover * const handover
-                = new Handover(socket, library, arguments, qt, runControl, hold, held);
-            QObject::connect(socket, &QTcpSocket::disconnected, socket,
-                             [socket, channel, finished, handover, askForTheRunner] {
-                socket->deleteLater();
-                if (handover->staged()) {
-                    QMetaObject::invokeMethod(channel, [askForTheRunner] { askForTheRunner(); },
-                                              Qt::QueuedConnection);
-                    return;
-                }
-                // The runner closes the channel when the application's main() has returned,
-                // and the channel closes with the process, so this is the run being over. Ending it takes the channel down, and with
-                // it this socket, which a socket does not survive being emitted from - so
-                // leave the emission first. Posting to the channel is what keeps the call
-                // from reaching a barrier that a cancel has taken away in the meantime.
-                QMetaObject::invokeMethod(channel, [finished] { finished->advance(); },
-                                          Qt::QueuedConnection);
-            });
-            answered->advance();
-        });
-        *channelStorage = std::move(server);
-        channelHolder() = runControl;
-        return true;
-    };
-
-    return Group {
-        channelStorage,
-        answeredBarrier,
-        finishedBarrier,
-        QBarrierTask(stopEarlierRun(runControl)),
-        QSyncTask(openChannel),
-        QSyncTask(askForTheRunner),
-        Group {
-            parallel,
-            stopOnSuccessOrError,
-            barrierAwaiterTask(answeredBarrier),
-            timeoutTask(30s),
-            onGroupDone([runControl](DoneWith result) {
-                if (result != DoneWith::Success) {
-                    runControl->postMessage(
-                        Tr::tr(
-                            "The runner did not ask for the application. It might already be "
-                            "running, or another installed package answers the same launch."),
-                        ErrorMessageFormat);
-                }
-            })
-        },
-        // The debugger reports the start of a debug run.
-        QSyncTask([runControl, debugging] {
-            if (!debugging)
-                runControl->reportStarted();
-        }),
-        barrierAwaiterTask(finishedBarrier),
-        onGroupDone([runControl](DoneWith result) {
-            if (result == DoneWith::Cancel) {
-                runControl->postMessage(
-                    Tr::tr("The channel is closed, and the runner ends the application "
-                           "with it."),
-                    NormalMessageFormat);
-            }
-        })
-    }.withCancel([runControl] {
-        return makeObjectSignal(runControl, &RunControl::canceled);
-    });
-}
-
 /*!
     \internal
     The end of the connection with an installed application that stays in Qt Creator.
@@ -940,9 +805,6 @@ static Group handoverRecipe(RunControl *runControl, const FilePath &library,
     carries. Another process on the device can reach the port, so nothing is trusted before
     the proof: the listener serves one peer, closes after it, and keeps at most a few
     connections that have not proven anything, dropping the oldest for a new one.
-
-    A run through the runner stays on its fixed, unauthenticated port, since the runner is
-    a package that Qt Creator ships itself, and it cannot carry a key per deployment.
 */
 class InstalledRunChannel final : public QTcpServer
 {
@@ -1232,38 +1094,57 @@ Group installedRunRecipe(RunControl *runControl, InstalledRun run)
     };
 }
 
-std::optional<Group> buildDeviceRunRecipe(RunControl *runControl,
-                                          const std::optional<RunnerDebugging> &debugging)
+bool isPlainExecutable(const FilePath &library, const FilePath &target)
+{
+    return library.isEmpty() && !target.isEmpty() && !target.fileName().endsWith(".so");
+}
+
+QString thisDeviceDeploymentName()
+{
+    return Tr::tr("Install on this device");
+}
+
+QString selectThisDeviceDeployment()
+{
+    return Tr::tr("An application built for this device runs as an installed package. "
+                  "Select the \"%1\" deploy configuration.")
+        .arg(thisDeviceDeploymentName());
+}
+
+Result<> checkApplicationLibrary(const FilePath &library)
+{
+    if (!library.isEmpty())
+        return ResultOk;
+    return ResultError(Tr::tr("The build has no deployment settings that name an application "
+                              "library, so there is nothing to package. Only CMake projects "
+                              "configured with the kit's Qt write them."));
+}
+
+std::optional<Result<FilePath>> installedApplicationLibrary(RunControl *runControl)
 {
     if (!HostOsInfo::isHarmonyHost())
         return {};
-    BuildConfiguration * const bc = runControl->buildConfiguration();
-    const FilePath library
-        = bc ? applicationLibrary(bc->buildDirectory(), bc->activeBuildKey()) : FilePath();
-    if (!library.isEmpty() && !debugging && isThisDeviceDeployment(bc))
-        return installedRunRecipe(runControl);
-    if (!library.isEmpty()) {
-        const QStringList launchArguments
-            = harmonyOsExtras(bc->buildDirectory(), bc->activeBuildKey()).launchArguments;
-        const FilePath settings = deploymentSettings(bc->buildDirectory(), bc->activeBuildKey());
-        return handoverRecipe(runControl, library,
-                              launchArguments + runControl->commandLine().splitArguments(),
-                              qtLibraries(library, libraryDirectories(settings),
-                                          qtPlugins(settings)),
-                              debugging);
-    }
-    // A build that does not run harmonydeployqt, such as a qmake one, leaves no
-    // settings behind. Its target is then the module, linked against the kit's Qt.
-    const FilePath target = runControl->targetFilePath();
-    const QtSupport::QtVersion * const qt = QtSupport::QtKitAspect::qtVersion(runControl->kit());
-    if (qt && target.fileName().endsWith(".so")) {
-        const FilePath platform = qt->pluginPath().pathAppended("platforms/libqohos.so");
-        return handoverRecipe(runControl, target, runControl->commandLine().splitArguments(),
-                              qtLibraries(target, {qt->libraryPath()},
-                                          platform.isFile() ? FilePaths{platform} : FilePaths()),
-                              debugging);
-    }
-    return {};
+    const BuildConfiguration *const bc = runControl->buildConfiguration();
+    if (!bc)
+        return {};
+    const FilePath library = applicationLibrary(bc->buildDirectory(), bc->activeBuildKey());
+    if (isPlainExecutable(library, runControl->targetFilePath()))
+        return {};
+    if (!isThisDeviceDeployment(bc))
+        return ResultError(selectThisDeviceDeployment());
+    if (const Result<> ready = checkApplicationLibrary(library); !ready)
+        return ResultError(ready.error());
+    return library;
+}
+
+static std::optional<Group> buildDeviceRunRecipe(RunControl *runControl)
+{
+    const std::optional<Result<FilePath>> library = installedApplicationLibrary(runControl);
+    if (!library)
+        return {};
+    if (!*library)
+        return runControl->errorTask(library->error());
+    return installedRunRecipe(runControl);
 }
 
 Result<> checkQtcHostAvailable()
@@ -1306,7 +1187,7 @@ public:
     {
         setId("HarmonyOsBuildDeviceRunWorkerFactory");
         setRecipeProducer([](RunControl *runControl) -> Group {
-            if (const std::optional<Group> recipe = buildDeviceRunRecipe(runControl, {}))
+            if (const std::optional<Group> recipe = buildDeviceRunRecipe(runControl))
                 return *recipe;
             // Only the device Qt Creator runs on refuses to execute what it built.
             const CommandLine command = runControl->commandLine();
@@ -1484,7 +1365,7 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
     // Running without installing: the package holds the runner, and this is the
     // channel it asks on. A reverse forward puts this listener on the device's own
     // loopback, and the runner connects to it.
-    const bool viaChannel = settings().runWithoutInstalling();
+    const bool viaChannel = isRunWithoutInstalling();
     const FilePath library = viaChannel
         ? applicationLibrary(bc->buildDirectory(), bc->activeBuildKey()) : FilePath();
     if (viaChannel && library.isEmpty()) {
@@ -1516,7 +1397,7 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
             while (QTcpSocket * const socket = channel->nextPendingConnection()) {
                 QObject::connect(socket, &QTcpSocket::disconnected,
                                  socket, &QTcpSocket::deleteLater);
-                new Handover(socket, library, std::nullopt, qt, runControl, hold, held);
+                new Handover(socket, library, qt, runControl, hold, held);
             }
         });
         *channelStorage = std::move(server);
@@ -1779,6 +1660,27 @@ private:
     static constexpr std::chrono::milliseconds slowAuthenticationTimeout = 1min;
 
 private slots:
+    void testPlainExecutable_data()
+    {
+        QTest::addColumn<FilePath>("library");
+        QTest::addColumn<FilePath>("target");
+        QTest::addColumn<bool>("isPlain");
+
+        const FilePath library = FilePath::fromString("/build/libapp.so");
+        QTest::newRow("executable") << FilePath() << FilePath::fromString("/build/app") << true;
+        QTest::newRow("library target") << FilePath() << library << false;
+        QTest::newRow("application") << library << library << false;
+        QTest::newRow("no target") << FilePath() << FilePath() << false;
+    }
+
+    void testPlainExecutable()
+    {
+        QFETCH(FilePath, library);
+        QFETCH(FilePath, target);
+        QFETCH(bool, isPlain);
+        QCOMPARE(isPlainExecutable(library, target), isPlain);
+    }
+
     void testProofUsesTheRawKeyBytes()
     {
         const QByteArray keyBytes = QByteArray::fromHex(

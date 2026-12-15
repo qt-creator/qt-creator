@@ -45,6 +45,9 @@ ABILITY_STAGE = "entry/src/main/ets/qabilitystage/QAbilityStage.ets"
 DEVICE_PLUGINS = "/data/storage/el1/bundle/libs/arm64"
 DEVICE_RESOURCES = "/data/storage/el1/bundle/entry/resources/resfile/qtcreator"
 APPLICATION = "qtcreator"
+# The runner that "Run without installing" puts into a package from a desktop host. Qt Creator
+# on the device does not offer it, so the package leaves it out.
+DESKTOP_RUNNER_SOURCES = ("qtcchannel.h", "qtcrunner.cpp", "qtcshim.cpp", "qtcshim.h")
 BUNDLE = "org.qtproject.qtcreator"
 
 
@@ -380,6 +383,15 @@ def generated_project(build: Path, target: str) -> Path:
     return project
 
 
+def copy_resources(share: Path, resources: Path) -> None:
+    shutil.rmtree(resources, ignore_errors=True)
+    shutil.copytree(share, resources, symlinks=True,
+                    ignore=lambda directory, names: [
+                        name for name in names
+                        if Path(directory) == share / "harmonyos"
+                        and name in DESKTOP_RUNNER_SOURCES])
+
+
 def make_hap_project(cmake: str, build: Path, target_build: Path, target: str, sdk: Path,
                      hvigor_directory: Path, log: Path | None = None) -> Path:
     earlier_project = generated_project(target_build, target)
@@ -552,8 +564,7 @@ def main() -> int:
                                args.build / "hvigor", log=args.build / "make-hap.log")
 
     resources = project / "entry/src/main/resources/resfile/qtcreator"
-    shutil.rmtree(resources, ignore_errors=True)
-    shutil.copytree(args.build / "share/qtcreator", resources, symlinks=True)
+    copy_resources(args.build / "share/qtcreator", resources)
 
     source = args.source or Path(__file__).resolve().parents[2]
     arguments = [["-pluginpath", DEVICE_PLUGINS], ["-resourcepath", DEVICE_RESOURCES],

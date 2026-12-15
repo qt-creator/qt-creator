@@ -36,6 +36,13 @@ Utils::FilePath deploymentSettings(const Utils::FilePath &buildDir, const QStrin
 // deployment settings are not there yet.
 Utils::FilePath applicationLibrary(const Utils::FilePath &buildDir, const QString &buildKey);
 
+bool isPlainExecutable(const Utils::FilePath &library, const Utils::FilePath &target);
+QString thisDeviceDeploymentName();
+QString selectThisDeviceDeployment();
+Utils::Result<> checkApplicationLibrary(const Utils::FilePath &library);
+std::optional<Utils::Result<Utils::FilePath>> installedApplicationLibrary(
+    ProjectExplorer::RunControl *runControl);
+
 // Where the libraries the application links against are, as harmonydeployqt was told.
 Utils::FilePaths libraryDirectories(const Utils::FilePath &deploymentSettings);
 // Those and where the project's own libraries are, which a package of the application takes.
@@ -181,11 +188,6 @@ QtTaskTree::ExecutableItem untilApplicationGone(
     const std::function<void()> &onRunning = {});
 void reportApplicationEnded(ProjectExplorer::RunControl *runControl, const QString &bundle);
 
-// A run of what the device built, through the runner of an installed package. Nothing when
-// there is no module for the runner to map.
-std::optional<QtTaskTree::Group> buildDeviceRunRecipe(
-    ProjectExplorer::RunControl *runControl, const std::optional<RunnerDebugging> &debugging);
-
 enum class InstalledRun { Plain, Debugged };
 
 // A run of the package installed on this device. A debugged run leaves reporting the start
@@ -193,8 +195,7 @@ enum class InstalledRun { Plain, Debugged };
 QtTaskTree::Group installedRunRecipe(ProjectExplorer::RunControl *runControl,
                                      InstalledRun run = InstalledRun::Plain);
 
-// The device does not execute what it built, so a plain executable, which the runner
-// does not load, runs in qtchost.
+// The device does not execute what it built, so a plain executable runs in qtchost.
 Utils::Result<> checkQtcHostAvailable();
 Utils::CommandLine hostedCommandLine(const Utils::CommandLine &inferior, int gatePort);
 void setupHostedProcess(

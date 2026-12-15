@@ -250,9 +250,9 @@ static bool exists(const std::string &path)
 }
 
 // The Qt the application was built against. A package carries the Qt it was built with and
-// nothing else, and an IDE running on the device cannot put another one there, so what the
-// application needs beyond that has to come over this channel - once, because it is tens of
-// megabytes. The IDE offers the whole set by name and size, and this side asks only for
+// nothing else, and the IDE cannot put another one there, so what the application needs
+// beyond that has to come over this channel - once, because it is tens of megabytes. The
+// IDE offers the whole set by name and size, and this side asks only for
 // what it can neither get from the platform nor find in the directory an earlier run of the
 // same Qt left behind. Each file is written under a name of its own and moved into place, so
 // that a transfer that breaks off leaves nothing that looks complete.

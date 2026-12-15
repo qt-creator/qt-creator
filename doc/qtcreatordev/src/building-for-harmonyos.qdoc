@@ -7,19 +7,11 @@
 
     \QC runs on HarmonyOS PC/2-in-1 devices (see \l {Restricted Permissions})
     as an application package. On the device, it can build applications and
-    run and debug them. The scripts in \c scripts/harmonyos in the \QC sources
-    build two packages:
-
-    \list
-        \li \c qtcreator.hap, which holds \QC, its plugins, and the tools
-            it executes on the device. Those come in a native package,
-            \c qtctools.hnp, because the device executes nothing that an
-            application writes itself.
-        \li \c qtcrunner.hap, which runs what \QC builds on the device.
-            From its sandbox, \QC cannot install or start an application
-            package. Instead, it hands the application over to this
-            package, which loads it.
-    \endlist
+    run and debug them. The scripts in \c scripts/harmonyos in the \QC
+    sources build \c qtcreator.hap, which holds \QC, its plugins, and the
+    tools it executes on the device. Those come in a native package,
+    \c qtctools.hnp, because the device executes nothing that an application
+    writes itself.
 
     The build runs in a Docker image that the scripts create locally. It holds
     only the host tools, so the result does not depend on the machine that it
@@ -61,20 +53,19 @@
         \li Optionally, the command-line tools for HarmonyOS hosts, whose
             native SDK and packaging tools run on the device. Without them,
             the scripts download a pinned version.
-        \li The material for signing the packages: a keystore, a file that
+        \li The material for signing the package: a keystore, a file that
             holds the passphrase of the keystore and its key, and a profile
-            and a certificate for each package. The two packages have
-            different bundle names, so they need different profiles. Debug
-            profiles from AppGallery Connect are enough. Each profile must
-            list the devices that the package is installed on, and allow
-            the restricted permissions that the package requests in its
-            ACLs, as listed in \l {Restricted Permissions}. Otherwise, the
-            device refuses to install the package with error 9568289. The
-            scripts check the bundle name and the ACLs of a profile, and that
-            it is a debug or release profile, before they assemble the
-            package, and stop otherwise. Without signing material, the
-            scripts build the packages but leave them unsigned, and a device
-            does not install unsigned packages. For more information, see
+            and a certificate. Debug profiles from AppGallery Connect are
+            enough. The profile must list the devices that the package is
+            installed on, and allow the restricted permissions that the
+            package requests in its ACLs, as listed in
+            \l {Restricted Permissions}. Otherwise, the device refuses to
+            install the package with error 9568289. The scripts check the
+            bundle name and the ACLs of a profile, and that it is a debug or
+            release profile, before they assemble the package, and stop
+            otherwise. Without signing material, the scripts build the
+            package but leave it unsigned, and a device does not install
+            unsigned packages. For more information, see
             \l {Getting the Signing Material}.
     \endlist
 
@@ -95,57 +86,41 @@
             \c --keystore-password-file.
         \li In AppGallery Connect, create a debug certificate from the CSR,
             and download it as a \c .cer file.
-        \li Register each device that the packages are installed on. To find
+        \li Register each device that the package is installed on. To find
             the UDID of the device that \c hdc is connected to, enter:
             \badcode
             hdc shell bm get --udid
             \endcode
-        \li Create an application for each of the two bundle names. By
-            default, \c qtcreator.hap has the bundle name
-            \c org.qtproject.qtcreator. For \c qtcrunner.hap, choose a
-            bundle name of your own and pass it in \c --runner-bundle.
-        \li For each application, create a debug profile with the
-            certificate, the devices, and the \l {Restricted Permissions}
-            {restricted permissions} that the package requests, and download
-            it as a \c .p7b file.
+        \li Create an application for the bundle name. By default,
+            \c qtcreator.hap has the bundle name \c org.qtproject.qtcreator.
+        \li Create a debug profile with the certificate, the devices, and the
+            \l {Restricted Permissions}{restricted permissions} that the
+            package requests, and download it as a \c .p7b file.
     \endlist
 
-    The two profiles can share the certificate and the keystore. To sign
-    \c qtcrunner.hap with a key of its own, also pass
-    \c --runner-keystore, \c --runner-key-alias, and
-    \c --runner-keystore-password-file. Each of them defaults to the value
-    for \c qtcreator.hap. If you register another device later, create the
-    profiles again.
+    If you register another device later, create the profile again.
 
     \section2 Restricted Permissions
 
-    The packages request these restricted permissions:
+    \c qtcreator.hap requests these restricted permissions:
 
     \table
     \header
         \li Permission
-        \li Package
         \li Reason
     \row
         \li \c ohos.permission.READ_WRITE_USER_FILE
-        \li \c qtcreator.hap
         \li Opening, building, and saving projects in the user's folders,
             such as Documents, rather than only in the application sandbox.
     \row
         \li \c ohos.permission.READ_PASTEBOARD
-        \li \c qtcreator.hap
         \li Pasting text that was copied in another application into the
             editor.
     \row
         \li \c ohos.permission.ALLOW_USE_BM
-        \li \c qtcreator.hap
         \li Installing the applications that \QC packages on the device
-            with \c bm.
-    \row
-        \li \c ohos.permission.READ_PASTEBOARD
-        \li \c qtcrunner.hap
-        \li Pasting text that was copied in another application into the
-            application that \QC runs.
+            with \c bm. Without it, \QC cannot run or debug a Qt application
+            on the device.
     \endtable
 
     The Qt GUI module requests \c ohos.permission.READ_PASTEBOARD for every
@@ -188,7 +163,7 @@
 
     \section1 Building the Packages
 
-    To build both packages, enter:
+    To build the package, enter:
 
     \badcode
     scripts/harmonyos/build_creator_for_harmonyos.py \
@@ -197,9 +172,7 @@
         --path <output directory> \
         --keystore <keystore.p12> --key-alias <alias> \
         --keystore-password-file <file> \
-        --profile <profile.p7b> --certificate <certificate.cer> \
-        --runner-profile <profile.p7b> --runner-certificate <certificate.cer> \
-        --runner-bundle <bundle name>
+        --profile <profile.p7b> --certificate <certificate.cer>
     \endcode
 
     The script runs the following stages in order. Each stage is a script in
@@ -236,10 +209,6 @@
         \li \c hap
         \li \c build_hap.py
         \li \c qtcreator.hap, or \c qtcreator-unsigned.hap.
-    \row
-        \li \c runner
-        \li \c build_runner_hap.py
-        \li \c qtcrunner.hap, or \c qtcrunner-unsigned.hap.
     \endtable
 
     The output directory needs about 21 GB, 6.4 GB of which are the
@@ -294,27 +263,22 @@
     scripts/harmonyos/build_hap.py --build $OUT/creator --qt $QT --sdk $SDK \
         --packages $OUT/packages/arm64-ohos --toolchain $OUT/toolchain \
         <signing options>
-    scripts/harmonyos/build_runner_hap.py --qt $QT --sdk $SDK \
-        --packages $OUT/packages/arm64-ohos --path $OUT/runner \
-        --bundle <bundle name> <signing options>
     \endcode
 
-    The signing options are those of \c build_creator_for_harmonyos.py,
-    without the \c runner prefix for \c build_runner_hap.py. After a change
-    to \QC, run \c build_creator.py and \c build_hap.py again. They rebuild
-    only what changed.
+    The signing options are those of \c build_creator_for_harmonyos.py. After a
+    change to \QC, run \c build_creator.py and \c build_hap.py again. They
+    rebuild only what changed.
 
-    \section1 Installing the Packages
+    \section1 Installing the Package
 
-    To install the packages on a device that \c hdc is connected to, enter:
+    To install the package on a device that \c hdc is connected to, enter:
 
     \badcode
     hdc install -r <output directory>/qtcreator.hap
-    hdc install -r <output directory>/qtcrunner.hap
     \endcode
 
-    For \c hdc to install them, the device must be in developer mode, and
-    the profiles that the packages are signed with must list the device.
+    For \c hdc to install it, the device must be in developer mode, and
+    the profile that the package is signed with must list the device.
 
     \c qtcreator.hap carries the display name, publisher, version, and icon of
     the \QC build. Its version name is the display version of \QC with each
@@ -345,20 +309,18 @@
     \endcode
 
     \QC keeps its data in its application sandbox: its settings and the Qt
-    versions that it downloaded, together with their tools. \c qtcrunner.hap
-    keeps the Qt that \QC handed over to it in its own sandbox. Projects in
-    the user's folders, such as Documents, are not part of either sandbox.
+    versions that it downloaded, together with their tools. Projects in
+    the user's folders, such as Documents, are not part of the sandbox.
 
     Uninstalling a package removes its data unless you pass \c -k, as
     described in the
     \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/hdc}
-    {hdc documentation}. To uninstall the packages and keep their data, so
+    {hdc documentation}. To uninstall the package and keep its data, so
     that a later install picks up the settings and the downloaded Qt
     versions, enter:
 
     \badcode
     hdc uninstall -k <bundle name>
-    hdc uninstall -k <runner bundle name>
     \endcode
 
     Uninstalling from the application menu offers no option to keep the data.
@@ -404,21 +366,20 @@
     Qt Widgets and Qt Quick applications, and include the QML language
     server, \c qmlls.
 
-    With the default \uicontrol {Run without installing} deploy configuration,
-    \QC hands an application that you run or debug over to the runner, so
-    \c qtcrunner.hap must be installed on the device as well. To stop the
-    application, stop it in \QC as usual.
-
-    To install a debug build of an application as a package of its own,
-    select the \uicontrol {Install on this device} deploy configuration
-    instead of \uicontrol {Run without installing}, and deploy. \QC makes
-    the package from the application template of the Qt tools, signs it with
-    the signing material in the HarmonyOS preferences, and installs it under
-    the bundle name of the provisioning profile. The template covers
-    applications that use Qt GUI, Qt Widgets and Qt Quick. \QC puts the
-    plugins of the QML modules that the application imports into the
-    package, with the files of those modules and of the application's own
-    QML modules. You can start the installed application from the launcher.
+    An application that you built on the device runs from the
+    \uicontrol {Install on this device} deploy configuration, which new
+    projects get by default. \QC refuses to run or debug the application from
+    any other deploy configuration, or when the build has no deployment
+    settings of \c harmonydeployqt, as with qmake. A plain executable, which
+    has no application library, runs without a package. The configuration
+    installs a debug build of the application as a package of its own. \QC
+    makes the package from the application template of the Qt tools, signs it
+    with the signing material in the HarmonyOS preferences, and installs it
+    under the bundle name of the provisioning profile. The template covers
+    applications that use Qt GUI, Qt Widgets and Qt Quick. \QC puts the plugins
+    of the QML modules that the application imports into the package, with the
+    files of those modules and of the application's own QML modules. You can
+    start the installed application from the launcher.
 
     \uicontrol Run with this deploy configuration starts the installed
     application, passes it the command line arguments of the run
@@ -429,7 +390,7 @@
     Close an instance of the application that you opened from the launcher
     before you run it from \QC. \uicontrol Debug starts the installed
     application in the same way and attaches the debugger before the
-    application's own code runs, without the runner.
+    application's own code runs.
 
     \QC and the application agree on a key when \QC makes the package, and
     the application connects to a port that \QC opens on the loopback of the

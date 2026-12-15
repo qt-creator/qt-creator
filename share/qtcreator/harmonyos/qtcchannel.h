@@ -69,24 +69,18 @@ static inline void note(const char *format, ...)
     ::printf("%s: %s\n", NoteTag, text);
 }
 
-// What the IDE hands over. It takes charge of the arguments where the launch cannot carry
-// them - an implicit want has none, and leaves its own URI where the application expects
-// its first argument.
+// What the IDE hands over.
 struct Launch
 {
-    std::vector<std::string> arguments;
-    bool argumentsGiven = false;
     std::string qtDirectory;
     std::vector<std::string> plugins;
     // How many files of the Qt came over the channel this time.
     size_t received = 0;
 };
 
-static const size_t ArgumentsAnnouncement = 0xffffffffu;
 static const size_t QtAnnouncement = 0xfffffffeu;
 // The application is to wait for a debugger before it runs.
 static const size_t DebugAnnouncement = 0xfffffffdu;
-static const size_t ArgumentsLimit = 1024u * 1024;
 static const size_t NameLimit = 256u;
 static const size_t FileLimit = 512u * 1024 * 1024;
 
@@ -125,29 +119,6 @@ static inline bool readSize(int fd, size_t *size)
         return false;
     *size = (size_t(header[0]) << 24) | (size_t(header[1]) << 16) | (size_t(header[2]) << 8)
             | size_t(header[3]);
-    return true;
-}
-
-static inline bool receiveArguments(int fd, Launch *launch, std::string *error)
-{
-    size_t bytes = 0;
-    if (!readSize(fd, &bytes) || bytes > ArgumentsLimit) {
-        *error = "the announced arguments are not plausible";
-        return false;
-    }
-    std::string text(bytes, '\0');
-    if (bytes > 0 && !readFully(fd, &text[0], bytes)) {
-        *error = "the channel closed inside the arguments";
-        return false;
-    }
-    for (size_t at = 0; at < bytes;) {
-        const size_t end = text.find('\0', at);
-        if (end == std::string::npos)
-            break;
-        launch->arguments.push_back(text.substr(at, end - at));
-        at = end + 1;
-    }
-    launch->argumentsGiven = true;
     return true;
 }
 

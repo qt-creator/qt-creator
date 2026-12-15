@@ -19,6 +19,7 @@
 #include <coreplugin/secretaspect.h>
 #include <qtsupport/qtkitaspect.h>
 #include <projectexplorer/buildconfiguration.h>
+#include <projectexplorer/buildsystem.h>
 #include <projectexplorer/buildstep.h>
 #include <projectexplorer/deployconfiguration.h>
 #include <projectexplorer/devicesupport/devicekitaspects.h>
@@ -605,10 +606,50 @@ static bool requireThisDeviceDeployment(BuildStep *step, const BuildConfiguratio
         && step->stepList()->projectConfiguration() == bc->activeDeployConfiguration()) {
         return true;
     }
-    emit step->addOutput(Tr::tr("Use the \"Install on this device\" deployment configuration."),
-                         BuildStep::OutputFormat::ErrorMessage);
+    emit step->addOutput(selectThisDeviceDeployment(), BuildStep::OutputFormat::ErrorMessage);
     return false;
 }
+
+static bool isPlainExecutableBuild(const BuildConfiguration *bc)
+{
+    if (!isThisDeviceDeployment(bc))
+        return false;
+    const QString buildKey = bc->activeBuildKey();
+    return isPlainExecutable(applicationLibrary(bc->buildDirectory(), buildKey),
+                             bc->buildSystem()->buildTarget(buildKey).targetFilePath);
+}
+
+class PackagingStep : public AbstractProcessStep
+{
+protected:
+    using AbstractProcessStep::AbstractProcessStep;
+
+    virtual bool initPackaging(BuildConfiguration *bc) = 0;
+    virtual QtTaskTree::GroupItem packagingRecipe() = 0;
+    virtual void reportPlainExecutable() {}
+
+private:
+    bool init() final
+    {
+        if (!AbstractProcessStep::init())
+            return false;
+        BuildConfiguration *const bc = buildConfiguration();
+        QTC_ASSERT(bc, return false);
+        m_isPlainExecutable = isPlainExecutableBuild(bc);
+        if (m_isPlainExecutable) {
+            reportPlainExecutable();
+            return true;
+        }
+        return initPackaging(bc);
+    }
+
+    QtTaskTree::GroupItem runRecipe() final
+    {
+        return m_isPlainExecutable ? QtTaskTree::Group {} : packagingRecipe();
+    }
+
+    bool m_isPlainExecutable = false;
+};
 
 static FilePath installedPackagesDir()
 {
@@ -1774,7 +1815,7 @@ private:
         m_debugPieces = debugPieces(
             buildConfiguration()->buildType(),
             usesPlatformDebugStart(kit()),
-            settings().runWithoutInstalling(),
+            isRunWithoutInstalling(),
             !extras.nativePackageFiles.isEmpty());
         FilePaths contents = extras.nativePackageFiles;
         if (m_debugPieces.server) {
@@ -1958,7 +1999,7 @@ private:
                 && !shipWaitLibrary(m_project.pathAppended("entry/libs/arm64-v8a"))) {
                 return SetupResult::StopWithError;
             }
-            if (settings().runWithoutInstalling()
+            if (isRunWithoutInstalling()
                 && !shipRunnerLibrary(m_project.pathAppended("entry/libs/arm64-v8a"))) {
                 return SetupResult::StopWithError;
             }
@@ -2141,11 +2182,11 @@ static QStringList hapSignArguments(const SigningConfig &config, const QString &
 }
 
 // Unlike hvigor, hap-sign-tool takes the signing material as it is issued.
-class SignHapStep final : public AbstractProcessStep
+class SignHapStep final : public PackagingStep
 {
 public:
     SignHapStep(BuildStepList *bsl, Id id)
-        : AbstractProcessStep(bsl, id)
+        : PackagingStep(bsl, id)
     {
         setDisplayName(Tr::tr("Sign HarmonyOS package"));
         setSummaryUpdater(
@@ -2153,14 +2194,8 @@ public:
     }
 
 private:
-    bool init() final
+    bool initPackaging(BuildConfiguration *bc) final
     {
-        if (!AbstractProcessStep::init())
-            return false;
-
-        BuildConfiguration *const bc = buildConfiguration();
-        QTC_ASSERT(bc, return false);
-
         const SigningConfig config = signingConfigFromSettings(bc->environment());
         if (config.isEmpty()) {
             emit addOutput(Tr::tr("No HarmonyOS signing material is configured. The package "
@@ -2222,7 +2257,7 @@ private:
                                   m_signedPackage);
     }
 
-    QtTaskTree::GroupItem runRecipe() final
+    QtTaskTree::GroupItem packagingRecipe() final
     {
         using namespace QtTaskTree;
 
@@ -2563,11 +2598,11 @@ static Result<> stageQmlModules(const FilePath &qmlResources, const QList<QmlMod
     return ResultOk;
 }
 
-class PackageOnDeviceStep final : public AbstractProcessStep
+class PackageOnDeviceStep final : public PackagingStep
 {
 public:
     PackageOnDeviceStep(BuildStepList *bsl, Id id)
-        : AbstractProcessStep(bsl, id)
+        : PackagingStep(bsl, id)
     {
         setDisplayName(Tr::tr("Package HarmonyOS application on this device"));
         setSummaryUpdater([] {
@@ -2576,13 +2611,15 @@ public:
     }
 
 private:
-    bool init() final
+    void reportPlainExecutable() final
     {
-        if (!AbstractProcessStep::init())
-            return false;
+        emit addOutput(Tr::tr("A plain executable runs without a package; nothing to "
+                              "package or install."),
+                       OutputFormat::NormalMessage);
+    }
 
-        BuildConfiguration *const bc = buildConfiguration();
-        QTC_ASSERT(bc, return false);
+    bool initPackaging(BuildConfiguration *bc) final
+    {
         if (!requireThisDeviceDeployment(this, bc))
             return false;
 
@@ -2622,10 +2659,8 @@ private:
         m_buildDirectory = bc->buildDirectory();
         m_settings = deploymentSettings(bc->buildDirectory(), m_buildKey);
         m_library = applicationLibrary(bc->buildDirectory(), m_buildKey);
-        if (m_library.isEmpty()) {
-            emit addOutput(Tr::tr("The build names no application library to package. "
-                                  "Configure the project with the kit's Qt."),
-                           OutputFormat::ErrorMessage);
+        if (const Result<> ready = checkApplicationLibrary(m_library); !ready) {
+            emit addOutput(ready.error(), OutputFormat::ErrorMessage);
             return false;
         }
         m_platformPlugin = platformPlugin(m_settings);
@@ -2924,7 +2959,7 @@ private:
         return ProcessTask(onSetup, onDone);
     }
 
-    QtTaskTree::GroupItem runRecipe() final
+    QtTaskTree::GroupItem packagingRecipe() final
     {
         using namespace QtTaskTree;
 
@@ -2982,11 +3017,11 @@ public:
     }
 };
 
-class InstallOnDeviceStep final : public AbstractProcessStep
+class InstallOnDeviceStep final : public PackagingStep
 {
 public:
     InstallOnDeviceStep(BuildStepList *bsl, Id id)
-        : AbstractProcessStep(bsl, id)
+        : PackagingStep(bsl, id)
     {
         setDisplayName(Tr::tr("Install HarmonyOS package on this device"));
         setSummaryUpdater([] {
@@ -2995,13 +3030,8 @@ public:
     }
 
 private:
-    bool init() final
+    bool initPackaging(BuildConfiguration *bc) final
     {
-        if (!AbstractProcessStep::init())
-            return false;
-
-        BuildConfiguration *const bc = buildConfiguration();
-        QTC_ASSERT(bc, return false);
         if (!requireThisDeviceDeployment(this, bc))
             return false;
         const QString buildKey = bc->activeBuildKey();
@@ -3017,7 +3047,7 @@ private:
         return true;
     }
 
-    QtTaskTree::GroupItem runRecipe() final
+    QtTaskTree::GroupItem packagingRecipe() final
     {
         using namespace QtTaskTree;
 
@@ -3095,20 +3125,6 @@ public:
     }
 };
 
-// Where Qt Creator runs on the device, Run hands the application over to the runner,
-// which needs nothing deployed. Created first, this stays the active configuration, so
-// that installing is chosen rather than taken on as a step of every Run.
-class RunWithoutInstallingDeployConfigurationFactory final : public DeployConfigurationFactory
-{
-public:
-    RunWithoutInstallingDeployConfigurationFactory()
-    {
-        setConfigBaseId(Constants::HARMONYOS_RUN_WITHOUT_INSTALLING_DEPLOY_CONFIG_ID);
-        addSupportedTargetDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
-        setDefaultDisplayName(Tr::tr("Run without installing"));
-    }
-};
-
 class ThisDeviceDeployConfigurationFactory final : public DeployConfigurationFactory
 {
 public:
@@ -3116,7 +3132,7 @@ public:
     {
         setConfigBaseId(Constants::HARMONYOS_THIS_DEVICE_DEPLOY_CONFIG_ID);
         addSupportedTargetDeviceType(Constants::HARMONYOS_BUILD_DEVICE_TYPE);
-        setDefaultDisplayName(Tr::tr("Install on this device"));
+        setDefaultDisplayName(thisDeviceDeploymentName());
         addInitialStep(Constants::HARMONYOS_PACKAGE_ON_DEVICE_STEP_ID);
         addInitialStep(Constants::HARMONYOS_SIGN_HAP_STEP_ID);
         addInitialStep(Constants::HARMONYOS_INSTALL_ON_DEVICE_STEP_ID);
@@ -3139,8 +3155,6 @@ void setupHarmonyOsDeployConfiguration()
 {
     static HarmonyOsDeployConfigurationFactory theHarmonyOsDeployConfigurationFactory;
     if (HostOsInfo::isHarmonyHost()) {
-        static RunWithoutInstallingDeployConfigurationFactory
-            theRunWithoutInstallingDeployConfigurationFactory;
         static ThisDeviceDeployConfigurationFactory theThisDeviceDeployConfigurationFactory;
     }
 }
@@ -3219,16 +3233,16 @@ private slots:
         const FilePath moduleJson = FilePath::fromString(dir.filePath("module.json5"));
         QVERIFY(moduleJson.writeFileContents(abilityManifest()));
 
-        QVERIFY(declareLaunchScheme(moduleJson, "qtcrun"));
+        QVERIFY(declareLaunchScheme(moduleJson, "exampleapp"));
         const QString once = text(moduleJson);
-        QVERIFY(once.contains("\"scheme\": \"qtcrun\""));
+        QVERIFY(once.contains("\"scheme\": \"exampleapp\""));
         QVERIFY(once.contains("ohos.want.action.viewData"));
         // In the skill list of the ability that is launched, and beside what was there.
-        QVERIFY(once.indexOf("qtcrun") > once.indexOf("\"skills\""));
-        QVERIFY(once.indexOf("qtcrun") < once.indexOf("entity.system.home"));
+        QVERIFY(once.indexOf("exampleapp") > once.indexOf("\"skills\""));
+        QVERIFY(once.indexOf("exampleapp") < once.indexOf("entity.system.home"));
 
-        QVERIFY(declareLaunchScheme(moduleJson, "qtcrun"));
-        QCOMPARE(text(moduleJson).count("qtcrun"), 1);
+        QVERIFY(declareLaunchScheme(moduleJson, "exampleapp"));
+        QCOMPARE(text(moduleJson).count("exampleapp"), 1);
     }
 
     void testDeclareLaunchSchemeWithoutSkills()
@@ -3238,7 +3252,7 @@ private slots:
         const FilePath moduleJson = FilePath::fromString(dir.filePath("module.json5"));
         QVERIFY(moduleJson.writeFileContents(manifest()));
 
-        QVERIFY(!declareLaunchScheme(moduleJson, "qtcrun"));
+        QVERIFY(!declareLaunchScheme(moduleJson, "exampleapp"));
     }
 
     void testRunnerManifest()
@@ -3252,7 +3266,6 @@ private slots:
         QVERIFY(addPermission(expected, "ohos.permission.INTERNET"));
 
         QVERIFY(prepareHostRunnerManifest(moduleJson));
-        QVERIFY(!text(moduleJson).contains(Constants::HARMONYOS_RUN_SCHEME));
         QCOMPARE(text(moduleJson), text(expected));
     }
 
@@ -3628,7 +3641,7 @@ private slots:
             R"({ "resource-directories": ["/tmp/share/app"],
                  "native-package-files": ["/tmp/bin/ssh", "/tmp/lib/libcrypto.so.3"],
                  "launch-arguments": ["-resourcepath", "/data/x"],
-                 "launch-schemes": ["qtcrun"], "device-toolchain": true })"));
+                 "launch-schemes": ["exampleapp"], "device-toolchain": true })"));
         const HarmonyOsExtras extras = harmonyOsExtras(build, "app");
         QCOMPARE(extras.resourceDirectories.size(), 1);
         QCOMPARE(extras.resourceDirectories.first(), FilePath::fromString("/tmp/share/app"));
@@ -3636,7 +3649,7 @@ private slots:
                  FilePaths({FilePath::fromString("/tmp/bin/ssh"),
                             FilePath::fromString("/tmp/lib/libcrypto.so.3")}));
         QCOMPARE(extras.launchArguments, QStringList({"-resourcepath", "/data/x"}));
-        QCOMPARE(extras.launchSchemes, QStringList{"qtcrun"});
+        QCOMPARE(extras.launchSchemes, QStringList{"exampleapp"});
         QVERIFY(extras.deviceToolchain);
     }
 

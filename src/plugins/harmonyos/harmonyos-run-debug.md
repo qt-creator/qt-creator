@@ -133,8 +133,8 @@ actually changes between runs.
 The package holds `libqtcrunner.so` in the application's place, and the
 application library is dropped from it, which is what keeps the package
 identical across edits so it is installed once instead of once per run. The
-package is started by its bundle name and declares no scheme, so it does not
-answer Qt Creator on the device. At every run:
+package is started by its bundle name. Qt Creator on the device does not offer
+this setting, and its package leaves the runner sources out. At every run:
 
 1. Qt Creator opens a `QTcpServer` on a free host port and `hdc rport`s the
    device's 8126 to it, after removing a stale reverse forward left by a run it
@@ -150,36 +150,21 @@ answer Qt Creator on the device. At every run:
    in the application's output, which is the only diagnostic it has before Qt
    is up. Closing it is how the runner says `main()` returned.
 
-Arguments ride ahead of the application on the same channel, announced by
-`0xffffffff`, a length no application can have. They are only sent where the
-launch cannot carry them.
-
 What this costs in fidelity: the run happens under the runner's identity, so
 anything that depends on the application's own manifest has to be checked with
 a real installed package.
 
 ## Running from Qt Creator on the device
 
-`handoverRecipe()`, selected by a compile-time `Q_OS_OHOS` rather than by
-anything the build device says, because a build device reports the Linux its
-toolchains target.
-
-The channel is the same, and it is simpler: an application's loopback is the
-device's own loopback, so port 8126 is bound directly and no forward is needed.
-What is harder is starting the runner at all. `aa` is not reachable and only an
-implicit Want may be sent, so the runner package, `qtcrunner.hap`, declares
-the `qtcrun` scheme and Creator sends
-`QDesktopServices::openUrl("qtcrun://run")`.
-
-Without a package that declares the scheme, the device refuses the URL at
-once. Two consequences worth knowing when this fails otherwise. The runner has
-30 seconds to ask, and if it does not, the likely cause is that it is already
-running, since a launch reaches a running instance. A second installed package
-that declares `qtcrun` has the same effect: the platform shows "Open with"
-instead of starting the runner, and the 30 seconds run out. And stopping it is
-not possible at all: force-stopping an ability is not something an application
-may do, so cancelling the run closes the channel and says so, and the
-application keeps running.
+`buildDeviceRunRecipe()` runs what the "Install on this device" deploy
+configuration installed: the run opens a listener on the device's own loopback
+and starts the package through the scheme the template declares, as described
+in `InstalledRunChannel` in `harmonyosrunconfiguration.cpp`. A build that
+produced an application module and was not installed that way is refused, and
+says which deploy configuration to select. `aa` is not reachable from an
+application sandbox, and force-stopping an ability is not something an
+application may do, which is why the package stops itself when Qt Creator sends
+the stop byte.
 
 ## Debugging an application on the device, from a host
 
@@ -331,11 +316,11 @@ from the event loop works.
 
 ## Debugging what was built on the device
 
-`HarmonyOsBuildDeviceDebugWorkerFactory` picks one of three ways: an
+`HarmonyOsBuildDeviceDebugWorkerFactory` picks one of two ways: an
 application library deployed with "Install on this device" is debugged as
-the installed package (next section), any other application library through
-the runner, and a plain executable in `qtchost`, which is the awkward case
-below.
+the installed package (next section), and a plain executable in `qtchost`,
+which is the awkward case below. Any other application library is refused
+with the deploy configuration to select.
 
 A binary the device just built cannot be debugged where it runs: the
 environment that compiled it may not be traced at all, and Qt Creator may not
@@ -359,8 +344,8 @@ rather than a device path, because the debugger runs where the build does and
 not where the process is. A gate nothing listens on means an ordinary run, and
 `qtchost` says so and runs the binary unheld.
 
-A plain executable, which the runner does not load, goes the same way in a
-normal run, because the device would refuse to execute it:
+A plain executable goes the same way in a normal run, because the device would
+refuse to execute it:
 `HarmonyOsBuildDeviceRunWorkerFactory` starts `qtchost` with port 0, which
 connects to nothing, says nothing and runs the binary unheld. Its output, input
 and exit code are the program's. Being hosted shows in three places:
@@ -394,9 +379,9 @@ the device:
    recipe first checks that the toolchain
    has `bin/lldb-server` and, from `<package>.debug-installed`, that the
    installed package carries them and that the application library needs
-   `libqtcwait.so`. A failed check ends the run with what to do; such a
-   package is not handed to the runner instead. A build without an
-   application library, such as a plain executable, is not debugged this way.
+   `libqtcwait.so`. A failed check ends the run with what to do. A build
+   without an application library, such as a plain executable, is not
+   debugged this way.
 3. **The gate.** A connection to 8123 first ends a platform server that an
    earlier start left behind. Then a `QTcpServer` on 8124 of the loopback. A
    `hello` that names the installed bundle and does not come from Qt
@@ -415,7 +400,7 @@ the device:
    Creator's own `libqtcwait.so` in the search path. The bridge releases the
    application as on a host.
 6. **The end.** The held connection stays open until the run ends. After
-   Detach the run stays with Stop, like a run through the runner. A server
+   Detach the run stays with Stop. A server
    of a held application that was not released is ended by taking its one
    connection. A Stop before the debugger attached ends the run without an
    error.
@@ -459,7 +444,7 @@ Under `src/plugins/harmonyos/`:
 
 | File | What is in it |
 |---|---|
-| `harmonyosrunconfiguration.cpp` | both run recipes, the channel, the extras |
+| `harmonyosrunconfiguration.cpp` | the run recipes, the installed run's channel, the extras |
 | `harmonyosdebugsupport.cpp` | the debug recipes, the platform's debug start, the gate |
 | `harmonyosconstants.h` | the ports and the device paths, with the why |
 | `harmonyosconfigurations.cpp` | the kit, and the debug link flags |

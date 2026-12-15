@@ -139,16 +139,13 @@ thing.
   configures and builds with that kit. So does the Qt Quick application the
   new project wizard creates, unchanged, and it runs: its window showed, and
   the dark mode button switched it.
-- **Running.** A run of a Qt application goes through the runner package,
-  `qtcrunner.hap`, which has to be installed on the device.
-  There is no `hdc` on the device, so the first run of a Qt receives it over
-  the channel (512 MB in about 1 second), ends, and is started again. The
-  application's `main()` was reached under a second after that, and its window
-  shown.
-  A plain executable, which the runner does not load, runs in `qtchost`
-  instead, because the device refuses to execute what it built. Watched with
-  executables with and without QtCore: output, exit code, a crash and Stop
-  showed as in a desktop run.
+- **Running.** A run of a Qt application is a run of the package that "Install
+  on this device" installed. Another deploy configuration is refused with a
+  message that says so, and so is a build without the deployment settings of
+  harmonydeployqt, such as a qmake one, since nothing names its library. A
+  plain executable runs in `qtchost` instead, because the device refuses to
+  execute what it built. Watched with executables with and without QtCore:
+  output, exit code, a crash and Stop showed as in a desktop run.
 - **Debugging.** Qt Creator may not execute a file it wrote, so `qtchost` in
   its package maps the binary, reports where, and waits in `qtcHostWaiting`
   until the debugger has placed it and lets it go. Watched stopping at a
@@ -176,13 +173,12 @@ thing.
   can use the network.
 
 - **Installing on the device.** The device's kit has a deploy configuration,
-  "Install on this device", beside the default "Run without installing". It
-  packages a debug build of an application from the application template of
-  the Qt tools (`harmonyos/template` in the Qt), compiles its ArkTS records
-  with es2abc and its resources with restool from the toolchain, packs it with
-  the libraries the application needs, signs it with the signing material set
-  in the preferences and installs it with `bm`, which
-  `ohos.permission.ALLOW_USE_BM` allows (2-in-1 and PC, API 26, developer
+  "Install on this device". It packages a debug build of an application from
+  the application template of the Qt tools (`harmonyos/template` in the Qt),
+  compiles its ArkTS records with es2abc and its resources with restool from
+  the toolchain, packs it with the libraries the application needs, signs it
+  with the signing material set in the preferences and installs it with `bm`,
+  which `ohos.permission.ALLOW_USE_BM` allows (2-in-1 and PC, API 26, developer
   mode). The template is for an application that links Qt Gui, Qt Widgets or
   Qt Quick and sets no HarmonyOS target property but its bundle name. The
   plugins of the QML modules it imports go to the libraries of the package,
@@ -200,10 +196,9 @@ thing.
   as an executable of the package, which the installer then lets the
   application run. Debug starts the installed application, holds it before
   its own code runs, and attaches the device LLDB to the server the
-  application started; the runner is not needed. Watched on the same 2-in-1
-  with the runner uninstalled: a breakpoint in `main()` hit 5 of 5 times,
-  about 12 seconds after Debug including the deployment, then locals,
-  stepping, Break on Main, Restart, Detach with Stop, and Stop.
+  application started. Watched on the same 2-in-1: a breakpoint in `main()`
+  hit 5 of 5 times, about 12 seconds after Debug including the deployment,
+  then locals, stepping, Break on Main, Restart, Detach with Stop, and Stop.
 
 ## Implemented but not confirmed
 
@@ -248,17 +243,9 @@ Written and built, but never yet watched doing its job from within Qt Creator:
   anything driven from the event loop works.
 - **Loading what an application wrote.** The device refuses to `dlopen` or
   `execve` a file that was not installed with a package, whatever its location,
-  mode or signature. That is why the runner maps the application and its Qt
-  itself, and registers Qt's platform plugin by hand instead of letting Qt load
-  it.
-- **The runner's own limits.** It runs the application under the runner's
-  identity, so anything that depends on the application's own manifest still
-  has to be checked with an installed package. From the device a run cannot
-  stop the application (Stop closes the channel and leaves it running), a run
-  while an earlier one is still up reaches that one instead of starting anew,
-  and no exit status comes back. A run from a host and one from the device
-  cannot use the same device at the same time, because both want the same
-  port on it.
+  mode or signature. That is why an application that Qt Creator builds on the
+  device runs as an installed package, and why a plain executable goes through
+  `qtchost`.
 
 ## What the SDK makes awkward
 

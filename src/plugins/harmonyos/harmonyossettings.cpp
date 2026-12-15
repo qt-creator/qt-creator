@@ -29,6 +29,7 @@
 #include <utils/async.h>
 #include <utils/elfreader.h>
 #include <utils/fileutils.h>
+#include <utils/hostosinfo.h>
 #include <utils/infolabel.h>
 #include <utils/layoutbuilder.h>
 #include <utils/networkaccessmanager.h>
@@ -51,8 +52,6 @@
 #include <algorithm>
 
 #ifdef WITH_TESTS
-#include <utils/hostosinfo.h>
-
 #include <QLibraryInfo>
 #include <QTest>
 #endif
@@ -60,6 +59,11 @@
 using namespace Utils;
 
 namespace HarmonyOs::Internal {
+
+bool isRunWithoutInstalling()
+{
+    return !HostOsInfo::isHarmonyHost() && settings().runWithoutInstalling();
+}
 
 HarmonyOsSettings &settings()
 {
@@ -1188,9 +1192,11 @@ HarmonyOsSettings::HarmonyOsSettings()
                     qtStatus,
                 },
             },
-            Group {
-                title(Tr::tr("Running")),
-                Column { runWithoutInstalling },
+            If { !HostOsInfo::isHarmonyHost() } >> Then {
+                Group {
+                    title(Tr::tr("Running")),
+                    Column { runWithoutInstalling },
+                },
             },
             Group {
                 title(Tr::tr("Package Signing")),
