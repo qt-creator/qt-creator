@@ -28,6 +28,7 @@ Fixed
   by name
 * That the default exclusion pattern for file searches was not restored after a
   restart or session switch
+* That extension repository URLs with user information could not be used
 
 ### Agent Client Protocol (ACP)
 
@@ -115,6 +116,7 @@ Fixed
 * A crash when parsing finishes while a project is removed
 * A crash when re-detecting toolchains twice
 * A crash when opening kit settings without a valid default kit
+* A crash when changing environment settings
 
 ### CMake
 
@@ -211,6 +213,7 @@ Fixed
 Credits for these changes go to:
 --------------------------------
 Alessandro Portale  
+Alexandre Laurent  
 André Pönitz  
 Christian Kandeler  
 David Schulz  
@@ -219,3 +222,4 @@ Gabriel Gazzán
 Knut Petter Svendsen  
 Marcus Tillmanns  
 Michael Weghorn  
+Sebastian Mosiej  
