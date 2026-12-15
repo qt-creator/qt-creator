@@ -63,6 +63,7 @@ private:
                     const QString &detail = {});
     void showError(const QString &udid, const QString &message);
     void updateBlockShortcutsToolTip();
+    void updateSimulatorAppButton();
 
     void boot();
     void shutdownDevice();
@@ -76,6 +77,7 @@ private:
 
     QComboBox *m_deviceBox;
     Utils::QtcButton *m_runButton;
+    Utils::QtcButton *m_simulatorAppButton;
     Utils::QtcIconButton *m_popOutButton;
     Utils::QtcIconButton *m_rotateLeftButton;
     Utils::QtcIconButton *m_homeButton;

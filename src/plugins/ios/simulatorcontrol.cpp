@@ -99,15 +99,19 @@ static Result<> runSimCtlCommand(
 
 enum class SimulatorApp { Show, Hide };
 
+static FilePath simulatorAppPath()
+{
+    return IosConfigurations::developerPath() / "Applications" / "Simulator.app";
+}
+
 static QStringList simulatorAppOpenArguments()
 {
-    const FilePath simulatorAppPath = IosConfigurations::developerPath() / "Applications"
-                                      / "Simulator.app";
+    const FilePath simulatorApp = simulatorAppPath();
     // or for Xcode 27+:
     const FilePath deviceHubAppPath = IosConfigurations::developerPath().parentDir()
                                       / "Applications" / "DeviceHub.app";
 
-    return simulatorAppPath.isDir()  ? QStringList({simulatorAppPath.nativePath()})
+    return simulatorApp.isDir()      ? QStringList({simulatorApp.nativePath()})
            : deviceHubAppPath.isDir() ? QStringList({deviceHubAppPath.nativePath()})
                                       : QStringList({"-a", "DeviceHub"});
 }
@@ -132,6 +136,15 @@ static Result<> launchSimulator(const QString &simUdid,
 void openSimulatorApp()
 {
     Process::startDetached({"/usr/bin/open", simulatorAppOpenArguments()});
+}
+
+/*!
+    Returns the name of the app that openSimulatorApp() opens: Simulator, or
+    Device Hub since Xcode 27.
+*/
+QString simulatorAppName()
+{
+    return simulatorAppPath().isDir() ? QString("Simulator") : QString("Device Hub");
 }
 
 static bool isAvailable(const QJsonObject &object)

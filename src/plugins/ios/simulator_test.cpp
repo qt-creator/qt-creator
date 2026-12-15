@@ -4,6 +4,7 @@
 #include "simulator_test.h"
 
 #include "devicechrome.h"
+#include "iosconfigurations.h"
 #include "simulatordevice.h"
 #include "simulatorkeys.h"
 #include "simulatorview.h"
@@ -19,6 +20,7 @@
 #include <utils/algorithm.h>
 #include <utils/detachablewidget.h>
 #include <utils/filepath.h>
+#include <utils/qtdesignwidgets.h>
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -142,6 +144,7 @@ private slots:
     void testARunReusesTheViewInAWindowOfItsOwn();
     void testARunInAModeWithoutSideBarKeepsTheFocus();
     void testAnUnlistedSimulatorLeavesTheSelectionToTheUser();
+    void testTheAppButtonNamesTheAppOfTheXcodeFoundLater();
 };
 
 void SimulatorTest::testKeyStrokes_data()
@@ -535,6 +538,26 @@ void SimulatorTest::testAnUnlistedSimulatorLeavesTheSelectionToTheUser()
     QVERIFY(view.m_updatingDevices);
     QTRY_VERIFY_WITH_TIMEOUT(!view.m_updatingDevices, 30000);
     QCOMPARE(view.m_deviceBox->currentIndex(), chosen);
+}
+
+void SimulatorTest::testTheAppButtonNamesTheAppOfTheXcodeFoundLater()
+{
+    IosConfigurations *configurations = IosConfigurations::instance();
+    const FilePath developerPath = configurations->m_developerPath;
+    const auto restoreDeveloperPath = qScopeGuard(
+        [configurations, developerPath] { configurations->m_developerPath = developerPath; });
+
+    QTemporaryDir xcode;
+    QVERIFY(xcode.isValid());
+    const FilePath xcodeDeveloperPath = FilePath::fromString(xcode.path()) / "Contents/Developer";
+    QVERIFY((xcodeDeveloperPath / "Applications/Simulator.app").createDir());
+
+    configurations->m_developerPath.clear();
+    SimulatorView view;
+    configurations->m_developerPath = xcodeDeveloperPath;
+    view.show();
+    QCOMPARE(view.m_simulatorAppButton->text(), QString("Simulator"));
+    QTRY_VERIFY_WITH_TIMEOUT(!view.m_updatingDevices, 30000);
 }
 
 QObject *createSimulatorTest()

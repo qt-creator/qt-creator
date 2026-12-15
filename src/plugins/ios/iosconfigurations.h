@@ -93,6 +93,8 @@ signals:
     void provisioningDataChanged();
 
 private:
+    friend class SimulatorTest;
+
     IosConfigurations(QObject *parent);
     void load();
     void save();

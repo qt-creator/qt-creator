@@ -203,6 +203,7 @@ SimulatorView::SimulatorView(QWidget *parent)
 {
     m_deviceBox = new DeviceBox([this] { updateDevices(); });
     m_runButton = new QtcButton(Tr::tr("Boot"), QtcButton::SmallSecondary);
+    m_simulatorAppButton = new QtcButton({}, QtcButton::SmallSecondary);
     m_popOutButton = iconButton(Tr::tr("Open in Separate Window"),
                                 Icons::POP_OUT_TOOLBAR.icon());
     m_rotateLeftButton = iconButton(Tr::tr("Rotate Left"), Icons::ROTATE_LEFT_TOOLBAR.icon());
@@ -235,6 +236,7 @@ SimulatorView::SimulatorView(QWidget *parent)
     setTextColor(m_identifierLabel, Theme::Token_Text_Muted);
 
     connect(m_runButton, &QAbstractButton::clicked, this, &SimulatorView::toggleRunning);
+    connect(m_simulatorAppButton, &QAbstractButton::clicked, this, [] { openSimulatorApp(); });
     connect(m_rotateLeftButton, &QAbstractButton::clicked,
             this, [this] { m_screen->rotateLeft(); });
     connect(m_homeButton, &QAbstractButton::pressed,
@@ -278,6 +280,7 @@ SimulatorView::SimulatorView(QWidget *parent)
     headerLayout->setSpacing(GapHM);
     headerLayout->addWidget(m_deviceBox, 1);
     headerLayout->addWidget(m_runButton);
+    headerLayout->addWidget(m_simulatorAppButton);
     headerLayout->addWidget(m_popOutButton);
 
     auto statusLayout = new QHBoxLayout;
@@ -343,6 +346,7 @@ SimulatorView::SimulatorView(QWidget *parent)
 void SimulatorView::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
+    updateSimulatorAppButton();
     if (!m_stateWatcher) {
         m_stateWatcher = new SimulatorStateWatcher;
         m_stateWatcher->setParent(this);
@@ -353,6 +357,14 @@ void SimulatorView::showEvent(QShowEvent *event)
     }
     updateDevices();
     updateScreenStream();
+}
+
+void SimulatorView::updateSimulatorAppButton()
+{
+    const QString appName = simulatorAppName();
+    m_simulatorAppButton->setText(appName);
+    m_simulatorAppButton->setToolTip(
+        Tr::tr("Open %1, which shows the booted simulators.").arg(appName));
 }
 
 void SimulatorView::hideEvent(QHideEvent *event)
