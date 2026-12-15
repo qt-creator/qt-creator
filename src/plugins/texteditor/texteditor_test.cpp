@@ -24,6 +24,7 @@
 #include "textdocumentlayout.h"
 #include "texteditor.h"
 #include "texteditorconstants.h"
+#include "textindenter.h"
 #include "textmark.h"
 #include "textsuggestion.h"
 #include "typingsettings.h"
@@ -2203,6 +2204,60 @@ void SelectAllTest::testCursorAfterSelectAll()
 QObject *createSelectAllTest()
 {
     return new SelectAllTest;
+}
+
+// Collapses double spaces, one edit block per space, like a formatter that
+// applies its edits one at a time.
+class SpaceCollapsingIndenter final : public TextIndenter
+{
+public:
+    using TextIndenter::TextIndenter;
+
+    bool canFormat() const final { return true; }
+
+    Utils::EditOperations format(const RangesInLines &, FormattingMode) final
+    {
+        for (QTextCursor found = m_doc->find("  "); !found.isNull();
+             found = m_doc->find("  ", found.selectionStart())) {
+            found.insertText(" ");
+        }
+        return {};
+    }
+};
+
+class ReformatDocumentTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testActionFormatsTheDocumentInOneUndoStep();
+};
+
+void ReformatDocumentTest::testActionFormatsTheDocumentInOneUndoStep()
+{
+    QString title = "reformat.txt";
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, "alpha  one  two\n");
+    QVERIFY(editor);
+    const QScopeGuard closeEditor([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    TextEditorWidget *widget = TextEditorWidget::fromEditor(editor);
+    QVERIFY(widget);
+    widget->textDocument()->setIndenter(new SpaceCollapsingIndenter(widget->document()));
+    Core::EditorManager::activateEditor(editor);
+
+    Core::Command *command = Core::ActionManager::command(Constants::REFORMAT_FILE);
+    QVERIFY(command);
+    QTRY_VERIFY(command->action()->isEnabled());
+    command->action()->trigger();
+
+    QCOMPARE(widget->textDocument()->plainText(), QString("alpha one two\n"));
+    widget->document()->undo();
+    QCOMPARE(widget->textDocument()->plainText(), QString("alpha  one  two\n"));
+}
+
+QObject *createReformatDocumentTest()
+{
+    return new ReformatDocumentTest;
 }
 
 class UndoCursorTest final : public QObject

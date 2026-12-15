@@ -11,6 +11,7 @@ QObject *createTextEditorTest();
 QObject *createCleanWhitespaceTest();
 QObject *createSortLinesTest();
 QObject *createSelectAllTest();
+QObject *createReformatDocumentTest();
 QObject *createUndoCursorTest();
 QObject *createRewrapParagraphTest();
 QObject *createExternalToolReadOnlyTest();

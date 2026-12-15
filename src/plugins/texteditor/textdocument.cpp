@@ -958,7 +958,10 @@ void TextDocument::formatContents()
 void TextDocument::reformat(const ReformatCallback &onDone)
 {
     if (d->m_indenter->canFormat()) {
+        QTextCursor cursor(document());
+        cursor.beginEditBlock();
         formatContents();
+        cursor.endEditBlock();
         onDone(ResultOk);
         return;
     }

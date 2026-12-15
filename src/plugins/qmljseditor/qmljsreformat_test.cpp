@@ -7,6 +7,8 @@
 
 #include "qmljseditorsettings.h"
 
+#include <coreplugin/actionmanager/actionmanager.h>
+#include <coreplugin/actionmanager/command.h>
 #include <coreplugin/editormanager/editormanager.h>
 #include <coreplugin/editormanager/ieditor.h>
 #include <coreplugin/idocument.h>
@@ -14,6 +16,7 @@
 #include <qmljstools/qmljssettings.h>
 
 #include <texteditor/texteditor.h>
+#include <texteditor/texteditorconstants.h>
 
 #include <utils/temporarydirectory.h>
 
@@ -42,6 +45,7 @@ private slots:
     void testFormatOnSaveFormatsTheSavedDocument();
     void testReformatKeepsTheSelection();
     void testReformatReportsAFailingCustomFormatter();
+    void testReformatActionFormatsTheDocumentInOneUndoStep();
 
 private:
     IEditor *open(const QString &fileName, const QByteArray &text);
@@ -171,6 +175,29 @@ void QmlJSReformatTest::testReformatReportsAFailingCustomFormatter()
     editor->document()->reformat([&result](const Result<> &done) { result = done; });
     QVERIFY(result);
     QVERIFY(!*result);
+    // The error names the cause, not just that formatting failed.
+    QVERIFY2(result->error().contains(failing.toUserOutput()), qPrintable(result->error()));
+    QCOMPARE(editor->document()->contents(), QByteArray(unformatted));
+}
+
+void QmlJSReformatTest::testReformatActionFormatsTheDocumentInOneUndoStep()
+{
+    const QScopeGuard closeEditors([] { EditorManager::closeAllEditors(false); });
+    IEditor *editor = open("action.qml", unformatted);
+    QVERIFY(editor);
+    EditorManager::activateEditor(editor);
+
+    Command *command = ActionManager::command(TextEditor::Constants::REFORMAT_FILE);
+    QVERIFY(command);
+    QTRY_VERIFY(command->action()->isEnabled());
+    command->action()->trigger();
+
+    QCOMPARE(editor->document()->contents(),
+             QByteArray("import QtQuick\n\nItem {\n    width: 10\n}\n"));
+    // The new text and its indentation are one undo step.
+    TextEditor::TextEditorWidget *widget = TextEditor::TextEditorWidget::fromEditor(editor);
+    QVERIFY(widget);
+    widget->document()->undo();
     QCOMPARE(editor->document()->contents(), QByteArray(unformatted));
 }
 

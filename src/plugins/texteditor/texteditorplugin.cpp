@@ -113,6 +113,7 @@ void TextEditorPlugin::initialize()
     addTestCreator(createCleanWhitespaceTest);
     addTestCreator(createSortLinesTest);
     addTestCreator(createSelectAllTest);
+    addTestCreator(createReformatDocumentTest);
     addTestCreator(createUndoCursorTest);
     addTestCreator(createRewrapParagraphTest);
     addTestCreator(createExternalToolReadOnlyTest);
@@ -499,6 +500,10 @@ void TextEditorPlugin::createEditorCommands()
     TextActionBuilder(this, AUTO_FORMAT_SELECTION)
         .setText(Tr::tr("Auto-&format Selection"))
         .setDefaultKeySequence(QKeySequence(Tr::tr("Ctrl+;")))
+        .addToContainer(M_EDIT_ADVANCED, G_EDIT_FORMAT);
+    TextActionBuilder(this, REFORMAT_FILE)
+        .setText(Tr::tr("Reformat Document"))
+        .setDefaultKeySequence(QKeySequence(Tr::tr("Ctrl+Shift+;")))
         .addToContainer(M_EDIT_ADVANCED, G_EDIT_FORMAT);
     TextActionBuilder(this, REWRAP_PARAGRAPH)
         .setText(Tr::tr("&Rewrap Paragraph"))

@@ -76,15 +76,11 @@ class QmlJSEditorPluginPrivate : public QObject
 public:
     QmlJSEditorPluginPrivate();
 
-    void currentEditorChanged(IEditor *editor);
     void runSemanticScan();
-    void checkCurrentEditorSemanticInfoUpToDate();
     void autoFormatOnSave(IDocument *document, IDocument::SaveOption option);
 
     Command *addToolAction(QAction *a, Context &context, Id id,
                            ActionContainer *c1, const QString &keySequence);
-
-    FormatResult reformatFile();
 
     QmlJS::JsonSchemaManager *jsonManager() { return &m_jsonManager;}
     QmlJSQuickFixAssistProvider *quickFixAssistProvider() { return &m_quickFixAssistProvider; }
@@ -94,9 +90,6 @@ private:
     QmlJSQuickFixAssistProvider m_quickFixAssistProvider;
     QmlTaskManager m_qmlTaskManager;
 
-    QAction *m_reformatFileAction = nullptr;
-
-    QPointer<QmlJSEditorDocument> m_currentDocument;
 
     QmlJS::JsonSchemaManager m_jsonManager{{ICore::userResourcePath("json"), ICore::resourcePath("json")}};
 
@@ -176,15 +169,6 @@ QmlJSEditorPluginPrivate::QmlJSEditorPluginPrivate()
     qmlToolsMenu->addAction(cmd);
 
 
-    m_reformatFileAction = ActionBuilder(this, TextEditor::Constants::REFORMAT_FILE)
-                             .setContext(context)
-                             .addOnTriggered([this] { reformatFile(); })
-                             .setDefaultKeySequence(QKeySequence(Tr::tr("Ctrl+Shift+;")))
-                             .setText(Tr::tr("Reformat Document"))
-                             .addToContainer(Core::Constants::M_EDIT_ADVANCED, Core::Constants::G_EDIT_FORMAT)
-                             .contextAction();
-    checkCurrentEditorSemanticInfoUpToDate();
-
     cmd = ActionManager::command(TextEditor::Constants::REFORMAT_FILE);
     qmlToolsMenu->addAction(cmd);
 
@@ -223,8 +207,6 @@ QmlJSEditorPluginPrivate::QmlJSEditorPluginPrivate()
 
     FileIconProvider::registerIconOverlayForSuffix(ProjectExplorer::Constants::FILEOVERLAY_QML, "qml");
 
-    connect(EditorManager::instance(), &EditorManager::currentEditorChanged,
-            this, &QmlJSEditorPluginPrivate::currentEditorChanged);
 
     connect(EditorManager::instance(), &EditorManager::aboutToSave,
             this, &QmlJSEditorPluginPrivate::autoFormatOnSave);
@@ -261,45 +243,20 @@ static void overrideTabSettings(QPointer<QmlJSEditorDocument> document)
     document->setTabSettings(tabSettings);
 }
 
-// Prefers the current editor, so that the formatted text is applied where the user looks.
-static TextEditor::TextEditorWidget *editorWidgetFor(QmlJSEditorDocument *document)
+// The formatted text goes through the document, which keeps the cursor and
+// selection of every editor.
+static Result<> runFormatter(QmlJSEditorDocument *document, const TextEditor::Command &command)
 {
-    const QList<IEditor *> editors = DocumentModel::editorsForDocument(document);
-    if (editors.isEmpty())
-        return nullptr;
-    IEditor *currentEditor = EditorManager::currentEditor();
-    return TextEditor::TextEditorWidget::fromEditor(
-        editors.contains(currentEditor) ? currentEditor : editors.first());
+    if (!command.isValid())
+        return ResultError(Tr::tr("Cannot run \"%1\".").arg(command.executable().toUserOutput()));
+    return TextEditor::formatDocument(document, command);
 }
 
-// The action formats in the editor that the user looks at. Otherwise the text
-// goes through the document, which keeps the cursor and selection of every
-// editor, and a failing formatter is reported.
-static FormatResult runFormatter(
-    QmlJSEditorDocument *document, const TextEditor::Command &command, FormatTiming timing)
-{
-    if (timing == FormatTiming::Synchronous) {
-        if (const Result<> res = TextEditor::formatDocument(document, command); !res) {
-            MessageManager::writeSilently(res.error());
-            return FormatResult::Failed;
-        }
-        return FormatResult::Success;
-    }
-    if (auto widget = editorWidgetFor(document)) {
-        TextEditor::formatEditor(widget, command);
-        return FormatResult::Success;
-    }
-    return FormatResult::Failed;
-}
-
-static FormatResult reformatByQmlFormat(QPointer<QmlJSEditorDocument> document, FormatTiming timing)
+static Result<> reformatByQmlFormat(QPointer<QmlJSEditorDocument> document)
 {
     const FilePath &qmlformatPath = QmlFormatSettings::instance().latestQmlFormatPath();
-    if (!qmlformatPath.isExecutableFile()) {
-        Core::MessageManager::writeSilently(
-            Tr::tr("QmlFormat not found."));
-        return FormatResult::Failed;
-    }
+    if (!qmlformatPath.isExecutableFile())
+        return ResultError(Tr::tr("QmlFormat not found."));
     const CommandLine commandLine(qmlformatPath, {});
     TextEditor::Command command;
     command.setExecutable(commandLine.executable());
@@ -307,20 +264,17 @@ static FormatResult reformatByQmlFormat(QPointer<QmlJSEditorDocument> document, 
     command.addOptions(commandLine.splitArguments());
     command.addOption("--inplace");
     command.addOption("%file");
-    if (!command.isValid() || !document)
-        return FormatResult::Failed;
+    if (!document)
+        return ResultError(Tr::tr("The document was closed."));
     overrideTabSettings(document);
-    return runFormatter(document, command, timing);
+    return runFormatter(document, command);
 }
 
-static FormatResult reformatByBuiltInFormatter(
-    QPointer<QmlJSEditorDocument> document, FormatTiming timing)
+static Result<> reformatByBuiltInFormatter(QPointer<QmlJSEditorDocument> document)
 {
     if (!document)
-        return FormatResult::Failed;
-    auto *doc = document->document();
-    if (!doc)
-        return FormatResult::Failed;
+        return ResultError(Tr::tr("The document was closed."));
+    QTextDocument *doc = document->document();
 
     QmlJS::Document::Ptr documentPtr = document->semanticInfo().document;
     QmlJS::Snapshot snapshot = QmlJS::ModelManagerInterface::instance()->snapshot();
@@ -340,7 +294,7 @@ static FormatResult reformatByBuiltInFormatter(
 
     // The AST lacks the tokens skipped by the lexer, so reformatting would drop them.
     if (!documentPtr->isParsedCorrectly() || documentPtr->hasSkippedTokens())
-        return FormatResult::Failed;
+        return ResultError(Tr::tr("The built-in formatter cannot format code with syntax errors."));
 
     QmlJSTools::QmlJSCodeStylePreferences *codeStyle
         = QmlJSTools::globalQmlJSCodeStyle();
@@ -351,18 +305,13 @@ static FormatResult reformatByBuiltInFormatter(
         tabSettings.m_tabSize,
         codeStyle->currentCodeStyleSettings().lineLength);
 
+    // One undo step for the new text and its indentation.
     QTextCursor tc(document->document());
-    TextEditor::TextEditorWidget *widget = timing == FormatTiming::Interactive
-                                               ? editorWidgetFor(document)
-                                               : nullptr;
-    if (widget)
-        TextEditor::updateEditorText(widget, newText);
-    else
-        TextEditor::updateDocumentText(doc, newText);
+    tc.beginEditBlock();
+    TextEditor::updateDocumentText(doc, newText);
     // Rewrite doesn't respect tabs, only inserts spaces.
     // Also use indenter to take tabs into account.
     QTextBlock block = doc->firstBlock();
-    tc.beginEditBlock();
     while (block.isValid()) {
         if (auto *indenter = document->indenter()) {
             indenter->indentBlock(block, QChar::Null, tabSettings);
@@ -370,38 +319,16 @@ static FormatResult reformatByBuiltInFormatter(
         block = block.next();
     }
     tc.endEditBlock();
-    return FormatResult::Success;
+    return ResultOk;
 }
 
-static FormatResult reformatUsingLanguageServer(QPointer<QmlJSEditorDocument> document)
-{
-    if (!document)
-        return FormatResult::Failed;
-
-    if (!document->formatter())
-        return FormatResult::Failed;
-
-    TextEditor::TextEditorWidget *editorWidget = editorWidgetFor(document);
-    if (!editorWidget)
-        return FormatResult::Failed;
-
-    overrideTabSettings(document);
-    document->setFormatterMode(TextEditor::Formatter::FormatMode::FullDocument);
-    editorWidget->autoFormat();
-    return FormatResult::Success;
-}
-
-static FormatResult reformatByCustomFormatter(
-    QPointer<QmlJSEditorDocument> document,
-    const QmlJSTools::QmlJSCodeStyleSettings &settings,
-    FormatTiming timing)
+static Result<> reformatByCustomFormatter(
+    QPointer<QmlJSEditorDocument> document, const QmlJSTools::QmlJSCodeStyleSettings &settings)
 {
     const FilePath &formatter = settings.customFormatterPath;
     const QStringList &args = settings.customFormatterArguments.split(" ", Qt::SkipEmptyParts);
-    if (!formatter.isExecutableFile()) {
-        MessageManager::writeSilently(Tr::tr("Custom formatter path not found."));
-        return FormatResult::Failed;
-    }
+    if (!formatter.isExecutableFile())
+        return ResultError(Tr::tr("Custom formatter path not found."));
     const CommandLine commandLine(formatter, args);
     TextEditor::Command command;
     command.setExecutable(commandLine.executable());
@@ -409,49 +336,37 @@ static FormatResult reformatByCustomFormatter(
     command.addOptions(commandLine.splitArguments());
     command.addOption("--inplace");
     command.addOption("%file");
-    if (!command.isValid() || !document)
-        return FormatResult::Failed;
-    return runFormatter(document, command, timing);
+    if (!document)
+        return ResultError(Tr::tr("The document was closed."));
+    return runFormatter(document, command);
 }
 
-FormatResult reformatDocument(QmlJSEditorDocument *document, FormatTiming timing)
+Result<> reformatDocument(QmlJSEditorDocument *document)
 {
     QmlJSTools::QmlJSCodeStylePreferences *codeStyle = QmlJSTools::globalQmlJSCodeStyle();
     const QmlJSCodeStyleSettings settings = codeStyle->currentCodeStyleSettings();
 
     const auto tryReformat = [document, codeStyle](auto formatterFunction) {
         document->setCodeStyle(codeStyle);
-        const FormatResult result = formatterFunction(document);
-        if (result != FormatResult::Success) {
-            MessageManager::writeSilently(
-                Tr::tr("Error: Formatting failed with the selected formatter."));
-        }
-        return result;
+        return formatterFunction(document);
     };
 
     switch (settings.formatter) {
     case QmlJSCodeStyleSettings::Formatter::QmlFormat:
-        return tryReformat([timing](auto doc) {
-            // The LSP formats asynchronously, use qmlformat when the result is needed at once.
-            return timing == FormatTiming::Interactive
-                           && LanguageClient::LanguageClientManager::clientForDocument(doc)
-                       ? reformatUsingLanguageServer(doc)
-                       : reformatByQmlFormat(doc, timing);
-        });
+        return tryReformat([](auto doc) { return reformatByQmlFormat(doc); });
 
     case QmlJSCodeStyleSettings::Formatter::Custom:
-        return tryReformat([&settings, timing](auto doc) {
-            return reformatByCustomFormatter(doc, settings, timing);
-        });
+        return tryReformat(
+            [&settings](auto doc) { return reformatByCustomFormatter(doc, settings); });
 
     case QmlJSCodeStyleSettings::Formatter::Builtin:
     default:
-        return tryReformat([timing](auto doc) { return reformatByBuiltInFormatter(doc, timing); });
+        return tryReformat([](auto doc) { return reformatByBuiltInFormatter(doc); });
     }
 }
 
-// Prefers the language server like the action does, but only if it can format
-// the whole document; qmlformat does that otherwise.
+// With qmlformat chosen, prefers the language server, if it can format the
+// whole document; qmlformat does that otherwise.
 void reformatDocument(QmlJSEditorDocument *document,
                       const std::function<void(const Result<> &)> &onDone)
 {
@@ -464,19 +379,7 @@ void reformatDocument(QmlJSEditorDocument *document,
         if (document->reformatWithFormatter(onDone))
             return;
     }
-    if (reformatDocument(document, FormatTiming::Synchronous) != FormatResult::Success)
-        onDone(ResultError(Tr::tr("Formatting failed with the selected formatter.")));
-    else
-        onDone(ResultOk);
-}
-
-FormatResult QmlJSEditorPluginPrivate::reformatFile()
-{
-    if (!m_currentDocument) {
-        MessageManager::writeSilently(Tr::tr("Error: No current document to format."));
-        return FormatResult::Failed;
-    }
-    return reformatDocument(m_currentDocument, FormatTiming::Interactive);
+    onDone(reformatDocument(document));
 }
 
 Command *QmlJSEditorPluginPrivate::addToolAction(QAction *a,
@@ -495,39 +398,11 @@ QmlJSQuickFixAssistProvider *quickFixAssistProvider()
     return dd->quickFixAssistProvider();
 }
 
-void QmlJSEditorPluginPrivate::currentEditorChanged(IEditor *editor)
-{
-    QmlJSEditorDocument *document = nullptr;
-    if (editor)
-        document = qobject_cast<QmlJSEditorDocument *>(editor->document());
-
-    if (m_currentDocument)
-        m_currentDocument->disconnect(this);
-    m_currentDocument = document;
-    if (document) {
-        connect(document->document(), &QTextDocument::contentsChanged,
-                this, &QmlJSEditorPluginPrivate::checkCurrentEditorSemanticInfoUpToDate);
-        connect(document, &QmlJSEditorDocument::semanticInfoUpdated,
-                this, &QmlJSEditorPluginPrivate::checkCurrentEditorSemanticInfoUpToDate);
-    }
-}
-
 void QmlJSEditorPluginPrivate::runSemanticScan()
 {
     m_qmlTaskManager.updateSemanticMessagesNow();
     TaskHub::setCategoryVisibility(Constants::TASK_CATEGORY_QML_ANALYSIS, true);
     TaskHub::requestPopup();
-}
-
-void QmlJSEditorPluginPrivate::checkCurrentEditorSemanticInfoUpToDate()
-{
-    if (QmlJSTools::globalQmlJSCodeStyle()->currentCodeStyleSettings().formatter
-        != QmlJSTools::QmlJSCodeStyleSettings::Builtin) {
-        m_reformatFileAction->setEnabled(true);
-        return;
-    }
-    const bool semanticInfoUpToDate = m_currentDocument && !m_currentDocument->isSemanticInfoOutdated();
-    m_reformatFileAction->setEnabled(semanticInfoUpToDate);
 }
 
 void QmlJSEditorPluginPrivate::autoFormatOnSave(IDocument *document, IDocument::SaveOption option)
@@ -547,8 +422,10 @@ void QmlJSEditorPluginPrivate::autoFormatOnSave(IDocument *document, IDocument::
             return;
     }
 
-    if (auto qmlJSDocument = qobject_cast<QmlJSEditorDocument *>(document))
-        reformatDocument(qmlJSDocument, FormatTiming::Synchronous);
+    if (auto qmlJSDocument = qobject_cast<QmlJSEditorDocument *>(document)) {
+        if (const Result<> res = reformatDocument(qmlJSDocument); !res)
+            MessageManager::writeSilently(res.error());
+    }
 }
 
 class QmlJSEditorPlugin final : public ExtensionSystem::IPlugin

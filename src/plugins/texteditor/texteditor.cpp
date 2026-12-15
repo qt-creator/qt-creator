@@ -61,6 +61,7 @@
 #include <coreplugin/icore.h>
 #include <coreplugin/locator/locatormanager.h>
 #include <coreplugin/manhattanstyle.h>
+#include <coreplugin/messagemanager.h>
 #include <coreplugin/navigationwidget.h>
 
 #include <QtTaskTree/QSingleTaskTreeRunner>
@@ -1396,6 +1397,7 @@ public:
     QAction *m_cutAction = nullptr;
     QAction *m_autoIndentAction = nullptr;
     QAction *m_autoFormatAction = nullptr;
+    QAction *m_reformatAction = nullptr;
     QAction *m_visualizeWhitespaceAction = nullptr;
     QAction *m_textWrappingAction = nullptr;
     QAction *m_unCommentSelectionAction = nullptr;
@@ -5932,6 +5934,11 @@ void TextEditorWidgetPrivate::registerActions()
                              .addOnTriggered([this] { q->autoFormat(); })
                              .setScriptable(true)
                              .contextAction();
+    m_reformatAction = ActionBuilder(this, REFORMAT_FILE)
+                           .setContext(m_editorContext)
+                           .addOnTriggered([this] { q->reformat(); })
+                           .setScriptable(true)
+                           .contextAction();
     m_modifyingActions << ActionBuilder(this, REWRAP_PARAGRAPH)
                               .setContext(m_editorContext)
                               .addOnTriggered([this] { q->rewrapParagraph(); })
@@ -6233,6 +6240,7 @@ void TextEditorWidgetPrivate::registerActions()
     // and disable them
     m_modifyingActions << m_autoIndentAction;
     m_modifyingActions << m_autoFormatAction;
+    m_modifyingActions << m_reformatAction;
     m_modifyingActions << m_unCommentSelectionAction;
 
     updateOptionalActions();
@@ -6279,6 +6287,7 @@ void TextEditorWidgetPrivate::updateOptionalActions()
                          && !q->isReadOnly();
     m_autoIndentAction->setEnabled(formatEnabled);
     m_autoFormatAction->setEnabled(formatEnabled);
+    m_reformatAction->setEnabled(formatEnabled);
 }
 
 void TextEditorWidgetPrivate::updateRedoAction()
@@ -12284,6 +12293,21 @@ void TextEditorWidget::autoFormat()
     cursor.beginEditBlock();
     d->m_document->autoFormat(cursor);
     cursor.endEditBlock();
+}
+
+/*!
+    Formats the whole document with the formatter that the user chose for it,
+    and reports a failure, such as a missing formatter, in
+    \uicontrol {General Messages}.
+
+    \sa Core::IDocument::reformat()
+*/
+void TextEditorWidget::reformat()
+{
+    textDocument()->reformat([](const Result<> &result) {
+        if (!result)
+            MessageManager::writeFlashing(result.error());
+    });
 }
 
 void TextEditorWidget::encourageApply()

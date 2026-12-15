@@ -413,6 +413,7 @@ public:
     virtual void unCommentSelection();
 
     virtual void autoFormat();
+    void reformat();
 
     // Invokable for FakeVim, which changes the text itself.
     Q_INVOKABLE virtual void encourageApply();

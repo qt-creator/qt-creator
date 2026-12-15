@@ -28,17 +28,7 @@ void setupQmlJSEditor();
 void inspectElement();
 void showContextPane();
 
-enum class FormatResult {
-    Success,
-    Failed
-};
-
-enum class FormatTiming {
-    Interactive,
-    Synchronous // Done when the call returns, for a save.
-};
-
-FormatResult reformatDocument(QmlJSEditorDocument *document, FormatTiming timing);
+Utils::Result<> reformatDocument(QmlJSEditorDocument *document);
 void reformatDocument(QmlJSEditorDocument *document,
                       const std::function<void(const Utils::Result<> &)> &onDone);
 
