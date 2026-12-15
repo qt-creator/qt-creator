@@ -10,6 +10,7 @@
 #include <utils/layoutbuilder.h>
 #include <utils/qtcassert.h>
 #include <utils/qtdesignwidgets.h>
+#include <utils/stringutils.h>
 #include <utils/stylehelper.h>
 #include <utils/theme/theme.h>
 #include <utils/theme/theme_p.h>
@@ -29,6 +30,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMetaEnum>
 #include <QPainter>
 #include <QPointer>
@@ -66,6 +68,8 @@ constexpr int kSpacingContentExtent = PrimitiveXxl;
 constexpr char kTabKey[] = "Core/DesignSystemInspectorTab";
 constexpr char kComponentKey[] = "Core/DesignSystemInspectorComponent";
 constexpr char kBackgroundKey[] = "Core/DesignSystemInspectorBackground";
+// Copying a table item gives this text instead of the item's own.
+constexpr int kCopyTextRole = Qt::UserRole;
 
 static QLabel *textLabel(const QString &text, const TextFormat &tf)
 {
@@ -79,6 +83,24 @@ static QTableWidgetItem *tableItem(const QString &text, const TextFormat &tf)
     auto item = new QTableWidgetItem(text);
     item->setFont(tf.font());
     item->setForeground(tf.color());
+    return item;
+}
+
+static QString copyText(const QTableWidgetItem *item)
+{
+    if (!item)
+        return {};
+    const QVariant text = item->data(kCopyTextRole);
+    return text.isValid() ? text.toString() : item->text();
+}
+
+// Shows the key and copies it with the scope of the enum, such as
+// Utils::Theme::Token_Text_Default.
+static QTableWidgetItem *enumKeyItem(const QMetaEnum &metaEnum, const QString &key,
+                                     const TextFormat &tf)
+{
+    QTableWidgetItem *item = tableItem(key, tf);
+    item->setData(kCopyTextRole, QString("%1::%2").arg(QString::fromLatin1(metaEnum.scope()), key));
     return item;
 }
 
@@ -366,7 +388,28 @@ static QTableWidget *colorTable(int rowCount, const QStringList &headerLabels)
     // colorTablePage() fits the columns.
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+
+    auto copyAction = new QAction(table);
+    copyAction->setShortcut(QKeySequence::Copy);
+    copyAction->setShortcutContext(Qt::WidgetShortcut);
+    QObject::connect(copyAction, &QAction::triggered, table, [table] {
+        const QString text = copyText(table->currentItem());
+        if (!text.isEmpty())
+            Utils::setClipboardAndSelection(text);
+    });
+    table->addAction(copyAction);
+    table->setContextMenuPolicy(Qt::CustomContextMenu);
+    QObject::connect(table, &QWidget::customContextMenuRequested, table,
+                     [table, copyAction](const QPoint &pos) {
+        QTableWidgetItem *item = table->itemAt(pos);
+        const QString text = copyText(item);
+        if (text.isEmpty())
+            return;
+        table->setCurrentItem(item);
+        copyAction->setText(QString("Copy \"%1\"").arg(text));
+        QMenu::exec({copyAction}, table->viewport()->mapToGlobal(pos), nullptr, table);
+    });
     return table;
 }
 
@@ -409,13 +452,18 @@ static QTableWidgetItem *colorValueItem(const QColor &color)
     QFont font = kPlainTf.font();
     font.setFamilies(QFontDatabase::systemFont(QFontDatabase::FixedFont).families());
     item->setFont(font);
+    if (!color.isValid())
+        item->setData(kCopyTextRole, QString());
     return item;
 }
 
 static QTableWidgetItem *definitionItem(const QString &definition)
 {
-    return tableItem(definition,
-                     definition.startsWith(kTokenPrefix) ? kEmphasizedAccentTf : kPlainTf);
+    const TextFormat &tf = definition.startsWith(kTokenPrefix) ? kEmphasizedAccentTf : kPlainTf;
+    const QMetaEnum colorEnum = QMetaEnum::fromType<Theme::Color>();
+    bool isColorKey = false;
+    colorEnum.keyToValue(definition.toLatin1().constData(), &isColorKey);
+    return isColorKey ? enumKeyItem(colorEnum, definition, tf) : tableItem(definition, tf);
 }
 
 // All theme colors. Tokens, and colors that the theme defines by a token, stand out.
@@ -437,7 +485,8 @@ static QWidget *themeColorsPage()
         if (isToken || isDefinedByToken)
             ++tokenBasedCount;
 
-        QTableWidgetItem *nameItem = tableItem(name, isToken ? kEmphasizedTf : kPlainTf);
+        QTableWidgetItem *nameItem = enumKeyItem(colorEnum, name,
+                                                 isToken ? kEmphasizedTf : kPlainTf);
         nameItem->setData(Qt::DecorationRole, colorPreview(color, table->devicePixelRatio()));
         table->setItem(row, NameColumn, nameItem);
         table->setItem(row, ValueColumn, colorValueItem(color));
@@ -504,7 +553,8 @@ static QWidget *palettePage()
         const int row = table->rowCount();
         table->insertRow(row);
         table->setItem(row, RoleColumn,
-                       tableItem(QString::fromLatin1(roleEnum.valueToKey(role)), kPlainTf));
+                       enumKeyItem(roleEnum, QString::fromLatin1(roleEnum.valueToKey(role)),
+                                   kPlainTf));
         const auto setColorItem = [table, row, role, &palette](int column,
                                                               QPalette::ColorGroup group) {
             const QColor color = palette.color(group, role);
