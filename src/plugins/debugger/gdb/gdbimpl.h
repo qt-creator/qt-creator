@@ -204,6 +204,7 @@ private:
     void checkTargetReverseSupport();
     void restartWatchdog();
     bool usesOutputCollector() const;
+    bool usesTargetAsync() const;
     void setInferiorEnvironment(const Utils::Environment &base,
                                 const Utils::Environment &environment, bool onHost);
     void setExecArguments(const Utils::CommandLine &command);

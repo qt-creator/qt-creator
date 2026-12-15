@@ -200,10 +200,8 @@ GdbImpl::GdbImpl(const GdbImplStartData &startData)
         if (!isPlainRun)
             reportEngineSetupOk();
 
-        const bool targetAsync = m_startData.isSet(GdbImplFlag::ForceTargetAsync)
-            || std::holds_alternative<AttachToRemoteServerData>(m_startData.inferiorStartData);
         runCommand({QString("-interpreter-exec console \"set mi-async %1\"")
-                        .arg(QLatin1String(targetAsync ? "on" : "off"))});
+                        .arg(QLatin1String(usesTargetAsync() ? "on" : "off"))});
 
         // What GdbEngine::handleGdbStarted() sets, minus the settings-driven ones:
         // pending breakpoints for libraries that are not loaded yet, untruncated
@@ -588,6 +586,12 @@ bool GdbImpl::usesOutputCollector() const
 {
     return std::holds_alternative<ProcessRunData>(m_startData.inferiorStartData)
            && m_startData.debuggerRunData.command.executable().isLocal();
+}
+
+bool GdbImpl::usesTargetAsync() const
+{
+    return m_startData.isSet(GdbImplFlag::ForceTargetAsync)
+           || std::holds_alternative<AttachToRemoteServerData>(m_startData.inferiorStartData);
 }
 
 void GdbImpl::setInferiorEnvironment(const Environment &base, const Environment &environment,
@@ -2388,12 +2392,17 @@ void GdbImpl::requestInferiorInterrupt()
         if (!interruptProcess(pid, &errorMessage))
             reportInterruptFailed(errorMessage);
     };
-    if (const auto *attachData = std::get_if<AttachToProcessData>(&m_startData.inferiorStartData)) {
+    const bool gdbOnHost = m_startData.debuggerRunData.command.executable().isLocal();
+    const auto *attachData = std::get_if<AttachToProcessData>(&m_startData.inferiorStartData);
+    const bool isRun = std::holds_alternative<ProcessRunData>(m_startData.inferiorStartData);
+    if (gdbOnHost && attachData) {
         interrupt(attachData->pid.pid());
-    } else if (std::holds_alternative<ProcessRunData>(m_startData.inferiorStartData)) {
+    } else if (gdbOnHost && isRun) {
         interrupt(m_inferiorPid);
     } else if (std::holds_alternative<AttachToTerminalStubData>(m_startData.inferiorStartData)) {
         emit interruptTerminalRequested();
+    } else if ((attachData || isRun) && !usesTargetAsync()) {
+        m_gdbProc.interrupt();
     } else {
         runCommandNow({"-exec-interrupt", [this](const DebuggerResponse &response) {
             if (response.resultClass != ResultFail || !m_inferiorRunning)
