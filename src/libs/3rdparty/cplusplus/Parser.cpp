@@ -3616,10 +3616,9 @@ bool Parser::parseExpressionStatement(StatementAST *&node)
         ExpressionStatementAST *ast = new (previousPool) ExpressionStatementAST;
         if (expression)
             ast->expression = expression->clone(previousPool);
-        if (match(T_SEMICOLON, &ast->semicolon_token)) {
-            node = ast;
-            parsed = true;
-        }
+        match(T_SEMICOLON, &ast->semicolon_token);
+        node = ast;
+        parsed = true;
     }
 
     _inExpressionStatement = wasInExpressionStatement;
@@ -4166,8 +4165,11 @@ bool Parser::parseForStatement(StatementAST *&node)
             const bool savedBlockErrors = _translationUnit->blockErrors(true);
             if (!parseSimpleDeclaration(ast->initDecl)) {
                 rewind(savedCursor);
-                if (!parseExpressionStatement(ast->initStmt))
+                if (!parseExpressionStatement(ast->initStmt)
+                    || !ast->initStmt->asExpressionStatement()->semicolon_token) {
+                    ast->initStmt = nullptr;
                     rewind(savedCursor);
+                }
             }
             _translationUnit->blockErrors(savedBlockErrors);
         }

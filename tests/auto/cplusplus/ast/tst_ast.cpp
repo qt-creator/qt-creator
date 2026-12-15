@@ -134,6 +134,7 @@ private slots:
     void function_call_3();
     void function_call_4();
     void nested_deref_expression();
+    void incomplete_parenthesized_member_call();
     void assignment_1();
     void assignment_2();
 
@@ -835,6 +836,20 @@ void tst_AST::nested_deref_expression()
     AST *ast = unit->ast();
     QVERIFY(ast != 0);
     QVERIFY(ast->asExpressionStatement());
+}
+
+void tst_AST::incomplete_parenthesized_member_call()
+{
+    std::shared_ptr<TranslationUnit> unit(parseStatement("(new QObject)->connect(a, &QObject::x"));
+    AST *ast = unit->ast();
+    QVERIFY(ast);
+    ExpressionStatementAST *stmt = ast->asExpressionStatement();
+    QVERIFY(stmt);
+    QVERIFY(stmt->expression);
+    CallAST *call = stmt->expression->asCall();
+    QVERIFY(call);
+    QVERIFY(call->base_expression);
+    QVERIFY(call->base_expression->asMemberAccess());
 }
 
 void tst_AST::assignment_1()

@@ -166,6 +166,7 @@ void tst_cxx11::parse_data()
     QTest::newRow("rangeFor.1") << 2011;
     QTest::newRow("rangeFor.2") << 2011;
     QTest::newRow("rangeFor.3") << 2020;
+    QTest::newRow("rangeFor.4") << 2020;
     QTest::newRow("aliasDecl.1") << 2011;
     QTest::newRow("enums.1") << 2011;
     QTest::newRow("templateGreaterGreater.1") << 2011;
