@@ -2,11 +2,12 @@
 # Copyright (C) 2026 The Qt Company Ltd.
 # SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from build_hap import clang_version, lldb_server
+from build_hap import clang_version, granted_permissions, lldb_server, restricted_permissions
 
 
 def make_sdk(root: Path, versions: list[str]) -> Path:
@@ -16,6 +17,19 @@ def make_sdk(root: Path, versions: list[str]) -> Path:
         server.parent.mkdir(parents=True)
         server.write_text(version)
     return root
+
+
+def make_permission_definitions(root: Path) -> Path:
+    toolchains = root / "toolchains"
+    (toolchains / "lib").mkdir(parents=True)
+    permissions = [
+        {"name": "granted", "availableLevel": "normal", "grantMode": "system_grant"},
+        {"name": "asked", "availableLevel": "normal", "grantMode": "user_grant"},
+        {"name": "restricted", "availableLevel": "system_basic", "grantMode": "system_grant"},
+    ]
+    (toolchains / "lib/PermissionDefinitions.json").write_text(
+        json.dumps({"definePermissions": permissions}))
+    return toolchains
 
 
 class SdkLookupTest(unittest.TestCase):
@@ -54,6 +68,11 @@ class SdkLookupTest(unittest.TestCase):
         (self.root / "native/llvm/lib/clang/16.0.0").mkdir()
         with self.assertRaisesRegex(SystemExit, "No lldb-server"):
             lldb_server(self.root)
+
+    def test_only_normal_permissions_the_system_grants_are_granted(self) -> None:
+        toolchains = make_permission_definitions(self.root)
+        self.assertEqual(granted_permissions(toolchains), {"granted"})
+        self.assertEqual(restricted_permissions(toolchains), {"restricted"})
 
 
 if __name__ == "__main__":

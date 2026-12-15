@@ -185,11 +185,13 @@ thing.
   and the files of those modules and of its own QML modules (the directories
   below the build directory of the application target whose qmldir names a
   module, placed by the module's URI) go to the resource directory the
-  platform looks for QML in.
-  Applications that ask for permissions the template does not request, and
-  release builds, are refused. Deployment keeps the signed package in Qt
-  Creator's app data directory. Watched from Qt Creator on the same 2-in-1:
-  packaging, signing and installing, then Run.
+  platform looks for QML in. Permissions that the application asks for and
+  the template does not request are added to the package when the system
+  grants them to every application without asking the user, such as the
+  network information that Qt Network asks for. Applications that ask for
+  other permissions, and release builds, are refused. Deployment keeps the
+  signed package in Qt Creator's app data directory. Watched from Qt Creator
+  on the same 2-in-1: packaging, signing and installing, then Run.
 
 - **Debugging an installed package.** A package made by "Install on this
   device" carries `libqtcwait.so` and the toolchain's `lldb-server`, declared

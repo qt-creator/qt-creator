@@ -468,14 +468,23 @@ def check_profile(profile: Path, bundle: str, with_mcp_options: bool) -> None:
                          "--mcp-port and --mcp-token-file".format(profile))
 
 
-def restricted_permissions(toolchains: Path) -> set[str]:
+def permission_definitions(toolchains: Path) -> list[dict]:
     definitions = toolchains / "lib" / "PermissionDefinitions.json"
     try:
-        permissions = json.loads(definitions.read_text())["definePermissions"]
+        return json.loads(definitions.read_text())["definePermissions"]
     except (OSError, ValueError, KeyError) as error:
         raise SystemExit("Cannot read the permissions of {}: {}".format(definitions, error))
-    return {permission["name"] for permission in permissions
+
+
+def restricted_permissions(toolchains: Path) -> set[str]:
+    return {permission["name"] for permission in permission_definitions(toolchains)
             if permission.get("availableLevel") != "normal"}
+
+
+def granted_permissions(toolchains: Path) -> set[str]:
+    return {permission["name"] for permission in permission_definitions(toolchains)
+            if permission.get("availableLevel") == "normal"
+            and permission.get("grantMode") == "system_grant"}
 
 
 def check_profile_acls(profile: Path, module: Path, toolchains: Path) -> None:

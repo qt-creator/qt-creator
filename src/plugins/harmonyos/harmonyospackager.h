@@ -39,6 +39,7 @@ public:
     QString applicationName;
     QStringList substitutedFiles;
     QStringList restrictedPermissions;
+    std::optional<QStringList> grantedPermissions;
     int apiVersion = 0;
     std::optional<InstalledRunTemplate> installedRun;
 };
@@ -95,13 +96,17 @@ Utils::Result<> enableInstalledRun(const PackageLayout &layout,
                                     const InstalledRunTemplate &installedRun,
                                     const QString &scheme, const QByteArray &key,
                                     uint callerUid);
-Utils::Result<QStringList> permissionsBeyondTemplate(const Utils::FilePath &deploymentSettings,
-                                                     const Utils::FilePath &templateModuleJson);
 Utils::Result<QStringList> dropRequestedPermissions(const Utils::FilePath &moduleJson,
                                                     const QStringList &names);
 // Makes the installer keep a file of the package executable.
 Utils::Result<> declareExecutableBinary(const Utils::FilePath &moduleJson, const QString &path);
 bool declaresExecutableBinary(const Utils::FilePath &moduleJson, const QString &path);
+// Only a normal-level permission that the system grants needs neither an ACL in the
+// provisioning profile nor a reason that the user is shown.
+Utils::Result<QStringList> permissionsToAdd(const Utils::FilePath &deploymentSettings,
+                                            const PackageTemplate &packageTemplate);
+Utils::Result<> addRequestedPermissions(const Utils::FilePath &moduleJson,
+                                        const QStringList &names);
 Utils::Result<QByteArray> packageContextInfo(const PackageLayout &layout,
                                              const QStringList &libraries);
 QByteArray resourceConfig(const PackageLayout &layout, const QString &bundleName);

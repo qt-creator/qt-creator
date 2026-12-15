@@ -15,6 +15,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <functional>
 
 #ifdef WITH_TESTS
 #include <utils/hostosinfo.h>
@@ -102,6 +103,8 @@ Result<PackageTemplate> readPackageTemplate(const FilePath &qtPrefix)
     }
     result.substitutedFiles = stringList(object->value("substitutedFiles"));
     result.restrictedPermissions = stringList(object->value("restrictedPermissions"));
+    if (object->contains("grantedPermissions"))
+        result.grantedPermissions = stringList(object->value("grantedPermissions"));
     if (result.bundleName.isEmpty() || result.libraryName.isEmpty()
         || result.applicationName.isEmpty() || result.apiVersion <= 0
         || result.substitutedFiles.isEmpty() || !object->contains("restrictedPermissions")) {
@@ -345,8 +348,8 @@ static QStringList permissionNames(const QJsonArray &permissions)
     });
 }
 
-Result<QStringList> permissionsBeyondTemplate(const FilePath &deploymentSettings,
-                                              const FilePath &templateModuleJson)
+static Result<QStringList> permissionsBeyondTemplate(const FilePath &deploymentSettings,
+                                                     const FilePath &templateModuleJson)
 {
     const Result<QJsonObject> settings = readJsonObject(deploymentSettings);
     if (!settings)
@@ -364,30 +367,45 @@ Result<QStringList> permissionsBeyondTemplate(const FilePath &deploymentSettings
 
 // restool reads module.json as strict JSON, which the text editing that serves module.json5
 // can leave with a trailing comma.
-Result<QStringList> dropRequestedPermissions(const FilePath &moduleJson,
-                                             const QStringList &names)
+static Result<QJsonArray> rewriteModuleArray(
+    const FilePath &moduleJson, const QString &key,
+    const std::function<QJsonArray(const QJsonArray &)> &rewrite)
 {
     Result<QJsonObject> object = readJsonObject(moduleJson);
     if (!object)
         return ResultError(object.error());
+    if (!object->value("module").isObject())
+        return ResultError(Tr::tr("No module object in \"%1\".").arg(moduleJson.toUserOutput()));
     QJsonObject module = object->value("module").toObject();
-    QJsonArray kept;
-    QStringList dropped;
-    for (const QJsonValue &permission : module.value("requestPermissions").toArray()) {
-        const QString name = permission.toObject().value("name").toString();
-        if (names.contains(name))
-            dropped.append(name);
-        else
-            kept.append(permission);
-    }
-    if (dropped.isEmpty())
-        return dropped;
-    module.insert("requestPermissions", kept);
+    const QJsonArray original = module.value(key).toArray();
+    const QJsonArray rewritten = rewrite(original);
+    if (rewritten == original)
+        return original;
+    module.insert(key, rewritten);
     object->insert("module", module);
     const Result<qint64> written = moduleJson.writeFileContents(QJsonDocument(*object).toJson());
     if (!written)
         return ResultError(written.error());
-    return dropped;
+    return original;
+}
+
+Result<QStringList> dropRequestedPermissions(const FilePath &moduleJson,
+                                             const QStringList &names)
+{
+    const Result<QJsonArray> original = rewriteModuleArray(
+        moduleJson, "requestPermissions", [&names](const QJsonArray &permissions) {
+            QJsonArray kept;
+            for (const QJsonValue &permission : permissions) {
+                if (!names.contains(permission.toObject().value("name").toString()))
+                    kept.append(permission);
+            }
+            return kept;
+        });
+    if (!original)
+        return ResultError(original.error());
+    return Utils::filtered(permissionNames(*original), [&names](const QString &name) {
+        return names.contains(name);
+    });
 }
 
 static bool listsPath(const QJsonArray &binaries, const QString &path)
@@ -399,22 +417,13 @@ static bool listsPath(const QJsonArray &binaries, const QString &path)
 
 Result<> declareExecutableBinary(const FilePath &moduleJson, const QString &path)
 {
-    Result<QJsonObject> object = readJsonObject(moduleJson);
-    if (!object)
-        return ResultError(object.error());
-    if (!object->value("module").isObject())
-        return ResultError(Tr::tr("No module object in \"%1\".").arg(moduleJson.toUserOutput()));
-    QJsonObject module = object->value("module").toObject();
-    QJsonArray binaries = module.value("executableBinaryPaths").toArray();
-    if (listsPath(binaries, path))
-        return ResultOk;
-    binaries.append(QJsonObject{{"path", path}});
-    module.insert("executableBinaryPaths", binaries);
-    object->insert("module", module);
-    const Result<qint64> written = moduleJson.writeFileContents(QJsonDocument(*object).toJson());
-    if (!written)
-        return ResultError(written.error());
-    return ResultOk;
+    const Result<QJsonArray> original = rewriteModuleArray(
+        moduleJson, "executableBinaryPaths", [&path](QJsonArray binaries) {
+            if (!listsPath(binaries, path))
+                binaries.append(QJsonObject{{"path", path}});
+            return binaries;
+        });
+    return original ? ResultOk : ResultError(original.error());
 }
 
 bool declaresExecutableBinary(const FilePath &moduleJson, const QString &path)
@@ -423,6 +432,51 @@ bool declaresExecutableBinary(const FilePath &moduleJson, const QString &path)
     return object
            && listsPath(
                object->value("module").toObject().value("executableBinaryPaths").toArray(), path);
+}
+
+Result<QStringList> permissionsToAdd(const FilePath &deploymentSettings,
+                                     const PackageTemplate &packageTemplate)
+{
+    Result<QStringList> beyond = permissionsBeyondTemplate(
+        deploymentSettings, packageTemplate.directory.pathAppended("module.json"));
+    if (!beyond)
+        return beyond;
+    beyond->removeDuplicates();
+    if (beyond->isEmpty())
+        return beyond;
+    if (!packageTemplate.grantedPermissions) {
+        return ResultError(Tr::tr("The application asks for %1, which the application template "
+                                  "does not request. The template was made by older Qt tools, "
+                                  "which do not list the permissions that the system grants. "
+                                  "Build the Qt tools again and add them.")
+                               .arg(beyond->join(", ")));
+    }
+    const QStringList refused = Utils::filtered(*beyond, [&packageTemplate](const QString &name) {
+        return !packageTemplate.grantedPermissions->contains(name);
+    });
+    if (!refused.isEmpty()) {
+        return ResultError(Tr::tr("The application asks for %1, which the application template "
+                                  "does not request and the system does not grant to every "
+                                  "application, so it cannot be packaged on the device.")
+                               .arg(refused.join(", ")));
+    }
+    return beyond;
+}
+
+Result<> addRequestedPermissions(const FilePath &moduleJson, const QStringList &names)
+{
+    const Result<QJsonArray> original
+        = rewriteModuleArray(moduleJson, "requestPermissions", [&names](QJsonArray permissions) {
+              QStringList present = permissionNames(permissions);
+              for (const QString &name : names) {
+                  if (!present.contains(name)) {
+                      permissions.append(QJsonObject{{"name", name}});
+                      present.append(name);
+                  }
+              }
+              return permissions;
+          });
+    return original ? ResultOk : ResultError(original.error());
 }
 
 // The runtime resolves the records through the module entries hvigor wrote, which the
@@ -531,6 +585,8 @@ private slots:
         QCOMPARE(read->substitutedFiles, QStringList({"records/QtAppConstants.ts"}));
         QCOMPARE(read->restrictedPermissions,
                  QStringList({"ohos.permission.READ_PASTEBOARD"}));
+        QCOMPARE(read->grantedPermissions.value_or(QStringList()),
+                 QStringList({"ohos.permission.GET_NETWORK_INFO"}));
     }
 
     void testReadsInstalledRunDescription()
@@ -605,6 +661,13 @@ private slots:
         object.remove("restrictedPermissions");
         QVERIFY(write("template.json", QJsonDocument(object).toJson()));
         QVERIFY(!readPackageTemplate(m_prefix));
+
+        object = QJsonDocument::fromJson(description("debug")).object();
+        object.remove("grantedPermissions");
+        QVERIFY(write("template.json", QJsonDocument(object).toJson()));
+        const Result<PackageTemplate> older = readPackageTemplate(m_prefix);
+        QVERIFY(older);
+        QVERIFY(!older->grantedPermissions);
     }
 
     void testChecksApiLevel()
@@ -892,6 +955,67 @@ private slots:
         QVERIFY(!declaresExecutableBinary(file, server));
     }
 
+    void testAddsRequestedPermissions()
+    {
+        QVERIFY(write("module.json", R"({"app": {"bundleName": "b"}, "module": {)"
+                                     R"("requestPermissions": [)"
+                                     R"({"name": "ohos.permission.INTERNET"}]}})"));
+        const FilePath file = m_template.pathAppended("module.json");
+
+        QVERIFY(addRequestedPermissions(file, {"ohos.permission.GET_NETWORK_INFO",
+                                               "ohos.permission.INTERNET",
+                                               "ohos.permission.GET_NETWORK_INFO"}));
+        const QJsonObject object = QJsonDocument::fromJson(read("module.json")).object();
+        QCOMPARE(object.value("app").toObject().value("bundleName").toString(), QString("b"));
+        QCOMPARE(permissionNames(
+                     object.value("module").toObject().value("requestPermissions").toArray()),
+                 QStringList({"ohos.permission.INTERNET", "ohos.permission.GET_NETWORK_INFO"}));
+
+        const QByteArray before = read("module.json");
+        QVERIFY(addRequestedPermissions(file, {"ohos.permission.GET_NETWORK_INFO"}));
+        QCOMPARE(read("module.json"), before);
+    }
+
+    void testPermissionsToAdd()
+    {
+        QVERIFY(write("module.json", R"({"module": {"requestPermissions": [)"
+                                     R"({"name": "ohos.permission.READ_PASTEBOARD"}]}})"));
+        QVERIFY(write("settings.json", R"({"permissions": [)"
+                                       R"({"name": "ohos.permission.READ_PASTEBOARD"},)"
+                                       R"({"name": "ohos.permission.GET_NETWORK_INFO"},)"
+                                       R"({"name": "ohos.permission.GET_NETWORK_INFO"}]})"));
+        const FilePath settings = m_template.pathAppended("settings.json");
+        PackageTemplate packageTemplate;
+        packageTemplate.directory = m_template;
+        packageTemplate.restrictedPermissions = {"ohos.permission.READ_PASTEBOARD"};
+        packageTemplate.grantedPermissions = {"ohos.permission.GET_NETWORK_INFO"};
+
+        QCOMPARE(permissionsToAdd(settings, packageTemplate).value_or(QStringList{"failed"}),
+                 QStringList({"ohos.permission.GET_NETWORK_INFO"}));
+
+        QVERIFY(write("settings.json", R"({"permissions": [)"
+                                       R"({"name": "ohos.permission.GET_NETWORK_INFO"},)"
+                                       R"({"name": "ohos.permission.GET_BUNDLE_INFO"}]})"));
+        const Result<QStringList> restricted = permissionsToAdd(settings, packageTemplate);
+        QVERIFY(!restricted);
+        QVERIFY(restricted.error().contains("ohos.permission.GET_BUNDLE_INFO"));
+        QVERIFY(!restricted.error().contains("ohos.permission.GET_NETWORK_INFO"));
+
+        QVERIFY(write("settings.json", R"({"permissions": [)"
+                                       R"({"name": "ohos.permission.GET_NETWORK_INFO"}]})"));
+        QVERIFY(permissionsToAdd(settings, packageTemplate));
+        packageTemplate.grantedPermissions.reset();
+        const Result<QStringList> denied = permissionsToAdd(settings, packageTemplate);
+        QVERIFY(!denied);
+        QVERIFY(denied.error().contains("ohos.permission.GET_NETWORK_INFO"));
+        QVERIFY(denied.error().contains("older Qt tools"));
+
+        QVERIFY(write("settings.json", R"({"permissions": [)"
+                                       R"({"name": "ohos.permission.READ_PASTEBOARD"}]})"));
+        QCOMPARE(permissionsToAdd(settings, packageTemplate).value_or(QStringList{"failed"}),
+                 QStringList());
+    }
+
     void testBundleNames()
     {
         const auto valid = [](const QString &bundle) {
@@ -1020,6 +1144,8 @@ private:
                                  {"substitutedFiles", QJsonArray{"records/QtAppConstants.ts"}},
                                  {"restrictedPermissions",
                                   QJsonArray{"ohos.permission.READ_PASTEBOARD"}},
+                                 {"grantedPermissions",
+                                  QJsonArray{"ohos.permission.GET_NETWORK_INFO"}},
                                  {"sdkVersion", "26.0.0"},
                                  {"apiVersion", 26},
                                  {"buildMode", buildMode}})

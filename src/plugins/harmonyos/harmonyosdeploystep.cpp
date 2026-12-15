@@ -2694,20 +2694,6 @@ private:
         m_work = packageWorkDir(m_signedPackage);
         m_extras = harmonyOsExtras(bc->buildDirectory(), m_buildKey);
         m_debugServer = debugServerSource(Sdk::deviceToolchainPath());
-
-        const Result<QStringList> beyond = permissionsBeyondTemplate(
-            m_settings, m_template.directory.pathAppended("module.json"));
-        if (!beyond) {
-            emit addOutput(beyond.error(), OutputFormat::ErrorMessage);
-            return false;
-        }
-        if (!beyond->isEmpty()) {
-            emit addOutput(Tr::tr("The application asks for %1, which the application template "
-                                  "does not request, so it cannot be packaged on the device.")
-                               .arg(beyond->join(", ")),
-                           OutputFormat::ErrorMessage);
-            return false;
-        }
         return true;
     }
 
@@ -2787,6 +2773,17 @@ private:
     bool prepare()
     {
         const PackageLayout layout(m_work);
+        const Result<QStringList> toAdd = permissionsToAdd(m_settings, m_template);
+        if (!toAdd) {
+            emit addOutput(toAdd.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
+        if (!toAdd->isEmpty()) {
+            emit addOutput(Tr::tr("Adding the permissions %1, which the system grants every "
+                                  "application.")
+                               .arg(toAdd->join(", ")),
+                           OutputFormat::NormalMessage);
+        }
         // The template is checked before anything is removed, and its copy again, since the
         // template may change while it is copied.
         if (const Result<> linkless = checkNoLinks(m_template.directory); !linkless) {
@@ -2824,6 +2821,12 @@ private:
         reportUnpackagedExtras();
         for (const Task &task : provisioningProblems(m_profile, {}))
             emit addTask(task);
+        if (const Result<> added = addRequestedPermissions(m_work.pathAppended("module.json"),
+                                                           *toAdd);
+            !added) {
+            emit addOutput(added.error(), OutputFormat::ErrorMessage);
+            return false;
+        }
         const auto drop = [moduleJson = m_work.pathAppended("module.json")](
                               const QStringList &names) {
             return dropRequestedPermissions(moduleJson, names);

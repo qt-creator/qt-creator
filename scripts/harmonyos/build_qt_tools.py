@@ -65,26 +65,29 @@ adds startOutput to that module, which links libohcrypto and hilog for it: on a
 run started from Qt Creator it sends the application's output to Qt Creator
 over a loopback connection. The records name modules without the bundle name,
 so that they compile for any bundle once the names in them are replaced. The
-template stands for an application that links Qt Gui and no Qt module that
-asks for more permissions than ohos.permission.INTERNET, which the template
-asks for itself for that connection. It sets none of Qt's HarmonyOS target
-properties but its bundle name and target SDK version: its version, vendor,
-icon, label, device types, compatible SDK version and orientation are the
-defaults, and it has no package sources of its own.
+template stands for an application that links Qt Gui, and asks for
+ohos.permission.INTERNET itself for that connection. Deployment adds a
+permission that the template does not request when the system grants it to
+every application. The template sets none of Qt's HarmonyOS target properties
+but its bundle name and target SDK version: its version, vendor, icon, label,
+device types, compatible SDK version and orientation are the defaults, and it
+has no package sources of its own.
 
 template.json names what stands in for the packaged application: the bundle
 name (in the records, module.json and pack.info), the library name (in the
 records) and the application name (in the string resources; it is also part
 of the library name). It lists the files that name them, which are the only
 ones to substitute, the restricted permissions the template asks for, which
-the provisioning profile has to allow, the SDK version and API level that
-compiled the records, which the toolchain's oh-uni-package.json is to match,
-and the build mode. Under installedRun it names the record that starts a run
-from Qt Creator and the two placeholders in it, for the key and for the UID of
-the caller, which occur once each and which deployment replaces. The record
-accepts only launch URIs with the scheme prefix and proofs that Qt Creator
-uses, so the two have to change together. Building the template needs the hvigor and Node.js of
-the command-line tools, and a Java that hvigor runs with.
+the provisioning profile has to allow, the permissions that the system of the
+SDK grants every application, which deployment may add, the SDK version and
+API level that compiled the records, which the toolchain's oh-uni-package.json
+is to match, and the build mode. Under installedRun it names the record that
+starts a run from Qt Creator and the two placeholders in it, for the key and
+for the UID of the caller, which occur once each and which deployment replaces.
+The record accepts only launch URIs with the scheme prefix and proofs that Qt
+Creator uses, so the two have to change together. Building the template needs
+the hvigor and Node.js of the command-line tools, and a Java that hvigor runs
+with.
 """
 
 from __future__ import annotations
@@ -100,8 +103,8 @@ import zipfile
 from pathlib import Path
 
 from build_hap import (absolute, api_level, assemble_hap, check_host_archiver, check_sdk,
-                       desktop_qt, make_hap_project, openharmony_path, qt_configure_arguments,
-                       restricted_permissions, run, sdk_version)
+                       desktop_qt, granted_permissions, make_hap_project, openharmony_path,
+                       qt_configure_arguments, restricted_permissions, run, sdk_version)
 
 QTBASE_URL = "https://code.qt.io/qt/qtbase.git"
 QTDECLARATIVE_URL = "https://code.qt.io/qt/qtdeclarative.git"
@@ -418,6 +421,7 @@ def template_entries(project: Path, hap: Path, sdk_root: Path, staging: Path,
          "applicationName": TEMPLATE_TARGET, "substitutedFiles": substituted,
          "restrictedPermissions": sorted(
              requested & restricted_permissions(sdk_root / "toolchains")),
+         "grantedPermissions": sorted(granted_permissions(sdk_root / "toolchains")),
          "sdkVersion": version, "apiVersion": api_level(version), "buildMode": "debug",
          "installedRun": {"record": INSTALLED_RUN_RECORD,
                           "keyMarker": INSTALLED_RUN_KEY_MARKER,
