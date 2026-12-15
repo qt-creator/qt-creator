@@ -692,27 +692,28 @@ void ChangesView::rebuildProjectTree()
     }
     m_repositories = repositories;
 
-    // Rebuild the tree. The project level is omitted if only one project is loaded.
-    const QSet<Project *> projects
-        = Utils::transform<QSet>(entries, [](const Entry &entry) { return entry.project; });
+    // Rebuild the tree. Projects in the same repository share one item, and the
+    // project level is omitted if all projects are in one repository.
+    QHash<FilePath, QStringList> projectNames;
+    for (const Entry &entry : std::as_const(entries))
+        projectNames[entry.repository].append(entry.project->displayName());
     // clear() removes every row, so the view destroys the embedded commit bars.
     m_commitBars.clear();
     m_model->clear();
     TreeItem *root = m_model->rootItem();
-    if (projects.size() > 1) {
-        QHash<Project *, ProjectItem *> projectItems;
+    if (projectNames.size() > 1) {
+        QHash<FilePath, ProjectItem *> projectItems;
         for (const Entry &entry : std::as_const(entries)) {
-            ProjectItem *&projectItem = projectItems[entry.project];
+            ProjectItem *&projectItem = projectItems[entry.repository];
             if (!projectItem) {
-                projectItem = new ProjectItem(entry.project->displayName(),
-                                              entry.project->projectDirectory());
+                projectItem = new ProjectItem(projectNames.value(entry.repository).join(", "),
+                                              entry.repository);
                 root->appendChild(projectItem);
+                projectItem->appendChild(new RepositoryItem(entry.vc, entry.repository));
             }
-            projectItem->appendChild(new RepositoryItem(entry.vc, entry.repository));
         }
-    } else {
-        for (const Entry &entry : std::as_const(entries))
-            root->appendChild(new RepositoryItem(entry.vc, entry.repository));
+    } else if (!entries.isEmpty()) {
+        root->appendChild(new RepositoryItem(entries.first().vc, entries.first().repository));
     }
 
     forEachRepositoryItem([this](RepositoryItem *item) { updateRepositoryItem(item); });
