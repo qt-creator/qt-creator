@@ -331,6 +331,11 @@ void CallTreeViewTest::testWideColumnCache()
     auto tree = view.findChild<QTreeView *>("SamplerCallTree");
     QVERIFY(tree);
     tree->setStyle(&style);
+    // Text painted into the transparent cache gets no subpixel antialiasing,
+    // which text painted directly gets where fontconfig asks for it.
+    QFont font = tree->font();
+    font.setStyleStrategy(QFont::NoSubpixelAntialias);
+    tree->setFont(font);
     view.show();
     parent.show();
     QVERIFY(QTest::qWaitForWindowExposed(&parent));

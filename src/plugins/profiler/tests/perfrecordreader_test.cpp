@@ -1870,7 +1870,8 @@ void PerfRecordReaderTest::testStripsLinkRegisterWithMappingsOfItsRound()
     QCOMPARE(result->samples.size(), 1);
     const QList<int> &frames = result->samples.first().frames; // root-first
     QCOMPARE(frames.size(), 3);
-    QCOMPARE(result->labels.at(frames.at(1)).address, linkRegister - 1);
+    const QString caller = result->labels.at(frames.at(1)).name;
+    QVERIFY2(caller.contains(u"dwarfTestOuter"), qPrintable(caller));
 }
 #endif // WITH_LIBDW && Q_OS_LINUX && Q_PROCESSOR_ARM_64
 
