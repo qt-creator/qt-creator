@@ -1581,7 +1581,7 @@ void SnippetParsingTest::testSnippetVariables()
 {
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
-    const FilePath filePath = FilePath::fromString(dir.path()) / "snippet.py";
+    const FilePath filePath = FilePath::fromString(dir.path()) / "snippet.toml";
     QVERIFY(filePath.writeFileContents("first line\nsecond line\n"));
     auto editor = qobject_cast<BaseTextEditor *>(
         Core::EditorManager::openEditor(filePath, Core::Constants::K_DEFAULT_TEXT_EDITOR_ID));
@@ -1600,7 +1600,7 @@ void SnippetParsingTest::testSnippetVariables()
     QCOMPARE(value("TM_SELECTED_TEXT"), QString("line\nsecond"));
     QCOMPARE(value("TM_LINE_NUMBER"), QString("2"));
     QCOMPARE(value("TM_LINE_INDEX"), QString("1"));
-    QCOMPARE(value("TM_FILENAME"), QString("snippet.py"));
+    QCOMPARE(value("TM_FILENAME"), QString("snippet.toml"));
     QCOMPARE(value("TM_FILENAME_BASE"), QString("snippet"));
     QCOMPARE(value("LINE_COMMENT"), QString("#"));
     QCOMPARE(value("RELATIVE_FILEPATH"), filePath.toUserOutput());
