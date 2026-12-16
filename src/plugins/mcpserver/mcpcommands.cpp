@@ -1192,7 +1192,8 @@ static void collectItems(const QAbstractItemModel *model, const QModelIndex &par
         if (!index.isValid())
             continue;
         out->append(index);
-        collectItems(model, index, out);
+        if (model->hasChildren(index))
+            collectItems(model, index, out);
     }
 }
 

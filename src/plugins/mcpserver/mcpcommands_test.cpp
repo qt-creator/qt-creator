@@ -19,6 +19,7 @@
 #include <utils/multitextcursor.h>
 #include <utils/temporarydirectory.h>
 
+#include <QAbstractTableModel>
 #include <QAction>
 #include <QApplication>
 #include <QDialog>
@@ -41,6 +42,7 @@
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QScreen>
+#include <QSortFilterProxyModel>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QTest>
@@ -120,6 +122,9 @@ private slots:
     void testClickItemContextMenuKeepsAMultiSelection();
     void testClickItemShiftExtendsTheSelection();
     void testClickItemTogglesACheckBoxInItsOwnColumn();
+    void testFindItemsDoesNotDescendIntoATableModel();
+    void testFindItemsDoesNotDescendIntoATableModelBehindAProxy();
+    void testFindItemsListsTheChildrenOfACollapsedRow();
     void testMouseEventOnAScrollAreaHitsTheGivenPoint();
     void testMouseEventOnAHeaderHitsTheHeader();
     void testMouseEventDoubleClickActivatesARow();
@@ -601,6 +606,98 @@ void McpCommandsTest::testClickItemTogglesACheckBoxInItsOwnColumn()
     QCOMPARE(items.size(), 2);
     QCOMPARE(items.at(0).toObject().value("check_state"), QJsonValue("partially_checked"));
     QVERIFY(!items.at(1).toObject().contains("check_state"));
+}
+
+class FlatTableModel final : public QAbstractTableModel
+{
+public:
+    int rowCount(const QModelIndex &) const override { return 2; }
+    int columnCount(const QModelIndex &) const override { return 1; }
+
+    QVariant data(const QModelIndex &index, int role) const override
+    {
+        if (role != Qt::DisplayRole)
+            return {};
+        return index.row() == 0 ? QString("alpha") : QString("beta");
+    }
+};
+
+void McpCommandsTest::testFindItemsDoesNotDescendIntoATableModel()
+{
+    FlatTableModel model;
+    QTreeView view;
+    view.setObjectName("mcpCommandsTestFlatTree");
+    view.setModel(&model);
+    view.resize(300, 200);
+    view.show();
+    const QScopeGuard hideView([&view] { view.hide(); });
+
+    QString error;
+    const QJsonArray items
+        = callTool("ui_find_items", {{"object_name", "mcpCommandsTestFlatTree"}}, &error)
+              .value("items")
+              .toArray();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(items.size(), 2);
+    QCOMPARE(items.at(0).toObject().value("path").toString(), QString("alpha"));
+    QCOMPARE(items.at(1).toObject().value("path").toString(), QString("beta"));
+
+    const QJsonObject item = callTool(
+        "ui_click_item", {{"object_name", "mcpCommandsTestFlatTree"}, {"item", "beta"}}, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(item.value("path").toString(), QString("beta"));
+    QCOMPARE(view.currentIndex(), model.index(1, 0));
+}
+
+void McpCommandsTest::testFindItemsDoesNotDescendIntoATableModelBehindAProxy()
+{
+    FlatTableModel model;
+    QSortFilterProxyModel proxy;
+    proxy.setSourceModel(&model);
+    QTreeView view;
+    view.setObjectName("mcpCommandsTestFlatProxyTree");
+    view.setModel(&proxy);
+    view.resize(300, 200);
+    view.show();
+    const QScopeGuard hideView([&view] { view.hide(); });
+
+    QString error;
+    const QJsonObject result
+        = callTool("ui_find_items", {{"object_name", "mcpCommandsTestFlatProxyTree"}}, &error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(result.value("count").toInt(), 2);
+    QCOMPARE(result.value("items").toArray().size(), 2);
+}
+
+void McpCommandsTest::testFindItemsListsTheChildrenOfACollapsedRow()
+{
+    QStandardItemModel model;
+    auto parent = new QStandardItem("parent");
+    parent->appendRow(new QStandardItem("child"));
+    model.appendRow(parent);
+
+    QTreeView view;
+    view.setObjectName("mcpCommandsTestCollapsedTree");
+    view.setModel(&model);
+    view.resize(300, 200);
+    view.show();
+    const QScopeGuard hideView([&view] { view.hide(); });
+    QVERIFY(!view.isExpanded(parent->index()));
+
+    QString error;
+    const QJsonArray items
+        = callTool("ui_find_items", {{"object_name", "mcpCommandsTestCollapsedTree"}}, &error)
+              .value("items")
+              .toArray();
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(items.size(), 2);
+    const QJsonObject parentItem = items.at(0).toObject();
+    QCOMPARE(parentItem.value("path").toString(), QString("parent"));
+    QCOMPARE(parentItem.value("has_children"), QJsonValue(true));
+    QCOMPARE(parentItem.value("expanded"), QJsonValue(false));
+    const QJsonObject childItem = items.at(1).toObject();
+    QCOMPARE(childItem.value("path").toString(), QString("parent / child"));
+    QCOMPARE(childItem.value("has_children"), QJsonValue(false));
 }
 
 // The coordinates are local to the view, not to the viewport below its header.
