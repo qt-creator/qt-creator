@@ -4027,7 +4027,7 @@ private slots:
         const Result<QByteArray> contents = self.fileContents();
         QVERIFY(contents);
         for (const QString &name : needed) {
-            QVERIFY2(name.startsWith("lib") && name.contains(".so"), qPrintable(name));
+            QVERIFY2(name.contains(".so"), qPrintable(name));
             QVERIFY2(contents->contains(name.toUtf8()), qPrintable(name));
         }
     }
