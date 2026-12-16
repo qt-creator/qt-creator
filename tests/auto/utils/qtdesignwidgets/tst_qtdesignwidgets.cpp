@@ -24,6 +24,7 @@
 #include <QMetaEnum>
 #include <QPainter>
 #include <QProxyStyle>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalSpy>
@@ -35,6 +36,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <memory>
 
 using namespace Utils;
@@ -99,6 +101,30 @@ public:
     using QTabBar::tabSizeHint;
 };
 
+static QImage mirroredLeftToRight(const QImage &image)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    return image.flipped(Qt::Horizontal);
+#else
+    return image.mirrored(true, false);
+#endif
+}
+
+// The largest difference of a color channel between the pixels of two images of the same size
+static int maxChannelDifference(const QImage &a, const QImage &b)
+{
+    int result = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const QRgb pa = a.pixel(x, y);
+            const QRgb pb = b.pixel(x, y);
+            result = std::max({result, qAbs(qRed(pa) - qRed(pb)), qAbs(qGreen(pa) - qGreen(pb)),
+                               qAbs(qBlue(pa) - qBlue(pb)), qAbs(qAlpha(pa) - qAlpha(pb))});
+        }
+    }
+    return result;
+}
+
 class tst_QtDesignWidgets : public QObject
 {
     Q_OBJECT
@@ -140,6 +166,12 @@ private slots:
     void transientScrollBarsReachProxiedWidgets();
     void tabBarBaseDrawsItsLine();
     void radioButtonMarkIsHalfTheIndicator();
+    void standardIconFollowsLayoutDirection_data();
+    void standardIconFollowsLayoutDirection();
+    void standardIconColor_data();
+    void standardIconColor();
+    void standardIconFollowsColorScheme();
+    void standardIconPixmapsAreCached();
 
 private:
     QTemporaryDir m_dir;
@@ -957,6 +989,140 @@ void tst_QtDesignWidgets::radioButtonMarkIsHalfTheIndicator()
     QCOMPARE(image.pixelColor(10, 8), mark);
     QVERIFY(image.pixelColor(4, 8) != mark);
     QVERIFY(image.pixelColor(11, 8) != mark);
+}
+
+// Like QCommonStyle, the style turns the icons that point to the leading or trailing edge
+// around in right-to-left layouts: it either draws another icon, or mirrors the icon.
+void tst_QtDesignWidgets::standardIconFollowsLayoutDirection_data()
+{
+    QTest::addColumn<QStyle::StandardPixmap>("standardIcon");
+    // The icon that is drawn in left-to-right layouts like standardIcon in right-to-left ones
+    QTest::addColumn<QStyle::StandardPixmap>("leftToRightIcon");
+    QTest::addColumn<bool>("mirrored");
+
+    QTest::newRow("back") << QStyle::SP_ArrowBack << QStyle::SP_ArrowForward << false;
+    QTest::newRow("forward") << QStyle::SP_ArrowForward << QStyle::SP_ArrowBack << false;
+    QTest::newRow("file dialog back")
+        << QStyle::SP_FileDialogBack << QStyle::SP_ArrowForward << false;
+    QTest::newRow("command link") << QStyle::SP_CommandLink << QStyle::SP_CommandLink << true;
+    QTest::newRow("toolbar extension") << QStyle::SP_ToolBarHorizontalExtensionButton
+                                       << QStyle::SP_ToolBarHorizontalExtensionButton << true;
+}
+
+void tst_QtDesignWidgets::standardIconFollowsLayoutDirection()
+{
+    QFETCH(QStyle::StandardPixmap, standardIcon);
+    QFETCH(QStyle::StandardPixmap, leftToRightIcon);
+    QFETCH(bool, mirrored);
+
+    QtDesignStyle style;
+    const auto image =
+        [&style](QStyle::StandardPixmap standardPixmap, Qt::LayoutDirection direction) {
+            QStyleOption option;
+            option.direction = direction;
+            const QIcon icon = style.standardIcon(standardPixmap, &option);
+            return icon.pixmap(icon.availableSizes().value(0), 1.0).toImage();
+        };
+    const QImage leftToRight = image(standardIcon, Qt::LeftToRight);
+    const QImage rightToLeft = image(standardIcon, Qt::RightToLeft);
+    const QImage expected = mirrored ? mirroredLeftToRight(image(leftToRightIcon, Qt::LeftToRight))
+                                     : image(leftToRightIcon, Qt::LeftToRight);
+
+    QVERIFY(!leftToRight.isNull());
+    QCOMPARE(rightToLeft.size(), leftToRight.size());
+    QCOMPARE(expected.size(), rightToLeft.size());
+    // QPainter rounds the antialiased edges of the mirrored icon slightly differently
+    const int tolerance = 1;
+    QCOMPARE_GT(maxChannelDifference(rightToLeft, leftToRight), tolerance);
+    QCOMPARE_LE(maxChannelDifference(rightToLeft, expected), tolerance);
+}
+
+// The color of the most opaque pixel of the image
+static QColor mostOpaqueColor(const QImage &image)
+{
+    QColor result(Qt::transparent);
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            const QColor color = image.pixelColor(x, y);
+            if (color.alpha() > result.alpha())
+                result = color;
+        }
+    }
+    return result;
+}
+
+// Large enough for the strokes of the icons to cover whole pixels
+static const QSize largeIconSize(64, 64);
+
+void tst_QtDesignWidgets::standardIconColor_data()
+{
+    using QtDesign::Token;
+    using QtDesign::tokenColor;
+    QTest::addColumn<QStyle::StandardPixmap>("standardIcon");
+    QTest::addColumn<bool>("disabled");
+    QTest::addColumn<QColor>("color");
+
+    QTest::newRow("information") << QStyle::SP_MessageBoxInformation << false
+                                 << tokenColor(Token::Notification_Neutral_Default);
+    QTest::newRow("question") << QStyle::SP_MessageBoxQuestion << false
+                              << tokenColor(Token::Notification_Neutral_Default);
+    QTest::newRow("file dialog info view") << QStyle::SP_FileDialogInfoView << false
+                                           << tokenColor(Token::Notification_Neutral_Default);
+    QTest::newRow("warning") << QStyle::SP_MessageBoxWarning << false
+                             << tokenColor(Token::Notification_Alert_Default);
+    QTest::newRow("critical") << QStyle::SP_MessageBoxCritical << false
+                              << tokenColor(Token::Notification_Danger_Default);
+    QTest::newRow("file") << QStyle::SP_FileIcon << false << tokenColor(Token::Text_Default);
+    QTest::newRow("disabled file") << QStyle::SP_FileIcon << true << tokenColor(Token::Text_Subtle);
+    QTest::newRow("disabled warning")
+        << QStyle::SP_MessageBoxWarning << true << tokenColor(Token::Text_Subtle);
+}
+
+void tst_QtDesignWidgets::standardIconColor()
+{
+    QFETCH(QStyle::StandardPixmap, standardIcon);
+    QFETCH(bool, disabled);
+    QFETCH(QColor, color);
+
+    QtDesignStyle style;
+    const QIcon icon = style.standardIcon(standardIcon);
+    const QImage image
+        = icon.pixmap(largeIconSize, 1.0, disabled ? QIcon::Disabled : QIcon::Normal).toImage();
+    const QColor actual = mostOpaqueColor(image);
+    QCOMPARE(actual.alpha(), 255);
+    QCOMPARE(actual.rgb(), color.rgb());
+}
+
+// Also an icon that was created before the change
+void tst_QtDesignWidgets::standardIconFollowsColorScheme()
+{
+    const Qt::ColorScheme previousScheme = QtDesign::colorSchemeOverride();
+    const auto restoreScheme = qScopeGuard(
+        [previousScheme] { QtDesign::setColorSchemeOverride(previousScheme); });
+    const auto textColor = [] { return QtDesign::tokenColor(QtDesign::Token::Text_Default); };
+
+    QtDesign::setColorSchemeOverride(Qt::ColorScheme::Light);
+    const QColor light = textColor();
+    QtDesignStyle style;
+    const QIcon icon = style.standardIcon(QStyle::SP_FileIcon);
+    QCOMPARE(mostOpaqueColor(icon.pixmap(largeIconSize, 1.0).toImage()).rgb(), light.rgb());
+
+    QtDesign::setColorSchemeOverride(Qt::ColorScheme::Dark);
+    const QColor dark = textColor();
+    QVERIFY(dark.rgb() != light.rgb());
+    QCOMPARE(mostOpaqueColor(icon.pixmap(largeIconSize, 1.0).toImage()).rgb(), dark.rgb());
+}
+
+// Item views repaint the same icons on many rows
+void tst_QtDesignWidgets::standardIconPixmapsAreCached()
+{
+    QtDesignStyle style;
+    const auto pixmap = [&style](qreal devicePixelRatio) {
+        return style.standardIcon(QStyle::SP_FileIcon).pixmap(largeIconSize, devicePixelRatio);
+    };
+    const QPixmap first = pixmap(1.0);
+    QCOMPARE(pixmap(1.0).cacheKey(), first.cacheKey());
+    QVERIFY(pixmap(2.0).cacheKey() != first.cacheKey());
 }
 
 QTEST_MAIN(tst_QtDesignWidgets)

@@ -18,12 +18,15 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMetaEnum>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
+#include <QStyle>
+#include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QToolButton>
@@ -202,6 +205,41 @@ static QWidget *views()
     return widget;
 }
 
+class NativeSizeIconDelegate final : public QStyledItemDelegate
+{
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+protected:
+    void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        option->decorationSize = option->icon.availableSizes().value(0, option->decorationSize);
+    }
+};
+
+static QWidget *icons()
+{
+    auto widget = new QWidget;
+    auto layout = new QVBoxLayout(widget);
+
+    auto list = new QListWidget;
+    list->setFlow(QListView::TopToBottom);
+    list->setWrapping(true);
+    list->setResizeMode(QListView::Adjust);
+    list->setItemDelegate(new NativeSizeIconDelegate(list));
+    const QMetaEnum standardPixmaps = QMetaEnum::fromType<QStyle::StandardPixmap>();
+    for (int i = 0; i < standardPixmaps.keyCount(); ++i) {
+        const int value = standardPixmaps.value(i);
+        if (value == int(QStyle::SP_CustomBase))
+            continue;
+        const QIcon icon = list->style()->standardIcon(QStyle::StandardPixmap(value), nullptr, list);
+        new QListWidgetItem(icon, standardPixmaps.key(i), list);
+    }
+    layout->addWidget(list);
+    return widget;
+}
+
 static QWidget *centralWidget()
 {
     auto widget = new QWidget;
@@ -215,6 +253,7 @@ static QWidget *centralWidget()
         tabWidget->addTab(buttons(), "Buttons");
         tabWidget->addTab(inputs(), "Inputs");
         tabWidget->addTab(views(), "Views");
+        tabWidget->addTab(icons(), "Icons");
         tabWidget->setTabsClosable(true);
         tabWidget->tabBar()->setProperty("tabBarAutoHideCloseButtons", true);
         auto groupBoxLayout = new QVBoxLayout(groupBox);

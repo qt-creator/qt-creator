@@ -3,6 +3,7 @@
 
 #include "qtdesignstyle.h"
 
+#include "qtdesignicons.h"
 #include "qtdesignpainter.h"
 #include "qtdesigntokens.h"
 
@@ -19,6 +20,7 @@
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
+#include <QMetaEnum>
 #include <QPainter>
 #include <QPainterPath>
 #include <QProgressBar>
@@ -2202,6 +2204,51 @@ int QtDesignStyle::styleHint(StyleHint hint, const QStyleOption *option, const Q
     return QCommonStyle::styleHint(hint, option, widget, returnData);
 }
 
+static bool isRightToLeft(const QStyleOption *option)
+{
+    return option ? option->direction == Qt::RightToLeft : QGuiApplication::isRightToLeft();
+}
+
+// The ids of the icons of QtDesignIcons are the names of the standard pixmaps
+static QString standardIconId(QStyle::StandardPixmap standardIcon, const QStyleOption *option)
+{
+    if (isRightToLeft(option)) {
+        if (standardIcon == QStyle::SP_ArrowBack || standardIcon == QStyle::SP_FileDialogBack)
+            standardIcon = QStyle::SP_ArrowForward;
+        else if (standardIcon == QStyle::SP_ArrowForward)
+            standardIcon = QStyle::SP_ArrowBack;
+    }
+    return QString::fromLatin1(
+        QMetaEnum::fromType<QStyle::StandardPixmap>().valueToKey(standardIcon));
+}
+
+static Qt::Orientations standardIconFlips(QStyle::StandardPixmap standardIcon,
+                                          const QStyleOption *option)
+{
+    if ((standardIcon == QStyle::SP_ToolBarHorizontalExtensionButton
+         || standardIcon == QStyle::SP_CommandLink)
+        && isRightToLeft(option)) {
+        return Qt::Horizontal;
+    }
+    return {};
+}
+
+static Token standardIconColor(QStyle::StandardPixmap standardIcon)
+{
+    switch (standardIcon) {
+    case QStyle::SP_MessageBoxInformation:
+    case QStyle::SP_MessageBoxQuestion:
+    case QStyle::SP_FileDialogInfoView:
+        return Token::Notification_Neutral_Default;
+    case QStyle::SP_MessageBoxWarning:
+        return Token::Notification_Alert_Default;
+    case QStyle::SP_MessageBoxCritical:
+        return Token::Notification_Danger_Default;
+    default:
+        return Token::Text_Default;
+    }
+}
+
 QIcon QtDesignStyle::standardIcon(StandardPixmap standardIcon, const QStyleOption *option,
                                   const QWidget *widget) const
 {
@@ -2210,6 +2257,10 @@ QIcon QtDesignStyle::standardIcon(StandardPixmap standardIcon, const QStyleOptio
 
     if (standardIcon == SP_TabCloseButton)
         return closeIcon();
+    const QString id = standardIconId(standardIcon, option);
+    if (QtDesignIcons::contains(id))
+        return tintedIcon(id, standardIconColor(standardIcon),
+                          standardIconFlips(standardIcon, option));
     return QCommonStyle::standardIcon(standardIcon, option, widget);
 }
 

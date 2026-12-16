@@ -3,12 +3,16 @@
 
 #include "qtdesignpainter.h"
 
+#include "qtdesignicons.h"
+
 #include <QGuiApplication>
 #include <QHash>
 #include <QIcon>
+#include <QIconEngine>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QStyleOptionTab>
 
 #include <cmath>
@@ -332,6 +336,91 @@ QIcon closeIcon()
         }
     }
     return icon;
+}
+
+// Paints an icon of QtDesignIcons at any size, tinted with the color of a token, and flipped in
+// the orientations of flips. Takes the color at each paint, so that new pixmaps follow a change of
+// the color scheme. Keeps the pixmaps in QPixmapCache, keyed by that color.
+class TintedIconEngine final : public QIconEngine
+{
+public:
+    TintedIconEngine(const QString &id, Token color, Qt::Orientations flips)
+        : m_id(id)
+        , m_color(color)
+        , m_flips(flips)
+    {}
+
+    void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override
+    {
+        const qreal scale = painter->device() ? painter->device()->devicePixelRatio() : 1.0;
+        QRect target(QPoint(), actualSize(rect.size(), mode, state));
+        target.moveCenter(rect.center());
+        painter->drawPixmap(target, scaledPixmap(rect.size(), mode, state, scale));
+    }
+
+    QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State) override
+    {
+        return QtDesignIcons::size(m_id).scaled(size, Qt::KeepAspectRatio).toSize();
+    }
+
+    QList<QSize> availableSizes(QIcon::Mode, QIcon::State) override
+    {
+        return {QtDesignIcons::size(m_id).toSize()};
+    }
+
+    QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
+    {
+        return scaledPixmap(size, mode, state, 1);
+    }
+
+    QPixmap scaledPixmap(const QSize &size, QIcon::Mode mode, QIcon::State state,
+                         qreal scale) override
+    {
+        const QSize actual = actualSize(size, mode, state);
+        if (actual.isEmpty())
+            return {};
+        const QColor color = tokenColor(mode == QIcon::Disabled ? Token::Text_Subtle : m_color);
+        const QString cacheKey = QString::asprintf(
+            "QtDesignTintedIcon_%ls_%x_%dx%d@%g_%d",
+            qUtf16Printable(m_id),
+            color.rgba(),
+            actual.width(),
+            actual.height(),
+            scale,
+            m_flips.toInt());
+        QPixmap pixmap;
+        if (QPixmapCache::find(cacheKey, &pixmap))
+            return pixmap;
+        pixmap = QPixmap(actual * scale);
+        pixmap.setDevicePixelRatio(scale);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        QRectF target(QPointF(), QtDesignIcons::size(m_id).scaled(actual, Qt::KeepAspectRatio));
+        target.moveCenter(QRectF(QPointF(), actual).center());
+        if (m_flips) {
+            painter.translate(target.center());
+            painter.scale(m_flips & Qt::Horizontal ? -1 : 1, m_flips & Qt::Vertical ? -1 : 1);
+            painter.translate(-target.center());
+        }
+        QtDesignIcons::paint(&painter, m_id, target, color);
+        painter.end();
+        QPixmapCache::insert(cacheKey, pixmap);
+        return pixmap;
+    }
+
+    QIconEngine *clone() const override { return new TintedIconEngine(*this); }
+    QString key() const override { return QStringLiteral("QtDesignTintedIconEngine"); }
+    bool isNull() override { return !QtDesignIcons::contains(m_id); }
+
+private:
+    const QString m_id;
+    const Token m_color;
+    const Qt::Orientations m_flips;
+};
+
+QIcon tintedIcon(const QString &id, Token color, Qt::Orientations flips)
+{
+    return QIcon(new TintedIconEngine(id, color, flips));
 }
 
 } // namespace QtDesign
