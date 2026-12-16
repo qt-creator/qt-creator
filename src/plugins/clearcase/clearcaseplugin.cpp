@@ -2687,7 +2687,7 @@ void ClearCaseTest::testStatusActions()
     // and we don't want to explicitly set the status for this test case
     if (tempStatus != FileStatus::Unknown) {
         dd->setStatus(fileName, tempStatus, true);
-        QVERIFY(spy.wait(1000));
+        QTRY_VERIFY(!spy.isEmpty());
     }
 
     QFETCH(bool, checkOutAction);
