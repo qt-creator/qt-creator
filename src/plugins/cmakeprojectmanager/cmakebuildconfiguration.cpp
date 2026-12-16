@@ -77,6 +77,10 @@
 #include <QPushButton>
 #include <QTimer>
 
+#ifdef WITH_TESTS
+#include <QTest>
+#endif
+
 using namespace ProjectExplorer;
 using namespace Utils;
 
@@ -1278,6 +1282,55 @@ static bool isDesktop(const Kit *k)
            == ProjectExplorer::Constants::DESKTOP_DEVICE_TYPE;
 }
 
+// The initial CMake argument that selects the toolchain file of a kit that is neither for Android
+// (handled separately) nor for the desktop (which should get more testing/exposure before
+// enabling the toolchain file), or an empty string if Qt Creator should not pass one.
+static QString initialToolchainFileArgument(
+    const Environment &configureEnvironment,
+    bool kitDefinesToolchainFile,
+    int qtMajorVersion,
+    const FilePath &toolchainCMakeFile)
+{
+    // Boot2Qt and MCU may define the toolchain file in the kit configuration already
+    if (kitDefinesToolchainFile)
+        return {};
+
+    // An SDK environment setup script may export CMAKE_TOOLCHAIN_FILE, which CMake reads
+    // from the environment itself (CMake >= 3.21).
+    if (!configureEnvironment.value(QLatin1String(CMAKE_TOOLCHAIN_FILE)).isEmpty())
+        return {};
+
+    // Yocto/OpenEmbedded SDKs from 2.6 (Thud) to 4.2 (Mickledore), e.g. the 4.0 (Kirkstone)
+    // based Boot2Qt SDKs, export OE_CMAKE_TOOLCHAIN_FILE instead. It predates CMake reading
+    // CMAKE_TOOLCHAIN_FILE from the environment, and only the SDK's own, patched CMake reads it
+    // (oe-core commit da60be3768). Pass it on explicitly, so that any CMake gets the SDK's
+    // toolchain file instead of the Qt one (QTCREATORBUG-35012).
+    // Since 4.3 (Nanbield) the SDK exports CMAKE_TOOLCHAIN_FILE (oe-core commit b061149ad0),
+    // which the check above covers.
+    const QString oeToolchainFile
+        = configureEnvironment.value(QLatin1String(OE_CMAKE_TOOLCHAIN_FILE));
+    if (!oeToolchainFile.isEmpty())
+        return "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=" + oeToolchainFile;
+
+    if (qtMajorVersion >= 6)
+        return QLatin1String(CMAKE_QT6_TOOLCHAIN_FILE_ARG);
+
+    // A toolchain may supply its own CMake toolchain file for
+    // cross-compilation (e.g. QNX without a Qt version).
+    if (!toolchainCMakeFile.isEmpty())
+        return "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=" + toolchainCMakeFile.path();
+
+    return {};
+}
+
+static FilePath toolchainCMakeFile(const Kit *k)
+{
+    const Toolchain *tc = ToolchainKitAspect::cxxToolchain(k);
+    if (!tc)
+        tc = ToolchainKitAspect::cToolchain(k);
+    return tc ? tc->cmakeToolchainFile() : FilePath();
+}
+
 static CommandLine defaultInitialCMakeCommand(
     const Kit *k, Project *project, const QString &buildType)
 {
@@ -1691,12 +1744,6 @@ CMakeBuildConfiguration::CMakeBuildConfiguration(Target *target, Id id)
 
         CommandLine cmd = defaultInitialCMakeCommand(k, project(), buildType);
         cmakeBuildSystem()->setIsMultiConfig(CMakeGeneratorKitAspect::isMultiConfigGenerator(k));
-        const bool kitDefinesToolchainFile
-            = CMakeConfigurationKitAspect::configuration(k).contains(CMAKE_TOOLCHAIN_FILE);
-        const bool environmentDefinesToolchainFile
-            = !configureEnvironment().value(QLatin1String(CMAKE_TOOLCHAIN_FILE)).isEmpty();
-        const QString oeToolchainFile
-            = configureEnvironment().value(QLatin1String(OE_CMAKE_TOOLCHAIN_FILE));
         // Android magic:
         if (RunDeviceTypeKitAspect::deviceTypeId(k) == Android::Constants::ANDROID_DEVICE_TYPE) {
             auto addUniqueKeyToCmd = [&cmd] (const QString &prefix, const QString &value) -> bool {
@@ -1748,34 +1795,14 @@ CMakeBuildConfiguration::CMakeBuildConfiguration(Target *target, Id id)
             } else {
                 cmd.addArg("-DANDROID_SDK:PATH=" + sdkLocation.path());
             }
-        } else if (!isDesktop(k) && !kitDefinesToolchainFile && !environmentDefinesToolchainFile) {
-            // Android is handled above
-            // Desktop should get more testing/exposure before enabling the toolchain file
-            // Boot2Qt and MCU may define the toolchain file in the kit configuration already
-            // An SDK environment setup script may export CMAKE_TOOLCHAIN_FILE, which CMake reads
-            // from the environment itself (CMake >= 3.21).
-            if (!oeToolchainFile.isEmpty()) {
-                // Yocto/OpenEmbedded SDKs from 2.6 (Thud) to 4.2 (Mickledore), e.g. the 4.0
-                // (Kirkstone) based Boot2Qt SDKs, export OE_CMAKE_TOOLCHAIN_FILE instead. It
-                // predates CMake reading CMAKE_TOOLCHAIN_FILE from the environment, and only the
-                // SDK's own, patched CMake reads it (oe-core commit da60be3768). Pass it on
-                // explicitly, so that any CMake gets the SDK's toolchain file instead of the Qt
-                // one (QTCREATORBUG-35012).
-                // Since 4.3 (Nanbield) the SDK exports CMAKE_TOOLCHAIN_FILE (oe-core commit
-                // b061149ad0), and environmentDefinesToolchainFile covers it.
-                cmd.addArg("-DCMAKE_TOOLCHAIN_FILE:FILEPATH=" + oeToolchainFile);
-            } else if (qt && qt->qtVersion().majorVersion() >= 6) {
-                cmd.addArg(CMAKE_QT6_TOOLCHAIN_FILE_ARG);
-            } else {
-                // A toolchain may supply its own CMake toolchain file for
-                // cross-compilation (e.g. QNX without a Qt version).
-                const Toolchain *tc = ToolchainKitAspect::cxxToolchain(k);
-                if (!tc)
-                    tc = ToolchainKitAspect::cToolchain(k);
-                const FilePath tcFile = tc ? tc->cmakeToolchainFile() : FilePath();
-                if (!tcFile.isEmpty())
-                    cmd.addArg("-DCMAKE_TOOLCHAIN_FILE:FILEPATH=" + tcFile.path());
-            }
+        } else if (!isDesktop(k)) {
+            const QString toolchainFileArgument = initialToolchainFileArgument(
+                configureEnvironment(),
+                CMakeConfigurationKitAspect::configuration(k).contains(CMAKE_TOOLCHAIN_FILE),
+                qt ? qt->qtVersion().majorVersion() : 0,
+                toolchainCMakeFile(k));
+            if (!toolchainFileArgument.isEmpty())
+                cmd.addArg(toolchainFileArgument);
         }
 
         const IDevice::ConstPtr device = RunDeviceKitAspect::device(k);
@@ -2836,5 +2863,90 @@ void setupCMakeBuildConfiguration()
     static CMakeBuildConfigurationFactory theCMakeBuildConfigurationFactory;
 }
 
+#ifdef WITH_TESTS
+
+class InitialToolchainFileArgumentTest final : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void testInitialToolchainFileArgument_data();
+    void testInitialToolchainFileArgument();
+};
+
+void InitialToolchainFileArgumentTest::testInitialToolchainFileArgument_data()
+{
+    QTest::addColumn<QStringList>("environment");
+    QTest::addColumn<bool>("kitDefinesToolchainFile");
+    QTest::addColumn<int>("qtMajorVersion");
+    QTest::addColumn<QString>("toolchainCMakeFile");
+    QTest::addColumn<QString>("expected");
+
+    const QString qt6Argument
+        = "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=%{Qt:QT_INSTALL_LIBS}/cmake/Qt6/qt.toolchain.cmake";
+    const QString oeVariable
+        = "OE_CMAKE_TOOLCHAIN_FILE=/sdk/sysroots/x86_64-pokysdk-linux/usr/share/cmake/"
+          "OEToolchainConfig.cmake";
+    const QString oeArgument
+        = "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=/sdk/sysroots/x86_64-pokysdk-linux/usr/share/cmake/"
+          "OEToolchainConfig.cmake";
+    const QString envVariable = "CMAKE_TOOLCHAIN_FILE=/sdk/toolchain.cmake";
+
+    QTest::newRow("qt6") << QStringList() << false << 6 << QString() << qt6Argument;
+    QTest::newRow("qt6, kit defines it")
+        << QStringList() << true << 6 << QString() << QString();
+    QTest::newRow("qt6, environment defines it")
+        << QStringList{envVariable} << false << 6 << QString() << QString();
+    QTest::newRow("qt6, empty environment variable")
+        << QStringList{"CMAKE_TOOLCHAIN_FILE="} << false << 6 << QString() << qt6Argument;
+
+    // Yocto SDKs up to 4.2 (Mickledore), QTCREATORBUG-35012
+    QTest::newRow("qt6, older Yocto SDK")
+        << QStringList{oeVariable} << false << 6 << QString() << oeArgument;
+    QTest::newRow("qt5, older Yocto SDK")
+        << QStringList{oeVariable} << false << 5 << "/qnx/toolchain.cmake" << oeArgument;
+    QTest::newRow("no qt, older Yocto SDK")
+        << QStringList{oeVariable} << false << 0 << QString() << oeArgument;
+    QTest::newRow("older Yocto SDK, kit defines it")
+        << QStringList{oeVariable} << true << 6 << QString() << QString();
+    QTest::newRow("older Yocto SDK, environment defines it")
+        << QStringList{oeVariable, envVariable} << false << 6 << QString() << QString();
+    QTest::newRow("qt6, empty OE variable")
+        << QStringList{"OE_CMAKE_TOOLCHAIN_FILE="} << false << 6 << QString() << qt6Argument;
+
+    QTest::newRow("qt5, toolchain file")
+        << QStringList() << false << 5 << "/qnx/toolchain.cmake"
+        << "-DCMAKE_TOOLCHAIN_FILE:FILEPATH=/qnx/toolchain.cmake";
+    QTest::newRow("qt5, no toolchain file")
+        << QStringList() << false << 5 << QString() << QString();
+}
+
+void InitialToolchainFileArgumentTest::testInitialToolchainFileArgument()
+{
+    QFETCH(QStringList, environment);
+    QFETCH(bool, kitDefinesToolchainFile);
+    QFETCH(int, qtMajorVersion);
+    QFETCH(QString, toolchainCMakeFile);
+    QFETCH(QString, expected);
+
+    QCOMPARE(initialToolchainFileArgument(
+                 Environment(environment),
+                 kitDefinesToolchainFile,
+                 qtMajorVersion,
+                 FilePath::fromString(toolchainCMakeFile)),
+             expected);
+}
+
+QObject *createInitialToolchainFileArgumentTest()
+{
+    return new InitialToolchainFileArgumentTest;
+}
+
+#endif // WITH_TESTS
+
 } // namespace Internal
 } // namespace CMakeProjectManager
+
+#ifdef WITH_TESTS
+#include "cmakebuildconfiguration.moc"
+#endif

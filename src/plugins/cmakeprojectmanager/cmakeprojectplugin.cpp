@@ -202,6 +202,7 @@ class CMakeProjectPlugin final : public ExtensionSystem::IPlugin
         addTestCreator(createBinariesForSourceFileTest);
         addTestCreator(createCMakeHelperDirectoryTest);
         addTestCreator(createCMakeKitAspectTest);
+        addTestCreator(createInitialToolchainFileArgumentTest);
         addTestCreator(createImportedLibraryDirectoriesTest);
         addTestCreator(createJavaBuildTargetTest);
         addTestCreator(createJavaExecutableTest);

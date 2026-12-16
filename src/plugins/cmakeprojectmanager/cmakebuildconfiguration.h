@@ -142,6 +142,11 @@ public:
     static ProjectExplorer::BuildInfo createBuildInfo(BuildType buildType);
 };
 
-namespace Internal { void setupCMakeBuildConfiguration(); }
+namespace Internal {
+void setupCMakeBuildConfiguration();
+#ifdef WITH_TESTS
+QObject *createInitialToolchainFileArgumentTest();
+#endif
+} // namespace Internal
 
 } // namespace CMakeProjectManager
