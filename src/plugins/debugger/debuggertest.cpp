@@ -11991,6 +11991,14 @@ void DebuggerUnitTests::testCombinedEngineNeedsNoQmlChannel()
     QVERIFY(!usesQmlChannel(true));
 }
 
+// The qml runtime opens a window, and there may be no display to open it on.
+static Environment headlessEnvironment()
+{
+    Environment env = Environment::systemEnvironment();
+    env.set("QT_QPA_PLATFORM", "offscreen");
+    return env;
+}
+
 // Objects without a parent are fetched only once their item gets expanded.
 static void expandParentlessObjects(DebuggerEngine *engine)
 {
@@ -12056,6 +12064,7 @@ void DebuggerUnitTests::testQmlInspectorLeavesParentlessObjectsCollapsed()
     Process inferior;
     inferior.setCommand({qml, {QString("-qmljsdebugger=port:%1,block").arg(port),
                                source.nativePath()}});
+    inferior.setEnvironment(headlessEnvironment());
     inferior.start();
     QVERIFY(inferior.waitForStarted());
 
@@ -12233,7 +12242,7 @@ void DebuggerUnitTests::testInspectorFollowsParentlessObjects()
     rp.setCppEngineType(NoEngineType);
     rp.setQmlDebugging(true);
     rp.setInferior(ProcessRunData{CommandLine{qml, {mainQml.nativePath()}}, mainQml.parentDir()});
-    rp.setInferiorEnvironment(Environment::systemEnvironment());
+    rp.setInferiorEnvironment(headlessEnvironment());
     rp.setStartMode(StartExternal);
     connect(runControl, &RunControl::stopped,
             &QTestEventLoop::instance(), &QTestEventLoop::exitLoop);
@@ -12426,7 +12435,7 @@ void DebuggerUnitTests::testInspectorDefersManyDelegates()
     rp.setCppEngineType(NoEngineType);
     rp.setQmlDebugging(true);
     rp.setInferior(ProcessRunData{CommandLine{qml, {mainQml.nativePath()}}, mainQml.parentDir()});
-    rp.setInferiorEnvironment(Environment::systemEnvironment());
+    rp.setInferiorEnvironment(headlessEnvironment());
     rp.setStartMode(StartExternal);
     connect(runControl, &RunControl::stopped,
             &QTestEventLoop::instance(), &QTestEventLoop::exitLoop);
