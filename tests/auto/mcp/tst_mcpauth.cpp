@@ -4,6 +4,8 @@
 #include <mcp/server/mcpserver.h>
 #include <mcp/server/toolregistry.h>
 
+#include <utils/algorithm.h>
+
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QScopeGuard>
@@ -352,7 +354,8 @@ void tst_McpAuth::leavesOutInstructionsOfDisabledTools()
                 return Utils::Result<Schema::CallToolResult>(Schema::CallToolResult{});
             }));
         ToolRegistry::addInstructions("TOOL-INSTRUCTIONS", {}, {"tst_needed_tool"});
-        ToolRegistry::addInstructions("HEADER-TOOL-INSTRUCTIONS", "X-Caller", {"tst_needed_tool"});
+        ToolRegistry::addInstructions(
+            "HEADER-TOOL-INSTRUCTIONS", "X-Caller", {"tst_needed_tool"}, "the callers");
         return true;
     }();
     Q_UNUSED(added)
@@ -369,6 +372,16 @@ void tst_McpAuth::leavesOutInstructionsOfDisabledTools()
     ToolRegistry::enableTool("tst_needed_tool", false);
     QVERIFY(!ToolRegistry::instructions(withCaller).contains("TOOL-INSTRUCTIONS"));
     QVERIFY(!ToolRegistry::instructions(withCaller).contains("HEADER-TOOL-INSTRUCTIONS"));
+
+    // The settings list every paragraph, including those left out.
+    const QList<ToolRegistry::Instructions> all = ToolRegistry::allInstructions();
+    const auto listed = Utils::findOrDefault(all, [](const ToolRegistry::Instructions &i) {
+        return i.paragraph == "HEADER-TOOL-INSTRUCTIONS";
+    });
+    QCOMPARE(listed.paragraph, QString("HEADER-TOOL-INSTRUCTIONS"));
+    QCOMPARE(listed.onlyWithHeader, QByteArray("X-Caller"));
+    QCOMPARE(listed.forTools, QStringList{"tst_needed_tool"});
+    QCOMPARE(listed.audience, QString("the callers"));
 }
 
 QTEST_GUILESS_MAIN(tst_McpAuth)

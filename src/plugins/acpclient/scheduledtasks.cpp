@@ -612,7 +612,8 @@ void registerScheduledTaskTools()
         "cancel it; a scheduler of your own is invisible to Qt Creator and the user. Call "
         "them through this MCP server, the one that gave you these instructions.",
         Constants::CHAT_ID_HEADER,
-        {"scheduled_task_create"});
+        {"scheduled_task_create"},
+        Tr::tr("Agents in Qt Creator's AI chat"));
 
     ToolRegistry::registerTool(
         Tool{}

@@ -18,17 +18,10 @@ struct Tool
     bool enabled = true;
 };
 
-struct Instructions
-{
-    QString paragraph;
-    QByteArray onlyWithHeader;
-    QStringList forTools;
-};
-
 struct Registry
 {
     std::vector<Tool> tools;
-    QList<Instructions> instructions;
+    QList<ToolRegistry::Instructions> instructions;
 };
 
 static Registry &registry()
@@ -59,18 +52,19 @@ void ToolRegistry::registerTool(
     emit toolRegistry().toolRegistered();
 }
 
-void ToolRegistry::addInstructions(const QString &paragraph,
-                                   const QByteArray &onlyWithHeader,
-                                   const QStringList &forTools)
+void ToolRegistry::addInstructions(
+    const QString &paragraph,
+    const QByteArray &onlyWithHeader,
+    const QStringList &forTools,
+    const QString &audience)
 {
-    Internal::registry().instructions.append({paragraph, onlyWithHeader, forTools});
+    Internal::registry().instructions.append({paragraph, onlyWithHeader, forTools, audience});
 }
 
 QStringList ToolRegistry::instructions(const Server::RequestHeader &requestHeader)
 {
     QStringList paragraphs;
-    for (const Internal::Instructions &instructions :
-         std::as_const(Internal::registry().instructions)) {
+    for (const Instructions &instructions : std::as_const(Internal::registry().instructions)) {
         if (!instructions.onlyWithHeader.isEmpty()
             && (!requestHeader || requestHeader(instructions.onlyWithHeader).isEmpty())) {
             continue;
@@ -80,6 +74,11 @@ QStringList ToolRegistry::instructions(const Server::RequestHeader &requestHeade
         paragraphs.append(instructions.paragraph);
     }
     return paragraphs;
+}
+
+QList<ToolRegistry::Instructions> ToolRegistry::allInstructions()
+{
+    return Internal::registry().instructions;
 }
 
 const ToolRegistry &ToolRegistry::instance()

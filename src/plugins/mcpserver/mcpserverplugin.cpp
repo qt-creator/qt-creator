@@ -36,6 +36,7 @@
 #include <projectexplorer/devicesupport/devicemanager.h>
 
 #include <QApplication>
+#include <QDialog>
 #include <QHeaderView>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -611,6 +612,91 @@ public:
     }
 };
 
+static Layouting::Column instructionsColumn(const QString &ownInstructions)
+{
+    using namespace Layouting;
+    static const auto label = [](const QString &content, Qt::TextFormat format = Qt::PlainText) {
+        return Label{
+            text(content),
+            textFormat(format),
+            wordWrap(true),
+            textInteractionFlags(Qt::TextSelectableByMouse),
+        };
+    };
+
+    static const auto givenTo = [](const ToolRegistry::Instructions &instructions) {
+        if (!instructions.audience.isEmpty())
+            return instructions.audience;
+        if (!instructions.onlyWithHeader.isEmpty()) {
+            return Tr::tr("Clients that send the \"%1\" header")
+                .arg(QString::fromLatin1(instructions.onlyWithHeader));
+        }
+        return Tr::tr("Every client");
+    };
+
+    static const auto leftOut = [](const ToolRegistry::Instructions &instructions) {
+        if (instructions.forTools.isEmpty())
+            return QString();
+        const QString tools = instructions.forTools.join(", ");
+        return Utils::allOf(instructions.forTools, &ToolRegistry::isToolEnabled)
+                   ? Tr::tr("While one of these tools is disabled: %1").arg(tools)
+                   : Tr::tr("Now, because one of these tools is disabled: %1").arg(tools);
+    };
+
+    static const auto instruction = [](const ToolRegistry::Instructions &instructions) {
+        return LayoutModifier([instructions](Layout *grid) {
+            const QString paragraph = "<i>" + instructions.paragraph.toHtmlEscaped() + "</i>";
+            const QString omission = leftOut(instructions);
+            // clang-format off
+            grid->addItems({
+                Span(2, hr), br,
+                Span(2, label(paragraph, Qt::RichText)), br,
+                Tr::tr("Given to:"), label(givenTo(instructions)), br,
+                If { !omission.isEmpty() } >> Then { Tr::tr("Left out:"), label(omission), br },
+            });
+            // clang-format on
+        });
+    };
+
+    // clang-format off
+    return Column {
+        Grid {
+            columnStretch(1, 1),
+            Span(2, label(Tr::tr(
+                "The MCP server gives these instructions to the clients that connect to it. "
+                "Clients usually pass them on to the AI model."))), br,
+            instruction({ownInstructions}),
+            Utils::transform(ToolRegistry::allInstructions(), instruction),
+        },
+        st,
+    };
+    // clang-format on
+}
+
+static void showInstructions(QWidget *parent, const QString &ownInstructions)
+{
+    auto dialog = new QDialog(parent);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(Tr::tr("MCP Server Instructions"));
+    using namespace Layouting;
+    // clang-format off
+    Column {
+        ScrollArea {
+            instructionsColumn(ownInstructions),
+        },
+        DialogButtonBox {
+            dialogButton(QDialogButtonBox::RejectRole, PushButton {
+                stdButtonText(QDialogButtonBox::Close),
+                onClicked(dialog, [dialog] { dialog->reject(); }),
+            }),
+        },
+    }.attachTo(dialog);
+    // clang-format on
+    const QFontMetrics metrics = dialog->fontMetrics();
+    dialog->resize(metrics.averageCharWidth() * 100, metrics.lineSpacing() * 30);
+    dialog->open();
+}
+
 void setupResources(QObject *guard, Mcp::Server &server, QParallelTaskTreeRunner *runner);
 
 // Reads newline-delimited JSON-RPC messages from stdin on a dedicated thread
@@ -1061,6 +1147,7 @@ public:
     }
 
     bool isServerRunning() const { return !m_server.boundTcpServers().isEmpty(); }
+    QString ownInstructions() const { return m_server.ownInstructions(); }
     QString listenAddresses() const
     {
         return (Utils::transform<QStringList>(
@@ -1217,6 +1304,17 @@ McpServerPluginSettings::McpServerPluginSettings(McpServerPlugin *plugin)
         updateStatus();
         connect(this, &AspectContainer::applied, statusLabel, [updateStatus]() { updateStatus(); });
 
+        auto showInstructionsButton = new QPushButton(Tr::tr("Show Instructions..."));
+        showInstructionsButton->setToolTip(
+            Tr::tr("Shows the instructions that the MCP server gives its clients."));
+        connect(
+            showInstructionsButton,
+            &QPushButton::clicked,
+            this,
+            [plugin, showInstructionsButton] {
+                showInstructions(showInstructionsButton, plugin->ownInstructions());
+            });
+
         // clang-format off
         return Form {
             enabled, br,
@@ -1226,6 +1324,7 @@ McpServerPluginSettings::McpServerPluginSettings(McpServerPlugin *plugin)
             requireAuthToken, br,
             Tr::tr("Token:"), Row{noMargin, authToken, regenerateToken}, br,
             statusIcon, statusLabel, br,
+            Tr::tr("Instructions:"), Row{noMargin, showInstructionsButton, st}, br,
             enabledTools, br,
         };
         // clang-format on

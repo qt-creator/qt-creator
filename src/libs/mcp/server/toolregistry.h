@@ -25,15 +25,28 @@ public:
 
     static const ToolRegistry &instance();
 
+    struct Instructions
+    {
+        QString paragraph;
+        QByteArray onlyWithHeader;
+        QStringList forTools;
+        QString audience;
+    };
+
     // Adds a paragraph to the instructions that a server built on the registry
     // gives its clients, such as when to use the tools of one plugin. With
     // onlyWithHeader, only clients whose request carries that header get it.
     // With forTools, it is left out while any of those tools is not enabled.
-    static void addInstructions(const QString &paragraph,
-                                const QByteArray &onlyWithHeader = {},
-                                const QStringList &forTools = {});
+    // audience says in words for the user which clients get it.
+    static void addInstructions(
+        const QString &paragraph,
+        const QByteArray &onlyWithHeader = {},
+        const QStringList &forTools = {},
+        const QString &audience = {});
     // The paragraphs for a request with the given headers.
     static QStringList instructions(const Server::RequestHeader &requestHeader);
+    // Every paragraph that was added, whoever gets it.
+    static QList<Instructions> allInstructions();
 
     static void enableTool(const QString &toolName, bool enabled);
     static bool isToolEnabled(const QString &toolName);
@@ -67,6 +80,7 @@ public:
 
     // The server's own instructions, which come before those of the registry.
     void setOwnInstructions(const QString &instructions);
+    QString ownInstructions() const { return m_ownInstructions; }
 
 private:
     std::size_t m_nTools = 0;
