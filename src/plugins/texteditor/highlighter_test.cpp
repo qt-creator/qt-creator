@@ -329,7 +329,7 @@ void GenerigHighlighterTests::testMarkdownColors_data()
     QTest::addRow("horizontal-rule") << QString("\n---") << QString("---") << int(C_MARKDOWN_RULE);
     QTest::addRow("table") << QString("| first | second |\n| --- | --- |") << QString("|")
                           << int(C_MARKDOWN_TABLE);
-    QTest::addRow("embedded-code") << QString("```cpp\nint value;\n```") << QString("int")
+    QTest::addRow("embedded-code") << QString("```java\nint value;\n```") << QString("int")
                                   << int(C_TYPE);
     QTest::addRow("plain-text") << QString("ordinary text") << QString("ordinary") << int(C_TEXT);
 }
