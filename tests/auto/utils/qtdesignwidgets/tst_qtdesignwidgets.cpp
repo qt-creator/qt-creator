@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0
 
 #include <utils/detailswidget.h>
-#include <utils/qtdesignstyle.h>
 #include <utils/qtdesignwidgets.h>
-#include <utils/stylehelper.h>
 #include <utils/theme/theme.h>
 #include <utils/tooltip/tooltip.h>
+#include <utils/widgets.h>
+
+#include <qtdesignstyle/qtdesignstyle.h>
+#include <qtdesignstyle/qtdesigntokens.h>
 
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
@@ -14,14 +16,17 @@
 #include <QBoxLayout>
 #include <QComboBox>
 #include <QCommonStyle>
+#include <QFile>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMetaEnum>
+#include <QPainter>
 #include <QProxyStyle>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
@@ -73,20 +78,18 @@ public:
     using QSlider::initStyleOption;
 };
 
-class TabLabelRecorder : public QProxyStyle
+class TextColorRecorder : public QtDesignStyle
 {
 public:
-    TabLabelRecorder() : QProxyStyle(QStyleFactory::create("fusion")) {}
-
-    void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
-                     const QWidget *widget) const override
+    void drawItemText(QPainter *painter, const QRect &rect, int flags, const QPalette &palette,
+                      bool enabled, const QString &text,
+                      QPalette::ColorRole textRole) const override
     {
-        if (element == CE_TabBarTabLabel)
-            labelColors.append(option->palette.color(QPalette::WindowText));
-        QProxyStyle::drawControl(element, option, painter, widget);
+        textColors.append(palette.color(textRole));
+        QtDesignStyle::drawItemText(painter, rect, flags, palette, enabled, text, textRole);
     }
 
-    mutable QList<QColor> labelColors;
+    mutable QList<QColor> textColors;
 };
 
 class TabBar : public QTabBar
@@ -128,6 +131,15 @@ private slots:
     void transientScrollBarsFollowSetting();
     void floatingScrollBarIsNotOpaque();
     void transientScrollBarShowsWhileScrolling();
+    void loadedTokensAreShared();
+    void optionPushButtonOpensMenuOnIndicator_data();
+    void optionPushButtonOpensMenuOnIndicator();
+    void tabButtonsGetTheOuterStyle();
+    void fallbackStyleTakesItsWidgets();
+    void itemViewHighlightFollowsSelection();
+    void transientScrollBarsReachProxiedWidgets();
+    void tabBarBaseDrawsItsLine();
+    void radioButtonMarkIsHalfTheIndicator();
 
 private:
     QTemporaryDir m_dir;
@@ -158,7 +170,7 @@ void tst_QtDesignWidgets::initTestCase()
     theme->readSettings(settings);
     setCreatorTheme(theme);
 
-    m_style = std::make_unique<QtDesignStyle>(QStyleFactory::create("fusion"));
+    m_style = std::make_unique<QtDesignStyle>();
     m_reference.reset(QStyleFactory::create("fusion"));
     QVERIFY(m_reference);
 }
@@ -355,8 +367,7 @@ void tst_QtDesignWidgets::comboBoxSubControls()
     QVERIFY(!edit.intersects(arrow));
     QCOMPARE(arrow.height(), option.rect.height());
     QVERIFY(isAtTrailingEdge(arrow, option.rect, direction));
-    const QFont font = StyleHelper::TextFormat{Theme::Token_Text_Default,
-                                               StyleHelper::UiElementLabelMedium}.font();
+    const QFont font = QtDesign::uiFont(QtDesign::UiElementLabelMediumDefault);
     QVERIFY(edit.width() >= QFontMetrics(font).horizontalAdvance(longest));
     QCOMPARE(m_style->hitTestComplexControl(QStyle::CC_ComboBox, &option, arrow.center(),
                                             &combo),
@@ -429,8 +440,7 @@ void tst_QtDesignWidgets::menuReservesShortcutWidth()
     menu.initStyleOption(&option, action);
     const int tabIndex = option.text.indexOf('\t');
     QVERIFY(tabIndex >= 0);
-    const QFont font = StyleHelper::TextFormat{Theme::Token_Text_Default,
-                                               StyleHelper::UiElementLabelMedium}.font();
+    const QFont font = QtDesign::uiFont(QtDesign::UiElementLabelMediumDefault);
     QVERIFY(option.reservedShortcutWidth
             >= QFontMetrics(font).horizontalAdvance(option.text.mid(tabIndex + 1)));
 }
@@ -466,7 +476,7 @@ void tst_QtDesignWidgets::widgetToolTipIsOpaque()
 
 void tst_QtDesignWidgets::tabSizeFollowsDesign()
 {
-    using namespace Utils::StyleHelper::SpacingTokens;
+    using namespace QtDesign::SpacingTokens;
     TabBar tabBar;
     const int shortTab = tabBar.addTab("A");
     const int longTab = tabBar.addTab("A long tab title");
@@ -475,7 +485,7 @@ void tst_QtDesignWidgets::tabSizeFollowsDesign()
     tabBar.setTabsClosable(true);
     tabBar.setStyle(m_style.get());
     tabBar.ensurePolished();
-    const int textHeight = qMax(Utils::StyleHelper::uiFontLineHeight(Utils::StyleHelper::UiElementH5),
+    const int textHeight = qMax(QtDesign::uiFontLineHeight(QtDesign::UiElementH5),
                                 tabBar.fontMetrics().height());
     const int tabHeight = PaddingVM + textHeight + PaddingVM;
 
@@ -490,7 +500,7 @@ void tst_QtDesignWidgets::tabSizeFollowsDesign()
                    PaddingVM + qMax(textHeight, 16) + PaddingVM));
 
     tabBar.setTabsClosable(false);
-    QCOMPARE(tabBar.tabSizeHint(shortTab), QSize(50, tabHeight));
+    QCOMPARE(tabBar.tabSizeHint(shortTab), QSize(QtDesign::SizeTokens::TabMinWidth, tabHeight));
     QCOMPARE(tabBar.tabSizeHint(longTab), QSize(PaddingHL + longTextWidth + PaddingHL, tabHeight));
 }
 
@@ -510,8 +520,7 @@ void tst_QtDesignWidgets::detailsWidgetIsRounded()
 
 void tst_QtDesignWidgets::tabKeepsItsTextColor()
 {
-    const auto recorder = new TabLabelRecorder;
-    QtDesignStyle style(recorder);
+    TextColorRecorder style;
     TabBar tabBar;
     tabBar.setStyle(&style);
     tabBar.addTab("Plain");
@@ -520,9 +529,9 @@ void tst_QtDesignWidgets::tabKeepsItsTextColor()
     tabBar.resize(tabBar.sizeHint());
     tabBar.grab();
 
-    QCOMPARE(recorder->labelColors.size(), 2);
-    QVERIFY(recorder->labelColors.contains(QColor(Qt::green)));
-    QVERIFY(recorder->labelColors.contains(creatorColor(Theme::Token_Text_Default)));
+    QCOMPARE(style.textColors.size(), 2);
+    QVERIFY(style.textColors.contains(QColor(Qt::green)));
+    QVERIFY(style.textColors.contains(QtDesign::tokenColor(QtDesign::Token::Text_Default)));
 }
 
 void tst_QtDesignWidgets::scrollBarSubControls_data()
@@ -652,23 +661,9 @@ void tst_QtDesignWidgets::sliderHandleFollowsValue()
     }
 }
 
-class TransientBaseStyle : public QProxyStyle
-{
-public:
-    TransientBaseStyle() : QProxyStyle(QStyleFactory::create("fusion")) {}
-
-    int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget,
-                  QStyleHintReturn *returnData) const override
-    {
-        if (hint == SH_ScrollBar_Transient)
-            return 1;
-        return QProxyStyle::styleHint(hint, option, widget, returnData);
-    }
-};
-
 void tst_QtDesignWidgets::transientScrollBarsFollowSetting()
 {
-    QtDesignStyle style(new TransientBaseStyle);
+    QtDesignStyle style;
     QAbstractScrollArea area;
     QScrollBar *inArea = area.verticalScrollBar();
     QScrollBar standalone;
@@ -677,7 +672,11 @@ void tst_QtDesignWidgets::transientScrollBarsFollowSetting()
     };
     const int extent = style.pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, inArea);
 
-    // By default, the base style decides.
+    QVERIFY(!isTransient(inArea));
+    QVERIFY(!isTransient(&standalone));
+    QCOMPARE(style.pixelMetric(QStyle::PM_ScrollView_ScrollBarOverlap, nullptr, inArea), 0);
+
+    style.setTransientScrollBars(true);
     QVERIFY(isTransient(inArea));
     QVERIFY(!isTransient(&standalone));
     QCOMPARE(style.pixelMetric(QStyle::PM_ScrollView_ScrollBarOverlap, nullptr, inArea), extent);
@@ -685,16 +684,11 @@ void tst_QtDesignWidgets::transientScrollBarsFollowSetting()
     style.setTransientScrollBars(false);
     QVERIFY(!isTransient(inArea));
     QCOMPARE(style.pixelMetric(QStyle::PM_ScrollView_ScrollBarOverlap, nullptr, inArea), 0);
-
-    style.setTransientScrollBars(true);
-    QVERIFY(isTransient(inArea));
-    QVERIFY(!isTransient(&standalone));
 }
 
 void tst_QtDesignWidgets::floatingScrollBarIsNotOpaque()
 {
-    // Unlike Fusion, QCommonStyle keeps scroll bars opaque.
-    QtDesignStyle style(new QCommonStyle);
+    QtDesignStyle style;
     QCommonStyle plain;
     QAbstractScrollArea area;
     QScrollBar *inArea = area.verticalScrollBar();
@@ -716,7 +710,7 @@ void tst_QtDesignWidgets::floatingScrollBarIsNotOpaque()
 
 void tst_QtDesignWidgets::transientScrollBarShowsWhileScrolling()
 {
-    QtDesignStyle style(QStyleFactory::create("fusion"));
+    QtDesignStyle style;
     style.setTransientScrollBars(true);
     QAbstractScrollArea area;
     QScrollBar *bar = area.verticalScrollBar();
@@ -744,6 +738,225 @@ void tst_QtDesignWidgets::transientScrollBarShowsWhileScrolling()
     QCoreApplication::processEvents();
     QVERIFY(!isBlank());
     QTRY_VERIFY(isBlank());
+}
+
+void tst_QtDesignWidgets::loadedTokensAreShared()
+{
+    const QString path = m_dir.filePath("tokens.json");
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({ "spacing": { "M": 20 }, "size": { "icon": 20 } })");
+    }
+    const QString defaults = m_dir.filePath("defaults.json");
+    {
+        QFile file(defaults);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{}");
+    }
+
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+    const int primitiveM = QtDesign::SpacingTokens::PrimitiveM;
+    const int paddingVM = QtDesign::SpacingTokens::PaddingVM;
+    const int iconSize = QtDesign::SizeTokens::IconSize;
+    QVERIFY2(QtDesignStyle::loadTokens(defaults, &errorMessage), qPrintable(errorMessage));
+
+    QCOMPARE(primitiveM, 20);
+    QCOMPARE(paddingVM, 20);
+    QCOMPARE(iconSize, 20);
+    QCOMPARE(QtDesign::SpacingTokens::PrimitiveM, 8);
+    QCOMPARE(QtDesign::SizeTokens::IconSize, 16);
+}
+
+void tst_QtDesignWidgets::optionPushButtonOpensMenuOnIndicator_data()
+{
+    QTest::addColumn<Qt::LayoutDirection>("direction");
+
+    QTest::newRow("ltr") << Qt::LeftToRight;
+    QTest::newRow("rtl") << Qt::RightToLeft;
+}
+
+void tst_QtDesignWidgets::optionPushButtonOpensMenuOnIndicator()
+{
+    QFETCH(Qt::LayoutDirection, direction);
+
+    OptionPushButton button("Run");
+    button.setStyle(m_style.get());
+    button.setLayoutDirection(direction);
+    QMenu menu;
+    menu.addAction("Option");
+    button.setOptionalMenu(&menu);
+    button.resize(button.sizeHint());
+
+    int menuShown = 0;
+    connect(&menu, &QMenu::aboutToShow, &menu, [&menu, &menuShown] {
+        ++menuShown;
+        QMetaObject::invokeMethod(&menu, &QMenu::close, Qt::QueuedConnection);
+    });
+    QSignalSpy clicked(&button, &QAbstractButton::clicked);
+
+    using namespace QtDesign::SpacingTokens;
+    const int arrowWidth = QtDesign::iconSize().width();
+    const int arrowRight = button.width() - (PaddingHL + PaddingHXs);
+    const int arrowLeft = arrowRight - arrowWidth;
+    const auto mirrored = [&](int x) {
+        return direction == Qt::LeftToRight ? x : button.width() - 1 - x;
+    };
+    const int y = button.height() / 2;
+
+    for (const int x : {arrowLeft, arrowLeft + arrowWidth / 2, arrowRight - 1}) {
+        const int shownBefore = menuShown;
+        QTest::mouseClick(&button, Qt::LeftButton, {}, QPoint(mirrored(x), y));
+        QVERIFY2(menuShown == shownBefore + 1, qPrintable(QString("x = %1").arg(x)));
+    }
+    QCOMPARE(clicked.count(), 0);
+
+    QTest::mouseClick(&button, Qt::LeftButton, {}, QPoint(mirrored(arrowLeft / 2), y));
+    QCOMPARE(clicked.count(), 1);
+    QCOMPARE(menuShown, 3);
+}
+
+// A proxy style around the style, like the Manhattan style of Qt Creator, keeps
+// control over the tab buttons.
+void tst_QtDesignWidgets::tabButtonsGetTheOuterStyle()
+{
+    QProxyStyle outer(new QtDesignStyle);
+    TabBar tabBar;
+    tabBar.addTab("A");
+    tabBar.addTab("B");
+    tabBar.setTabsClosable(true);
+    tabBar.setStyle(&outer);
+    tabBar.ensurePolished();
+
+    int buttons = 0;
+    for (int i = 0; i < tabBar.count(); ++i) {
+        for (const QTabBar::ButtonPosition position : {QTabBar::LeftSide, QTabBar::RightSide}) {
+            if (const QWidget *button = tabBar.tabButton(i, position)) {
+                ++buttons;
+                QCOMPARE(button->style(), &outer);
+            }
+        }
+    }
+    QCOMPARE(buttons, 2);
+}
+
+void tst_QtDesignWidgets::fallbackStyleTakesItsWidgets()
+{
+    QtDesignStyle style;
+    style.setFallbackStyle(QStyleFactory::create("fusion"), [](const QWidget *widget) {
+        return widget->property("panel").toBool();
+    });
+
+    ComboBox designCombo;
+    ComboBox panelCombo;
+    panelCombo.setProperty("panel", true);
+    for (ComboBox *combo : {&designCombo, &panelCombo}) {
+        combo->addItems({"One", "Two"});
+        combo->setStyle(&style);
+        combo->ensurePolished();
+        combo->resize(150, 30);
+    }
+
+    const auto editField = [](const QStyle *style, ComboBox *combo) {
+        QStyleOptionComboBox option;
+        combo->initStyleOption(&option);
+        return style->subControlRect(QStyle::CC_ComboBox, &option,
+                                     QStyle::SC_ComboBoxEditField, combo);
+    };
+
+    QCOMPARE(editField(&style, &panelCombo), editField(m_reference.get(), &panelCombo));
+    QVERIFY(!panelCombo.view()->window()->testAttribute(Qt::WA_TranslucentBackground));
+
+    QVERIFY(editField(&style, &designCombo) != editField(m_reference.get(), &designCombo));
+    QVERIFY(designCombo.view()->window()->testAttribute(Qt::WA_TranslucentBackground));
+}
+
+void tst_QtDesignWidgets::itemViewHighlightFollowsSelection()
+{
+    const QColor selectedColor = QtDesign::tokenColor(QtDesign::Token::Foreground_Muted);
+    const QColor hoveredColor = QtDesign::tokenColor(QtDesign::Token::Foreground_Subtle);
+    QVERIFY(selectedColor != hoveredColor);
+
+    const auto fill = [this](QStyle::State state) {
+        QImage image(10, 10, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QStyleOptionViewItem option;
+        option.rect = image.rect();
+        option.state = QStyle::State_Enabled | state;
+        QPainter painter(&image);
+        m_style->drawPrimitive(QStyle::PE_PanelItemViewItem, &option, &painter);
+        painter.end();
+        return image.pixelColor(5, 5);
+    };
+
+    QCOMPARE(fill(QStyle::State_Selected), selectedColor);
+    QCOMPARE(fill(QStyle::State_Selected | QStyle::State_MouseOver), selectedColor);
+    QCOMPARE(fill(QStyle::State_MouseOver), hoveredColor);
+}
+
+void tst_QtDesignWidgets::transientScrollBarsReachProxiedWidgets()
+{
+    auto style = new QtDesignStyle;
+    QProxyStyle outer(style);
+    QAbstractScrollArea area;
+    area.setAttribute(Qt::WA_DontShowOnScreen);
+    // Child widgets do not inherit a widget style, and the scroll area takes
+    // the hints from its scroll bar.
+    area.setStyle(&outer);
+    area.verticalScrollBar()->setStyle(&outer);
+    area.setFrameShape(QFrame::NoFrame);
+    area.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
+    area.resize(200, 200);
+    area.show();
+    QVERIFY(area.viewport()->width() < area.width());
+
+    style->setTransientScrollBars(true);
+    QCOMPARE(area.viewport()->width(), area.width());
+
+    style->setTransientScrollBars(false);
+    QVERIFY(area.viewport()->width() < area.width());
+}
+
+void tst_QtDesignWidgets::tabBarBaseDrawsItsLine()
+{
+    QImage image(20, 10, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QStyleOptionTabBarBase option;
+    option.rect = image.rect();
+    option.state = QStyle::State_Enabled;
+    option.shape = QTabBar::RoundedNorth;
+    QPainter painter(&image);
+    m_style->drawPrimitive(QStyle::PE_FrameTabBarBase, &option, &painter);
+    painter.end();
+
+    const int lastRow = image.height() - 1;
+    QCOMPARE(image.pixelColor(10, lastRow), QtDesign::tokenColor(QtDesign::Token::Stroke_Subtle));
+    QCOMPARE(image.pixelColor(10, lastRow - 1).alpha(), 0);
+}
+
+// The mark of a checked radio button is 8 of the 16 pixels of the indicator.
+void tst_QtDesignWidgets::radioButtonMarkIsHalfTheIndicator()
+{
+    const int extent = QtDesign::iconSize().width();
+    QCOMPARE(extent, 16);
+    QImage image(extent, extent, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QStyleOptionButton option;
+    option.rect = image.rect();
+    option.state = QStyle::State_Enabled | QStyle::State_On;
+    QPainter painter(&image);
+    m_style->drawPrimitive(QStyle::PE_IndicatorRadioButton, &option, &painter);
+    painter.end();
+
+    // The mark has a radius of 4 around (8, 8). The pixels in columns 5 and 10
+    // lie inside it. Those in columns 4 and 11 reach beyond it, so their color
+    // is mixed with the background.
+    const QColor mark = image.pixelColor(8, 8);
+    QCOMPARE(image.pixelColor(5, 8), mark);
+    QCOMPARE(image.pixelColor(10, 8), mark);
+    QVERIFY(image.pixelColor(4, 8) != mark);
+    QVERIFY(image.pixelColor(11, 8) != mark);
 }
 
 QTEST_MAIN(tst_QtDesignWidgets)

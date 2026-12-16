@@ -164,6 +164,38 @@ static bool panelWidget(const QWidget *widget)
     return false;
 }
 
+/*!
+    Returns whether \a widget is part of a panel, such as a tool bar or a
+    status bar, that keeps its look when the base style is a QtDesignStyle.
+
+    Unlike the panel widgets that this style draws, this does not include tab
+    bars, which QtDesignStyle draws.
+*/
+bool ManhattanStyle::isPanelWidgetForDesignStyle(const QWidget *widget)
+{
+    if (!widget)
+        return false;
+
+    const QWidget *window = widget->window();
+    if (!window->property(StyleHelper::C_PANEL_WIDGET).toBool()) {
+        const Qt::WindowType windowType = window->windowType();
+        if (windowType == Qt::Dialog || windowType == Qt::Popup || windowType == Qt::ToolTip)
+            return false;
+    }
+
+    if (qobject_cast<const FancyMainWindow *>(widget))
+        return true;
+
+    for (const QWidget *p = widget; p; p = p->parentWidget()) {
+        if (qobject_cast<const QToolBar *>(p) || qobject_cast<const QStatusBar *>(p)
+            || qobject_cast<const QMenuBar *>(p)
+            || p->property(StyleHelper::C_PANEL_WIDGET).toBool()) {
+            return styleEnabled(widget);
+        }
+    }
+    return false;
+}
+
 // Consider making this a QStyle state
 static bool lightColored(const QWidget *widget)
 {
@@ -206,7 +238,16 @@ ManhattanStylePrivate::ManhattanStylePrivate()
 }
 
 ManhattanStyle::ManhattanStyle(const QString &baseStyleName)
-    : QProxyStyle(QStyleFactory::create(baseStyleName))
+    : ManhattanStyle(QStyleFactory::create(baseStyleName))
+{
+}
+
+/*!
+    Creates a style that draws the panel widgets of \QC and leaves the other
+    widgets to \a baseStyle. Takes ownership of \a baseStyle.
+*/
+ManhattanStyle::ManhattanStyle(QStyle *baseStyle)
+    : QProxyStyle(baseStyle)
     , d(new ManhattanStylePrivate())
 {
     // Make sure the general settings are read and applied, so that the style is

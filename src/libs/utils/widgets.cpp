@@ -12,7 +12,6 @@
 #include "qtcassert.h"
 #include "qtcsettings.h"
 #include "qtdesignpainter.h"
-#include "qtdesignstyle.h"
 #include "qtdesignwidgets.h"
 #include "stylehelper.h"
 #include "tooltip/tooltip.h"
@@ -246,7 +245,7 @@ void DetailsButton::paintEvent(QPaintEvent *e)
     Q_UNUSED(e)
 
     QPainter p(this);
-    const bool designStyle = qobject_cast<const QtDesignStyle *>(style());
+    const bool designStyle = StyleHelper::qtDesignStyle(style());
     if (designStyle) {
         Internal::QtDesign::drawButtonBackground(&p, rect(), Internal::QtDesign::ButtonKind::List,
                                                  Internal::QtDesign::widgetState(this));

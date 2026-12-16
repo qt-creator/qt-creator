@@ -1,0 +1,8 @@
+add_qtc_library(QtDesignStyle
+  PUBLIC_DEPENDS Qt::Widgets
+  SOURCES
+    qtdesignpainter.cpp qtdesignpainter.h
+    qtdesignstyle.cpp qtdesignstyle.h
+    qtdesignstyle_global.h
+    qtdesigntokens.cpp qtdesigntokens.h
+)

@@ -16,8 +16,11 @@ class CORE_EXPORT ManhattanStyle : public QProxyStyle
 
 public:
     explicit ManhattanStyle(const QString &baseStyleName);
+    explicit ManhattanStyle(QStyle *baseStyle);
 
     virtual ~ManhattanStyle() override;
+
+    static bool isPanelWidgetForDesignStyle(const QWidget *widget);
 
     void drawPrimitive(
             PrimitiveElement element,

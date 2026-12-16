@@ -34,6 +34,7 @@ if (NOT QT_CREATOR_API_DEFINED)
     MODULE)
   find_package(Threads)
 
+  add_subdirectory(${QtCreator_SOURCE_DIR}/src/libs/qtdesignstyle ${CMAKE_CURRENT_BINARY_DIR}/qtdesignstyle)
   add_subdirectory(${QtCreator_SOURCE_DIR}/src/libs/utils ${CMAKE_CURRENT_BINARY_DIR}/utils)
 endif()
 

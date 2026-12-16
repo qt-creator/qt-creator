@@ -15,6 +15,7 @@ add_qtc_library(Utils
     Qt::Core
     Qt::Gui
     Qt::Network
+    QtDesignStyle
     QtTaskTree
     Qt::Widgets
     $<$<BOOL:${QTC_STATIC_BUILD}>:Spinner>
@@ -147,7 +148,6 @@ add_qtc_library(Utils
     qtcprocess.cpp qtcprocess.h
     qtcsettings.cpp qtcsettings.h qtcsettings_p.h
     qtdesignpainter.cpp qtdesignpainter.h
-    qtdesignstyle.cpp qtdesignstyle.h
     qtdesignwidgets.cpp qtdesignwidgets.h
     ranges.h
     result.cpp result.h

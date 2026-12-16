@@ -25,6 +25,7 @@ Project {
         "qmljs/qmljs.qbs",
         "qmldebug/qmldebug.qbs",
         "qtcreatorcdbext/qtcreatorcdbext.qbs",
+        "qtdesignstyle/qtdesignstyle.qbs",
         "rstlang/rstlang.qbs",
         "solutions/solutions.qbs",
         "sqlite/sqlite.qbs",

@@ -7,6 +7,9 @@
 #include "../qtcassert.h"
 #include "filepath.h"
 #include "stylehelper.h"
+
+#include <qtdesignstyle/qtdesignstyle.h>
+
 #ifdef Q_OS_MACOS
 #import "theme_mac.h"
 #endif
@@ -86,6 +89,8 @@ void setCreatorTheme(Theme *theme)
     ++m_generation;
 
     setMacAppearance(theme);
+    if (theme && qobject_cast<QApplication *>(QCoreApplication::instance()))
+        QtDesignStyle::setColorScheme(theme->colorScheme());
     setThemeApplicationPalette();
     // Pixmaps derived from theme colors are cached under keys that do not
     // mention the theme.

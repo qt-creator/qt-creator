@@ -21,6 +21,8 @@ void qt_blurImage(QPainter *p, QImage &blurImage, qreal radius, bool quality, bo
                   int transposed = 0);
 QT_END_NAMESPACE
 
+class QtDesignStyle;
+
 // Helper class holding all custom color values
 namespace Utils::StyleHelper {
 
@@ -297,4 +299,6 @@ QTCREATOR_UTILS_EXPORT OklchColor oklchMix(const OklchColor &from, const OklchCo
 QTCREATOR_UTILS_EXPORT void modifyPaletteBase(QWidget *widget, const QColor &color);
 // sets widget's background to colorRole from theme
 QTCREATOR_UTILS_EXPORT void setBackgroundColor(QWidget *widget, Theme::Color colorRole);
+
+QTCREATOR_UTILS_EXPORT QtDesignStyle *qtDesignStyle(QStyle *style);
 } // namespace Utils::StyleHelper

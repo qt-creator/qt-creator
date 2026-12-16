@@ -3,8 +3,10 @@
 
 #include "../common/themeselector.h"
 
-#include <utils/qtdesignstyle.h>
+#include <utils/theme/theme.h>
 #include <utils/utilsicons.h>
+
+#include <qtdesignstyle/qtdesignstyle.h>
 
 #include <QApplication>
 #include <QCheckBox>
@@ -22,7 +24,6 @@
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
-#include <QStyleFactory>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -225,8 +226,9 @@ static QWidget *centralWidget()
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
-    ManualTest::ThemeSelector::setStyleCreator([](const QString &baseStyleName) -> QStyle * {
-        return new Utils::QtDesignStyle(QStyleFactory::create(baseStyleName));
+    ManualTest::ThemeSelector::setStyleCreator([](const QString &) -> QStyle * {
+        QtDesignStyle::setColorScheme(Utils::creatorTheme()->colorScheme());
+        return new QtDesignStyle;
     });
 
     QMainWindow window;

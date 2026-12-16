@@ -4,7 +4,6 @@
 #include "detailswidget.h"
 
 #include "hostosinfo.h"
-#include "qtdesignstyle.h"
 #include "stylehelper.h"
 #include "theme/theme.h"
 #include "widgets.h"
@@ -223,7 +222,7 @@ void DetailsWidget::paintEvent(QPaintEvent *paintEvent)
     QWidget::paintEvent(paintEvent);
 
     QPainter p(this);
-    if (qobject_cast<const QtDesignStyle *>(style())) {
+    if (StyleHelper::qtDesignStyle(style())) {
         StyleHelper::drawCardBg(&p, rect(), creatorColor(Theme::Token_Background_Muted),
                                 creatorColor(Theme::Token_Stroke_Subtle));
         return;

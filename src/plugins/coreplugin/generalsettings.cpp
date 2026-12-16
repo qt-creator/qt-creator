@@ -13,10 +13,11 @@
 #include <utils/checkablemessagebox.h>
 #include <utils/infobar.h>
 #include <utils/layoutbuilder.h>
-#include <utils/qtdesignstyle.h>
 #include <utils/shutdownguard.h>
 #include <utils/stylehelper.h>
 #include <utils/textcodec.h>
+
+#include <qtdesignstyle/qtdesignstyle.h>
 
 #include <QAbstractScrollArea>
 #include <QApplication>
@@ -54,7 +55,7 @@ static bool defaultTransientScrollBars()
 
 static void applyTransientScrollBars(bool transient)
 {
-    if (auto style = qobject_cast<QtDesignStyle *>(QApplication::style()))
+    if (auto style = StyleHelper::qtDesignStyle(QApplication::style()))
         style->setTransientScrollBars(transient);
 }
 
@@ -398,7 +399,7 @@ GeneralSettings::GeneralSettings()
                 codecForLocale, st, br,
                 showShortcutsInContextMenus, st, br,
                 provideSplitterCursors, st, br,
-                If (qobject_cast<QtDesignStyle *>(QApplication::style()) != nullptr) >> Then {
+                If (StyleHelper::qtDesignStyle(QApplication::style()) != nullptr) >> Then {
                     transientScrollBars, st, br,
                 },
                 preferInfoBarOverPopup, st, br,

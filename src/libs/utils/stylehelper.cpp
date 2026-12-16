@@ -7,6 +7,8 @@
 #include "hostosinfo.h"
 #include "qtcassert.h"
 
+#include <qtdesignstyle/qtdesignstyle.h>
+
 #include <QApplication>
 #include <QCommonStyle>
 #include <QFileInfo>
@@ -16,6 +18,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmapCache>
+#include <QProxyStyle>
 #include <QStyleOption>
 #include <QWindow>
 
@@ -1326,6 +1329,21 @@ void StyleHelper::setBackgroundColor(QWidget *widget, Theme::Color colorRole)
     widget->setPalette(palette);
     widget->setBackgroundRole(role);
     widget->setAutoFillBackground(true);
+}
+
+/*!
+    Returns \a style if it is a QtDesignStyle, or the QtDesignStyle that
+    \a style or one of its base styles proxies, or \c nullptr.
+*/
+QtDesignStyle *StyleHelper::qtDesignStyle(QStyle *style)
+{
+    while (style) {
+        if (auto designStyle = qobject_cast<QtDesignStyle *>(style))
+            return designStyle;
+        auto proxy = qobject_cast<QProxyStyle *>(style);
+        style = proxy ? proxy->baseStyle() : nullptr;
+    }
+    return nullptr;
 }
 
 } // namespace Utils

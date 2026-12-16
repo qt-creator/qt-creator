@@ -55,6 +55,7 @@ QtcLibrary {
     Depends { name: "Qt.macextras"; condition: Qt.core.versionMajor < 6 && qbs.targetOS.contains("macos") }
     Depends { name: "Qt.testlib"; condition: qtc.withPluginTests }
     Depends { name: "Spinner" }
+    Depends { name: "QtDesignStyle" }
     Depends { name: "QtTaskTree" }
     Depends { name: "ptyqt" }
     Depends { name: "qtcLibArchive" }
@@ -286,8 +287,6 @@ QtcLibrary {
         "qtcsettings_p.h",
         "qtdesignpainter.cpp",
         "qtdesignpainter.h",
-        "qtdesignstyle.cpp",
-        "qtdesignstyle.h",
         "qtdesignwidgets.cpp",
         "qtdesignwidgets.h",
         "ranges.h",
@@ -590,6 +589,7 @@ QtcLibrary {
 
     Export {
         Depends { name: "Qt"; submodules: ["concurrent", "widgets" ] }
+        Depends { name: "QtDesignStyle" }
         Depends { name: "QtTaskTree" }
     }
 }

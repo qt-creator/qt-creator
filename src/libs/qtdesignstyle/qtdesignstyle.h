@@ -3,25 +3,34 @@
 
 #pragma once
 
-#include "utils_global.h"
+#include "qtdesignstyle_global.h"
 
-#include <QProxyStyle>
+#include <QCommonStyle>
 
+#include <functional>
 #include <optional>
 
-namespace Utils {
-
-class QTCREATOR_UTILS_EXPORT QtDesignStyle : public QProxyStyle
+class QTDESIGNSTYLE_EXPORT QtDesignStyle : public QCommonStyle
 {
     Q_OBJECT
 
 public:
-    explicit QtDesignStyle(QStyle *baseStyle = nullptr);
+    QtDesignStyle();
     ~QtDesignStyle() override;
 
-    void setDeferPanelWidgets(bool defer);
+    static void setColorScheme(Qt::ColorScheme scheme);
+    static Qt::ColorScheme colorScheme();
+
+    static bool loadTokens(const QString &fileName, QString *errorMessage = nullptr);
+    static QByteArray tokensToJson();
 
     void setTransientScrollBars(bool transient);
+    void setFallbackStyle(QStyle *style,
+                          const std::function<bool(const QWidget *)> &usesFallback);
+    QStyle *fallbackStyle() const;
+
+    QPalette standardPalette() const override;
+    void polish(QPalette &palette) override;
 
     void drawPrimitive(PrimitiveElement element, const QStyleOption *option, QPainter *painter,
                        const QWidget *widget = nullptr) const override;
@@ -50,12 +59,16 @@ public:
 
     void polish(QWidget *widget) override;
     void unpolish(QWidget *widget) override;
+    using QCommonStyle::polish;
+    using QCommonStyle::unpolish;
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    bool handledByBase(const QWidget *widget) const;
+    bool usesFallback(const QWidget *widget) const;
 
-    bool m_deferPanelWidgets;
     std::optional<bool> m_transientScrollBars;
+    QStyle *m_fallbackStyle = nullptr;
+    std::function<bool(const QWidget *)> m_usesFallback;
 };
-
-} // namespace Utils

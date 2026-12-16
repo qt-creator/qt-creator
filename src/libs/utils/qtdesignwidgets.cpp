@@ -7,9 +7,10 @@
 #include "icon.h"
 #include "networkaccessmanager.h"
 #include "qtdesignpainter.h"
-#include "qtdesignstyle.h"
 #include "stylehelper.h"
 #include "utilsicons.h"
+
+#include <qtdesignstyle/qtdesignstyle.h>
 
 #include <QtTaskTree/QNetworkReplyWrapper>
 #include <QtTaskTree/QTaskTree>
@@ -17,7 +18,6 @@
 #include <QApplication>
 #include <QBoxLayout>
 #include <QCache>
-#include <QCommonStyle>
 #include <QEvent>
 #include <QGuiApplication>
 #include <QLayout>
@@ -62,11 +62,7 @@ static int textFlags(const TextFormat &tf, const QWidget *widget)
 
 static QStyle *designStyle()
 {
-    static QtDesignStyle *style = [] {
-        auto style = new QtDesignStyle(new QCommonStyle);
-        style->setDeferPanelWidgets(false);
-        return style;
-    }();
+    static QtDesignStyle *style = new QtDesignStyle;
     return style;
 }
 

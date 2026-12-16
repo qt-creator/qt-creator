@@ -72,7 +72,6 @@
 #include <utils/mimeutils.h>
 #include <utils/proxyaction.h>
 #include <utils/qtcassert.h>
-#include <utils/qtdesignstyle.h>
 #include <utils/stringutils.h>
 #include <utils/stylehelper.h>
 #include <utils/theme/theme.h>
@@ -80,6 +79,8 @@
 #include <utils/utilsicons.h>
 
 #include <nanotrace/nanotrace.h>
+
+#include <qtdesignstyle/qtdesignstyle.h>
 
 #include <QActionGroup>
 #include <QApplication>
@@ -1390,11 +1391,15 @@ void ICorePrivate::init()
         }
     }
 
-    QStyle *style = new ManhattanStyle(baseName);
+    QStyle *style = nullptr;
     if (qtcEnvironmentVariableIsSet("QTC_USE_QTDESIGNSTYLE")) {
-        auto designStyle = new QtDesignStyle(style);
+        auto designStyle = new QtDesignStyle;
         designStyle->setTransientScrollBars(generalSettings().transientScrollBars());
-        style = designStyle;
+        designStyle->setFallbackStyle(QStyleFactory::create(baseName),
+                                      &ManhattanStyle::isPanelWidgetForDesignStyle);
+        style = new ManhattanStyle(designStyle);
+    } else {
+        style = new ManhattanStyle(baseName);
     }
     QApplication::setStyle(style);
 
