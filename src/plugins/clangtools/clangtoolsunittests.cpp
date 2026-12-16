@@ -29,6 +29,7 @@
 
 #include <utils/algorithm.h>
 #include <utils/environment.h>
+#include <utils/hostosinfo.h>
 #include <utils/infobar.h>
 
 #include <QApplication>
@@ -83,6 +84,12 @@ void ClangToolsUnitTests::initTestCase()
 
     m_tmpDir = new Tests::TemporaryCopiedDir(":/clangtools/unit-tests");
     QVERIFY(m_tmpDir->isValid());
+
+    const QString qbsFileName = HostOsInfo::withExecutableSuffix("qbs");
+    m_hasQbs = FilePath::fromString(QCoreApplication::applicationDirPath())
+                   .pathAppended(qbsFileName)
+                   .exists()
+               || !Environment::systemEnvironment().searchInPath(qbsFileName).isEmpty();
 }
 
 void ClangToolsUnitTests::cleanupTestCase()
@@ -112,6 +119,8 @@ void ClangToolsUnitTests::testProject()
     QFETCH(int, expectedDiagCountClangTidy);
     QFETCH(int, expectedDiagCountClazy);
     QFETCH(ClangDiagnosticConfig, diagnosticConfig);
+    if (projectFilePath.suffix() == "qbs" && !m_hasQbs)
+        QSKIP("This test needs qbs");
     if (projectFilePath.contains("mingw")) {
         const auto toolchain = ToolchainKitAspect::cxxToolchain(m_kit);
         if (toolchain->typeId() != ProjectExplorer::Constants::MINGW_TOOLCHAIN_TYPEID)

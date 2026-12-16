@@ -48,6 +48,7 @@ private:
     CppEditor::Tests::TemporaryCopiedDir *m_tmpDir = nullptr;
     ProjectExplorer::Kit *m_kit = nullptr;
     int m_timeout = getTimeout();
+    bool m_hasQbs = false;
 };
 
 } // namespace ClangTools::Internal
