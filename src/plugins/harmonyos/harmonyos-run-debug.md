@@ -45,8 +45,8 @@ them were measured on a consumer HAD-W32.
 * The system has its own debug start, the one DevEco Studio uses: `aa start -D`
   holds the application in its ArkTS runtime, and `aa process -D` starts a
   command in the application's context. It runs only the SDK's own
-  `lldb-server` (`default/hms/native/lldb`), only from
-  `/data/local/tmp/debugserver/<bundle>`, and only reachable over `hdc`. So it
+  `lldb-server` (`default/hms/native/lldb`), only from below
+  `/data/local/tmp/debugserver`, and only reachable over `hdc`. So it
   serves a host, not Qt Creator on the device.
 
 ## The moving parts
@@ -191,8 +191,14 @@ Qt Creator's environment, takes the gate in the next section.
 `platformDebugRecipe()`:
 
 1. **Copy the server.** `rm -f`, `hdc file send` and `chmod 755` of the SDK's
-   `lldb-server` to `/data/local/tmp/debugserver/<bundle>/`, on every run: a
-   size or checksum test would cost as much as the copy.
+   `lldb-server` to `/data/local/tmp/debugserver/qtcreator-debug/`, on every
+   run: a size or checksum test would cost as much as the copy. All
+   applications share this one copy, so nothing piles up on the device. A
+   server that still runs keeps its old file through the `rm -f`, but the
+   `gdbserver` it starts for an attach comes from the newest copy. The shell
+   user may not rename or link files there, so the copy cannot be replaced in
+   one step: two runs that copy at the same moment can still disturb each
+   other.
 2. **`aa start ... -D`.** The application is started and waits in its ArkTS
    runtime before any of its code runs, Qt included, so a breakpoint in a
    global constructor is reached.

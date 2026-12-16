@@ -426,8 +426,8 @@ static ExecutableItem checkedHdcTask(RunControl *runControl,
 class PlatformServer
 {
 public:
-    // "aa process" runs a debug command from this directory only.
-    QString directory() const { return "/data/local/tmp/debugserver/" + bundle; }
+    // "aa process" runs a debug command from below /data/local/tmp/debugserver only.
+    QString directory() const { return "/data/local/tmp/debugserver/qtcreator-debug"; }
     QString path() const { return directory() + "/lldb-server"; }
     QString listenCommand() const
     {
@@ -1484,15 +1484,20 @@ private slots:
     void testPlatformServer()
     {
         const PlatformServer server{"com.example.app", "qtc-1.sock"};
-        QCOMPARE(server.path(),
-                 QString("/data/local/tmp/debugserver/com.example.app/lldb-server"));
-        QCOMPARE(server.listenCommand(),
-                 QString("/data/local/tmp/debugserver/com.example.app/lldb-server platform "
-                         "--listen unix-abstract:///com.example.app/qtc-1.sock"));
+        QCOMPARE(server.path(), QString("/data/local/tmp/debugserver/qtcreator-debug/lldb-server"));
+        QCOMPARE(
+            server.listenCommand(),
+            QString(
+                "/data/local/tmp/debugserver/qtcreator-debug/lldb-server platform "
+                "--listen unix-abstract:///com.example.app/qtc-1.sock"));
         QCOMPARE(server.channel(),
                  QString("unix-abstract-connect:///com.example.app/qtc-1.sock"));
         // Without the leading slash hdc forwards to a socket nobody listens on.
         QCOMPARE(server.forward(), QString("localabstract:/com.example.app/qtc-1.sock"));
+        const PlatformServer other{"org.example.other", "qtc-1.sock"};
+        QCOMPARE(other.path(), server.path());
+        QVERIFY(other.channel() != server.channel());
+        QVERIFY(other.forward() != server.forward());
         QCOMPARE(arkDebuggerSocket("4711"), QString("ark:4711@Debugger"));
     }
 
