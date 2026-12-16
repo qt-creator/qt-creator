@@ -160,7 +160,6 @@ QTDESIGNSTYLE_EXPORT QPalette tokenPalette();
 
 QTDESIGNSTYLE_EXPORT bool loadTokens(const QString &fileName, QString *errorMessage = nullptr);
 QTDESIGNSTYLE_EXPORT QByteArray tokensToJson();
-QTDESIGNSTYLE_EXPORT QByteArray tokensSchema();
 
 QTDESIGNSTYLE_EXPORT QFont uiFont(UiElement element);
 QTDESIGNSTYLE_EXPORT QString uiElementName(UiElement element);

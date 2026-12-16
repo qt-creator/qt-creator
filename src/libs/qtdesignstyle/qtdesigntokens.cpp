@@ -3,7 +3,9 @@
 
 #include "qtdesigntokens.h"
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QFontInfo>
 #include <QGuiApplication>
@@ -14,13 +16,17 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStyleHints>
 
 #include <QtMath>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <iterator>
+#include <optional>
 
 namespace QtDesign {
 
@@ -462,6 +468,7 @@ struct TextStyle
     qreal wordSpacing = 0;
     // Empty to use the font families of all styles.
     QStringList families = {};
+    qreal letterSpacing = 0;
 };
 
 struct TypographyToken
@@ -631,6 +638,8 @@ QFont uiFont(UiElement element)
     font.setCapitalization(style.capitalization);
     if (style.wordSpacing != 0)
         font.setWordSpacing(style.wordSpacing);
+    if (style.letterSpacing != 0)
+        font.setLetterSpacing(QFont::AbsoluteSpacing, style.letterSpacing);
 
     // On macOS, 72 dpi are assumed for the conversion between point and pixel size.
     // Elsewhere, it is 96 dpi.
@@ -699,339 +708,999 @@ void drawCardBg(QPainter *painter, const QRectF &rect, const QBrush &fill, const
 
 // Reading
 
-static bool sameName(const QString &name, const char *tokenName)
+// The design tokens are read in the format of the Design Tokens Community
+// Group (DTCG), version 2025.10, from a token file or a resolver document.
+
+static const char formatVersion[] = "2025.10";
+static const char resolverSchema[] = "https://www.designtokens.org/schemas/2025.10/resolver.json";
+static const char extensionKey[] = "org.qt-project.qtdesignstyle";
+
+static QString str(const char *text)
 {
-    return name.compare(QLatin1String(tokenName), Qt::CaseInsensitive) == 0;
+    return QString::fromLatin1(text);
 }
 
-static bool isTokenObject(const QJsonValue &value)
+static std::optional<QJsonObject> readJsonObject(const QString &fileName, QString *errorMessage)
 {
-    return value.isObject() && value.toObject().contains(QLatin1String("$value"));
-}
-
-// Collects the tokens of a group by their names, joined with "/". A token is
-// a plain value or, like in the W3C design tokens format, an object with a
-// "$value".
-static void collectTokens(const QJsonObject &group, const QString &prefix,
-                          QHash<QString, QJsonValue> &tokens)
-{
-    for (auto it = group.begin(); it != group.end(); ++it) {
-        if (it.key().startsWith(u'$'))
-            continue;
-        const QString name = prefix.isEmpty() ? it.key() : prefix + u'/' + it.key();
-        if (isTokenObject(it.value()))
-            tokens.insert(name, it.value().toObject().value(QLatin1String("$value")));
-        else if (it.value().isObject())
-            collectTokens(it.value().toObject(), name, tokens);
-        else
-            tokens.insert(name, it.value());
+    QFile file(fileName);
+    if (!file.open(QIODevice::ReadOnly)) {
+        *errorMessage = QStringLiteral("%1: %2").arg(fileName, file.errorString());
+        return {};
     }
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError) {
+        *errorMessage = QStringLiteral("%1: %2 at offset %3")
+                            .arg(fileName, parseError.errorString())
+                            .arg(parseError.offset);
+        return {};
+    }
+    if (!document.isObject()) {
+        *errorMessage = QStringLiteral("%1: The file does not contain a JSON object.")
+                            .arg(fileName);
+        return {};
+    }
+    return document.object();
 }
 
-static QHash<QString, QJsonValue> collectTokens(const QJsonValue &group)
+static bool isToken(const QJsonObject &object)
 {
-    QHash<QString, QJsonValue> tokens;
-    collectTokens(group.toObject(), {}, tokens);
-    return tokens;
+    return object.contains(QLatin1String("$value"));
 }
 
-// Like in the W3C design tokens format, "{neon.600}" refers to the palette
-// color "neon/600".
+// Merges overlay into base. Groups are merged, tokens and all other values
+// are replaced.
+static QJsonObject deepMerge(QJsonObject base, const QJsonObject &overlay)
+{
+    for (auto it = overlay.begin(); it != overlay.end(); ++it) {
+        const QJsonValue existing = base.value(it.key());
+        if (existing.isObject() && it.value().isObject() && !isToken(existing.toObject())
+            && !isToken(it.value().toObject())) {
+            base.insert(it.key(), deepMerge(existing.toObject(), it.value().toObject()));
+        } else {
+            base.insert(it.key(), it.value());
+        }
+    }
+    return base;
+}
+
+// Splits a JSON pointer like "#/sets/base" into its unescaped segments.
+static QStringList pointerSegments(const QString &pointer)
+{
+    QString path = pointer;
+    if (path.startsWith(u'#'))
+        path.remove(0, 1);
+    if (path.isEmpty())
+        return {};
+    if (!path.startsWith(u'/'))
+        path.prepend(u'/');
+    QStringList segments = path.mid(1).split(u'/');
+    for (QString &segment : segments)
+        segment.replace(QLatin1String("~1"), QLatin1String("/")).replace(QLatin1String("~0"),
+                                                                       QLatin1String("~"));
+    return segments;
+}
+
+static std::optional<QJsonValue> followPointer(QJsonValue value, const QStringList &segments)
+{
+    for (const QString &segment : segments) {
+        if (value.isObject() && value.toObject().contains(segment)) {
+            value = value.toObject().value(segment);
+            continue;
+        }
+        bool isIndex = false;
+        const int index = segment.toInt(&isIndex);
+        if (value.isArray() && isIndex && index >= 0 && index < value.toArray().size()) {
+            value = value.toArray().at(index);
+            continue;
+        }
+        return {};
+    }
+    return value;
+}
+
+// Resolves the sets and modifiers of a resolver document to token structures.
+class Resolver
+{
+public:
+    Resolver(const QJsonObject &root, const QString &fileName)
+        : m_root(root)
+        , m_dir(QFileInfo(fileName).absolutePath())
+    {}
+
+    // Resolves the document with the context scheme of the "theme" modifier,
+    // or with its default context if scheme is empty or not a context.
+    std::optional<QJsonObject> resolve(const QString &scheme, QString *errorMessage);
+
+private:
+    std::optional<QJsonObject> source(const QJsonValue &source, QStringList &stack);
+    std::optional<QJsonObject> sources(const QJsonValue &sources, QStringList &stack);
+    std::optional<QJsonObject> modifier(const QString &name, const QJsonObject &modifier,
+                                        const QString &scheme);
+    std::optional<QJsonObject> fail(const QString &message)
+    {
+        m_error = message;
+        return {};
+    }
+
+    const QJsonObject m_root;
+    const QString m_dir;
+    QHash<QString, QJsonObject> m_files;
+    QString m_error;
+};
+
+std::optional<QJsonObject> Resolver::sources(const QJsonValue &sources, QStringList &stack)
+{
+    if (!sources.isArray())
+        return fail(QStringLiteral("The sources must be an array."));
+    QJsonObject result;
+    for (const QJsonValue &entry : sources.toArray()) {
+        const std::optional<QJsonObject> tokens = source(entry, stack);
+        if (!tokens)
+            return {};
+        result = deepMerge(result, *tokens);
+    }
+    return result;
+}
+
+std::optional<QJsonObject> Resolver::source(const QJsonValue &value, QStringList &stack)
+{
+    if (!value.isObject())
+        return fail(QStringLiteral("A source must be an object."));
+    const QJsonObject object = value.toObject();
+    const QJsonValue refValue = object.value(QLatin1String("$ref"));
+    if (refValue.isUndefined())
+        return object;
+    if (!refValue.isString())
+        return fail(QStringLiteral("A reference must be a string."));
+
+    const QString ref = refValue.toString();
+    if (stack.contains(ref))
+        return fail(QStringLiteral("Circular reference \"%1\".").arg(ref));
+    QJsonObject result;
+    if (ref.startsWith(u'#')) {
+        const QStringList segments = pointerSegments(ref);
+        const QString first = segments.value(0);
+        if (first == QLatin1String("modifiers") || first == QLatin1String("resolutionOrder"))
+            return fail(QStringLiteral("A source must not reference \"%1\".").arg(ref));
+        const std::optional<QJsonValue> target = followPointer(m_root, segments);
+        if (!target || !target->isObject())
+            return fail(QStringLiteral("Invalid reference \"%1\".").arg(ref));
+        stack.append(ref);
+        std::optional<QJsonObject> tokens = first == QLatin1String("sets") && segments.size() == 2
+                                                ? sources(target->toObject().value(
+                                                              QLatin1String("sources")),
+                                                          stack)
+                                                : std::optional(target->toObject());
+        stack.removeLast();
+        if (!tokens)
+            return {};
+        result = *tokens;
+    } else {
+        if (ref.contains(QLatin1String("://")))
+            return fail(QStringLiteral("Remote reference \"%1\" is not supported.").arg(ref));
+        const qsizetype hash = ref.indexOf(u'#');
+        const QString fileName = QDir(m_dir).absoluteFilePath(ref.left(hash));
+        if (!m_files.contains(fileName)) {
+            const std::optional<QJsonObject> file = readJsonObject(fileName, &m_error);
+            if (!file)
+                return {};
+            m_files.insert(fileName, *file);
+        }
+        QJsonValue target = m_files.value(fileName);
+        if (hash >= 0) {
+            const std::optional<QJsonValue> fragment
+                = followPointer(target, pointerSegments(ref.mid(hash + 1)));
+            if (!fragment || !fragment->isObject())
+                return fail(QStringLiteral("Invalid reference \"%1\".").arg(ref));
+            target = *fragment;
+        }
+        result = target.toObject();
+    }
+
+    // Keys next to "$ref" override the referenced ones, without merging.
+    for (auto it = object.begin(); it != object.end(); ++it) {
+        if (it.key() != QLatin1String("$ref"))
+            result.insert(it.key(), it.value());
+    }
+    return result;
+}
+
+std::optional<QJsonObject> Resolver::modifier(const QString &name, const QJsonObject &modifier,
+                                              const QString &scheme)
+{
+    const QJsonObject contexts = modifier.value(QLatin1String("contexts")).toObject();
+    if (contexts.isEmpty())
+        return fail(QStringLiteral("The modifier \"%1\" has no contexts.").arg(name));
+    QString context = modifier.value(QLatin1String("default")).toString();
+    if (name == QLatin1String("theme") && contexts.contains(scheme))
+        context = scheme;
+    if (context.isEmpty())
+        return fail(QStringLiteral("The modifier \"%1\" has no default context.").arg(name));
+    if (!contexts.contains(context)) {
+        return fail(
+            QStringLiteral("The modifier \"%1\" has no context \"%2\".").arg(name, context));
+    }
+    QStringList stack;
+    return sources(contexts.value(context), stack);
+}
+
+std::optional<QJsonObject> Resolver::resolve(const QString &scheme, QString *errorMessage)
+{
+    const QJsonValue version = m_root.value(QLatin1String("version"));
+    if (version.toString() != QLatin1String(formatVersion)) {
+        *errorMessage = QStringLiteral("The resolver version must be \"%1\".")
+                            .arg(QLatin1String(formatVersion));
+        return {};
+    }
+    const QJsonValue order = m_root.value(QLatin1String("resolutionOrder"));
+    if (!order.isArray()) {
+        *errorMessage = QStringLiteral("The resolution order must be an array.");
+        return {};
+    }
+
+    QJsonObject result;
+    QSet<QString> names;
+    for (const QJsonValue &entry : order.toArray()) {
+        const QJsonObject item = entry.toObject();
+        QString type;
+        QString name;
+        QJsonObject definition;
+        if (item.contains(QLatin1String("$ref"))) {
+            const QStringList segments = pointerSegments(
+                item.value(QLatin1String("$ref")).toString());
+            const QJsonValue target = followPointer(m_root, segments).value_or(QJsonValue());
+            if (segments.size() != 2 || !target.isObject()
+                || (segments.first() != QLatin1String("sets")
+                    && segments.first() != QLatin1String("modifiers"))) {
+                *errorMessage = QStringLiteral("Invalid reference \"%1\" in the resolution order.")
+                                    .arg(item.value(QLatin1String("$ref")).toString());
+                return {};
+            }
+            type = segments.first() == QLatin1String("sets") ? str("set") : str("modifier");
+            name = segments.last();
+            definition = target.toObject();
+        } else {
+            type = item.value(QLatin1String("type")).toString();
+            name = item.value(QLatin1String("name")).toString();
+            definition = item;
+            if (name.isEmpty()
+                || (type != QLatin1String("set") && type != QLatin1String("modifier"))) {
+                *errorMessage = QStringLiteral(
+                    "An inline set or modifier needs a name and a type.");
+                return {};
+            }
+        }
+        const QString key = type + u'/' + name;
+        if (names.contains(key)) {
+            *errorMessage = QStringLiteral("The %1 \"%2\" is resolved twice.").arg(type, name);
+            return {};
+        }
+        names.insert(key);
+
+        QStringList stack;
+        const std::optional<QJsonObject> tokens
+            = type == QLatin1String("set")
+                  ? sources(definition.value(QLatin1String("sources")), stack)
+                  : modifier(name, definition, scheme);
+        if (!tokens) {
+            *errorMessage = m_error;
+            return {};
+        }
+        result = deepMerge(result, *tokens);
+    }
+    return result;
+}
+
+static bool isResolverDocument(const QJsonObject &root)
+{
+    return root.contains(QLatin1String("resolutionOrder"))
+           || root.value(QLatin1String("$schema")).toString() == QLatin1String(resolverSchema);
+}
+
+// The tokens of a token structure, by their paths like "color.Text.default".
+class TokenTree
+{
+public:
+    TokenTree(const QJsonObject &root, QStringList *problems)
+        : m_problems(problems)
+    {
+        QStringList extending;
+        QList<QJsonObject> groups;
+        collect(root, root, {}, {}, extending, groups);
+    }
+
+    QStringList paths() const { return m_tokens.keys(); }
+    QString type(const QString &path) const;
+    QJsonObject extensions(const QString &path) const
+    {
+        return m_tokens.value(path).extensions;
+    }
+    // The value with all references resolved.
+    std::optional<QJsonValue> value(const QString &path);
+    // The token that a value refers to as a whole, if any.
+    QString referencedToken(const QJsonValue &value) const;
+    QJsonValue rawValue(const QString &path) const { return m_tokens.value(path).value; }
+
+    void problem(const QString &text) { m_problems->append(text); }
+
+private:
+    struct Entry
+    {
+        QJsonValue value;
+        QString type;
+        QJsonObject extensions;
+    };
+
+    QJsonObject expanded(const QJsonObject &root, QJsonObject group, const QString &path,
+                         QStringList &extending);
+    void collect(const QJsonObject &root, const QJsonObject &unexpanded, const QString &prefix,
+                 const QString &inheritedType, QStringList &extending,
+                 QList<QJsonObject> &groups);
+    std::optional<QJsonValue> resolve(const QJsonValue &value, QStringList &stack);
+    std::optional<QJsonValue> resolveToken(const QString &path, QStringList &stack);
+    std::optional<QJsonValue> resolvePointer(const QString &pointer, QStringList &stack);
+
+    QHash<QString, Entry> m_tokens;
+    QHash<QString, QJsonValue> m_resolved;
+    QStringList *m_problems;
+};
+
+static bool isValidName(const QString &name)
+{
+    return !name.isEmpty() && !name.startsWith(u'$') && !name.contains(u'.')
+           && !name.contains(u'{') && !name.contains(u'}');
+}
+
+static QString pathOfPointer(const QStringList &segments)
+{
+    return segments.join(u'.');
+}
+
+// Returns the group with the tokens of the group that it extends, as with
+// "$extends": "{button}" or "$ref": "#/button".
+QJsonObject TokenTree::expanded(const QJsonObject &root, QJsonObject group, const QString &path,
+                                QStringList &extending)
+{
+    const QJsonValue extends = group.value(QLatin1String("$extends"));
+    const QJsonValue ref = group.value(QLatin1String("$ref"));
+    group.remove(QLatin1String("$extends"));
+    group.remove(QLatin1String("$ref"));
+    QStringList segments;
+    if (extends.isString()) {
+        const QString target = referencedToken(extends);
+        if (target.isEmpty()) {
+            problem(QStringLiteral("Invalid $extends of group \"%1\"").arg(path));
+            return group;
+        }
+        segments = target.split(u'.');
+    } else if (ref.isString()) {
+        segments = pointerSegments(ref.toString());
+    } else {
+        return group;
+    }
+
+    const QString target = pathOfPointer(segments);
+    if (extending.contains(target) || path == target || path.startsWith(target + u'.')) {
+        problem(QStringLiteral("Group \"%1\" extends itself").arg(path));
+        return group;
+    }
+    const std::optional<QJsonValue> base = followPointer(root, segments);
+    if (!base || !base->isObject() || isToken(base->toObject())) {
+        problem(QStringLiteral("Group \"%1\" extends a missing group").arg(path));
+        return group;
+    }
+    extending.append(target);
+    const QJsonObject inherited = expanded(root, base->toObject(), target, extending);
+    extending.removeLast();
+    return deepMerge(inherited, group);
+}
+
+void TokenTree::collect(const QJsonObject &root, const QJsonObject &unexpanded,
+                        const QString &prefix, const QString &inheritedType,
+                        QStringList &extending, QList<QJsonObject> &groups)
+{
+    // The tokens below a group depend only on the group as written, so a group
+    // that comes back below itself through an extension would never end.
+    if (groups.contains(unexpanded)) {
+        problem(QStringLiteral("Group \"%1\" extends itself").arg(prefix));
+        return;
+    }
+    groups.append(unexpanded);
+    const QJsonObject group = expanded(root, unexpanded, prefix, extending);
+    const QJsonValue ownType = group.value(QLatin1String("$type"));
+    const QString type = ownType.isString() ? ownType.toString() : inheritedType;
+    for (auto it = group.begin(); it != group.end(); ++it) {
+        const QString &name = it.key();
+        if (name.startsWith(u'$') && name != QLatin1String("$root"))
+            continue;
+        const QString path = prefix.isEmpty() ? name : prefix + u'.' + name;
+        if (name != QLatin1String("$root") && !isValidName(name)) {
+            problem(QStringLiteral("Invalid token name \"%1\"").arg(path));
+            continue;
+        }
+        if (!it.value().isObject()) {
+            problem(QStringLiteral("Invalid token \"%1\"").arg(path));
+            continue;
+        }
+        const QJsonObject object = it.value().toObject();
+        const QJsonValue tokenType = object.value(QLatin1String("$type"));
+        const QString effectiveType = tokenType.isString() ? tokenType.toString() : type;
+        if (isToken(object)) {
+            m_tokens.insert(path, {object.value(QLatin1String("$value")), effectiveType,
+                                   object.value(QLatin1String("$extensions")).toObject()});
+            continue;
+        }
+        // A token can be a reference to another token as a whole, as with
+        // "$ref": "#/colors/blue".
+        if (object.value(QLatin1String("$ref")).isString()) {
+            const std::optional<QJsonValue> target
+                = followPointer(root, pointerSegments(object.value(QLatin1String("$ref"))
+                                                           .toString()));
+            if (target && target->isObject() && isToken(target->toObject())) {
+                m_tokens.insert(path, {QJsonObject{{str("$ref"),
+                                                    object.value(QLatin1String("$ref"))}},
+                                       effectiveType,
+                                       object.value(QLatin1String("$extensions")).toObject()});
+                continue;
+            }
+        }
+        collect(root, object, path, type, extending, groups);
+    }
+    groups.removeLast();
+}
+
+QString TokenTree::referencedToken(const QJsonValue &value) const
+{
+    if (value.isString()) {
+        const QString text = value.toString();
+        if (text.size() > 2 && text.startsWith(u'{') && text.endsWith(u'}')
+            && text.indexOf(u'{', 1) < 0) {
+            return text.mid(1, text.size() - 2);
+        }
+        return {};
+    }
+    const QJsonObject object = value.toObject();
+    if (object.size() != 1 || !object.value(QLatin1String("$ref")).isString())
+        return {};
+    QStringList segments = pointerSegments(object.value(QLatin1String("$ref")).toString());
+    if (!segments.isEmpty() && segments.last() == QLatin1String("$value"))
+        segments.removeLast();
+    const QString path = pathOfPointer(segments);
+    return m_tokens.contains(path) ? path : QString();
+}
+
+QString TokenTree::type(const QString &path) const
+{
+    QString current = path;
+    for (int depth = 0; depth < 32 && m_tokens.contains(current); ++depth) {
+        const Entry &entry = m_tokens[current];
+        if (!entry.type.isEmpty())
+            return entry.type;
+        current = referencedToken(entry.value);
+    }
+    return {};
+}
+
+std::optional<QJsonValue> TokenTree::value(const QString &path)
+{
+    QStringList stack;
+    return resolveToken(path, stack);
+}
+
+std::optional<QJsonValue> TokenTree::resolveToken(const QString &path, QStringList &stack)
+{
+    if (const auto it = m_resolved.constFind(path); it != m_resolved.constEnd())
+        return *it;
+    if (!m_tokens.contains(path)) {
+        problem(QStringLiteral("Reference to unknown token \"%1\"").arg(path));
+        return {};
+    }
+    if (stack.contains(path)) {
+        problem(QStringLiteral("Circular reference to \"%1\"").arg(path));
+        return {};
+    }
+    const Entry entry = m_tokens.value(path);
+    const QString target = referencedToken(entry.value);
+    if (!target.isEmpty() && !entry.type.isEmpty() && m_tokens.contains(target)) {
+        const QString targetType = type(target);
+        if (!targetType.isEmpty() && targetType != entry.type) {
+            problem(QStringLiteral("Token \"%1\" of type %2 refers to \"%3\" of type %4")
+                        .arg(path, entry.type, target, targetType));
+            return {};
+        }
+    }
+    stack.append(path);
+    const std::optional<QJsonValue> result = resolve(entry.value, stack);
+    stack.removeLast();
+    if (result)
+        m_resolved.insert(path, *result);
+    return result;
+}
+
+std::optional<QJsonValue> TokenTree::resolvePointer(const QString &pointer, QStringList &stack)
+{
+    if (!pointer.startsWith(QLatin1String("#/"))) {
+        problem(QStringLiteral("Unsupported reference \"%1\"").arg(pointer));
+        return {};
+    }
+    const QStringList segments = pointerSegments(pointer);
+    for (int i = 1; i <= segments.size(); ++i) {
+        const QString path = pathOfPointer(segments.mid(0, i));
+        if (!m_tokens.contains(path))
+            continue;
+        const QStringList rest = segments.mid(i);
+        if (!rest.isEmpty() && rest.first() != QLatin1String("$value"))
+            break;
+        const std::optional<QJsonValue> tokenValue = resolveToken(path, stack);
+        if (!tokenValue)
+            return {};
+        if (const std::optional<QJsonValue> part = followPointer(*tokenValue, rest.mid(1)))
+            return part;
+        break;
+    }
+    problem(QStringLiteral("Invalid reference \"%1\"").arg(pointer));
+    return {};
+}
+
+std::optional<QJsonValue> TokenTree::resolve(const QJsonValue &value, QStringList &stack)
+{
+    if (value.isString()) {
+        const QString target = referencedToken(value);
+        return target.isEmpty() ? std::optional(value) : resolveToken(target, stack);
+    }
+    if (value.isArray()) {
+        QJsonArray array;
+        for (const QJsonValue &item : value.toArray()) {
+            const std::optional<QJsonValue> resolved = resolve(item, stack);
+            if (!resolved)
+                return {};
+            array.append(*resolved);
+        }
+        return array;
+    }
+    if (value.isObject()) {
+        const QJsonObject object = value.toObject();
+        if (object.value(QLatin1String("$ref")).isString())
+            return resolvePointer(object.value(QLatin1String("$ref")).toString(), stack);
+        QJsonObject result;
+        for (auto it = object.begin(); it != object.end(); ++it) {
+            const std::optional<QJsonValue> resolved = resolve(it.value(), stack);
+            if (!resolved)
+                return {};
+            result.insert(it.key(), *resolved);
+        }
+        return result;
+    }
+    return value;
+}
+
+// Values
+
+static std::optional<QRgb> readColor(const QJsonValue &value)
+{
+    const QJsonObject color = value.toObject();
+    const QString space = color.value(QLatin1String("colorSpace")).toString();
+    const QJsonArray components = color.value(QLatin1String("components")).toArray();
+    const QJsonValue alphaValue = color.value(QLatin1String("alpha"));
+    if (!alphaValue.isUndefined()
+        && (!alphaValue.isDouble() || alphaValue.toDouble() < 0 || alphaValue.toDouble() > 1)) {
+        return {};
+    }
+    const auto component = [&components](int index) -> std::optional<double> {
+        const QJsonValue item = components.at(index);
+        if (item.toString() == QLatin1String("none"))
+            return 0.0;
+        if (item.isDouble())
+            return item.toDouble();
+        return {};
+    };
+
+    QColor result;
+    if (components.size() == 3) {
+        const std::optional<double> c0 = component(0);
+        const std::optional<double> c1 = component(1);
+        const std::optional<double> c2 = component(2);
+        const auto within = [](std::optional<double> c, double maximum) {
+            return c && *c >= 0 && *c <= maximum;
+        };
+        if (space == QLatin1String("srgb") && within(c0, 1) && within(c1, 1) && within(c2, 1)) {
+            result = QColor::fromRgbF(*c0, *c1, *c2);
+        } else if (space == QLatin1String("hsl") && within(c0, 360) && within(c1, 100)
+                   && within(c2, 100)) {
+            result = QColor::fromHslF(std::fmod(*c0, 360) / 360, *c1 / 100, *c2 / 100);
+        }
+    }
+    // Colors in other color spaces can give a fallback.
+    if (!result.isValid()) {
+        static const QRegularExpression hexPattern(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+        const QString hex = color.value(QLatin1String("hex")).toString();
+        if (!hexPattern.match(hex).hasMatch())
+            return {};
+        result = QColor::fromString(hex);
+    }
+    result.setAlphaF(alphaValue.toDouble(1));
+    return result.rgba();
+}
+
+// Dimensions in pixels. A rem is 16 pixels.
+static std::optional<double> readPixels(const QJsonValue &value)
+{
+    const QJsonObject dimension = value.toObject();
+    const QJsonValue number = dimension.value(QLatin1String("value"));
+    const QString unit = dimension.value(QLatin1String("unit")).toString();
+    if (!number.isDouble())
+        return {};
+    if (unit == QLatin1String("px"))
+        return number.toDouble();
+    if (unit == QLatin1String("rem"))
+        return number.toDouble() * 16;
+    return {};
+}
+
+static std::optional<QStringList> readFontFamily(const QJsonValue &value)
+{
+    if (value.isString())
+        return QStringList{value.toString()};
+    if (!value.isArray() || value.toArray().isEmpty())
+        return {};
+    QStringList families;
+    for (const QJsonValue &item : value.toArray()) {
+        if (!item.isString())
+            return {};
+        families.append(item.toString());
+    }
+    return families;
+}
+
+struct WeightName
+{
+    int weight;
+    const char *name;
+};
+
+static constexpr WeightName weightNames[] = {
+    {100, "thin"},        {100, "hairline"},    {200, "extra-light"}, {200, "ultra-light"},
+    {300, "light"},       {400, "normal"},      {400, "regular"},     {400, "book"},
+    {500, "medium"},      {600, "semi-bold"},   {600, "demi-bold"},   {700, "bold"},
+    {800, "extra-bold"},  {800, "ultra-bold"},  {900, "black"},       {900, "heavy"},
+    {950, "extra-black"}, {950, "ultra-black"},
+};
+
+static std::optional<int> readFontWeight(const QJsonValue &value)
+{
+    if (value.isDouble() && value.toDouble() >= 1 && value.toDouble() <= 1000)
+        return qRound(value.toDouble());
+    const auto entry = std::find_if(std::begin(weightNames), std::end(weightNames),
+                                    [&value](const WeightName &w) {
+                                        return value.toString() == QLatin1String(w.name);
+                                    });
+    if (entry == std::end(weightNames))
+        return {};
+    return entry->weight;
+}
+
+// Applying
+
+// Token paths use the names of the tables with "/" replaced, like
+// "palette.neutral.000" or "padding.horizontal.XS".
+static QString tokenPath(const char *group, const char *name)
+{
+    return QLatin1String(group) + u'.' + QString::fromLatin1(name).replace(u'/', u'.');
+}
+
 static QString paletteReference(int index)
 {
-    return u'{' + QString::fromLatin1(paletteColors[index].name).replace(u'/', u'.')
-           + u'}';
+    return u'{' + tokenPath("palette", paletteColors[index].name) + u'}';
 }
 
-static int referencedPaletteColor(const QString &text)
+static int paletteColorIndex(const QString &path)
 {
     for (int i = 0; i < paletteColorCount; ++i) {
-        if (text.compare(paletteReference(i), Qt::CaseInsensitive) == 0)
+        if (path == tokenPath("palette", paletteColors[i].name))
             return i;
     }
     return -1;
 }
 
-static void readPalette(const QJsonValue &group, QStringList &problems)
+// The value of a token if it has the expected type, otherwise reports it.
+static std::optional<QJsonValue> typedValue(TokenTree &tree, const QString &path,
+                                            const char *expectedType)
 {
-    const QHash<QString, QJsonValue> tokens = collectTokens(group);
-    for (auto it = tokens.begin(); it != tokens.end(); ++it) {
-        const auto color = std::find_if(std::begin(paletteColors), std::end(paletteColors),
-                                        [&it](const PaletteColor &c) {
-                                            return sameName(it.key(), c.name);
-                                        });
-        if (color == std::end(paletteColors)) {
-            problems.append(QStringLiteral("Unknown palette color \"%1\"").arg(it.key()));
-            continue;
-        }
-        const QColor value = QColor::fromString(it.value().toString());
-        if (!it.value().isString() || !value.isValid()) {
-            problems.append(QStringLiteral("Invalid palette color \"%1\"").arg(it.key()));
-            continue;
-        }
-        s_palette[color - std::begin(paletteColors)] = value.rgba();
+    const QString type = tree.type(path);
+    if (type != QLatin1String(expectedType)) {
+        tree.problem(type.isEmpty() ? QStringLiteral("Token \"%1\" has no type").arg(path)
+                                    : QStringLiteral("Token \"%1\" has type %2, not %3")
+                                          .arg(path, type, QLatin1String(expectedType)));
+        return {};
     }
+    return tree.value(path);
 }
 
-static void readColors(const QJsonValue &group, const QString &scheme, ColorValue *values,
-                       QStringList &problems)
+static void readPalette(TokenTree &tree, const QString &path)
 {
-    const QHash<QString, QJsonValue> tokens = collectTokens(group);
-    for (auto it = tokens.begin(); it != tokens.end(); ++it) {
-        const auto token = std::find_if(std::begin(colorTokens), std::end(colorTokens),
-                                        [&it](const ColorToken &t) {
-                                            return sameName(it.key(), t.name);
-                                        });
-        if (token == std::end(colorTokens)) {
-            problems.append(
-                QStringLiteral("Unknown color token \"%1/%2\"").arg(scheme, it.key()));
-            continue;
-        }
-        const QString value = it.value().toString();
-        if (const int index = referencedPaletteColor(value); index >= 0) {
-            values[int(token->token)] = {index, 0};
-            continue;
-        }
-        const QColor color = QColor::fromString(value);
-        if (!it.value().isString() || value.startsWith(u'{') || !color.isValid()) {
-            problems.append(
-                QStringLiteral("Invalid color \"%1/%2\"").arg(scheme, it.key()));
-            continue;
-        }
-        values[int(token->token)] = {-1, color.rgba()};
+    const int index = paletteColorIndex(path);
+    if (index < 0) {
+        tree.problem(QStringLiteral("Unknown palette color \"%1\"").arg(path));
+        return;
     }
+    const std::optional<QJsonValue> value = typedValue(tree, path, "color");
+    if (!value)
+        return;
+    if (const std::optional<QRgb> color = readColor(*value))
+        s_palette[index] = *color;
+    else
+        tree.problem(QStringLiteral("Invalid color \"%1\"").arg(path));
 }
 
-static QString spacingReference(const IntToken &token)
+// A color that refers to a palette color keeps referring to it.
+static void readSchemeColor(TokenTree &tree, const QString &path, ColorValue *values)
 {
-    return QStringLiteral("{spacing.%1}").arg(QLatin1String(token.name));
-}
-
-// Like in the W3C design tokens format, a token can refer to a spacing
-// primitive, as in "{spacing.XS}".
-static const IntToken *referencedSpacing(const QJsonValue &value)
-{
-    const QString text = value.toString();
-    const auto token = std::find_if(std::begin(intTokens), std::end(intTokens),
-                                    [&text](const IntToken &t) {
-                                        return qstrcmp(t.group, "spacing") == 0
-                                               && text.compare(spacingReference(t),
-                                                               Qt::CaseInsensitive) == 0;
+    const auto token = std::find_if(std::begin(colorTokens), std::end(colorTokens),
+                                    [&path](const ColorToken &t) {
+                                        return path == tokenPath("color", t.name);
                                     });
-    return token == std::end(intTokens) ? nullptr : token;
-}
-
-static void readIntGroup(const QJsonObject &root, const char *group, QStringList &problems)
-{
-    const bool isSpacing = qstrcmp(group, "spacing") == 0;
-    const QHash<QString, QJsonValue> tokens = collectTokens(root.value(QLatin1String(group)));
-    for (auto it = tokens.begin(); it != tokens.end(); ++it) {
-        const auto token = std::find_if(std::begin(intTokens), std::end(intTokens),
-                                        [&](const IntToken &t) {
-                                            return qstrcmp(t.group, group) == 0
-                                                   && sameName(it.key(), t.name);
-                                        });
-        if (token == std::end(intTokens)) {
-            problems.append(
-                QStringLiteral("Unknown %1 token \"%2\"").arg(QLatin1String(group), it.key()));
-            continue;
-        }
-        if (!isSpacing && it.value().isString()) {
-            if (const IntToken *spacing = referencedSpacing(it.value())) {
-                *token->value = *spacing->value;
-                continue;
-            }
-        }
-        if (!it.value().isDouble() || it.value().toDouble() < 0) {
-            problems.append(
-                QStringLiteral("Invalid %1 token \"%2\"").arg(QLatin1String(group), it.key()));
-            continue;
-        }
-        *token->value = qRound(it.value().toDouble());
+    if (token == std::end(colorTokens)) {
+        tree.problem(QStringLiteral("Unknown color token \"%1\"").arg(path));
+        return;
     }
+    const std::optional<QJsonValue> value = typedValue(tree, path, "color");
+    if (!value)
+        return;
+    const std::optional<QRgb> color = readColor(*value);
+    if (!color) {
+        tree.problem(QStringLiteral("Invalid color \"%1\"").arg(path));
+        return;
+    }
+    QString target = tree.referencedToken(tree.rawValue(path));
+    for (int depth = 0; depth < 32 && !target.isEmpty() && paletteColorIndex(target) < 0;
+         ++depth) {
+        target = tree.referencedToken(tree.rawValue(target));
+    }
+    const int index = paletteColorIndex(target);
+    if (index >= 0 && s_palette[index] == *color)
+        values[int(token->token)] = {index, 0};
+    else
+        values[int(token->token)] = {-1, *color};
 }
 
-static QStringList toStringList(const QJsonValue &value)
+static void readIntToken(TokenTree &tree, const QString &path)
 {
-    QStringList list;
-    const QJsonArray array = value.toArray();
-    for (const QJsonValue &item : array)
-        list.append(item.toString());
-    return list;
+    const auto token = std::find_if(std::begin(intTokens), std::end(intTokens),
+                                    [&path](const IntToken &t) {
+                                        return path == tokenPath(t.group, t.name);
+                                    });
+    if (token == std::end(intTokens)) {
+        tree.problem(QStringLiteral("Unknown token \"%1\"").arg(path));
+        return;
+    }
+    const std::optional<QJsonValue> value = typedValue(tree, path, "dimension");
+    if (!value)
+        return;
+    const std::optional<double> pixels = readPixels(*value);
+    if (!pixels || *pixels < 0) {
+        tree.problem(QStringLiteral("Invalid dimension \"%1\"").arg(path));
+        return;
+    }
+    *token->value = qRound(*pixels);
 }
 
-static void readTextStyle(const QString &name, const QJsonObject &fields, TextStyle &style,
-                          QStringList &problems)
+static void readTextStyle(TokenTree &tree, const QString &path)
 {
+    const auto token = std::find_if(std::begin(typographyTokens), std::end(typographyTokens),
+                                    [&path](const TypographyToken &t) {
+                                        return path == tokenPath("typography", t.name);
+                                    });
+    if (token == std::end(typographyTokens)) {
+        tree.problem(QStringLiteral("Unknown text style \"%1\"").arg(path));
+        return;
+    }
+    const std::optional<QJsonValue> value = typedValue(tree, path, "typography");
+    if (!value)
+        return;
+    if (!value->isObject()) {
+        tree.problem(QStringLiteral("Invalid text style \"%1\"").arg(path));
+        return;
+    }
+    TextStyle &style = s_textStyles[token->element];
+    const QJsonObject fields = value->toObject();
+    const auto invalid = [&](const QString &field) {
+        tree.problem(QStringLiteral("Invalid %1 of text style \"%2\"").arg(field, path));
+    };
+
+    // The line height is a multiple of the font size.
+    const qreal lineHeightRatio = qreal(style.lineHeight) / style.pixelSize;
+    std::optional<double> lineHeight;
     for (auto it = fields.begin(); it != fields.end(); ++it) {
-        const QString field = it.key();
-        const QJsonValue value = it.value();
-        const auto invalid = [&] {
-            problems.append(QStringLiteral("Invalid %1 of text style \"%2\"").arg(field, name));
-        };
-        const auto readInt = [&](int *target) {
-            if (value.isDouble() && value.toDouble() >= 1 && value.toDouble() <= 1000)
-                *target = qRound(value.toDouble());
+        const QString &field = it.key();
+        if (field == QLatin1String("fontFamily")) {
+            // The font families of all styles are used for a style that
+            // refers to them.
+            const QJsonValue raw = tree.rawValue(path).toObject().value(field);
+            if (tree.referencedToken(raw) == QLatin1String("fontFamily.default"))
+                style.families.clear();
+            else if (const std::optional<QStringList> families = readFontFamily(it.value()))
+                style.families = *families;
             else
-                invalid();
-        };
-        if (field == QLatin1String("size")) {
-            readInt(&style.pixelSize);
+                invalid(field);
+        } else if (field == QLatin1String("fontSize")) {
+            const std::optional<double> pixels = readPixels(it.value());
+            if (pixels && *pixels >= 1 && *pixels <= 1000)
+                style.pixelSize = qRound(*pixels);
+            else
+                invalid(field);
+        } else if (field == QLatin1String("fontWeight")) {
+            if (const std::optional<int> weight = readFontWeight(it.value()))
+                style.weight = *weight;
+            else
+                invalid(field);
+        } else if (field == QLatin1String("letterSpacing")) {
+            if (const std::optional<double> pixels = readPixels(it.value()))
+                style.letterSpacing = *pixels;
+            else
+                invalid(field);
         } else if (field == QLatin1String("lineHeight")) {
-            readInt(&style.lineHeight);
-        } else if (field == QLatin1String("weight")) {
-            readInt(&style.weight);
-        } else if (field == QLatin1String("wordSpacing")) {
-            if (value.isDouble())
-                style.wordSpacing = value.toDouble();
+            if (it.value().isDouble() && it.value().toDouble() > 0)
+                lineHeight = it.value().toDouble();
             else
-                invalid();
-        } else if (field == QLatin1String("families")) {
-            if (value.isArray())
-                style.families = toStringList(value);
+                invalid(field);
+        } else {
+            tree.problem(QStringLiteral("Unknown field %1 of text style \"%2\"").arg(field, path));
+        }
+    }
+    style.lineHeight = qRound(lineHeight.value_or(lineHeightRatio) * style.pixelSize);
+
+    const QJsonObject extension
+        = tree.extensions(path).value(QLatin1String(extensionKey)).toObject();
+    for (auto it = extension.begin(); it != extension.end(); ++it) {
+        const QString &field = it.key();
+        if (field == QLatin1String("wordSpacing")) {
+            if (const std::optional<double> pixels = readPixels(it.value()))
+                style.wordSpacing = *pixels;
             else
-                invalid();
+                invalid(field);
         } else if (field == QLatin1String("capitalization")) {
             const auto entry = std::find_if(std::begin(capitalizationNames),
                                             std::end(capitalizationNames),
-                                            [&value](const CapitalizationName &c) {
-                                                return sameName(value.toString(), c.name);
+                                            [&it](const CapitalizationName &c) {
+                                                return it.value().toString()
+                                                       == QLatin1String(c.name);
                                             });
             if (entry != std::end(capitalizationNames))
                 style.capitalization = entry->capitalization;
             else
-                invalid();
-        } else if (!field.startsWith(u'$')) {
-            problems.append(
-                QStringLiteral("Unknown field %1 of text style \"%2\"").arg(field, name));
+                invalid(field);
+        } else {
+            tree.problem(QStringLiteral("Unknown field %1 of text style \"%2\"").arg(field, path));
         }
     }
 }
 
-// A text style is an object of fields. Its name is a path, like "Body/Caption",
-// or it is nested in groups, like "Body": {"Caption": {...}}.
-static void collectTextStyles(const QJsonObject &group, const QString &prefix,
-                              QHash<QString, QJsonObject> &styles)
+static QString groupOf(const QString &path)
 {
-    for (auto it = group.begin(); it != group.end(); ++it) {
-        if (it.key().startsWith(u'$') || !it.value().isObject())
+    return path.left(path.indexOf(u'.'));
+}
+
+static bool isIntGroup(const QString &group)
+{
+    return std::any_of(std::begin(intGroups), std::end(intGroups), [&group](const IntGroup &g) {
+        return group == QLatin1String(g.name);
+    });
+}
+
+static void applyTokens(TokenTree &base, TokenTree &light, TokenTree &dark)
+{
+    QStringList paths = base.paths();
+    paths.sort();
+    for (const QString &path : std::as_const(paths)) {
+        const QString group = groupOf(path);
+        if (group == QLatin1String("palette"))
+            readPalette(base, path);
+        else if (group != QLatin1String("color") && group != QLatin1String("typography")
+                 && group != QLatin1String("fontFamily") && !isIntGroup(group))
+            base.problem(QStringLiteral("Unknown token \"%1\"").arg(path));
+    }
+
+    const auto readColors = [](TokenTree &tree, ColorValue *values) {
+        const QStringList paths = tree.paths();
+        for (const QString &path : paths) {
+            if (groupOf(path) == QLatin1String("color"))
+                readSchemeColor(tree, path, values);
+        }
+    };
+    readColors(light, s_colors.light);
+    readColors(dark, s_colors.dark);
+
+    for (const QString &path : std::as_const(paths)) {
+        if (groupOf(path) == QLatin1String("spacing"))
+            readIntToken(base, path);
+    }
+    applyFollowers();
+    for (const QString &path : std::as_const(paths)) {
+        const QString group = groupOf(path);
+        if (group != QLatin1String("spacing") && isIntGroup(group))
+            readIntToken(base, path);
+    }
+
+    for (const QString &path : std::as_const(paths)) {
+        if (groupOf(path) != QLatin1String("fontFamily"))
             continue;
-        const QString name = prefix.isEmpty() ? it.key() : prefix + u'/' + it.key();
-        QJsonObject fields = it.value().toObject();
-        if (isTokenObject(fields)) {
-            styles.insert(name, fields.value(QLatin1String("$value")).toObject());
+        if (path != QLatin1String("fontFamily.default")) {
+            base.problem(QStringLiteral("Unknown token \"%1\"").arg(path));
             continue;
         }
-        const bool isStyle = std::any_of(fields.begin(), fields.end(),
-                                         [](const QJsonValue &v) { return !v.isObject(); });
-        if (isStyle)
-            styles.insert(name, fields);
+        const std::optional<QJsonValue> value = typedValue(base, path, "fontFamily");
+        if (!value)
+            continue;
+        if (const std::optional<QStringList> families = readFontFamily(*value))
+            s_fontFamilies = *families;
         else
-            collectTextStyles(fields, name, styles);
+            base.problem(QStringLiteral("Invalid font family \"%1\"").arg(path));
     }
-}
-
-static void readTypography(const QJsonObject &typography, QStringList &problems)
-{
-    for (auto it = typography.begin(); it != typography.end(); ++it) {
-        if (it.key() != QLatin1String("families") && it.key() != QLatin1String("styles")
-            && !it.key().startsWith(u'$')) {
-            problems.append(QStringLiteral("Unknown typography group \"%1\"").arg(it.key()));
-        }
-    }
-    const QJsonValue families = typography.value(QLatin1String("families"));
-    if (families.isArray())
-        s_fontFamilies = toStringList(families);
-    else if (!families.isUndefined())
-        problems.append(QStringLiteral("Invalid typography families"));
-
-    QHash<QString, QJsonObject> styles;
-    collectTextStyles(typography.value(QLatin1String("styles")).toObject(), {}, styles);
-    for (auto it = styles.begin(); it != styles.end(); ++it) {
-        const auto token = std::find_if(std::begin(typographyTokens),
-                                        std::end(typographyTokens),
-                                        [&it](const TypographyToken &t) {
-                                            return sameName(it.key(), t.name);
-                                        });
-        if (token == std::end(typographyTokens)) {
-            problems.append(QStringLiteral("Unknown text style \"%1\"").arg(it.key()));
-            continue;
-        }
-        readTextStyle(it.key(), it.value(), s_textStyles[token->element], problems);
+    for (const QString &path : std::as_const(paths)) {
+        if (groupOf(path) == QLatin1String("typography"))
+            readTextStyle(base, path);
     }
 }
 
 /*!
-    Loads the design tokens from the JSON file \a fileName. Tokens that the
-    file does not set get their default values. The paddings and gaps follow
-    the spacing primitives of the file, unless the file sets them, too.
+    Loads the design tokens from the file \a fileName. It is a token file or a
+    resolver document in the format of the Design Tokens Community Group,
+    version 2025.10.
+
+    The light and the dark color scheme use the contexts \c light and \c dark
+    of the modifier \c theme of a resolver document. The other tokens use the
+    default contexts of the modifiers.
+
+    Tokens that the file does not set get their default values. The paddings
+    and gaps follow the spacing primitives of the file, unless the file sets
+    them, too.
 
     Unknown or invalid tokens are reported as warnings and skipped. Returns
-    \c false and sets \a errorMessage if the file cannot be read or parsed;
+    \c false and sets \a errorMessage if the file cannot be read or resolved;
     the tokens are not changed then.
 */
 bool loadTokens(const QString &fileName, QString *errorMessage)
 {
-    QFile file(fileName);
-    if (!file.open(QIODevice::ReadOnly)) {
+    QString error;
+    const auto failed = [&] {
         if (errorMessage)
-            *errorMessage = file.errorString();
+            *errorMessage = error;
         return false;
-    }
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &parseError);
-    if (parseError.error != QJsonParseError::NoError) {
-        if (errorMessage) {
-            *errorMessage = QStringLiteral("%1 at offset %2")
-                                .arg(parseError.errorString())
-                                .arg(parseError.offset);
-        }
-        return false;
-    }
-    if (!document.isObject()) {
-        if (errorMessage)
-            *errorMessage = QStringLiteral("The file does not contain a JSON object.");
-        return false;
+    };
+    const std::optional<QJsonObject> root = readJsonObject(fileName, &error);
+    if (!root)
+        return failed();
+
+    QJsonObject base = *root;
+    QJsonObject light = *root;
+    QJsonObject dark = *root;
+    if (isResolverDocument(*root)) {
+        Resolver resolver(*root, fileName);
+        const std::optional<QJsonObject> resolvedBase = resolver.resolve({}, &error);
+        if (!resolvedBase)
+            return failed();
+        const std::optional<QJsonObject> resolvedLight = resolver.resolve(str("light"), &error);
+        if (!resolvedLight)
+            return failed();
+        const std::optional<QJsonObject> resolvedDark = resolver.resolve(str("dark"), &error);
+        if (!resolvedDark)
+            return failed();
+        base = *resolvedBase;
+        light = *resolvedLight;
+        dark = *resolvedDark;
     }
 
     ensureTypography();
     resetTokens();
     QStringList problems;
-    const QJsonObject root = document.object();
-    for (auto it = root.begin(); it != root.end(); ++it) {
-        const QString &key = it.key();
-        const bool isIntGroup = std::any_of(std::begin(intGroups), std::end(intGroups),
-                                            [&key](const IntGroup &group) {
-                                                return key == QLatin1String(group.name);
-                                            });
-        if (!isIntGroup && !key.startsWith(u'$') && key != QLatin1String("palette")
-            && key != QLatin1String("color")
-            && key != QLatin1String("typography")) {
-            problems.append(QStringLiteral("Unknown group \"%1\"").arg(key));
-        }
-    }
-
-    readPalette(root.value(QLatin1String("palette")), problems);
-    const QJsonObject colors = root.value(QLatin1String("color")).toObject();
-    for (auto it = colors.begin(); it != colors.end(); ++it) {
-        if (it.key() == QLatin1String("dark"))
-            readColors(it.value(), it.key(), s_colors.dark, problems);
-        else if (it.key() == QLatin1String("light"))
-            readColors(it.value(), it.key(), s_colors.light, problems);
-        else if (!it.key().startsWith(u'$'))
-            problems.append(QStringLiteral("Unknown color scheme \"%1\"").arg(it.key()));
-    }
-
-    readIntGroup(root, "spacing", problems);
-    applyFollowers();
-    for (const IntGroup &group : intGroups) {
-        if (qstrcmp(group.name, "spacing") != 0)
-            readIntGroup(root, group.name, problems);
-    }
-
-    readTypography(root.value(QLatin1String("typography")).toObject(), problems);
+    TokenTree baseTree(base, &problems);
+    TokenTree lightTree(light, &problems);
+    TokenTree darkTree(dark, &problems);
+    applyTokens(baseTree, lightTree, darkTree);
     resolveFontFamilies();
 
+    problems.removeDuplicates();
     for (const QString &problem : std::as_const(problems))
         qWarning("%s: %s", qPrintable(fileName), qPrintable(problem));
     return true;
@@ -1039,37 +1708,75 @@ bool loadTokens(const QString &fileName, QString *errorMessage)
 
 // Writing
 
-static QString colorName(QRgb rgba)
+static QJsonObject colorValue(QRgb rgba)
 {
-    return QColor::fromRgba(rgba).name(qAlpha(rgba) == 255 ? QColor::HexRgb : QColor::HexArgb);
+    const auto component = [](int value) { return qRound(value / 255.0 * 10000) / 10000.0; };
+    QJsonObject color{{str("colorSpace"), str("srgb")},
+                      {str("components"),
+                       QJsonArray{component(qRed(rgba)), component(qGreen(rgba)),
+                                  component(qBlue(rgba))}}};
+    if (qAlpha(rgba) != 255)
+        color.insert(str("alpha"), component(qAlpha(rgba)));
+    color.insert(str("hex"), QColor::fromRgb(rgba).name(QColor::HexRgb));
+    return color;
+}
+
+static QJsonObject pixelValue(qreal pixels)
+{
+    return {{str("value"), pixels}, {str("unit"), str("px")}};
+}
+
+// Inserts a token at a path of names like "horizontal/XS" into a group.
+static void insertToken(QJsonObject &group, const QStringList &names, const QJsonObject &token)
+{
+    if (names.size() == 1) {
+        group.insert(names.first(), token);
+        return;
+    }
+    QJsonObject child = group.value(names.first()).toObject();
+    insertToken(child, names.mid(1), token);
+    group.insert(names.first(), child);
+}
+
+static void insertToken(QJsonObject &group, const char *name, const QJsonValue &value)
+{
+    insertToken(group, QString::fromLatin1(name).split(u'/'), {{str("$value"), value}});
+}
+
+static QJsonObject typedGroup(const char *type)
+{
+    return {{str("$type"), QLatin1String(type)}};
 }
 
 /*!
-    Returns the current design tokens in the format that loadTokens() reads.
+    Returns the current design tokens as a resolver document of the Design
+    Tokens Community Group format, which loadTokens() reads.
 */
 QByteArray tokensToJson()
 {
     ensureTypography();
-    QJsonObject dark;
-    QJsonObject light;
-    const auto colorValue = [](const ColorValue &color) {
-        return color.paletteIndex >= 0 ? paletteReference(color.paletteIndex)
-                                       : colorName(color.value);
+    const auto colors = [](const ColorValue *values) {
+        QJsonObject group = typedGroup("color");
+        for (const ColorToken &token : colorTokens) {
+            const ColorValue &value = values[int(token.token)];
+            insertToken(group, token.name,
+                        value.paletteIndex >= 0 ? QJsonValue(paletteReference(value.paletteIndex))
+                                                : QJsonValue(colorValue(value.value)));
+        }
+        return QJsonObject{{str("color"), group}};
     };
-    for (const ColorToken &token : colorTokens) {
-        dark.insert(QLatin1String(token.name), colorValue(s_colors.dark[int(token.token)]));
-        light.insert(QLatin1String(token.name), colorValue(s_colors.light[int(token.token)]));
-    }
-    QJsonObject palette;
+
+    QJsonObject tokens;
+    QJsonObject palette = typedGroup("color");
+    palette.insert(str("$description"),
+                   str("The global colors. The colors of the color schemes refer to them."));
     for (int i = 0; i < paletteColorCount; ++i)
-        palette.insert(QLatin1String(paletteColors[i].name), colorName(s_palette[i]));
-    QJsonObject root;
-    root.insert(QStringLiteral("palette"), palette);
-    root.insert(QStringLiteral("color"), QJsonObject{{QStringLiteral("dark"), dark},
-                                                     {QStringLiteral("light"), light}});
+        insertToken(palette, paletteColors[i].name, colorValue(s_palette[i]));
+    tokens.insert(str("palette"), palette);
 
     for (const IntGroup &group : intGroups) {
-        QJsonObject values;
+        QJsonObject values = typedGroup("dimension");
+        values.insert(str("$description"), QLatin1String(group.description));
         for (const IntToken &token : intTokens) {
             if (qstrcmp(token.group, group.name) != 0)
                 continue;
@@ -1079,234 +1786,64 @@ QByteArray tokensToJson()
                                                });
             if (token.follows && *token.value == *token.follows
                 && followed != std::end(intTokens)) {
-                values.insert(QLatin1String(token.name), spacingReference(*followed));
+                insertToken(values, token.name,
+                            QString(u'{' + tokenPath(followed->group, followed->name) + u'}'));
             } else {
-                values.insert(QLatin1String(token.name), *token.value);
+                insertToken(values, token.name, pixelValue(*token.value));
             }
         }
-        root.insert(QLatin1String(group.name), values);
+        tokens.insert(QLatin1String(group.name), values);
     }
 
-    QJsonObject styles;
+    QJsonObject fontFamily = typedGroup("fontFamily");
+    insertToken(fontFamily, "default", QJsonArray::fromStringList(s_fontFamilies));
+    tokens.insert(str("fontFamily"), fontFamily);
+
+    QJsonObject typography = typedGroup("typography");
     for (const TypographyToken &token : typographyTokens) {
         const TextStyle &style = s_textStyles[token.element];
-        QJsonObject fields{{QStringLiteral("size"), style.pixelSize},
-                           {QStringLiteral("lineHeight"), style.lineHeight},
-                           {QStringLiteral("weight"), style.weight}};
+        const QJsonObject value{
+            {str("fontFamily"),
+             style.families.isEmpty() ? QJsonValue(str("{fontFamily.default}"))
+                                      : QJsonValue(QJsonArray::fromStringList(style.families))},
+            {str("fontSize"), pixelValue(style.pixelSize)},
+            {str("fontWeight"), style.weight},
+            {str("letterSpacing"), pixelValue(style.letterSpacing)},
+            {str("lineHeight"), qreal(style.lineHeight) / style.pixelSize},
+        };
+        QJsonObject extension;
         for (const CapitalizationName &entry : capitalizationNames) {
             if (entry.capitalization == style.capitalization
                 && style.capitalization != QFont::MixedCase) {
-                fields.insert(QStringLiteral("capitalization"), QLatin1String(entry.name));
+                extension.insert(str("capitalization"), QLatin1String(entry.name));
             }
         }
         if (style.wordSpacing != 0)
-            fields.insert(QStringLiteral("wordSpacing"), style.wordSpacing);
-        if (!style.families.isEmpty())
-            fields.insert(QStringLiteral("families"), QJsonArray::fromStringList(style.families));
-        styles.insert(QLatin1String(token.name), fields);
+            extension.insert(str("wordSpacing"), pixelValue(style.wordSpacing));
+        QJsonObject textStyle{{str("$value"), value}};
+        if (!extension.isEmpty())
+            textStyle.insert(str("$extensions"), QJsonObject{{str(extensionKey), extension}});
+        insertToken(typography, QString::fromLatin1(token.name).split(u'/'), textStyle);
     }
-    root.insert(QStringLiteral("typography"),
-                QJsonObject{{QStringLiteral("families"),
-                             QJsonArray::fromStringList(s_fontFamilies)},
-                            {QStringLiteral("styles"), styles}});
-    return QJsonDocument(root).toJson(QJsonDocument::Indented);
-}
-
-// Schema
-
-static QJsonObject ref(const char *name)
-{
-    return {{QStringLiteral("$ref"),
-             QString(QStringLiteral("#/definitions/") + QLatin1String(name))}};
-}
-
-static QJsonObject typeSchema(const char *type)
-{
-    return {{QStringLiteral("type"), QLatin1String(type)}};
-}
-
-static QJsonObject stringListSchema(const QString &description)
-{
-    return {{QStringLiteral("description"), description},
-            {QStringLiteral("type"), QStringLiteral("array")},
-            {QStringLiteral("items"), typeSchema("string")}};
-}
-
-static QJsonObject numberSchema(int minimum, int maximum)
-{
-    return {{QStringLiteral("type"), QStringLiteral("number")},
-            {QStringLiteral("minimum"), minimum},
-            {QStringLiteral("maximum"), maximum}};
-}
-
-// A token is a plain value or, like in the W3C design tokens format, an
-// object with a "$value".
-static QJsonObject tokenSchema(const QJsonObject &valueSchema, const char *type)
-{
-    const QJsonObject wrapped{
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("properties"),
-         QJsonObject{{QStringLiteral("$value"), valueSchema},
-                     {QStringLiteral("$type"),
-                      QJsonObject{{QStringLiteral("const"), QLatin1String(type)}}},
-                     {QStringLiteral("$description"), typeSchema("string")}}},
-        {QStringLiteral("required"), QJsonArray{QStringLiteral("$value")}},
-        {QStringLiteral("additionalProperties"), false},
-    };
-    return {{QStringLiteral("oneOf"), QJsonArray{valueSchema, wrapped}}};
-}
-
-static QJsonObject groupSchema(const QString &description, const QStringList &names,
-                               const QJsonObject &valueSchema)
-{
-    QJsonObject properties;
-    for (const QString &name : names)
-        properties.insert(name, valueSchema);
-    return {{QStringLiteral("description"), description},
-            {QStringLiteral("type"), QStringLiteral("object")},
-            {QStringLiteral("properties"), properties},
-            {QStringLiteral("additionalProperties"), false}};
-}
-
-/*!
-    Returns a JSON schema of the files that loadTokens() reads.
-
-    The schema names the tokens with paths, like "Text/default". loadTokens()
-    also accepts nested groups and ignores the case of the names.
-*/
-QByteArray tokensSchema()
-{
-    QStringList colorNames;
-    for (const ColorToken &token : colorTokens)
-        colorNames.append(QLatin1String(token.name));
-    QStringList paletteNames;
-    QJsonArray paletteReferences;
-    for (int i = 0; i < paletteColorCount; ++i) {
-        paletteNames.append(QLatin1String(paletteColors[i].name));
-        paletteReferences.append(paletteReference(i));
-    }
-    QStringList styleNames;
-    for (const TypographyToken &token : typographyTokens)
-        styleNames.append(QLatin1String(token.name));
-    QJsonArray capitalizations;
-    for (const CapitalizationName &entry : capitalizationNames)
-        capitalizations.append(QLatin1String(entry.name));
-
-    QJsonObject properties{
-        {QStringLiteral("$schema"), typeSchema("string")},
-        {QStringLiteral("palette"),
-         groupSchema(QStringLiteral("The global colors. The colors of the color schemes refer "
-                                    "to them."),
-                     paletteNames, ref("color"))},
-        {QStringLiteral("color"),
-         QJsonObject{{QStringLiteral("description"),
-                      QStringLiteral("The colors of the dark and the light color scheme.")},
-                     {QStringLiteral("type"), QStringLiteral("object")},
-                     {QStringLiteral("properties"),
-                      QJsonObject{{QStringLiteral("dark"), ref("colors")},
-                                  {QStringLiteral("light"), ref("colors")}}},
-                     {QStringLiteral("additionalProperties"), false}}},
-    };
-    for (const IntGroup &group : intGroups) {
-        QStringList names;
-        for (const IntToken &token : intTokens) {
-            if (qstrcmp(token.group, group.name) == 0)
-                names.append(QLatin1String(token.name));
-        }
-        const bool isSpacing = qstrcmp(group.name, "spacing") == 0;
-        properties.insert(QLatin1String(group.name),
-                          groupSchema(QLatin1String(group.description), names,
-                                      ref(isSpacing ? "size" : "sizeOrReference")));
-    }
-    QJsonArray spacingReferences;
-    for (const IntToken &token : intTokens) {
-        if (qstrcmp(token.group, "spacing") == 0)
-            spacingReferences.append(spacingReference(token));
-    }
-    properties.insert(
-        QStringLiteral("typography"),
-        QJsonObject{
-            {QStringLiteral("type"), QStringLiteral("object")},
-            {QStringLiteral("properties"),
-             QJsonObject{{QStringLiteral("families"),
-                          stringListSchema(QStringLiteral(
-                              "Font families of all text styles, the first installed one "
-                              "is used."))},
-                         {QStringLiteral("styles"),
-                          groupSchema(QStringLiteral("Text styles, sizes in pixels."),
-                                      styleNames, ref("textStyle"))}}},
-            {QStringLiteral("additionalProperties"), false}});
-
-    QJsonObject weight = numberSchema(1, 1000);
-    weight.insert(QStringLiteral("description"), QStringLiteral("As in CSS, 400 is normal."));
-    const QJsonObject textStyle{
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("properties"),
-         QJsonObject{
-             {QStringLiteral("size"), numberSchema(1, 1000)},
-             {QStringLiteral("lineHeight"), numberSchema(1, 1000)},
-             {QStringLiteral("weight"), weight},
-             {QStringLiteral("wordSpacing"), typeSchema("number")},
-             {QStringLiteral("capitalization"),
-              QJsonObject{{QStringLiteral("enum"), capitalizations}}},
-             {QStringLiteral("families"),
-              stringListSchema(QStringLiteral(
-                  "Font families of this style, the first installed one is used. If none "
-                  "is installed, the families of all text styles are used."))}}},
-        {QStringLiteral("additionalProperties"), false}};
-
-    const QJsonObject defs{
-        {QStringLiteral("colorValue"),
-         QJsonObject{{QStringLiteral("description"),
-                      QStringLiteral("#rgb, #rrggbb or #aarrggbb.")},
-                     {QStringLiteral("type"), QStringLiteral("string")},
-                     {QStringLiteral("pattern"),
-                      QStringLiteral("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")}}},
-        {QStringLiteral("color"), tokenSchema(ref("colorValue"), "color")},
-        {QStringLiteral("schemeColor"),
-         tokenSchema(QJsonObject{{QStringLiteral("oneOf"),
-                                  QJsonArray{ref("colorValue"),
-                                             QJsonObject{{QStringLiteral("description"),
-                                                          QStringLiteral("A palette color.")},
-                                                         {QStringLiteral("enum"),
-                                                          paletteReferences}}}}},
-                     "color")},
-        {QStringLiteral("colors"),
-         groupSchema(QStringLiteral("The colors of one color scheme."), colorNames,
-                     ref("schemeColor"))},
-        {QStringLiteral("size"),
-         tokenSchema(QJsonObject{{QStringLiteral("description"), QStringLiteral("In pixels.")},
-                                 {QStringLiteral("type"), QStringLiteral("number")},
-                                 {QStringLiteral("minimum"), 0}},
-                     "dimension")},
-        {QStringLiteral("sizeOrReference"),
-         tokenSchema(QJsonObject{
-                         {QStringLiteral("oneOf"),
-                          QJsonArray{QJsonObject{{QStringLiteral("description"),
-                                                  QStringLiteral("In pixels.")},
-                                                 {QStringLiteral("type"),
-                                                  QStringLiteral("number")},
-                                                 {QStringLiteral("minimum"), 0}},
-                                     QJsonObject{{QStringLiteral("description"),
-                                                  QStringLiteral("A spacing primitive.")},
-                                                 {QStringLiteral("enum"),
-                                                  spacingReferences}}}}},
-                     "dimension")},
-        {QStringLiteral("textStyle"), textStyle},
-    };
+    tokens.insert(str("typography"), typography);
 
     const QJsonObject root{
-        {QStringLiteral("$schema"),
-         QStringLiteral("http://json-schema.org/draft-07/schema#")},
-        {QStringLiteral("$id"), QStringLiteral("qtdesign-tokens.schema.json")},
-        {QStringLiteral("title"), QStringLiteral("Qt Design Style tokens")},
-        {QStringLiteral("description"),
-         QStringLiteral("Design tokens of QtDesignStyle. Tokens that a file does not set "
-                        "keep their default values.")},
-        {QStringLiteral("type"), QStringLiteral("object")},
-        {QStringLiteral("properties"), properties},
-        {QStringLiteral("additionalProperties"), false},
-        {QStringLiteral("definitions"), defs},
+        {str("$schema"), str(resolverSchema)},
+        {str("version"), str(formatVersion)},
+        {str("name"), str("Qt Design Style")},
+        {str("sets"),
+         QJsonObject{{str("base"), QJsonObject{{str("sources"), QJsonArray{tokens}}}}}},
+        {str("modifiers"),
+         QJsonObject{
+             {str("theme"),
+              QJsonObject{{str("description"), str("The color scheme.")},
+                          {str("contexts"),
+                           QJsonObject{{str("light"), QJsonArray{colors(s_colors.light)}},
+                                       {str("dark"), QJsonArray{colors(s_colors.dark)}}}},
+                          {str("default"), str("light")}}}}},
+        {str("resolutionOrder"),
+         QJsonArray{QJsonObject{{str("$ref"), str("#/sets/base")}},
+                    QJsonObject{{str("$ref"), str("#/modifiers/theme")}}}},
     };
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }

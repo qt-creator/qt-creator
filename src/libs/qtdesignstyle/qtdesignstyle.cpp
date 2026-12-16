@@ -59,9 +59,10 @@ using namespace QtDesign::SizeTokens;
     size with "regular".
 
     The colors, spacings, corner radii and fonts are design tokens. They can be
-    loaded from a JSON file with loadTokens(), or from the file that the
-    QT_DESIGN_STYLE_TOKENS environment variable names when the first instance
-    of the style is created.
+    loaded with loadTokens() from a file in the format of the Design Tokens
+    Community Group, or from the file that the QT_DESIGN_STYLE_TOKENS
+    environment variable names when the first instance of the style is
+    created.
 
     A QTabBar with the "tabBarAutoHideCloseButtons" property set to \c true
     shows the close button only on the current tab and on the tab that the
@@ -524,8 +525,9 @@ void QtDesignStyle::setColorScheme(Qt::ColorScheme scheme)
 }
 
 /*!
-    Loads the design tokens of all instances of the style from the JSON file
-    \a fileName, and updates the widgets.
+    Loads the design tokens of all instances of the style from \a fileName,
+    and updates the widgets. The file is a token file or a resolver document
+    in the format of the Design Tokens Community Group, version 2025.10.
 
     Tokens that the file does not set get their default values. Unknown or
     invalid tokens are reported with a warning and skipped.
@@ -547,8 +549,9 @@ bool QtDesignStyle::loadTokens(const QString &fileName, QString *errorMessage)
 }
 
 /*!
-    Returns the current design tokens as JSON, in the format that
-    loadTokens() reads. This is a template for a file of your own.
+    Returns the current design tokens as a resolver document of the Design
+    Tokens Community Group format, which loadTokens() reads. This is a
+    template for a file of your own.
 */
 QByteArray QtDesignStyle::tokensToJson()
 {

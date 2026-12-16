@@ -18,12 +18,16 @@
 #include <QCommonStyle>
 #include <QFile>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMetaEnum>
 #include <QPainter>
 #include <QProxyStyle>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScrollBar>
 #include <QSettings>
@@ -158,6 +162,12 @@ private slots:
     void floatingScrollBarIsNotOpaque();
     void transientScrollBarShowsWhileScrolling();
     void loadedTokensAreShared();
+    void resolverPicksThemeContexts();
+    void tokenReferencesResolve();
+    void textStylesAreRead();
+    void writtenTokensReadBack();
+    void invalidResolverKeepsTokens();
+    void invalidTokensAreReported();
     void optionPushButtonOpensMenuOnIndicator_data();
     void optionPushButtonOpensMenuOnIndicator();
     void tabButtonsGetTheOuterStyle();
@@ -174,6 +184,8 @@ private slots:
     void standardIconPixmapsAreCached();
 
 private:
+    void resetTokens();
+
     QTemporaryDir m_dir;
     std::unique_ptr<QtDesignStyle> m_style;
     std::unique_ptr<QStyle> m_reference;
@@ -772,33 +784,248 @@ void tst_QtDesignWidgets::transientScrollBarShowsWhileScrolling()
     QTRY_VERIFY(isBlank());
 }
 
+static bool writeFile(const QString &path, const QByteArray &contents)
+{
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
+}
+
+static QColor schemeColor(QtDesign::Token token, Qt::ColorScheme scheme)
+{
+    const Qt::ColorScheme previous = QtDesign::colorSchemeOverride();
+    QtDesign::setColorSchemeOverride(scheme);
+    const QColor color = QtDesign::tokenColor(token);
+    QtDesign::setColorSchemeOverride(previous);
+    return color;
+}
+
+void tst_QtDesignWidgets::resetTokens()
+{
+    const QString path = m_dir.filePath("empty.tokens.json");
+    QVERIFY(writeFile(path, "{}"));
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+}
+
 void tst_QtDesignWidgets::loadedTokensAreShared()
 {
-    const QString path = m_dir.filePath("tokens.json");
-    {
-        QFile file(path);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write(R"({ "spacing": { "M": 20 }, "size": { "icon": 20 } })");
-    }
-    const QString defaults = m_dir.filePath("defaults.json");
-    {
-        QFile file(defaults);
-        QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("{}");
-    }
+    const QString path = m_dir.filePath("shared.tokens.json");
+    QVERIFY(writeFile(path, R"json({
+        "spacing": { "$type": "dimension", "M": { "$value": { "value": 20, "unit": "px" } } },
+        "size": { "$type": "dimension", "icon": { "$value": { "value": 1.25, "unit": "rem" } } }
+    })json"));
 
     QString errorMessage;
     QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
     const int primitiveM = QtDesign::SpacingTokens::PrimitiveM;
     const int paddingVM = QtDesign::SpacingTokens::PaddingVM;
     const int iconSize = QtDesign::SizeTokens::IconSize;
-    QVERIFY2(QtDesignStyle::loadTokens(defaults, &errorMessage), qPrintable(errorMessage));
+    resetTokens();
 
     QCOMPARE(primitiveM, 20);
     QCOMPARE(paddingVM, 20);
     QCOMPARE(iconSize, 20);
     QCOMPARE(QtDesign::SpacingTokens::PrimitiveM, 8);
     QCOMPARE(QtDesign::SizeTokens::IconSize, 16);
+}
+
+void tst_QtDesignWidgets::resolverPicksThemeContexts()
+{
+    QVERIFY(writeFile(m_dir.filePath("dark.tokens.json"), R"json({
+        "color": {
+            "$type": "color",
+            "Text": { "default": { "$value": "{palette.neon.200}" } }
+        }
+    })json"));
+    const QString path = m_dir.filePath("themes.resolver.json");
+    QVERIFY(writeFile(path, R"json({
+        "$schema": "https://www.designtokens.org/schemas/2025.10/resolver.json",
+        "version": "2025.10",
+        "sets": {
+            "palette": {
+                "sources": [ { "palette": { "$type": "color", "neon": {
+                    "100": { "$value": { "colorSpace": "srgb", "components": [1, 0, 0] } },
+                    "200": { "$value": { "colorSpace": "srgb", "components": [0, 0, 1] } }
+                } } } ]
+            }
+        },
+        "modifiers": {
+            "theme": {
+                "contexts": {
+                    "light": [ { "color": { "$type": "color", "Text": {
+                        "default": { "$value": "{palette.neon.100}" } } } } ],
+                    "dark": [ { "$ref": "dark.tokens.json" } ]
+                },
+                "default": "light"
+            }
+        },
+        "resolutionOrder": [
+            { "$ref": "#/sets/palette" },
+            { "$ref": "#/modifiers/theme" },
+            { "type": "set", "name": "spacing", "sources": [ { "spacing": {
+                "$type": "dimension", "L": { "$value": { "value": 30, "unit": "px" } } } } ] }
+        ]
+    })json"));
+
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+    const QColor light = schemeColor(QtDesign::Token::Text_Default, Qt::ColorScheme::Light);
+    const QColor dark = schemeColor(QtDesign::Token::Text_Default, Qt::ColorScheme::Dark);
+    const int primitiveL = QtDesign::SpacingTokens::PrimitiveL;
+    resetTokens();
+
+    QCOMPARE(light, QColor(Qt::red));
+    QCOMPARE(dark, QColor(Qt::blue));
+    QCOMPARE(primitiveL, 30);
+}
+
+void tst_QtDesignWidgets::tokenReferencesResolve()
+{
+    const QString path = m_dir.filePath("references.tokens.json");
+    QVERIFY(writeFile(path, R"json({
+        "spacing": { "$type": "dimension",
+            "L": { "$value": { "value": 14, "unit": "px" } } },
+        "padding": { "$type": "dimension", "horizontal": {
+            "M": { "$value": { "value": { "$ref": "#/spacing/L/$value/value" },
+                               "unit": "px" } } } },
+        "gap": { "$extends": "{padding}" },
+        "radius": { "$type": "dimension", "M": { "$ref": "#/spacing/L" } },
+        "size": { "$type": "dimension", "icon": { "$value": "{radius.M}" } }
+    })json"));
+
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+    const int paddingHM = QtDesign::SpacingTokens::PaddingHM;
+    const int gapHM = QtDesign::SpacingTokens::GapHM;
+    const int radiusM = QtDesign::SpacingTokens::RadiusM;
+    const int iconSize = QtDesign::SizeTokens::IconSize;
+    resetTokens();
+
+    QCOMPARE(paddingHM, 14);
+    QCOMPARE(gapHM, 14);
+    QCOMPARE(radiusM, 14);
+    QCOMPARE(iconSize, 14);
+}
+
+void tst_QtDesignWidgets::textStylesAreRead()
+{
+    const QString path = m_dir.filePath("typography.tokens.json");
+    QVERIFY(writeFile(path, R"json({
+        "typography": { "$type": "typography", "Section-headings": { "H1": {
+            "$value": {
+                "fontFamily": "Arial",
+                "fontSize": { "value": 20, "unit": "px" },
+                "fontWeight": "extra-bold",
+                "letterSpacing": { "value": 1, "unit": "px" },
+                "lineHeight": 1.25
+            },
+            "$extensions": { "org.qt-project.qtdesignstyle": { "capitalization": "uppercase" } }
+        } } }
+    })json"));
+
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+    const QFont font = QtDesign::uiFont(QtDesign::UiElementH1);
+    const QByteArray json = QtDesign::tokensToJson();
+    resetTokens();
+
+    QCOMPARE(font.weight(), QFont::ExtraBold);
+    QCOMPARE(font.letterSpacing(), 1.0);
+    QCOMPARE(font.capitalization(), QFont::AllUppercase);
+    const QJsonObject root = QJsonDocument::fromJson(json).object();
+    const QJsonObject h1 = root["sets"]["base"]["sources"][0]["typography"]["Section-headings"]
+                               ["H1"]["$value"]
+                                   .toObject();
+    QCOMPARE(h1["fontFamily"].toArray(), QJsonArray{"Arial"});
+    QCOMPARE(h1["lineHeight"].toDouble(), 1.25);
+    QCOMPARE(h1["fontSize"]["value"].toDouble(), 20.0);
+}
+
+void tst_QtDesignWidgets::writtenTokensReadBack()
+{
+    const QString changed = m_dir.filePath("changed.tokens.json");
+    QVERIFY(writeFile(changed, R"json({
+        "palette": { "$type": "color", "neon": { "600": {
+            "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 0.6], "alpha": 0.5 } } } },
+        "color": { "$type": "color", "Text": { "muted": {
+            "$value": { "colorSpace": "hsl", "components": [120, 100, 25] } } } },
+        "spacing": { "$type": "dimension", "S": { "$value": { "value": 5, "unit": "px" } } },
+        "gap": { "$type": "dimension", "vertical": {
+            "XL": { "$value": { "value": 17, "unit": "px" } } } }
+    })json"));
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(changed, &errorMessage), qPrintable(errorMessage));
+    const QByteArray written = QtDesign::tokensToJson();
+    const QColor accent = schemeColor(QtDesign::Token::Accent_Default, Qt::ColorScheme::Dark);
+
+    const QString path = m_dir.filePath("written.resolver.json");
+    QVERIFY(writeFile(path, written));
+    resetTokens();
+    QVERIFY(QtDesign::tokensToJson() != written);
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+    const QByteArray reread = QtDesign::tokensToJson();
+    resetTokens();
+
+    QCOMPARE(reread, written);
+    QCOMPARE(accent.rgba(), QColor::fromRgbF(0.2f, 0.4f, 0.6f, 0.5f).rgba());
+    QVERIFY(written.contains("\"{palette.neon.600}\""));
+    QVERIFY(written.contains("\"{spacing.S}\""));
+}
+
+void tst_QtDesignWidgets::invalidResolverKeepsTokens()
+{
+    const QString path = m_dir.filePath("invalid.resolver.json");
+    QVERIFY(writeFile(path, R"json({
+        "version": "2025.10",
+        "sets": { "base": { "sources": [ { "spacing": { "$type": "dimension",
+            "M": { "$value": { "value": 30, "unit": "px" } } } } ] } },
+        "modifiers": { "theme": { "contexts": { "light": [], "dark": [] } } },
+        "resolutionOrder": [ { "$ref": "#/sets/base" }, { "$ref": "#/modifiers/theme" } ]
+    })json"));
+
+    QString errorMessage;
+    QVERIFY(!QtDesignStyle::loadTokens(path, &errorMessage));
+    QVERIFY(errorMessage.contains("default"));
+    QCOMPARE(QtDesign::SpacingTokens::PrimitiveM, 8);
+}
+
+void tst_QtDesignWidgets::invalidTokensAreReported()
+{
+    const QString path = m_dir.filePath("problems.tokens.json");
+    QVERIFY(writeFile(path, R"json({
+        "spacing": { "$type": "dimension",
+            "Huge": { "$value": { "value": 40, "unit": "px" } },
+            "M": { "$value": { "value": 12, "unit": "em" } } },
+        "radius": { "S": { "$value": { "value": 2, "unit": "px" } } },
+        "palette": { "$type": "color", "neon": { "100": {
+            "$value": { "colorSpace": "srgb", "components": [0, 0, 0] } } } },
+        "size": { "$type": "dimension", "icon": { "$value": "{palette.neon.100}" } },
+        "padding": { "x": { "$extends": "{gap}" } },
+        "gap": { "$extends": "{padding}" },
+        "base": {},
+        "frame": { "$extends": "{base}", "inner": { "$extends": "{base}" } }
+    })json"));
+
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression("Unknown token \"spacing\\.Huge\"$"));
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression("Invalid dimension \"spacing\\.M\"$"));
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression("Token \"radius\\.S\" has no type$"));
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression("Token \"size\\.icon\" of type dimension refers to "
+                                            "\"palette\\.neon\\.100\" of type color$"));
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression("Group \"gap\\.x\" extends itself$"));
+    QTest::ignoreMessage(QtWarningMsg,
+                         QRegularExpression("Group \"padding\\.x\\.x\" extends itself$"));
+    QTest::failOnWarning(QRegularExpression("\"frame"));
+    QString errorMessage;
+    QVERIFY2(QtDesignStyle::loadTokens(path, &errorMessage), qPrintable(errorMessage));
+    const int primitiveM = QtDesign::SpacingTokens::PrimitiveM;
+    resetTokens();
+
+    QCOMPARE(primitiveM, 8);
 }
 
 void tst_QtDesignWidgets::optionPushButtonOpensMenuOnIndicator_data()
