@@ -8,6 +8,8 @@
 #include "helpviewer.h"
 #include "localhelpmanager.h"
 
+#include <coreplugin/helpmanager.h>
+
 #include <utils/filepath.h>
 #include <utils/qtcprocess.h>
 #include <utils/temporarydirectory.h>
@@ -145,12 +147,21 @@ void LocalHelpManagerTest::testExternalAppForMissingFile()
     process.runBlocking();
     QCOMPARE(process.exitCode(), 0);
 
-    LocalHelpManager::setupGuiHelpEngine();
-    QHelpEngineCore &engine = LocalHelpManager::helpEngine();
-    QVERIFY(engine.registerDocumentation(qch.path()));
-    const auto unregister = qScopeGuard([&engine] {
-        engine.unregisterDocumentation("org.qt-project.qtcreator.externaltest");
+    // The help manager updates the collection in a thread, and a concurrent writer fails.
+    // Registering through it queues behind those updates.
+    const QString nameSpace = "org.qt-project.qtcreator.externaltest";
+    const QHelpEngineCore &engine = LocalHelpManager::helpEngine();
+    const auto isRegistered = [&engine, &nameSpace] {
+        LocalHelpManager::setupGuiHelpEngine();
+        return engine.registeredDocumentations().contains(nameSpace);
+    };
+    Core::HelpManager::registerDocumentation({qch});
+    // Destroyed before dir, so the documentation is gone before its file is.
+    const auto unregister = qScopeGuard([&qch, &isRegistered] {
+        Core::HelpManager::unregisterDocumentation({qch});
+        QTest::qWaitFor([&isRegistered] { return !isRegistered(); }, 30000);
     });
+    QTRY_VERIFY_WITH_TIMEOUT(isRegistered(), 30000);
 
     m_openedUrls.clear();
     QDesktopServices::setUrlHandler("file", this, "openUrl");
