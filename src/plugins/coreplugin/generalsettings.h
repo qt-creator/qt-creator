@@ -43,6 +43,8 @@ class CORE_EXPORT GeneralSettings : public Utils::AspectContainer
 public:
     GeneralSettings();
 
+    enum class WidgetStyle { Classic, Modern };
+
     Utils::BoolAspect showShortcutsInContextMenus{this};
     Utils::BoolAspect provideSplitterCursors{this};
     Utils::BoolAspect transientScrollBars{this};
@@ -51,6 +53,7 @@ public:
     Utils::BoolAspect showOkAndCancelInSettingsMode{this};
 
     Utils::SelectionAspect toolbarStyle{this};
+    Utils::TypedSelectionAspect<WidgetStyle> widgetStyle{this};
     Utils::SelectionAspect highDpiScaleFactorRoundingPolicy{this};
 
     CodecForLocaleAspect codecForLocale{this};

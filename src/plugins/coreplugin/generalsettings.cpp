@@ -370,6 +370,20 @@ GeneralSettings::GeneralSettings()
         }
     });
 
+    widgetStyle.setSettingsKey("General/WidgetStyle");
+    widgetStyle.setLabelText(Tr::tr("Widget style:"));
+    widgetStyle.setToolTip(
+        Tr::tr("Classic draws standard widgets like buttons, input fields and lists in the "
+               "platform style. Modern draws them the way the components of the Qt Design "
+               "System look."));
+    widgetStyle.addOption({Tr::tr("Classic"), {}, int(WidgetStyle::Classic)});
+    widgetStyle.addOption({Tr::tr("Modern"), {}, int(WidgetStyle::Modern)});
+    widgetStyle.setDefaultValue(WidgetStyle::Classic);
+    widgetStyle.setDisplayStyle(SelectionAspect::DisplayStyle::ComboBox);
+    connect(&widgetStyle, &BaseAspect::changed, this, [] {
+        ICore::askForRestart(Tr::tr("The widget style change will take effect after restart."));
+    });
+
     theme.setSettingsKey(Constants::SETTINGS_THEME);
     theme.setLabelText(Tr::tr("Theme:"));
     theme.setComboBoxEditable(false);
@@ -391,6 +405,7 @@ GeneralSettings::GeneralSettings()
                 color, st, br,
                 theme, st, br,
                 toolbarStyle, st, br,
+                widgetStyle, st, br,
                 language, st, br,
                 If (showDpiPolicy) >> Then {
                     highDpiScaleFactorRoundingPolicy, st, br,

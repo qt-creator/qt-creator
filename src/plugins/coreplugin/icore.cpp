@@ -1392,7 +1392,10 @@ void ICorePrivate::init()
     }
 
     QStyle *style = nullptr;
-    if (qtcEnvironmentVariableIsSet("QTC_USE_QTDESIGNSTYLE")) {
+    const bool useQtDesignStyle = qtcEnvironmentVariableIsSet("QTC_USE_QTDESIGNSTYLE")
+                                  || generalSettings().widgetStyle()
+                                         == GeneralSettings::WidgetStyle::Modern;
+    if (useQtDesignStyle) {
         auto designStyle = new QtDesignStyle;
         designStyle->setTransientScrollBars(generalSettings().transientScrollBars());
         designStyle->setFallbackStyle(QStyleFactory::create(baseName),
