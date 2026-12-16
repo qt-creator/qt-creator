@@ -52,6 +52,9 @@
 #include <utils/hostosinfo.h>
 #include <QTest>
 #include <QThread>
+#ifdef EXTENSIONSYSTEM_WITH_QTEST_PRIVATE
+#include <QtTest/private/qtestresult_p.h>
+#endif
 #endif
 
 #include <functional>
@@ -1007,7 +1010,17 @@ void PluginManagerPrivate::addTestCreator(
 
 #ifdef EXTENSIONSYSTEM_WITH_TESTOPTION
 
-using TestPlan = QHash<QObject *, QStringList>; // Object -> selected test functions
+// Object -> selected test functions, in the order in which they are executed
+using TestPlan = QList<std::pair<QObject *, QStringList>>;
+
+static QStringList &testFunctionsInPlan(TestPlan &testPlan, QObject *testObject)
+{
+    for (auto &[object, functions] : testPlan) {
+        if (object == testObject)
+            return functions;
+    }
+    return testPlan.emplaceBack(testObject, QStringList()).second;
+}
 
 static bool isTestFunction(const QMetaMethod &metaMethod)
 {
@@ -1097,9 +1110,8 @@ static int executeTestPlan(const TestPlan &testPlan)
 {
     int failedTests = 0;
 
-    for (auto it = testPlan.cbegin(), end = testPlan.cend(); it != end; ++it) {
-        QObject *testObject = it.key();
-        QStringList functions = it.value();
+    for (const auto &[testObject, testObjectFunctions] : testPlan) {
+        QStringList functions = testObjectFunctions;
 
         // Don't run QTest::qExec without any test functions, that'd run *all* slots as tests.
         if (functions.isEmpty())
@@ -1116,6 +1128,11 @@ static int executeTestPlan(const TestPlan &testPlan)
         if (!HostOsInfo::isWindowsHost())
             qExecArguments << "-nocrashhandler";
         failedTests += QTest::qExec(testObject, qExecArguments);
+#ifdef EXTENSIONSYSTEM_WITH_QTEST_PRIVATE
+        // Work around QTBUG-153592: QtTest keeps the skip state of a test object whose
+        // initTestCase() skipped, which skips all tests of the test objects executed after it.
+        QTestResult::setSkipCurrentTest(false);
+#endif
     }
 
     return failedTests;
@@ -1127,11 +1144,9 @@ static TestPlan generateCompleteTestPlan(IPlugin *plugin, const QObjectList &tes
 {
     TestPlan testPlan;
 
-    testPlan.insert(plugin, testFunctions(plugin->metaObject()));
-    for (QObject *testObject : testObjects) {
-        const QStringList allFunctions = testFunctions(testObject->metaObject());
-        testPlan.insert(testObject, allFunctions);
-    }
+    testPlan.emplaceBack(plugin, testFunctions(plugin->metaObject()));
+    for (QObject *testObject : testObjects)
+        testPlan.emplaceBack(testObject, testFunctions(testObject->metaObject()));
 
     return testPlan;
 }
@@ -1161,7 +1176,7 @@ static TestPlan generateCustomTestPlan(IPlugin *plugin,
         if (QObject *testObject = objectWithClassName(remainingTestObjectsOfPlugin, matchText)) {
             // Add all functions of the matching test object
             matched = true;
-            testPlan.insert(testObject, testFunctions(testObject->metaObject()));
+            testFunctionsInPlan(testPlan, testObject) = testFunctions(testObject->metaObject());
             remainingTestObjectsOfPlugin.removeAll(testObject);
 
         } else {
@@ -1172,7 +1187,7 @@ static TestPlan generateCustomTestPlan(IPlugin *plugin,
                                                                             matchText);
                 if (!matchingFunctions.isEmpty()) {
                     matched = true;
-                    testPlan[testObject] += matchingFunctions;
+                    testFunctionsInPlan(testPlan, testObject) += matchingFunctions;
                 }
             }
         }
@@ -1197,7 +1212,7 @@ static TestPlan generateCustomTestPlan(IPlugin *plugin,
 
     // Add all matching test functions of plugin
     if (!matchedTestFunctionsOfPluginObject.isEmpty())
-        testPlan.insert(plugin, matchedTestFunctionsOfPluginObject);
+        testPlan.emplaceBack(plugin, matchedTestFunctionsOfPluginObject);
 
     return testPlan;
 }

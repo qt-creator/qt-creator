@@ -31,6 +31,12 @@ extend_qtc_library(ExtensionSystem
 )
 
 extend_qtc_library(ExtensionSystem
+  CONDITION TARGET Qt::Test AND TARGET Qt::TestPrivate
+  DEPENDS Qt::TestPrivate
+  DEFINES EXTENSIONSYSTEM_WITH_QTEST_PRIVATE
+)
+
+extend_qtc_library(ExtensionSystem
   CONDITION TARGET Nanotrace
   PUBLIC_DEPENDS Nanotrace
 )
