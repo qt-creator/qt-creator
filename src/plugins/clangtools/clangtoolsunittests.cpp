@@ -8,6 +8,7 @@
 #include "clangtoolsconstants.h"
 #include "clangtoolsignoredflagsdialog.h"
 #include "clangtoolssettings.h"
+#include "clangtoolsutils.h"
 
 #include <coreplugin/dialogs/ioptionspage.h>
 #include <coreplugin/editormanager/editormanager.h>
@@ -116,6 +117,8 @@ void ClangToolsUnitTests::testProject()
         if (toolchain->typeId() != ProjectExplorer::Constants::MINGW_TOOLCHAIN_TYPEID)
             QSKIP("This test is mingw specific, does not run for other toolchains");
     }
+    if (expectedDiagCountClazy > 0 && !toolExecutable(ClangToolType::Clazy).isExecutableFile())
+        QSKIP("This test needs clazy-standalone");
 
     // Open project
     Tests::ProjectOpenerAndCloser projectManager;
@@ -544,6 +547,10 @@ void ClangToolsUnitTests::testTypingInProjectSettingsRegeneratesOnce()
 
 void ClangToolsUnitTests::testMissingToolGeneratesNoCompilationDb()
 {
+    // The database for Clazy is the event that tells the test when to check.
+    if (!toolExecutable(ClangToolType::Clazy).isExecutableFile())
+        QSKIP("This test needs clazy-standalone");
+
     IgnoredFlagsGuard guard;
     ClangToolsSettings * const global = ClangToolsSettings::instance();
     const FilePath tidy = global->clangTidyExecutable();
