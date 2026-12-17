@@ -496,7 +496,10 @@ void PathChooser::slotBrowse(bool remote)
     FilePath predefined = filePath();
 
     if (!predefined.isEmpty() && !predefined.isDir()) {
-        predefined = predefined.parentDir();
+        const FilePath parent = predefined.parentDir();
+        // parentDir() appends "/.." to a path it cannot resolve, such as one
+        // with an unexpanded macro.
+        predefined = parent.endsWith("/..") ? FilePath() : parent;
     }
 
     if ((predefined.isEmpty() || !predefined.isDir()) && !d->m_initialBrowsePathOverride.isEmpty()) {

@@ -1640,6 +1640,25 @@ private:
 
 // ===== Private =====
 
+// Empty for the root and for a path whose parent cannot be resolved, such as
+// one with an unexpanded macro, for which parentDir() appends "/..".
+static FilePath resolvedParentDir(const FilePath &dir)
+{
+    const FilePath parent = dir.parentDir();
+    if (parent == dir || parent.endsWith("/.."))
+        return {};
+    return parent;
+}
+
+static FilePath nearestExistingDir(const FilePath &path)
+{
+    for (const FilePath &dir : PathAndParents(path)) {
+        if (dir.isDir())
+            return dir;
+    }
+    return path.isLocal() ? FileUtils::homePath() : FilePath();
+}
+
 class FileDialogPrivate
 {
 public:
@@ -1766,17 +1785,12 @@ public:
         // on every navigation. With short labels the per-entry icon is shown, so
         // use the path's own icon to match the visual identity of each entry.
         static const QIcon folderIcon = FileIconProvider::icon(QFileIconProvider::Folder);
-        FilePath p = m_currentDir;
-        while (!p.isEmpty()) {
+        for (const FilePath &p : PathAndParents(m_currentDir)) {
             const QString label = m_showFullPaths
                                       ? p.toUserOutput()
                                       : (p.fileName().isEmpty() ? p.toUserOutput() : p.fileName());
             const QIcon icon = m_showFullPaths ? folderIcon : p.icon();
             m_pathCombo->addItem(icon, label, QVariant::fromValue(p));
-            const FilePath parent = p.parentDir();
-            if (parent.isEmpty() || parent == p)
-                break;
-            p = parent;
         }
         m_pathCombo->setCurrentIndex(0);
     }
@@ -1935,8 +1949,8 @@ FileDialog::FileDialog(QWidget *parent)
     };
 
     auto goToParent = [this] {
-        const FilePath parent = d->m_currentDir.parentDir();
-        if (!parent.isEmpty() && parent != d->m_currentDir)
+        const FilePath parent = resolvedParentDir(d->m_currentDir);
+        if (!parent.isEmpty())
             setDirectory(parent);
     };
 
@@ -2606,8 +2620,7 @@ FileDialog::FileDialog(QWidget *parent)
         &FileDialog::directoryChanged,
         this,
         [upButton, backButton, forwardButton](const FilePath &dir) {
-            const FilePath parent = dir.parentDir();
-            upButton->setEnabled(!parent.isEmpty() && parent != dir);
+            upButton->setEnabled(!resolvedParentDir(dir).isEmpty());
             backButton->setEnabled(NavigationHistory::instance().canGoBack());
             forwardButton->setEnabled(NavigationHistory::instance().canGoForward());
         });
@@ -2716,6 +2729,26 @@ void FileDialog::setDirectory(const FilePath &path)
     if (path.isEmpty())
         return;
 
+    FilePath dir;
+    FilePath selectedFile;
+    bool setFileName = false;
+    if (path.isDir()) {
+        dir = path;
+    } else if (const FilePath parent = resolvedParentDir(path); parent.isDir()) {
+        dir = parent;
+        selectedFile = path;
+        setFileName = true;
+    } else {
+        // Without its directory the path cannot be selected, but a name to
+        // save as still applies elsewhere.
+        dir = nearestExistingDir(path);
+        if (dir.isEmpty())
+            dir = parent;
+        setFileName = d->m_acceptMode == QFileDialog::AcceptSave;
+    }
+    if (dir.isEmpty())
+        return;
+
     // Navigating away from search results returns to the normal listing.
     if (!d->m_searchEdit->text().isEmpty()) {
         QSignalBlocker blocker(d->m_searchEdit);
@@ -2723,14 +2756,10 @@ void FileDialog::setDirectory(const FilePath &path)
     }
     d->leaveSearch();
 
-    if (path.isDir()) {
-        d->m_currentDir = path;
-        d->m_selectedFile = {};
-    } else {
-        d->m_currentDir = path.parentDir();
-        d->m_selectedFile = path;
+    d->m_currentDir = dir;
+    d->m_selectedFile = selectedFile;
+    if (setFileName)
         d->fileNameEdit()->setText(path.fileName());
-    }
 
     if (!d->m_navigatingHistory)
         NavigationHistory::instance().visit(d->m_currentDir);
