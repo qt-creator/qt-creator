@@ -6,6 +6,8 @@ QtcLibrary {
     Depends { name: "Qt.widgets" }
 
     files: [
+        "qtdesignicons.cpp",
+        "qtdesignicons.h",
         "qtdesignpainter.cpp",
         "qtdesignpainter.h",
         "qtdesignstyle.cpp",

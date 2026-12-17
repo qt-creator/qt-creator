@@ -1,0 +1,1859 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Copyright (C) 2026 The Qt Company Ltd. -->
+
+<!-- SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0 -->
+
+<svg
+   width="672"
+   height="480"
+   viewBox="0 0 672 480"
+   id="qtDesignIcons"
+   version="1.1"
+   sodipodi:docname="qtdesignicons.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs" />
+  <sodipodi:namedview
+     id="namedView"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:pageopacity="0.0"
+     inkscape:document-units="px"
+     showgrid="true"
+     inkscape:snap-grids="true"
+     inkscape:showpageshadow="2"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     showguides="true">
+    <inkscape:grid
+       type="xygrid"
+       id="pixelGrid"
+       empspacing="2"
+       visible="true"
+       enabled="true"
+       snapvisiblegridlinesonly="true"
+       dotted="true"
+       spacingx="0.5px"
+       spacingy="0.5px"
+       originx="0"
+       originy="0"
+       units="px" />
+    <sodipodi:guide
+       position="48,0"
+       orientation="1,0"
+       id="guide_column1"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="144,0"
+       orientation="1,0"
+       id="guide_column2"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="240,0"
+       orientation="1,0"
+       id="guide_column3"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="336,0"
+       orientation="1,0"
+       id="guide_column4"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="432,0"
+       orientation="1,0"
+       id="guide_column5"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="528,0"
+       orientation="1,0"
+       id="guide_column6"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="624,0"
+       orientation="1,0"
+       id="guide_column7"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,463"
+       orientation="0,1"
+       id="guide_row1"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,423"
+       orientation="0,1"
+       id="guide_row2"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,383"
+       orientation="0,1"
+       id="guide_row3"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,343"
+       orientation="0,1"
+       id="guide_row4"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,303"
+       orientation="0,1"
+       id="guide_row5"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,263"
+       orientation="0,1"
+       id="guide_row6"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,223"
+       orientation="0,1"
+       id="guide_row7"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,183"
+       orientation="0,1"
+       id="guide_row8"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,143"
+       orientation="0,1"
+       id="guide_row9"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,103"
+       orientation="0,1"
+       id="guide_row10"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,63"
+       orientation="0,1"
+       id="guide_row11"
+       inkscape:locked="false" />
+    <sodipodi:guide
+       position="0,23"
+       orientation="0,1"
+       id="guide_row12"
+       inkscape:locked="false" />
+  </sodipodi:namedview>
+  <rect
+     width="16"
+     height="16"
+     id="backgroundRect"
+     style="fill:none" />
+  <rect
+     x="0"
+     y="-32"
+     width="24"
+     height="24"
+     id="backgroundRect_24"
+     style="fill:none" />
+  <path
+     style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+     d="m 30.5,-10.5 2,2 2,-2"
+     id="arrowhead_3px" />
+  <path
+     style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+     d="m 39.5,-11.5 3,3 3,-3"
+     id="arrowhead_5px"
+     sodipodi:nodetypes="ccc" />
+  <g
+     id="captions"
+     inkscape:groupmode="layer"
+     inkscape:label="Captions"
+     sodipodi:insensitive="true">
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarMenuButton"
+       x="48"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarMenuButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarMinButton"
+       x="144"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarMinButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarMaxButton"
+       x="240"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarMaxButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarCloseButton"
+       x="336"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarCloseButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarNormalButton"
+       x="432"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarNormalButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarShadeButton"
+       x="528"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarShadeButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarUnshadeButton"
+       x="624"
+       y="36"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarUnshadeButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TitleBarContextHelpButton"
+       x="48"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TitleBarContextHelpButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DockWidgetCloseButton"
+       x="144"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DockWidgetCloseButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MessageBoxInformation"
+       x="240"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MessageBoxInformation</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MessageBoxWarning"
+       x="336"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MessageBoxWarning</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MessageBoxCritical"
+       x="432"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MessageBoxCritical</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MessageBoxQuestion"
+       x="528"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MessageBoxQuestion</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DesktopIcon"
+       x="624"
+       y="76"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DesktopIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TrashIcon"
+       x="48"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TrashIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ComputerIcon"
+       x="144"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ComputerIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DriveFDIcon"
+       x="240"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DriveFDIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DriveHDIcon"
+       x="336"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DriveHDIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DriveCDIcon"
+       x="432"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DriveCDIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DriveDVDIcon"
+       x="528"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DriveDVDIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DriveNetIcon"
+       x="624"
+       y="116"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DriveNetIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DirOpenIcon"
+       x="48"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DirOpenIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DirClosedIcon"
+       x="144"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DirClosedIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DirLinkIcon"
+       x="240"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DirLinkIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DirLinkOpenIcon"
+       x="336"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DirLinkOpenIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileIcon"
+       x="432"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileLinkIcon"
+       x="528"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileLinkIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ToolBarHorizontalExtensionButton"
+       x="624"
+       y="156"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ToolBarHorizontalExtensionButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ToolBarVerticalExtensionButton"
+       x="48"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ToolBarVerticalExtensionButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogStart"
+       x="144"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogStart</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogEnd"
+       x="240"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogEnd</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogToParent"
+       x="336"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogToParent</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogNewFolder"
+       x="432"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogNewFolder</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogDetailedView"
+       x="528"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogDetailedView</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogInfoView"
+       x="624"
+       y="196"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogInfoView</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogContentsView"
+       x="48"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogContentsView</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogListView"
+       x="144"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogListView</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_FileDialogBack"
+       x="240"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_FileDialogBack</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DirIcon"
+       x="336"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DirIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogOkButton"
+       x="432"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogOkButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogCancelButton"
+       x="528"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogCancelButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogHelpButton"
+       x="624"
+       y="236"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogHelpButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogOpenButton"
+       x="48"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogOpenButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogSaveButton"
+       x="144"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogSaveButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogCloseButton"
+       x="240"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogCloseButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogApplyButton"
+       x="336"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogApplyButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogResetButton"
+       x="432"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogResetButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogDiscardButton"
+       x="528"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogDiscardButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogYesButton"
+       x="624"
+       y="276"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogYesButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogNoButton"
+       x="48"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogNoButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ArrowUp"
+       x="144"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ArrowUp</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ArrowDown"
+       x="240"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ArrowDown</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ArrowLeft"
+       x="336"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ArrowLeft</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ArrowRight"
+       x="432"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ArrowRight</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ArrowBack"
+       x="528"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ArrowBack</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_ArrowForward"
+       x="624"
+       y="316"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_ArrowForward</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DirHomeIcon"
+       x="48"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DirHomeIcon</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_CommandLink"
+       x="144"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_CommandLink</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_VistaShield"
+       x="240"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_VistaShield</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_BrowserReload"
+       x="336"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_BrowserReload</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_BrowserStop"
+       x="432"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_BrowserStop</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaPlay"
+       x="528"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaPlay</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaStop"
+       x="624"
+       y="356"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaStop</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaPause"
+       x="48"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaPause</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaSkipForward"
+       x="144"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaSkipForward</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaSkipBackward"
+       x="240"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaSkipBackward</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaSeekForward"
+       x="336"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaSeekForward</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaSeekBackward"
+       x="432"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaSeekBackward</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaVolume"
+       x="528"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaVolume</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_MediaVolumeMuted"
+       x="624"
+       y="396"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_MediaVolumeMuted</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_LineEditClearButton"
+       x="48"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_LineEditClearButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogYesToAllButton"
+       x="144"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogYesToAllButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogNoToAllButton"
+       x="240"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogNoToAllButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogSaveAllButton"
+       x="336"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogSaveAllButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogAbortButton"
+       x="432"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogAbortButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogRetryButton"
+       x="528"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogRetryButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_DialogIgnoreButton"
+       x="624"
+       y="436"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_DialogIgnoreButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_RestoreDefaultsButton"
+       x="48"
+       y="476"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_RestoreDefaultsButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TabCloseButton"
+       x="144"
+       y="476"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TabCloseButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TabScrollLeftButton"
+       x="240"
+       y="476"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TabScrollLeftButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TabScrollRightButton"
+       x="336"
+       y="476"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TabScrollRightButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TabScrollUpButton"
+       x="432"
+       y="476"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TabScrollUpButton</text>
+    <text
+       xml:space="preserve"
+       id="caption_SP_TabScrollDownButton"
+       x="528"
+       y="476"
+       style="font-size:4px;font-family:sans-serif;text-align:center;text-anchor:middle;fill:#666666">SP_TabScrollDownButton</text>
+  </g>
+  <g
+     id="icons"
+     inkscape:groupmode="layer"
+     inkscape:label="Icons">
+    <g
+       id="SP_TitleBarMenuButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TitleBarMenuButton"
+         transform="translate(40,9)" />
+      <path
+         id="titleBarMenu"
+         style="fill:none;stroke:#000000"
+         d="m 43,13.5 h 10 m -10,4 h 10 m -10,4 h 10"
+         sodipodi:nodetypes="cccccc" />
+    </g>
+    <g
+       id="SP_TitleBarMinButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TitleBarMinButton"
+         transform="translate(136,9)" />
+      <path
+         id="titleBarMin"
+         style="fill:none;stroke:#000000"
+         d="M 139,17.5 H 149"
+         sodipodi:nodetypes="cc" />
+    </g>
+    <g
+       id="SP_TitleBarMaxButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TitleBarMaxButton"
+         transform="translate(232,9)" />
+      <rect
+         id="titleBarMax"
+         style="fill:none;stroke:#000000"
+         x="235.5"
+         y="12.5"
+         width="9"
+         height="9"
+         ry="1.5" />
+    </g>
+    <g
+       id="SP_TitleBarCloseButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TitleBarCloseButton"
+         transform="translate(328,9)" />
+      <path
+         style="fill:none;stroke:#000000;stroke-linecap:round"
+         d="m 331.5,21.5 9,-9 m -9,0 9,9"
+         id="closeCross" />
+    </g>
+    <g
+       id="SP_TitleBarNormalButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TitleBarNormalButton"
+         transform="translate(424,9)" />
+      <rect
+         id="titleBarNormalFront"
+         style="fill:none;stroke:#000000"
+         x="427.5"
+         y="14.5"
+         width="7"
+         height="7"
+         ry="1.5" />
+      <path
+         id="titleBarNormalBack"
+         style="fill:none;stroke:#000000"
+         d="M 429.5,14.5 V 14 C 429.5,13.2 430.2,12.5 431,12.5 H 435 C 435.8,12.5 436.5,13.2 436.5,14 V 18 C 436.5,18.8 435.8,19.5 435,19.5 H 434.5" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowUp"
+       id="SP_TitleBarShadeButton"
+       transform="translate(384,-280)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowDown"
+       id="SP_TitleBarUnshadeButton"
+       transform="translate(384,-280)" />
+    <g
+       id="SP_TitleBarContextHelpButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TitleBarContextHelpButton"
+         transform="translate(40,49)" />
+      <path
+         id="questionMark"
+         style="fill:none;stroke:#000000"
+         d="M 44.5,55.5 C 44.5,53.8 45.8,52.5 47.5,52.5 C 49.2,52.5 50.5,53.8 50.5,55.5 C 50.5,57 49.5,57.5 48.7,58 C 47.9,58.5 47.5,59 47.5,59.5 V 60 M 47.5,61 V 62" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_TitleBarCloseButton"
+       id="SP_DockWidgetCloseButton"
+       transform="translate(-192,40)" />
+    <g
+       id="SP_MessageBoxInformation">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect_24"
+         id="background_SP_MessageBoxInformation"
+         transform="translate(228,77)" />
+      <circle
+         id="informationDot"
+         style="fill:#000000"
+         cx="240"
+         cy="53"
+         r="1" />
+      <path
+         id="informationStem"
+         style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round"
+         d="m 240,61 v -4" />
+      <circle
+         style="fill:none;stroke:#000000;stroke-width:2"
+         id="informationCircle"
+         cx="240"
+         cy="57"
+         r="9" />
+    </g>
+    <g
+       id="SP_MessageBoxWarning">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect_24"
+         id="background_SP_MessageBoxWarning"
+         transform="translate(324,77)" />
+      <circle
+         id="warningDot"
+         style="fill:#000000"
+         cx="336"
+         cy="62"
+         r="1" />
+      <path
+         id="warningStemAndTriangle"
+         style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round"
+         d="m 336,54 v 4 m -2,-8.5 c 1,-2 3,-2 4,0 l 6.5,13 c 1,1.5 0.5,3.5 -1.5,3.5 h -14 c -2,0 -2.5,-2 -1.5,-3.5 z" />
+    </g>
+    <g
+       id="SP_MessageBoxCritical">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect_24"
+         id="background_SP_MessageBoxCritical"
+         transform="translate(420,77)" />
+      <circle
+         id="criticalDot"
+         style="fill:#000000"
+         cx="432"
+         cy="61"
+         r="1" />
+      <path
+         id="criticalStem"
+         style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round"
+         d="m 432,53 v 4" />
+      <path
+         style="fill:none;stroke:#000000;stroke-width:2;stroke-linejoin:round"
+         id="criticalOctagon"
+         d="M 435.72792,66 H 428.27208 L 423,60.72792 V 53.27208 L 428.27208,48 H 435.72792 L 441,53.27208 V 60.72792 Z" />
+    </g>
+    <g
+       id="SP_MessageBoxQuestion">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect_24"
+         id="background_SP_MessageBoxQuestion"
+         transform="translate(516,77)" />
+      <circle
+         id="questionCircle"
+         style="fill:none;stroke:#000000;stroke-width:2"
+         cx="528"
+         cy="57"
+         r="9" />
+      <path
+         id="questionMarkLarge"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round;stroke-width:2"
+         d="M 525,55 C 525,53.3 526.3,52 528,52 C 529.7,52 531,53.3 531,55 C 531,56.6 529.8,57.2 529,57.7 C 528.4,58.1 528,58.5 528,59" />
+      <circle
+         id="questionDot"
+         style="fill:#000000"
+         cx="528"
+         cy="62"
+         r="1" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ComputerIcon"
+       id="SP_DesktopIcon"
+       transform="translate(480,-40)" />
+    <g
+       id="SP_TrashIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_TrashIcon"
+         transform="translate(40,89)" />
+      <rect
+         style="fill:none;stroke:#000000"
+         id="trashCan"
+         width="9"
+         height="10"
+         x="43.5"
+         y="93.5"
+         ry="1.5" />
+      <path
+         id="trashLidAndStripes"
+         style="fill:none;stroke:#000000"
+         d="m 45,91.5 1.5,-1 h 3 l 1.5,1 m -1.5,4.5 v 5 m -3,-5 v 5 m -3.5,-9.5 h 10" />
+    </g>
+    <g
+       id="SP_ComputerIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_ComputerIcon"
+         width="100%"
+         height="100%"
+         transform="translate(136,89)" />
+      <g
+         id="desktopDevice">
+        <rect
+           style="fill:none;stroke:#000000"
+           id="computerScreen"
+           width="11"
+           height="8"
+           x="138.5"
+           y="91.5"
+           ry="1.5" />
+        <path
+           style="stroke:#000000"
+           d="m 140,102.5 h 8"
+           id="computerFoot"
+           sodipodi:nodetypes="cc" />
+        <path
+           style="fill:none;stroke:#000000;stroke-width:2"
+           d="m 144,102.5 v -3"
+           id="computerStand"
+           sodipodi:nodetypes="cc" />
+      </g>
+    </g>
+    <g
+       id="SP_DriveFDIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DriveFDIcon"
+         transform="translate(232,89)" />
+      <path
+         id="floppyOutline"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="m 236,91.5 h 7.5 l 2,2 V 101 c 0,0.8 -0.7,1.5 -1.5,1.5 H 236 C 235.2,102.5 234.5,101.8 234.5,101 V 93 C 234.5,92.2 235.2,91.5 236,91.5 Z"
+         sodipodi:nodetypes="sccssssss" />
+      <path
+         id="floppyShutter"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 237.5,91.5 V 94.5 H 242.5 V 91.5" />
+      <path
+         id="floppyLabel"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 236.5,102.5 V 98.5 H 243.5 V 102.5" />
+    </g>
+    <g
+       id="SP_DriveHDIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DriveHDIcon"
+         transform="translate(328,89)" />
+      <g
+         id="driveBody">
+        <rect
+           id="driveCase"
+           style="fill:none;stroke:#000000"
+           x="329.5"
+           y="93.5"
+           width="13"
+           height="8"
+           ry="1.5" />
+        <path
+           id="driveSlot"
+           style="fill:none;stroke:#000000"
+           d="M 332,97.5 H 335" />
+        <path
+           id="driveLight"
+           style="fill:none;stroke:#000000"
+           d="M 339,97.5 H 340" />
+      </g>
+    </g>
+    <g
+       id="SP_DriveCDIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DriveCDIcon"
+         transform="translate(424,89)" />
+      <circle
+         id="discOutline"
+         style="fill:none;stroke:#000000"
+         cx="432"
+         cy="97"
+         r="6.5" />
+      <circle
+         id="discHole"
+         style="fill:none;stroke:#000000"
+         cx="432"
+         cy="97"
+         r="1.5" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DriveCDIcon"
+       id="SP_DriveDVDIcon"
+       transform="translate(96)" />
+    <g
+       id="SP_DriveNetIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DriveNetIcon"
+         transform="translate(616,89)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#driveBody"
+         id="networkDriveBody"
+         transform="translate(288,-3)" />
+      <path
+         id="networkCable"
+         style="fill:none;stroke:#000000"
+         d="m 624.5,99 v 3.5 m -7.5,0 h 14"
+         sodipodi:nodetypes="cccc" />
+    </g>
+    <g
+       id="SP_DirOpenIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_DirClosedIcon"
+         id="dirOfOpenDir"
+         transform="translate(-96)" />
+      <path
+         d="M 41.5,138.5 44,136 c 0,0 0.5,-0.5 1.5,-0.5 h 9"
+         stroke="#000000"
+         id="openDirFlap"
+         style="fill:none;stroke:#000000"
+         sodipodi:nodetypes="ccsc" />
+    </g>
+    <g
+       id="SP_DirClosedIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DirClosedIcon"
+         transform="translate(136,129)" />
+      <path
+         d="m 139,131.5 h 4 c 1.25,0 1.25,2 2,2 h 4 c 0.8,0 1.5,0.7 1.5,1.5 v 6 c 0,0.8 -0.7,1.5 -1.5,1.5 H 139 c -0.8,0 -1.5,-0.7 -1.5,-1.5 v -8 c 0,-0.8 0.7,-1.5 1.5,-1.5 z"
+         id="outline_DirClosed"
+         sodipodi:nodetypes="sccssssssss"
+         style="fill:none;stroke:#000000" />
+    </g>
+    <g
+       id="SP_DirLinkIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_DirClosedIcon"
+         id="dirOfLink"
+         transform="translate(96,0)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#linkOverlay"
+         id="dirLinkOverlay"
+         transform="translate(-288,0)" />
+    </g>
+    <g
+       id="SP_DirLinkOpenIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_DirOpenIcon"
+         id="openDirOfLink"
+         transform="translate(288,0)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#linkOverlay"
+         id="openDirLinkOverlay"
+         transform="translate(-192,0)" />
+    </g>
+    <g
+       id="SP_FileIcon">
+      <use
+         transform="translate(424,129)"
+         height="100%"
+         width="100%"
+         id="background_SP_FileIcon"
+         xlink:href="#backgroundRect"
+         y="0"
+         x="0" />
+      <path
+         id="document_16"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="m 428,130.5 h 5.5 l 3,3.5 v 8 c 0,0.8 -0.7,1.5 -1.5,1.5 h -7 c -0.8,0 -1.5,-0.7 -1.5,-1.5 v -10 c 0,-0.8 0.7,-1.5 1.5,-1.5 z"
+         sodipodi:nodetypes="ccccccccc" />
+    </g>
+    <g
+       id="SP_FileLinkIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_FileIcon"
+         id="fileOfLink"
+         transform="translate(96,0)" />
+      <g
+         id="linkOverlay">
+        <rect
+           id="linkKnockout"
+           style="fill:#ffffff"
+           x="520"
+           y="137"
+           width="8"
+           height="8" />
+        <path
+           style="fill:none;stroke:#000000"
+           d="M 523,138.5 H 526.5 V 142"
+           id="linkArrowHead"
+           sodipodi:nodetypes="ccc" />
+        <path
+           style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+           d="M 521.5,143.5 526,139"
+           id="linkArrow" />
+      </g>
+    </g>
+    <g
+       id="SP_ToolBarHorizontalExtensionButton">
+      <rect
+         id="background_SP_ToolBarHorizontalExtensionButton"
+         width="9"
+         height="16"
+         x="619"
+         y="129"
+         style="fill:none" />
+      <path
+         id="extensionChevrons"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="m 624.5,135.5 2,2 -2,2 m -3,-4 2,2 -2,2"
+         sodipodi:nodetypes="cccccc" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ToolBarHorizontalExtensionButton"
+       id="SP_ToolBarVerticalExtensionButton"
+       transform="matrix(0,1,-1,0,185,-447)" />
+    <g
+       id="SP_FileDialogStart">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_ArrowLeft"
+         id="arrowOfStart"
+         transform="translate(-192,-120)" />
+      <path
+         id="startBar"
+         style="fill:none;stroke:#000000"
+         d="M 139.5,172 V 182" />
+    </g>
+    <g
+       id="SP_FileDialogEnd">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_ArrowRight"
+         id="arrowOfEnd"
+         transform="translate(-192,-120)" />
+      <path
+         id="endBar"
+         style="fill:none;stroke:#000000"
+         d="M 244.5,172 V 182" />
+    </g>
+    <g
+       id="SP_FileDialogToParent">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_FileDialogToParent"
+         transform="translate(328,169)" />
+      <path
+         id="toParentStem"
+         style="fill:none;stroke:#000000"
+         d="m 334.5,172 v 8 c 0,1.4 1.1,2.5 2.5,2.5 h 4"
+         sodipodi:nodetypes="cssc" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#arrowhead_5px"
+         id="toParentHead"
+         transform="translate(377,163) rotate(180)" />
+    </g>
+    <g
+       id="SP_FileDialogNewFolder">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_DirClosedIcon"
+         id="dirOfNewFolder"
+         transform="translate(288,40)" />
+      <g
+         id="addOverlay">
+        <circle
+           id="addKnockout"
+           style="fill:#ffffff"
+           cx="434.5"
+           cy="179.5"
+           r="5.5" />
+        <circle
+           id="addDisc"
+           style="fill:#000000"
+           cx="434.5"
+           cy="179.5"
+           r="4.5" />
+        <path
+           id="addPlus"
+           style="fill:#ffffff"
+           d="m 435,177 v 2 h 2 v 1 h -2 v 2 h -1 v -2 h -2 v -1 h 2 v -2 z" />
+      </g>
+    </g>
+    <g
+       id="SP_FileDialogDetailedView">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_FileDialogDetailedView"
+         transform="translate(520,169)" />
+      <path
+         id="detailedViewLines"
+         style="fill:none;stroke:#000000"
+         d="m 524,181.5 h -1 m 1,-3 h -1 m 1,-3 h -1 m 3,6 h 7 m -7,-3 h 6 m -6,-3 h 8 m -8,-3 h 7 m -9,0 h -1"
+         sodipodi:nodetypes="cccccccccccccccc" />
+    </g>
+    <g
+       id="SP_FileDialogInfoView">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_FileDialogInfoView"
+         transform="translate(616,169)" />
+      <circle
+         style="fill:#000000;stroke:#000000"
+         id="infoViewDisc"
+         cx="623.5"
+         cy="177.5"
+         r="5" />
+      <path
+         id="infoViewLetter"
+         style="fill:none;stroke:#ffffff"
+         d="m 623.5,175 v 1 m 0,5 v -4"
+         sodipodi:nodetypes="cccc" />
+    </g>
+    <g
+       id="SP_FileDialogContentsView">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#SP_FileIcon"
+         id="fileOfContents"
+         transform="translate(-384,80)" />
+      <path
+         id="contentsLines"
+         style="fill:none;stroke:#000000"
+         d="M 45,214.5 H 48 M 45,217.5 H 50 M 45,220.5 H 50" />
+    </g>
+    <g
+       id="SP_FileDialogListView">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_FileDialogListView"
+         transform="translate(136,209)" />
+      <rect
+         id="listViewItem"
+         style="fill:none;stroke:#000000"
+         x="138.5"
+         y="211.5"
+         width="4"
+         height="4" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#listViewItem"
+         id="listViewItem2"
+         transform="translate(7,0)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#listViewItem"
+         id="listViewItem3"
+         transform="translate(0,7)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#listViewItem"
+         id="listViewItem4"
+         transform="translate(7,7)" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowBack"
+       id="SP_FileDialogBack"
+       transform="translate(-288,-80)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DirOpenIcon"
+       id="SP_DirIcon"
+       transform="translate(288,80)" />
+    <g
+       id="SP_DialogOkButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogOkButton"
+         transform="translate(424,209)" />
+      <path
+         inkscape:connector-curvature="0"
+         id="okCheckmark"
+         d="m 427.5,216.5 3.5,4 5.5,-7"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         sodipodi:nodetypes="ccc" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DialogCloseButton"
+       id="SP_DialogCancelButton"
+       transform="translate(288,-40)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_TitleBarContextHelpButton"
+       id="SP_DialogHelpButton"
+       transform="translate(576,160)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DirOpenIcon"
+       id="SP_DialogOpenButton"
+       transform="translate(0,120)" />
+    <g
+       id="SP_DialogSaveButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogSaveButton"
+         transform="translate(136,249)" />
+      <rect
+         style="fill:none;stroke:#000000"
+         id="saveBox"
+         width="10"
+         height="10"
+         x="138.5"
+         y="253.5"
+         ry="1.5" />
+      <rect
+         style="fill:#ffffff"
+         id="saveKnockout"
+         width="5"
+         height="4"
+         x="141"
+         y="251" />
+      <path
+         d="M 143.5,259.5 V 250"
+         style="fill:none;stroke:#000000"
+         id="saveStem"
+         sodipodi:nodetypes="cc" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#arrowhead_3px"
+         id="saveHead"
+         transform="translate(111,268)" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_TitleBarCloseButton"
+       id="SP_DialogCloseButton"
+       transform="translate(-96,240)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DialogOkButton"
+       id="SP_DialogApplyButton"
+       transform="translate(-96,40)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_BrowserReload"
+       id="SP_DialogResetButton"
+       transform="translate(96,-80)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_TrashIcon"
+       id="SP_DialogDiscardButton"
+       transform="translate(480,160)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DialogOkButton"
+       id="SP_DialogYesButton"
+       transform="translate(192,40)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DialogCancelButton"
+       id="SP_DialogNoButton"
+       transform="translate(-480,80)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowDown"
+       id="SP_ArrowUp"
+       transform="matrix(1,0,0,-1,-96,594)" />
+    <g
+       id="SP_ArrowDown">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_ArrowDown"
+         transform="translate(232,289)" />
+      <path
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="m 235.5,295.5 4.5,4.5 4.5,-4.5"
+         id="arrowDownChevron"
+         sodipodi:nodetypes="ccc" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowDown"
+       id="SP_ArrowLeft"
+       transform="matrix(0,1,-1,0,633,57)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowDown"
+       id="SP_ArrowRight"
+       transform="matrix(0,-1,1,0,135,537)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowLeft"
+       id="SP_ArrowBack"
+       transform="translate(192)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowRight"
+       id="SP_ArrowForward"
+       transform="translate(192)" />
+    <g
+       id="SP_DirHomeIcon">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DirHomeIcon"
+         transform="translate(40,329)" />
+      <path
+         id="house"
+         style="fill:none;stroke:#000000;stroke-linejoin:round;stroke-linecap:round"
+         d="m 46.5,343.5 v -5 h 3 v 5 m -6,-8.5 v 8.5 h 9 V 335 m -11,1.5 6.5,-5 6.5,5"
+         sodipodi:nodetypes="ccccccccccc" />
+    </g>
+    <g
+       id="SP_CommandLink">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_CommandLink"
+         transform="translate(136,329)" />
+      <path
+         id="commandLinkStem"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="M 138.5,336.5 H 149" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#arrowhead_5px"
+         id="commandLinkHead"
+         transform="translate(158,379) rotate(-90)" />
+    </g>
+    <g
+       id="SP_VistaShield">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_VistaShield"
+         transform="translate(232,329)" />
+      <path
+         id="shield"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 240,330.5 C 241.8,331.6 243.5,332 245.5,332 V 337 C 245.5,340 243.2,342.3 240,343.5 C 236.8,342.3 234.5,340 234.5,337 V 332 C 236.5,332 238.2,331.6 240,330.5 Z" />
+    </g>
+    <g
+       id="SP_BrowserReload">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_BrowserReload"
+         transform="translate(328,329)" />
+      <path
+         style="fill:none;stroke:#000000"
+         id="reloadArc"
+         sodipodi:type="arc"
+         sodipodi:cx="336"
+         sodipodi:cy="337"
+         sodipodi:rx="5.5"
+         sodipodi:ry="5.5"
+         sodipodi:start="3.4906585"
+         sodipodi:end="2.7052603"
+         sodipodi:arc-type="arc"
+         d="m 330.83169,335.11889 a 5.5,5.5 0 0 1 6.00499,-3.55488 5.5,5.5 0 0 1 4.65809,5.19608 5.5,5.5 0 0 1 -4.1875,5.58229 5.5,5.5 0 0 1 -6.29196,-3.01798"
+         sodipodi:open="true" />
+      <path
+         style="fill:none;stroke:#000000"
+         d="m 330.5,331 v 4.5 h 4.5"
+         id="reloadHead"
+         sodipodi:nodetypes="ccc" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DialogCancelButton"
+       id="SP_BrowserStop"
+       transform="translate(-96,120)" />
+    <g
+       id="SP_MediaPlay">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaPlay"
+         transform="translate(520,329)" />
+      <path
+         style="fill:#000000;stroke:#000000;stroke-linejoin:round"
+         d="m 523.5,331 10,6 -10,6 z"
+         id="playTriangle"
+         sodipodi:nodetypes="cccc" />
+    </g>
+    <g
+       id="SP_MediaStop"
+       style="fill:#000000">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaStop"
+         transform="translate(616,329)"
+         style="fill:#000000" />
+      <rect
+         style="fill:#000000;stroke:#000000;stroke-linejoin:round"
+         id="stop_small"
+         width="11"
+         height="11"
+         x="618.5"
+         y="331.5" />
+    </g>
+    <g
+       id="SP_MediaPause">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaPause"
+         transform="translate(40,369)" />
+      <rect
+         id="smallinterruptbar"
+         width="4"
+         height="11"
+         x="42.5"
+         y="371.5"
+         style="fill:#000000;stroke:#000000;stroke-linejoin:round" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#smallinterruptbar"
+         id="smallinterruptbar2"
+         transform="translate(7,0)"
+         width="100%"
+         height="100%" />
+    </g>
+    <g
+       id="SP_MediaSkipForward">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaSkipForward"
+         transform="translate(136,369)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#seekTriangle"
+         id="skipTriangle"
+         transform="translate(-190,0)" />
+      <rect
+         id="skipBar"
+         style="fill:#000000;stroke:#000000;stroke-linejoin:round"
+         x="147.5"
+         y="372.5"
+         width="1"
+         height="9" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_MediaSkipForward"
+       id="SP_MediaSkipBackward"
+       transform="matrix(-1,0,0,1,384,0)" />
+    <g
+       id="SP_MediaSeekForward">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaSeekForward"
+         transform="translate(328,369)" />
+      <path
+         id="seekTriangle"
+         style="fill:#000000;stroke:#000000;stroke-linejoin:round"
+         d="M 329.5,372.5 335.5,377 329.5,381.5 Z" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#seekTriangle"
+         id="seekTriangle2"
+         transform="translate(7,0)" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_MediaSeekForward"
+       id="SP_MediaSeekBackward"
+       transform="matrix(-1,0,0,1,768,0)" />
+    <g
+       id="SP_MediaVolume">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaVolume"
+         transform="translate(520,369)" />
+      <path
+         id="emulator_volumeup_speaker"
+         style="fill:none;stroke:#000000;stroke-linejoin:round"
+         d="M 521.5,374.5 H 524.5 L 527.5,371.5 V 381.5 L 524.5,378.5 H 521.5 Z" />
+      <path
+         id="volumeWaves"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="m 529.5,374.5 c 1.5,1 1.5,3 0,4 m 2,-6 c 2.5,1.5 2.5,6.5 0,8"
+         sodipodi:nodetypes="cccc" />
+    </g>
+    <g
+       id="SP_MediaVolumeMuted">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_MediaVolumeMuted"
+         transform="translate(616,369)" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#emulator_volumeup_speaker"
+         id="mutedSpeaker"
+         transform="translate(96,0)" />
+      <path
+         id="mutedCross"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="M 626.5,374.5 630.5,378.5 M 630.5,374.5 626.5,378.5" />
+    </g>
+    <g
+       id="SP_LineEditClearButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_LineEditClearButton"
+         transform="translate(40,409)" />
+      <circle
+         id="clearCircle"
+         style="fill:none;stroke:#000000"
+         cx="48"
+         cy="417"
+         r="5.5" />
+      <path
+         id="clearCross"
+         style="fill:none;stroke:#000000;stroke-linecap:round"
+         d="m 45.5,419.5 5,-5 m -5,0 5,5"
+         sodipodi:nodetypes="cccc" />
+    </g>
+    <g
+       id="SP_DialogYesToAllButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogYesToAllButton"
+         transform="translate(136,409)" />
+      <path
+         id="yesToAllFirst"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="M 137.5,417.5 140.5,420.5 146.5,414.5" />
+      <path
+         id="yesToAllSecond"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="M 143.5,419.5 144.5,420.5 150.5,414.5" />
+    </g>
+    <g
+       id="SP_DialogNoToAllButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogNoToAllButton"
+         transform="translate(232,409)" />
+      <path
+         id="noToAllFirst"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="M 233.5,414.5 238.5,419.5 M 238.5,414.5 233.5,419.5" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#noToAllFirst"
+         id="noToAllSecond"
+         transform="translate(8,0)" />
+    </g>
+    <g
+       id="SP_DialogSaveAllButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogSaveAllButton"
+         transform="translate(328,409)" />
+      <path
+         id="saveAllBoxes"
+         style="fill:none;stroke:#000000"
+         d="M 334,414.5 H 332.5 c -0.5,0 -1,0.5 -1,1 v 5 c 0,0.5 0.5,1 1,1 h 6 c 0.5,0 1,-0.5 1,-1 v -5 c 0,-0.5 -0.5,-1 -1,-1 H 337 m -5.5,2 h -1 c -0.5,0 -1,0.5 -1,1 v 4 c 0,1 1,2 2,2 h 8 c 1,0 2,-1 2,-2 v -4 c 0,-0.5 -0.5,-1 -1,-1 h -1 M 335.5,410 v 9"
+         sodipodi:nodetypes="cssssssssccssssssssccc" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#arrowhead_3px"
+         id="saveAllHead"
+         transform="translate(303,428)" />
+    </g>
+    <g
+       id="SP_DialogAbortButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogAbortButton"
+         transform="translate(424,409)" />
+      <circle
+         style="fill:none;stroke:#000000"
+         id="abortCircle"
+         cx="432"
+         cy="417"
+         r="5.5" />
+      <path
+         style="fill:none;stroke:#000000"
+         d="m 436,413 -8,8"
+         id="abortSlash"
+         sodipodi:nodetypes="cc" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_BrowserReload"
+       id="SP_DialogRetryButton"
+       transform="translate(192,80)" />
+    <g
+       id="SP_DialogIgnoreButton">
+      <use
+         x="0"
+         y="0"
+         xlink:href="#backgroundRect"
+         id="background_SP_DialogIgnoreButton"
+         transform="translate(616,409)" />
+      <path
+         id="ignoreArc"
+         style="fill:none;stroke:#000000;stroke-linecap:round;stroke-linejoin:round"
+         d="M 618.5,420.5 V 418 c 0,-2.5 2.5,-4.5 5,-4.5 2.5,0 5,2 5,4.5 v 2.5"
+         sodipodi:nodetypes="cczsc" />
+      <use
+         x="0"
+         y="0"
+         xlink:href="#arrowhead_3px"
+         id="ignoreHead"
+         transform="translate(596,429)" />
+      <circle
+         id="ignoreDot"
+         style="fill:#000000"
+         cx="623.5"
+         cy="420.5"
+         r="1.5" />
+    </g>
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_DialogResetButton"
+       id="SP_RestoreDefaultsButton"
+       transform="translate(-384,200)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_TitleBarCloseButton"
+       id="SP_TabCloseButton"
+       transform="translate(-192,440)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowLeft"
+       id="SP_TabScrollLeftButton"
+       transform="translate(-96,160)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowRight"
+       id="SP_TabScrollRightButton"
+       transform="translate(-96,160)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowUp"
+       id="SP_TabScrollUpButton"
+       transform="translate(288,160)" />
+    <use
+       x="0"
+       y="0"
+       xlink:href="#SP_ArrowDown"
+       id="SP_TabScrollDownButton"
+       transform="translate(288,160)" />
+  </g>
+</svg>
