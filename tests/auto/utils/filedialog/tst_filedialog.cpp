@@ -5,9 +5,11 @@
 #include <utils/filedialog.h>
 #include <utils/filepath.h>
 #include <utils/filesystemmodel.h>
+#include <utils/fileutils.h>
 #include <utils/theme/theme.h>
 
 #include <QAbstractButton>
+#include <QComboBox>
 #include <QDateTime>
 #include <QFile>
 #include <QMessageBox>
@@ -57,6 +59,8 @@ private slots:
     void overwritePromptUsesQtTranslation();
     void sortByColumn_data();
     void sortByColumn();
+    void missingDirectoryShowsNearestExisting();
+    void unresolvableMacroPathShowsHome();
 
 private:
     QTemporaryDir m_tempDir;
@@ -219,6 +223,38 @@ void tst_filedialog::sortByColumn()
     for (int row = 0; row < model->rowCount(view->rootIndex()); ++row)
         actual << model->index(row, 0, view->rootIndex()).data().toString();
     QCOMPARE(actual, expected);
+}
+
+void tst_filedialog::missingDirectoryShowsNearestExisting()
+{
+    const FilePath dir = m_existing.parentDir();
+
+    FileDialog dialog;
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setDirectory(dir.pathAppended("missing/deeper/new.txt"));
+
+    QCOMPARE(dialog.directory(), dir);
+    // Which of the two takes the name depends on the layout setting.
+    auto saveAsEdit = dialog.findChild<FancyLineEdit *>("saveAsEdit");
+    auto fileNameEdit = dialog.findChild<FancyLineEdit *>("fileNameEdit");
+    QVERIFY(saveAsEdit && fileNameEdit);
+    QVERIFY(saveAsEdit->text() == "new.txt" || fileNameEdit->text() == "new.txt");
+}
+
+void tst_filedialog::unresolvableMacroPathShowsHome()
+{
+    // parentDir() of a missing path with "%{" only appends "/..".
+    const FilePath path = m_existing.parentDir().pathAppended("%{Unknown}/x");
+    QVERIFY(path.parentDir().endsWith("/.."));
+
+    FileDialog dialog;
+    dialog.setMode(QFileDialog::Directory);
+    dialog.setDirectory(path);
+
+    QCOMPARE(dialog.directory(), FileUtils::homePath());
+    auto pathCombo = dialog.findChild<QComboBox *>();
+    QVERIFY(pathCombo);
+    QCOMPARE(pathCombo->itemData(0).value<FilePath>(), FileUtils::homePath());
 }
 
 QTEST_MAIN(tst_filedialog)
