@@ -38,6 +38,7 @@ add_subdirectory(qtc-askpass)
 add_subdirectory(qtcreatorcrashhandler)
 add_subdirectory(qtpromaker)
 add_subdirectory(sdktool)
+add_subdirectory(svg2code)
 add_subdirectory(valgrindfake)
 add_subdirectory(wininterrupt) ## windows only
 

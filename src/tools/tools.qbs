@@ -16,6 +16,7 @@ Project {
         "qtpromaker/qtpromaker.qbs",
         "sdktool/sdktool.qbs",
         "sdktool/sdktoollib.qbs",
+        "svg2code/svg2code.qbs",
         "valgrindfake/valgrindfake.qbs",
         "iostool/iostool.qbs",
         "qtprofiler/qtprofiler.qbs",

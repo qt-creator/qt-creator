@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 The Qt Company Ltd. -->
+<!-- SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only WITH Qt-GPL-exception-1.0 -->
+<!-- Elements that use the drawing features which svg2code generates code for. Each element has an
+     invisible rectangle, which makes its bounds 24 by 24. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="256" height="32" viewBox="0 0 256 32">
+  <defs>
+    <path id="arrow" d="M 148,16 H 162 M 156,10 162,16 156,22"
+          style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"/>
+  </defs>
+
+  <!-- Caps, joins and a miter limit that bevels the sharp corners -->
+  <g id="strokes">
+    <rect x="4" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <path d="M 7,7 H 25" style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round"/>
+    <path d="M 7,11 H 25" style="fill:none;stroke:#000000;stroke-width:2;stroke-linecap:square"/>
+    <path d="M 7,18 10,15 13,18 16,15 19,18 22,15 25,18"
+          style="fill:none;stroke:#cc0000;stroke-width:1.5;stroke-linejoin:miter;stroke-miterlimit:10"/>
+    <path d="M 7,25 10,21 13,25 16,21 19,25 22,21 25,25"
+          style="fill:none;stroke:#0000cc;stroke-width:1.5;stroke-linejoin:miter;stroke-miterlimit:1.2"/>
+  </g>
+
+  <!-- Element and group opacity, and translucent fills and strokes -->
+  <g id="opacity">
+    <rect x="60" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <rect x="62" y="6" width="12" height="12" style="fill:#cc0000;opacity:0.5"/>
+    <rect x="66" y="10" width="12" height="12"
+          style="fill:#00cc00;fill-opacity:0.5;stroke:#000000;stroke-opacity:0.25;stroke-width:2"/>
+    <g style="opacity:0.5">
+      <circle cx="76" cy="20" r="5" style="fill:#0000cc;opacity:0.5"/>
+    </g>
+  </g>
+
+  <!-- The same star with both fill rules -->
+  <g id="fillrules">
+    <rect x="88" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <path d="M 94,5 97.5,15 89,9 99,9 90.5,15 Z" style="fill:#000000;fill-rule:evenodd"/>
+    <path d="M 106,15 109.5,25 101,19 111,19 102.5,25 Z" style="fill:#000000;fill-rule:nonzero"/>
+  </g>
+
+  <!-- Transforms other than translations, which the generated code sets on the painter -->
+  <g id="rotated">
+    <rect x="116" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <rect x="-4" y="-3" width="8" height="6" transform="translate(128,16) rotate(30) scale(1.5)"
+          style="fill:#ffcc00;stroke:#000000;stroke-width:1;stroke-linejoin:round"/>
+  </g>
+
+  <g id="mirrored">
+    <rect x="144" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <use xlink:href="#arrow" transform="matrix(-1,0,0,1,312,0)"/>
+  </g>
+
+  <g id="stretched">
+    <rect x="172" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <circle cx="0" cy="0" r="4" transform="translate(184,16) scale(2,1)"
+            style="fill:#cccccc;stroke:#000000;stroke-width:1"/>
+  </g>
+
+  <!-- A mask for tinting: black, gray and translucent black over a white background, with a
+       white hole -->
+  <g id="mask">
+    <rect x="200" y="4" width="24" height="24" style="fill:#ffffff"/>
+    <rect x="202" y="6" width="12" height="12" style="fill:#000000"/>
+    <circle cx="208" cy="12" r="3" style="fill:#ffffff"/>
+    <circle cx="216" cy="20" r="5" style="fill:#808080;stroke:#000000;stroke-width:1"/>
+    <rect x="203" y="14" width="8" height="12" style="fill:#000000;opacity:0.5"/>
+  </g>
+
+  <!-- Strokes of one pixel at the size of the element, on which QPainter takes a fast path: a
+       filled frame, two chevrons from pixel centers to a pixel corner, and a filled circle. The
+       element is symmetric. The chevrons have miter joins, because QPainter draws round joins
+       slightly asymmetrically, also without the fast path. -->
+  <g id="thinstrokes">
+    <rect x="228" y="4" width="24" height="24" style="fill:none;stroke:none"/>
+    <rect x="229.5" y="5.5" width="21" height="21"
+          style="fill:#e0e0e0;stroke:#000000;stroke-width:1"/>
+    <path d="M 235.5,8.5 240,13 244.5,8.5 M 235.5,23.5 240,19 244.5,23.5"
+          style="fill:none;stroke:#000000;stroke-width:1;stroke-linecap:round"/>
+    <circle cx="240" cy="16" r="1.5" style="fill:#ffffff;stroke:#000000;stroke-width:1"/>
+  </g>
+</svg>

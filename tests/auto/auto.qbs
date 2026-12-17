@@ -36,6 +36,7 @@ Project {
         "sdktool/sdktool.qbs",
         "settingstransfer/settingstransfer.qbs",
         "solutions/solutions.qbs",
+        "svg2code/svg2code.qbs",
         "texteditor/texteditor.qbs",
         "toolchaincache/toolchaincache.qbs",
         "tracing/tracing.qbs",
