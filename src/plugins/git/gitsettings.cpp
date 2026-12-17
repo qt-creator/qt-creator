@@ -46,6 +46,12 @@ GitSettings::GitSettings()
         Tr::tr("Open conflicted files in Qt Creator's merge editor.\n"
                "Disable to use the merge tool configured in Git."));
 
+    useInlineDiffEditor.setSettingsKey("UseInlineDiffEditor");
+    useInlineDiffEditor.setDefaultValue(true);
+    useInlineDiffEditor.setLabelText(Tr::tr("Use inline diff editor for single files"));
+    useInlineDiffEditor.setToolTip(
+        Tr::tr("Show single-file changes in the inline diff editor instead of the classic diff."));
+
     pullRebase.setSettingsKey("PullRebase");
     pullRebase.setLabelText(Tr::tr("Pull with rebase"));
 
@@ -170,6 +176,7 @@ GitSettings::GitSettings()
                 Column {
                     Row { logCount, timeout, st },
                     Row { pullRebase, rebaseMerges, updateRefs, st },
+                    useInlineDiffEditor,
                     useInternalMergeTool,
                 }
             },

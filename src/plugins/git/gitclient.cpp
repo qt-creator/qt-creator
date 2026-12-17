@@ -2136,6 +2136,10 @@ static IEditor *openInternalMergeEditor(const FilePath &topLevel, const FilePath
 
 void GitClient::inlineDiffFile(const FilePath &workingDirectory, const QString &fileName)
 {
+    if (!settings().useInlineDiffEditor()) {
+        diffFile(workingDirectory, fileName, Unstaged);
+        return;
+    }
     const FilePath topLevel = VcsManager::findTopLevelForDirectory(workingDirectory);
     QTC_ASSERT(!topLevel.isEmpty(), return);
     const FilePath filePath = workingDirectory.resolvePath(fileName);
@@ -2168,9 +2172,10 @@ void GitClient::inlineDiffFileAgainst(const FilePath &workingDirectory, const QS
             const std::function<void(const DiffEditor::InlineDiffLineRanges &)> &callback) {
             gitClient().fetchUnstagedLines(topLevel, relativeFile, editorText, callback);
         };
-    if (!openInlineDiff(topLevel, filePath, baseline,
-                        Tr::tr("%1 (Unstaged vs. %2)").arg(filePath.fileName(), ref),
-                        line)) {
+    if (!settings().useInlineDiffEditor()
+        || !openInlineDiff(topLevel, filePath, baseline,
+                           Tr::tr("%1 (Unstaged vs. %2)").arg(filePath.fileName(), ref),
+                           line)) {
         // classic diff of the working tree file against the revision
         const QString title = Tr::tr("Git Diff \"%1\" vs. \"%2\"").arg(relativeFile, ref);
         const QString documentId = gitDocumentId(".DiffFile.", filePath) + "." + ref;
@@ -2453,6 +2458,10 @@ void GitClient::inlineDiffRevisions(const FilePath &workingDirectory, const File
             return new GitDiffEditorController(doc, leftRef, rightRef, {"--", rightFileName});
         });
     };
+    if (!settings().useInlineDiffEditor()) {
+        classicFallback();
+        return;
+    }
     openSnapshotInlineDiff(topLevel, filePath, rightRef + ":" + rightFileName, rightRef,
                            rightFileName, revisionBaseline(topLevel, leftRef, leftFileName),
                            title, line, classicFallback);
@@ -2460,6 +2469,10 @@ void GitClient::inlineDiffRevisions(const FilePath &workingDirectory, const File
 
 void GitClient::inlineDiffStagedFile(const FilePath &workingDirectory, const QString &fileName)
 {
+    if (!settings().useInlineDiffEditor()) {
+        diffFile(workingDirectory, fileName, Staged);
+        return;
+    }
     const FilePath topLevel = VcsManager::findTopLevelForDirectory(workingDirectory);
     QTC_ASSERT(!topLevel.isEmpty(), return);
     const FilePath filePath = workingDirectory.resolvePath(fileName);

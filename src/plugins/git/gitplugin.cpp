@@ -2595,6 +2595,7 @@ private slots:
     void testGitRemote_data();
     void testGitRemote();
     void testInlineDiffFile();
+    void testInlineDiffModePreference();
     void testInlineDiffConflictedFile();
     void testConflictedFileInTextEditor();
     void testGraphModelRepositorySwitch();
@@ -3619,23 +3620,23 @@ void GitTest::testInlineDiffFile()
     QVERIFY(runGit({"config", "user.email", "test@test"}));
     QVERIFY(runGit({"config", "user.name", "test"}));
     QVERIFY(runGit({"config", "commit.gpgsign", "false"}));
-    const FilePath file = repo / "file.txt";
+    const FilePath file = repo / "a%2Fb.txt";
     QVERIFY(file.writeFileContents("one\ntwo\nthree\n"));
-    QVERIFY(runGit({"add", "file.txt"}));
+    QVERIFY(runGit({"add", "a%2Fb.txt"}));
     QVERIFY(runGit({"commit", "-m", "initial"}));
     QVERIFY(file.writeFileContents("one\ntwo changed\nthree\n"));
 
-    gitClient().inlineDiffFile(repo, "file.txt");
+    gitClient().inlineDiffFile(repo, "a%2Fb.txt");
     Core::IEditor *diffEditor = EditorManager::currentEditor();
     QVERIFY(diffEditor);
-    QCOMPARE(diffEditor->document()->displayName(), QString("Diff file.txt (Unstaged)"));
+    QCOMPARE(diffEditor->document()->displayName(), QString("Diff a%2Fb.txt (Unstaged)"));
     TextEditor::TextEditorWidget *diffWidget = DiffEditor::inlineDiffEditorWidget(diffEditor);
     QVERIFY(diffWidget);
     QCOMPARE(diffWidget->findChildren<BaselineBlame *>().size(), 1);
     QPointer<BaselineBlame> baselineBlame = diffWidget->findChild<BaselineBlame *>();
 
     // Reopening reuses the editor and must not attach another blame controller.
-    gitClient().inlineDiffFile(repo, "file.txt");
+    gitClient().inlineDiffFile(repo, "a%2Fb.txt");
     QCOMPARE(EditorManager::currentEditor(), diffEditor);
     QCOMPARE(diffWidget->findChildren<BaselineBlame *>().size(), 1);
 
@@ -3657,9 +3658,9 @@ void GitTest::testInlineDiffFile()
     QTextCursor cursor(diffWidget->document());
     cursor.movePosition(QTextCursor::End);
     cursor.insertText("four\n");
-    gitClient().inlineDiffFileAgainst(repo, "file.txt", "HEAD");
+    gitClient().inlineDiffFileAgainst(repo, "a%2Fb.txt", "HEAD");
     QTRY_COMPARE(EditorManager::currentEditor()->document()->displayName(),
-                 QString("Diff file.txt (Unstaged vs. HEAD)"));
+                 QString("Diff a%2Fb.txt (Unstaged vs. HEAD)"));
     // two hunks, but only the unstaged "four" gets buttons; the already
     // staged "two changed" offers no actions
     QTRY_VERIFY((buttons = diffWidget->findChildren<QAbstractButton *>(),
@@ -3694,6 +3695,54 @@ void GitTest::testInlineDiffFile()
     diffWidget->setTextCursor(cursor); // leave a blame timer pending while the editor closes
     QVERIFY(EditorManager::closeDocuments({sourceDocument}, false));
     QTRY_VERIFY(!baselineBlame);
+}
+
+void GitTest::testInlineDiffModePreference()
+{
+    QTemporaryDir temporaryDir;
+    QVERIFY(temporaryDir.isValid());
+    const FilePath repo = FilePath::fromString(temporaryDir.path());
+    const auto runGit = [repo](const QStringList &arguments) {
+        return gitClient().vcsSynchronousExec(repo, arguments).result()
+               == ProcessResult::FinishedWithSuccess;
+    };
+    QVERIFY(runGit({"init", "."}));
+    QVERIFY(runGit({"config", "user.email", "test@test"}));
+    QVERIFY(runGit({"config", "user.name", "test"}));
+    QVERIFY(runGit({"config", "commit.gpgsign", "false"}));
+    const FilePath file = repo / "file.txt";
+    QVERIFY(file.writeFileContents("base\n"));
+    QVERIFY(runGit({"add", "file.txt"}));
+    QVERIFY(runGit({"commit", "-m", "initial"}));
+    QVERIFY(file.writeFileContents("changed\n"));
+
+    const bool previousValue = settings().useInlineDiffEditor();
+    const QScopeGuard restoreSetting([previousValue] {
+        settings().useInlineDiffEditor.setValue(previousValue);
+    });
+    settings().useInlineDiffEditor.setValue(false);
+
+    gitClient().inlineDiffFile(repo, "file.txt");
+    QTRY_VERIFY(EditorManager::currentEditor());
+    QVERIFY(!DiffEditor::inlineDiffEditorWidget(EditorManager::currentEditor()));
+
+    gitClient().inlineDiffFileAgainst(repo, "file.txt", "HEAD");
+    QTRY_VERIFY(EditorManager::currentEditor());
+    QVERIFY(!DiffEditor::inlineDiffEditorWidget(EditorManager::currentEditor()));
+
+    QVERIFY(runGit({"add", "file.txt"}));
+    gitClient().inlineDiffStagedFile(repo, "file.txt");
+    QTRY_VERIFY(EditorManager::currentEditor());
+    QVERIFY(!DiffEditor::inlineDiffEditorWidget(EditorManager::currentEditor()));
+
+    QVERIFY(runGit({"commit", "-m", "second"}));
+    gitClient().inlineDiffRevisions(repo, file, "HEAD", "file.txt", "HEAD~", "file.txt");
+    QTRY_VERIFY(EditorManager::currentEditor()->document()->displayName().contains("HEAD~"));
+    QVERIFY(!DiffEditor::inlineDiffEditorWidget(EditorManager::currentEditor()));
+
+    const auto editor = EditorManager::currentDocument();
+    if (editor)
+        EditorManager::closeDocuments({editor}, false);
 }
 
 // Builds a repo whose file.txt is left unmerged: "base" is committed first,

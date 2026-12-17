@@ -23,6 +23,7 @@ public:
     GitSettings();
 
     Utils::BoolAspect useInternalMergeTool{this};
+    Utils::BoolAspect useInlineDiffEditor{this};
     Utils::BoolAspect pullRebase{this};
     Utils::BoolAspect rebaseMerges{this};
     Utils::BoolAspect updateRefs{this};
