@@ -714,6 +714,7 @@ private slots:
     void testMessageViewSubagent();
     void testMessageViewSessionMessage();
     void testMessageViewSessionReference();
+    void testMessageViewToolCallLocationOpensFileAtLine();
     void testChatWidgetSubagent();
     void testChatWidgetSubagentCancel();
     void testMessageViewBackgroundToolCall();
@@ -8714,6 +8715,41 @@ void AcpClientTest::testMessageViewSessionReference()
     QCOMPARE(references.at(0)->text(), Tr::tr("Subagent: %1").arg("Explorer"));
     QCOMPARE(references.at(1)->text(),
              Tr::tr("Subagent: %1").arg(Tr::tr("another session")));
+}
+
+// The location of a tool call opens its file at its line.
+void AcpClientTest::testMessageViewToolCallLocationOpensFileAtLine()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("one\ntwo\nthree\nfour\n"));
+    AcpMessageView view;
+    view.updateToolCall(V2::ToolCallUpdate()
+                            .toolCallId("read")
+                            .title("Read main.cpp")
+                            .status(V2::ToolCallStatus::completed)
+                            .locations(QList<V2::ToolCallLocation>{
+                                V2::ToolCallLocation().path(file.path()).line(3)}));
+    const QList<QLabel *> locations
+        = Utils::filtered(view.findChildren<QLabel *>(), [](const QLabel *label) {
+              return label->text().contains("main.cpp:3");
+          });
+    QCOMPARE(locations.size(), 1);
+    // A file that cannot be opened shows a modal error; close it, so that the test fails
+    // instead of waiting.
+    QTimer::singleShot(0, [] {
+        if (QWidget *dialog = QApplication::activeModalWidget())
+            dialog->close();
+    });
+
+    emit locations.first()->linkActivated(locations.first()->text());
+
+    Core::IEditor *editor = Core::EditorManager::currentEditor();
+    QVERIFY(editor);
+    const auto closeEditor = qScopeGuard(
+        [editor] { Core::EditorManager::closeDocuments({editor->document()}, false); });
+    QCOMPARE(editor->document()->filePath(), file);
+    QCOMPARE(editor->currentLine(), 3);
 }
 
 static QWidget *startSubagentChat(AcpChatWidget &widget, const QStringList &arguments,

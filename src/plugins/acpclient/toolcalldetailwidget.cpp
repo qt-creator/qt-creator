@@ -319,17 +319,12 @@ void ToolCallDetailWidget::addLocations(const QList<ToolCallLocation> &locations
         if (loc.line().has_value())
             display += QStringLiteral(":%1").arg(*loc.line());
 
-        label->setText(QStringLiteral("<a href=\"loc://%1:%2\">%3</a>")
-                           .arg(loc.path().toHtmlEscaped())
-                           .arg(loc.line().asOptional().value_or(0))
-                           .arg(display.toHtmlEscaped()));
+        label->setText(QStringLiteral("<a href=\"#\">%1</a>").arg(display.toHtmlEscaped()));
 
-        connect(label, &QLabel::linkActivated, this, [](const QString &link) {
-            const QUrl url(link);
-            const QString path = url.host() + url.path();
-            const int line = url.port(0);
-            Core::EditorManager::openEditorAt(
-                Utils::Link{Utils::FilePath::fromString(path), line});
+        const Utils::Link target{Utils::FilePath::fromUserInput(loc.path()),
+                                 loc.line().asOptional().value_or(0)};
+        connect(label, &QLabel::linkActivated, this, [target] {
+            Core::EditorManager::openEditorAt(target);
         });
 
         addBodyWidget(label);
