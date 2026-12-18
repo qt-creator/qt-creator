@@ -28,7 +28,6 @@ Project {
         "guiutils/guiutils.qbs",
         "icpci/icpci.qbs",
         "id/id.qbs",
-        "indexedcontainerproxyconstiterator/indexedcontainerproxyconstiterator.qbs",
         "infobar/infobar.qbs",
         "layoutbuilder/layoutbuilder.qbs",
         "markdown/markdown.qbs",
