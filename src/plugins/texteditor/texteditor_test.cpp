@@ -4120,6 +4120,8 @@ class ScopeEndAnnotationsTest final : public QObject
     Q_OBJECT
 
 private slots:
+    void initTestCase();
+    void cleanupTestCase();
     void testLongScopeIsLabeled();
     void testLabels_data();
     void testLabels();
@@ -4163,7 +4165,25 @@ private:
     static DisplaySettingsData scopeEndSettings(int minimumLines = 20);
     static std::unique_ptr<TextEditorWidget> createWidget(const QString &text,
                                                           const DisplaySettingsData &settings);
+
+    bool m_fadeToolTip = false;
+    bool m_animateToolTip = false;
 };
+
+// A tool tip that fades or scrolls in is not visible until its effect is over.
+void ScopeEndAnnotationsTest::initTestCase()
+{
+    m_fadeToolTip = QApplication::isEffectEnabled(Qt::UI_FadeTooltip);
+    m_animateToolTip = QApplication::isEffectEnabled(Qt::UI_AnimateTooltip);
+    QApplication::setEffectEnabled(Qt::UI_FadeTooltip, false);
+    QApplication::setEffectEnabled(Qt::UI_AnimateTooltip, false);
+}
+
+void ScopeEndAnnotationsTest::cleanupTestCase()
+{
+    QApplication::setEffectEnabled(Qt::UI_FadeTooltip, m_fadeToolTip);
+    QApplication::setEffectEnabled(Qt::UI_AnimateTooltip, m_animateToolTip);
+}
 
 // The editors get these from their highlighters.
 static void storeParentheses(QTextDocument *document, const QString &brackets = "{}()")
@@ -5411,6 +5431,9 @@ void ScopeEndAnnotationsTest::testEditRepaintsOnlyWhatShowsLabels()
         widget->viewport()->repaint();
         recorder.painted = {};
         QTextCursor cursor(document->document()->findBlockByNumber(4));
+        // At the end of the line the edit moves no formats. Moving them would mark the
+        // whole block changed, and the layout would repaint everything.
+        cursor.movePosition(QTextCursor::EndOfBlock);
         cursor.insertText("x");
         return QTest::qWaitFor([&] { return !recorder.painted.isEmpty(); })
                    ? recorder.painted
