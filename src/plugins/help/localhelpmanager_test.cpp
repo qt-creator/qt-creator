@@ -21,6 +21,8 @@
 #include <QScopeGuard>
 #include <QTest>
 
+#include <utility>
+
 using namespace Utils;
 
 namespace Help::Internal {
@@ -159,7 +161,7 @@ void LocalHelpManagerTest::testExternalAppForMissingFile()
     // Destroyed before dir, so the documentation is gone before its file is.
     const auto unregister = qScopeGuard([&qch, &isRegistered] {
         Core::HelpManager::unregisterDocumentation({qch});
-        QTest::qWaitFor([&isRegistered] { return !isRegistered(); }, 30000);
+        std::ignore = QTest::qWaitFor([&isRegistered] { return !isRegistered(); }, 30000);
     });
     QTRY_VERIFY_WITH_TIMEOUT(isRegistered(), 30000);
 
