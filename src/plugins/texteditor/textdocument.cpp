@@ -1151,7 +1151,11 @@ Result<> TextDocument::openImpl(const FilePath &filePath,
             for (int i = 0; !view.isEmpty(); ++i, view = view.mid(textChunkSize)) {
                 c.insertText(view.left(textChunkSize).toString());
                 interface.setProgressValue(i + 1);
+                // The layouts learn about the text only when the edit block ends, and the
+                // views paint while the events are processed.
+                c.endEditBlock();
                 QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+                c.joinPreviousEditBlock();
             }
 
             interface.reportFinished();
