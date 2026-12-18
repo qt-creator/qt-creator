@@ -915,7 +915,7 @@ void FormEditorData::print()
             break;
         }
 
-        const QSizeF pixmapSize = pixmap.size();
+        const QSizeF pixmapSize = pixmap.deviceIndependentSize();
         printer->setPageOrientation(pixmapSize.width() > pixmapSize.height() ? QPageLayout::Landscape
                                                                              : QPageLayout::Portrait);
 
