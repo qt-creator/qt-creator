@@ -23,11 +23,15 @@ public:
 
 using PathMappings = QList<PathMapping>;
 
-PROJECTEXPLORER_EXPORT std::pair<QString, QString> splitPathMappingEntry(const QString &entry);
+PROJECTEXPLORER_EXPORT std::pair<QString, QString> splitPathMappingEntry(
+    const QString &entry, Utils::OsType deviceOsType);
 
-PROJECTEXPLORER_EXPORT PathMapping parsePathMapping(const QString &entry);
+PROJECTEXPLORER_EXPORT PathMapping parsePathMapping(
+    const QString &entry, Utils::OsType deviceOsType);
 PROJECTEXPLORER_EXPORT PathMappings parsePathMappings(
-    const QStringList &entries, Utils::MacroExpander *expander = nullptr);
+    const QStringList &entries,
+    Utils::OsType deviceOsType,
+    Utils::MacroExpander *expander = nullptr);
 
 PROJECTEXPLORER_EXPORT Utils::FilePath mappedDevicePath(
     const PathMappings &mappings, const Utils::FilePath &hostPath);

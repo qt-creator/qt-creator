@@ -14,6 +14,8 @@ Project {
         files: [
             "abstractremotedeploystep.cpp",
             "abstractremotedeploystep.h",
+            "accessiblehostpaths.cpp",
+            "accessiblehostpaths.h",
             "bridgeddeviceaccess.cpp",
             "bridgeddeviceaccess.h",
             "deploymenttimeinfo.cpp",

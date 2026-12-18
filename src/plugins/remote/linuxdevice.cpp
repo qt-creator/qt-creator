@@ -22,7 +22,6 @@
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/idevice.h>
 #include <projectexplorer/devicesupport/idevicewidget.h>
-#include <projectexplorer/devicesupport/pathmapping.h>
 #include <projectexplorer/devicesupport/sshparameters.h>
 #include <projectexplorer/devicesupport/sshsettings.h>
 #include <projectexplorer/kitmanager.h>
@@ -35,7 +34,6 @@
 #include <utils/environment.h>
 #include <utils/globaltasktree.h>
 #include <utils/guiutils.h>
-#include <utils/hostosinfo.h>
 #include <utils/infobar.h>
 #include <utils/layoutbuilder.h>
 #include <utils/pathchooser.h>
@@ -193,21 +191,6 @@ private:
     FilePath m_rootPath;
 };
 
-class LinuxBridgedFileAccess final : public CmdBridge::FileAccess
-{
-public:
-    LinuxBridgedFileAccess(
-        LinuxDevicePrivate *devicePrivate, const std::function<void()> &errorExitHandler)
-        : CmdBridge::FileAccess(errorExitHandler)
-        , m_devicePrivate(devicePrivate)
-    {}
-
-    QString mapToDevicePath(const FilePath &filePath) const final;
-
-private:
-    LinuxDevicePrivate *m_devicePrivate = nullptr;
-};
-
 static bool hostIsThisMachine(const QString &host)
 {
     const QList<QHostAddress> local = QNetworkInterface::allAddresses();
@@ -249,12 +232,6 @@ public:
 
     Result<Environment> getEnvironment();
     void invalidateEnvironmentCache();
-
-    PathMappings pathMappings() const
-    {
-        return parsePathMappings(q->mounts.value(), q->mounts.macroExpander());
-    }
-    QString mapToDevicePath(const FilePath &filePath) const;
 
     // The bridge, if connections of tools to the device go through it. A device
     // that is this machine needs no tunnel, and the tunnel, which uses the port
@@ -358,20 +335,7 @@ Result<Environment> LinuxDeviceAccess::deviceEnvironment() const
 
 QString LinuxDeviceAccess::mapToDevicePath(const FilePath &filePath) const
 {
-    return m_devicePrivate->mapToDevicePath(filePath);
-}
-
-QString LinuxBridgedFileAccess::mapToDevicePath(const FilePath &filePath) const
-{
-    return m_devicePrivate->mapToDevicePath(filePath);
-}
-
-QString LinuxDevicePrivate::mapToDevicePath(const FilePath &filePath) const
-{
-    if (!filePath.isLocal())
-        return filePath.path();
-    const FilePath mapped = mappedDevicePath(pathMappings(), filePath);
-    return mapped.isEmpty() ? filePath.path() : mapped.path();
+    return m_devicePrivate->q->mounts.mapToDevicePath(filePath);
 }
 
 // SshProcessImpl
@@ -861,20 +825,6 @@ LinuxDevice::LinuxDevice()
     autoConnectOnStartup.setLabelText(Tr::tr("Auto-connect on startup"));
     autoConnectOnStartup.setLabelPlacement(BoolAspect::LabelPlacement::AtCheckBox);
 
-    mounts.setSettingsKey("AccessibleHostPaths");
-    mounts.setLabelText(Tr::tr("Accessible host paths:"));
-    mounts.setToolTip(
-        Tr::tr("Host directories that are accessible from the remote machine, one per line. A "
-               "plain path is accessible under the same name. If it is accessible elsewhere, "
-               "append the path on the remote machine, as in \"%1\".")
-            .arg(HostOsInfo::isWindowsHost() ? QString("C:\\src:/work")
-                                             : QString("/home/user/src:/work")));
-    mounts.setPlaceHolderText(
-        Tr::tr("Host directories that are accessible from the remote device."));
-    mounts.addOnChanged(DeviceManager::instance(), [this] {
-        DeviceManager::instance()->deviceUpdated(id());
-    });
-
     addDeviceAction({Tr::tr("Deploy Public Key..."), [](const IDevice::Ptr &device) {
                          runPublicKeyDeploymentDialog(device);
                      }});
@@ -1023,20 +973,14 @@ QString LinuxDevice::userAtHostAndPort() const
 
 Result<FilePath> LinuxDevice::localSource(const FilePath &other) const
 {
-    if (const FilePath hostPath = mappedHostPath(d->pathMappings(), other); !hostPath.isEmpty())
+    if (const FilePath hostPath = mounts.hostPath(other); !hostPath.isEmpty())
         return hostPath;
     return IDevice::localSource(other);
 }
 
 FilePath LinuxDevice::configuredDevicePath(const FilePath &localPath) const
 {
-    if (!localPath.isLocal())
-        return {};
-    const PathMappings mappings = d->pathMappings();
-    if (!isMappedHostPath(mappings, localPath))
-        return {};
-    const FilePath mapped = mappedDevicePath(mappings, localPath);
-    return rootPath().withNewPath(mapped.isEmpty() ? localPath.path() : mapped.path());
+    return mounts.devicePath(localPath, rootPath());
 }
 
 Result<Environment> LinuxDevice::sourcedEnvironment(const FilePath &script) const
@@ -1058,7 +1002,7 @@ Result<> LinuxDevice::handlesFile(const FilePath &filePath) const
 
 Result<> LinuxDevice::ensureReachable(const FilePath &other) const
 {
-    if (other.isLocal() && isMappedHostPath(d->pathMappings(), other))
+    if (mounts.isAccessible(other))
         return ResultOk;
     return IDevice::ensureReachable(other);
 }
@@ -1164,7 +1108,7 @@ void LinuxDevicePrivate::setupFileAccess(const Continuation<> &cont)
     QFuture<CmdBridgeDeployResult> future = Utils::asyncRun(
         [this, rootPath = q->rootPath()]() -> CmdBridgeDeployResult {
             setOsTypeFromUnameResult(runUnameCommand(rootPath));
-            auto fileAccess = std::make_shared<LinuxBridgedFileAccess>(this, [&] {
+            auto fileAccess = std::make_shared<CmdBridge::FileAccess>([&] {
                 QMetaObject::invokeMethod(
                     this->q, [this] { announceConnectionLoss(); }, Qt::QueuedConnection);
             });
@@ -1172,6 +1116,9 @@ void LinuxDevicePrivate::setupFileAccess(const Continuation<> &cont)
                 return q->prepareExecutableForUpload(binary);
             });
             fileAccess->setPidMarker(pidMarkerTemplate());
+            fileAccess->setPathMapper([this](const FilePath &filePath) {
+                return q->mounts.mapToDevicePath(filePath);
+            });
             Utils::expected<void, CmdBridge::FileAccess::DeployError> deployAndInitResult
                 = fileAccess->deployAndInit(Core::ICore::libexecPath(), rootPath,
                                             getEnvironment().value_or(Environment(q->osType())));

@@ -17,6 +17,7 @@
 #include <gocmdbridge/client/bridgedfileaccess.h>
 #include <gocmdbridge/client/cmdbridgeclient.h>
 
+#include <projectexplorer/buildconfiguration.h>
 #include <projectexplorer/devicesupport/devicekitaspects.h>
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/projectexplorerconstants.h>
@@ -27,6 +28,8 @@
 #include <projectexplorer/kitaspect.h>
 #include <projectexplorer/kitmanager.h>
 #include <projectexplorer/msvctoolchain.h>
+#include <projectexplorer/project.h>
+#include <projectexplorer/target.h>
 #include <projectexplorer/toolchain.h>
 #include <projectexplorer/toolchainkitaspect.h>
 #include <projectexplorer/toolchainmanager.h>
@@ -663,13 +666,22 @@ QString WindowsProcessInterface::buildInteractiveRunRemoteCommand()
 class WindowsDeviceAccess final : public DeviceFileAccess
 {
 public:
-    explicit WindowsDeviceAccess(const SshParameters &ssh) : m_ssh(ssh) {}
+    explicit WindowsDeviceAccess(
+        const SshParameters &ssh, const CmdBridge::FileAccess::PathMapper &pathMapper = {})
+        : m_ssh(ssh)
+        , m_pathMapper(pathMapper)
+    {}
 
     // Public wrapper around the (protected) deviceEnvironment(), so the CmdBridge deploy can query
     // the environment via a throwaway access without the device exposing this slow access publicly.
     Result<Environment> queryEnvironment() const { return deviceEnvironment(); }
 
 protected:
+    QString mapToDevicePath(const FilePath &filePath) const override
+    {
+        return m_pathMapper ? m_pathMapper(filePath) : DeviceFileAccess::mapToDevicePath(filePath);
+    }
+
     Result<bool> isExecutableFile(const FilePath &filePath) const override;
     Result<bool> isReadableFile(const FilePath &filePath) const override;
     Result<bool> isWritableFile(const FilePath &filePath) const override;
@@ -715,6 +727,7 @@ private:
     Result<bool> runBoolTest(const QString &condition) const;
 
     SshParameters m_ssh;
+    CmdBridge::FileAccess::PathMapper m_pathMapper;
 };
 
 // Returns true if the file name has an extension that Windows considers executable.
@@ -1233,6 +1246,7 @@ struct BridgeDeployment
 static Result<BridgeDeployment> deployCmdBridge(const SshParameters &ssh,
                                                 const FilePath &rootPath,
                                                 const FilePath &previousBridge,
+                                                const CmdBridge::FileAccess::PathMapper &pathMapper,
                                                 const std::function<void()> &errorExitHandler)
 {
     // Query the device environment through a local (per-command) access rather than the device's
@@ -1279,6 +1293,7 @@ static Result<BridgeDeployment> deployCmdBridge(const SshParameters &ssh,
     // itself provides, which a reconnect is short of.
     if (!previousBridge.isEmpty()) {
         auto fileAccess = std::make_shared<CmdBridge::FileAccess>(errorExitHandler);
+        fileAccess->setPathMapper(pathMapper);
         // deleteOnExit is false: the bridge cannot delete its own running .exe on Windows.
         const Result<> res = fileAccess->init(previousBridge, *envResult, /*deleteOnExit=*/false);
         if (res)
@@ -1293,6 +1308,7 @@ static Result<BridgeDeployment> deployCmdBridge(const SshParameters &ssh,
     }
 
     auto fileAccess = std::make_shared<CmdBridge::FileAccess>(errorExitHandler);
+    fileAccess->setPathMapper(pathMapper);
     const CmdBridge::FileAccess::DeployResult res = fileAccess->deployAndInitWindows(
         Core::ICore::libexecPath(), rootPath, *envResult, upload);
     if (!res)
@@ -1338,21 +1354,29 @@ void WindowsDevicePrivate::setupFileAccess(const Continuation<> &cont)
         });
     };
 
+    // The file accesses can outlive the device.
+    const auto pathMapper = [device = q->weak_from_this()](const FilePath &filePath) {
+        if (const auto dev = std::static_pointer_cast<const WindowsDevice>(device.lock()))
+            return dev->mounts.mapToDevicePath(filePath);
+        return filePath.path();
+    };
+
     qCDebug(windowsDeviceLog) << "setupFileAccess: probing" << rootPath.toUserOutput();
     QFuture<Result<BridgeDeployment>> future = Utils::asyncRun(
-        [ssh, rootPath, previousBridge = m_bridgeExe, onBridgeExit]() -> Result<BridgeDeployment> {
+        [ssh, rootPath, previousBridge = m_bridgeExe, pathMapper, onBridgeExit]()
+            -> Result<BridgeDeployment> {
             if (const Result<> res = probeWindows(ssh); !res)
                 return ResultError(res.error());
             // Prefer the fast CmdBridge; a null access means "keep the slow access".
             const Result<BridgeDeployment> bridge
-                = deployCmdBridge(ssh, rootPath, previousBridge, onBridgeExit);
+                = deployCmdBridge(ssh, rootPath, previousBridge, pathMapper, onBridgeExit);
             if (bridge)
                 return bridge;
             qCDebug(windowsDeviceLog) << "CmdBridge unavailable, using slow access:"
                                       << bridge.error();
             return BridgeDeployment{};
         });
-    future.then(q, [this, cont, ssh](const Result<BridgeDeployment> &res) {
+    future.then(q, [this, cont, ssh, pathMapper](const Result<BridgeDeployment> &res) {
         q->setIsTesting(false);
         if (!res) {
             q->setFileAccess(nullptr);
@@ -1364,7 +1388,7 @@ void WindowsDevicePrivate::setupFileAccess(const Continuation<> &cont)
             q->setDeviceState(IDevice::DeviceReadyToUse);
             cont(ResultOk);
         } else {
-            q->setFileAccess(std::make_shared<WindowsDeviceAccess>(ssh));
+            q->setFileAccess(std::make_shared<WindowsDeviceAccess>(ssh, pathMapper));
             q->setDeviceState(IDevice::DeviceConnected);
             cont(ResultOk);
         }
@@ -1451,6 +1475,36 @@ Result<> WindowsDevice::handlesFile(const FilePath &filePath) const
     if (filePath.scheme() == u"ssh" && filePath.host() == userAtHostAndPort())
         return ResultOk;
     return IDevice::handlesFile(filePath);
+}
+
+Result<> WindowsDevice::ensureReachable(const FilePath &other) const
+{
+    if (mounts.isAccessible(other))
+        return ResultOk;
+    return IDevice::ensureReachable(other);
+}
+
+Result<FilePath> WindowsDevice::localSource(const FilePath &other) const
+{
+    if (const FilePath hostPath = mounts.hostPath(other); !hostPath.isEmpty())
+        return hostPath;
+    return IDevice::localSource(other);
+}
+
+FilePath WindowsDevice::configuredDevicePath(const FilePath &localPath) const
+{
+    return mounts.devicePath(localPath, rootPath());
+}
+
+Result<> WindowsDevice::supportsBuildingProject(const FilePath &projectDir) const
+{
+    return ensureReachable(projectDir);
+}
+
+bool WindowsDevice::prepareForBuild(const Target *target)
+{
+    return ensureReachable(target->project()->projectDirectory())
+           && ensureReachable(target->activeBuildConfiguration()->buildDirectory());
 }
 
 ProcessInterface *WindowsDevice::createProcessInterface() const
@@ -1561,6 +1615,7 @@ WindowsDeviceConfigurationWidget::WindowsDeviceConfigurationWidget(const IDevice
         ssh.privateKeyFile, createKeyButton, br,
         windowsDevice->autoConnectOnStartup, br,
         windowsDevice->cdbExtensionDirectory, br,
+        windowsDevice->mounts.labelText(), windowsDevice->mounts, br,
         device->deviceToolsGui(),
     }.attachTo(this);
     // clang-format on

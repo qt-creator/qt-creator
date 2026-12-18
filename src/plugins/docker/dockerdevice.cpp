@@ -505,7 +505,7 @@ Result<FilePath> hostPathFor(
 // The aspect's own operator()() expands macros, mounts.value() does not.
 PathMappings DockerDevicePrivate::mountPairs(const QStringList &entries) const
 {
-    return parsePathMappings(entries, q->mounts.macroExpander());
+    return parsePathMappings(entries, q->osType(), q->mounts.macroExpander());
 }
 
 Tasks DockerDevicePrivate::validateMounts() const

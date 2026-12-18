@@ -17,6 +17,11 @@ private slots:
     void testEnsureReachable();
     void testMappedPathWithoutConnection();
     void testDeviceEnvironmentPathIsNotMapped();
+
+    void testWindowsConfiguredDevicePath();
+    void testWindowsLocalSource();
+    void testWindowsEnsureReachable();
+    void testWindowsMappedPathWithoutConnection();
 };
 
 } // Remote::Internal

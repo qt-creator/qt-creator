@@ -93,6 +93,11 @@ public:
 
     void setPidMarker(const QString &marker);
 
+    // Where a path of this machine is on the device, for a device that has
+    // host directories accessible elsewhere. Without one, the path stays.
+    using PathMapper = std::function<QString(const Utils::FilePath &)>;
+    void setPathMapper(const PathMapper &mapper);
+
     Utils::Result<> signalProcess(int pid, Utils::ControlSignal signal) const;
 
     // Connects a local QLocalSocket to the Unix socket server at
@@ -116,6 +121,8 @@ public:
 
 protected:
     Utils::Result<> reinit();
+
+    QString mapToDevicePath(const Utils::FilePath &filePath) const override;
 
     Utils::Result<> iterateDirectory(const Utils::FilePath &filePath,
                           const Utils::FilePath::IterateDirCallback &callBack,
@@ -179,6 +186,7 @@ private:
     QString m_pidMarker;
     bool m_started = false;
     ExecutablePreparer m_executablePreparer;
+    PathMapper m_pathMapper;
     Utils::Environment m_environment;
     const std::function<void()> m_errorExitHandler;
 };

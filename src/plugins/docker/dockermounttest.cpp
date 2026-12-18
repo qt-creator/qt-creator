@@ -91,7 +91,7 @@ private slots:
     {
         const DockerDevice::Ptr device = DockerDevice::create(&dockerSettings());
         const FilePath devicePath = device->rootPath().withNewPath("/w/a");
-        const PathMappings mounts = parsePathMappings({"/home/user/src:/w"});
+        const PathMappings mounts = parsePathMappings({"/home/user/src:/w"}, OsTypeLinux);
 
         const Result<FilePath> onWindows = hostPathFor(mounts, OsTypeWindows, devicePath);
         if (!onWindows)
@@ -101,7 +101,7 @@ private slots:
         // Without such a mount the drive letter is all there is to go by, and
         // "W:/a" is not mounted either, so the lookup fails rather than
         // inventing a host path.
-        const PathMappings other = parsePathMappings({"/home/user/src:/work"});
+        const PathMappings other = parsePathMappings({"/home/user/src:/work"}, OsTypeLinux);
         QVERIFY(!hostPathFor(other, OsTypeWindows, devicePath));
     }
 
@@ -142,7 +142,8 @@ private slots:
         QFETCH(QString, hostPath);
 
         QCOMPARE(mountPathFor(OsType(hostOs), FilePath::fromUserInput(hostPath)),
-                 containerPathFor(parsePathMappings({hostPath}), OsType(hostOs), hostPath));
+                 containerPathFor(
+                     parsePathMappings({hostPath}, OsTypeLinux), OsType(hostOs), hostPath));
     }
 
     // The entries are macro-expanded before they are split. The default entry is
@@ -191,7 +192,7 @@ private slots:
         QFETCH(QString, entry);
         QFETCH(bool, isValid);
 
-        const Result<> res = validateMount(parsePathMapping(entry));
+        const Result<> res = validateMount(parsePathMapping(entry, OsTypeLinux));
         QCOMPARE(bool(res), isValid);
         // The label shows the reason, so a silent rejection is of no use.
         if (!isValid)

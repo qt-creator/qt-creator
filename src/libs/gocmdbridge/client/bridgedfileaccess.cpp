@@ -101,6 +101,16 @@ void FileAccess::setPidMarker(const QString &marker)
     m_pidMarker = marker;
 }
 
+void FileAccess::setPathMapper(const PathMapper &mapper)
+{
+    m_pathMapper = mapper;
+}
+
+QString FileAccess::mapToDevicePath(const FilePath &filePath) const
+{
+    return m_pathMapper ? m_pathMapper(filePath) : DeviceFileAccess::mapToDevicePath(filePath);
+}
+
 Result<> FileAccess::init(
     const FilePath &pathToBridge, const Environment &environment, bool deleteOnExit)
 {

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "accessiblehostpaths.h"
 #include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
@@ -71,7 +72,7 @@ public:
     Utils::BoolAspect sourceProfile{this};
     Utils::BoolAspect autoConnectOnStartup{this};
     Utils::BoolAspect tunnelPorts{this};
-    Utils::FilePathListAspect mounts{this};
+    AccessibleHostPathsAspect mounts{this, Utils::OsTypeLinux};
 
 protected:
     LinuxDevice();

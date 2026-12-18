@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "accessiblehostpaths.h"
 #include "remote_export.h"
 
 #include <projectexplorer/devicesupport/idevice.h>
@@ -46,6 +47,11 @@ public:
     Utils::FilePath rootPath() const override;
 
     Utils::Result<> handlesFile(const Utils::FilePath &filePath) const override;
+    Utils::Result<> ensureReachable(const Utils::FilePath &other) const override;
+    Utils::Result<Utils::FilePath> localSource(const Utils::FilePath &other) const override;
+    Utils::FilePath configuredDevicePath(const Utils::FilePath &localPath) const override;
+    Utils::Result<> supportsBuildingProject(const Utils::FilePath &projectDir) const override;
+    bool prepareForBuild(const ProjectExplorer::Target *target) override;
 
     Utils::ProcessInterface *createProcessInterface() const override;
 
@@ -65,6 +71,8 @@ public:
     // (qtcreatorcdbext{,arm}{32,64}), i.e. the "lib" directory of a Qt Creator installed on the
     // device. Used for debugging the device's binaries with a remote cdb.exe; empty disables it.
     Utils::FilePathAspect cdbExtensionDirectory{this};
+
+    AccessibleHostPathsAspect mounts{this, Utils::OsTypeWindows};
 
 protected:
     WindowsDevice();

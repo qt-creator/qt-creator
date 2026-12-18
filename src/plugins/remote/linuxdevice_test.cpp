@@ -5,12 +5,14 @@
 
 #include "linuxdevice.h"
 #include "remote_constants.h"
+#include "windowsdevice.h"
 
 #include <projectexplorer/devicesupport/devicemanager.h>
 #include <projectexplorer/devicesupport/sshparameters.h>
 
 #include <utils/environment.h>
 #include <utils/filepath.h>
+#include <utils/hostosinfo.h>
 #include <utils/result.h>
 
 #include <QScopeGuard>
@@ -114,6 +116,86 @@ void LinuxDevicePathMappingTest::testDeviceEnvironmentPathIsNotMapped()
     const FilePath root = device->rootPath();
     QCOMPARE(env.mappedPath(root),
              FilePaths({root.withNewPath("/home/user/src/bin"), root.withNewPath("/usr/bin")}));
+}
+
+// The host side is a path on this machine, so it differs between the hosts
+// the tests run on. The device side is the same everywhere.
+static QString hostSource()
+{
+    return HostOsInfo::isWindowsHost() ? QString("C:/src") : QString("/home/user/src");
+}
+
+static WindowsDevice::Ptr createWindowsDevice()
+{
+    const WindowsDevice::Ptr device = WindowsDevice::create();
+    device->setupId(IDevice::ManuallyAdded);
+    device->setDisplayName("Windows path mapping test device");
+    SshParameters params;
+    params.setHost("mapping.test");
+    params.setUserName("user");
+    device->sshParametersAspectContainer().setSshParameters(params);
+    device->mounts.setValue({hostSource() + ":D:\\work", "/opt/shared"});
+    return device;
+}
+
+void LinuxDevicePathMappingTest::testWindowsConfiguredDevicePath()
+{
+    const WindowsDevice::Ptr device = createWindowsDevice();
+    const FilePath root = device->rootPath();
+
+    QCOMPARE(device->configuredDevicePath(FilePath::fromString(hostSource() + "/a.pro")),
+             root.withNewPath("D:/work/a.pro"));
+    QVERIFY(device->configuredDevicePath(FilePath::fromString(hostSource() + "s/a.pro")).isEmpty());
+    QVERIFY(device->configuredDevicePath(root.withNewPath("D:/work/a.pro")).isEmpty());
+    // Without a drive, the path is on the drive of the root path, not on
+    // whichever drive the process that gets it happens to be on.
+    QCOMPARE(device->configuredDevicePath(FilePath::fromString("/opt/shared/b")),
+             root.withNewPath(root.path().left(2) + "/opt/shared/b"));
+}
+
+void LinuxDevicePathMappingTest::testWindowsLocalSource()
+{
+    const WindowsDevice::Ptr device = createWindowsDevice();
+    const FilePath root = device->rootPath();
+
+    const Result<FilePath> mapped = device->localSource(root.withNewPath("D:/work/x"));
+    if (!mapped)
+        QFAIL(qPrintable(mapped.error()));
+    QCOMPARE(*mapped, FilePath::fromString(hostSource() + "/x"));
+
+    QVERIFY(!device->localSource(root.withNewPath("D:/elsewhere/x")));
+
+    const Result<FilePath> onRootDrive
+        = device->localSource(root.withNewPath(root.path().left(2) + "/opt/shared/y"));
+    if (!onRootDrive)
+        QFAIL(qPrintable(onRootDrive.error()));
+    QCOMPARE(*onRootDrive, FilePath::fromString("/opt/shared/y"));
+}
+
+void LinuxDevicePathMappingTest::testWindowsEnsureReachable()
+{
+    const WindowsDevice::Ptr device = createWindowsDevice();
+
+    QVERIFY(device->ensureReachable(FilePath::fromString(hostSource() + "/x")));
+    QVERIFY(device->supportsBuildingProject(FilePath::fromString(hostSource())));
+    QVERIFY(!device->ensureReachable(FilePath::fromString("/elsewhere")));
+    QVERIFY(!device->supportsBuildingProject(FilePath::fromString("/elsewhere")));
+}
+
+void LinuxDevicePathMappingTest::testWindowsMappedPathWithoutConnection()
+{
+    // A settings save queued by an earlier test would persist the device.
+    QCoreApplication::sendPostedEvents();
+    const WindowsDevice::Ptr device = createWindowsDevice();
+    DeviceManager::addDevice(device);
+    const auto removeDevice = qScopeGuard([id = device->id()] { DeviceManager::removeDevice(id); });
+    QVERIFY(!device->fileAccess());
+
+    const FilePath root = device->rootPath();
+    QCOMPARE(root.withNewMappedPath(FilePath::fromString(hostSource() + "/build")),
+             root.withNewPath("D:/work/build"));
+    QCOMPARE(root.withNewMappedPath(FilePath::fromString("/opt/shared/build")),
+             root.withNewPath(root.path().left(2) + "/opt/shared/build"));
 }
 
 } // Remote::Internal
