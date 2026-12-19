@@ -10,6 +10,7 @@
 #include "acpclientconstants.h"
 #include "acpclienttr.h"
 #include "acpclientobject.h"
+#include "acpfilesystemhandler.h"
 #include "acpmessageview.h"
 #include "acppermissionhandler.h"
 #include "acpserverconsole.h"
@@ -57,6 +58,7 @@
 
 #include <texteditor/fontsettings.h>
 #include <texteditor/textdocument.h>
+#include <texteditor/textmark.h>
 #include <texteditor/texteditor.h>
 
 #include <utils/algorithm.h>
@@ -100,6 +102,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextBrowser>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -562,6 +566,15 @@ private slots:
     void testClientUnknownIdResponse();
     void testClientErrorResponse();
     void testClientAgentRequestDispatch();
+    void testClientWriteTextFileGoesIntoTheOpenDocument();
+    void testClientWriteTextFileIntoTheOpenDocumentKeepsTheContent();
+    void testClientWriteTextFileKeepsTheMarksOfUnchangedLines();
+    void testClientWriteTextFileWithWindowsLineEndingsIntoTheOpenDocument();
+    void testClientWriteTextFileReplacingANoBreakSpaceInTheOpenDocument();
+    void testClientWriteTextFileLeavesADocumentWithAModelOfItsOwnUnsaved();
+    void testClientWriteTextFileLeavesADocumentWhoseModelIsItsTextAsItWas();
+    void testClientWriteTextFileWithACharacterTheOpenDocumentsEncodingLacks();
+    void testClientWriteTextFileThatCannotBeWrittenLeavesTheOpenDocument();
     void testClientAgentRequestInvalidParams();
     void testClientUnknownAgentRequest();
     void testClientAgentCancelsRequest();
@@ -1080,6 +1093,308 @@ void AcpClientTest::testClientAgentRequestDispatch()
 
     client.sendResponse(requestIds.first(), QJsonObject());
     QCOMPARE(transport.sentMessages.size(), sentBefore + 1);
+}
+
+// A file the agent writes that is open in an editor gets the content as one undo step and is
+// saved, so the editor does not report that the file changed on disk.
+void AcpClientTest::testClientWriteTextFileGoesIntoTheOpenDocument()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int main() {}\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    QTextCursor(document->document()).insertText("// unsaved\n");
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(7, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "// unsaved\nint main() {}\n// agent\n"}}));
+
+    QCOMPARE(document->plainText(), QString("// unsaved\nint main() {}\n// agent\n"));
+    QVERIFY(!document->isModified());
+    QCOMPARE(file.fileContents().value_or(QByteArray()), QByteArray("// unsaved\nint main() {}\n// agent\n"));
+    document->document()->undo();
+    QCOMPARE(document->plainText(), QString("// unsaved\nint main() {}\n"));
+}
+
+// What the agent writes into an open document reaches the disk as it is, without the clean-up
+// that saving from the editor does.
+void AcpClientTest::testClientWriteTextFileIntoTheOpenDocumentKeepsTheContent()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int main() {}\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(8, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "int main() {}   \nint x;"}}));
+
+    QCOMPARE(file.fileContents().value_or(QByteArray()), QByteArray("int main() {}   \nint x;"));
+}
+
+// Only the lines the agent changes are replaced, so a mark such as a breakpoint on another line
+// stays where it is.
+void AcpClientTest::testClientWriteTextFileKeepsTheMarksOfUnchangedLines()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int a;\nint b;\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    TextEditor::TextMark mark(document, 1, {"Test", Utils::Id("Test.Mark")});
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(10, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "int a;\nint c;\n"}}));
+
+    QVERIFY(document->marks().contains(&mark));
+    QCOMPARE(mark.lineNumber(), 1);
+}
+
+// Content with Windows line endings gives the open document the same lines.
+void AcpClientTest::testClientWriteTextFileWithWindowsLineEndingsIntoTheOpenDocument()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int a;\nint b;\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(11, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "int x;\r\nint a;\r\nint c;\r\n"}}));
+
+    QCOMPARE(document->plainText(), QString("int x;\nint a;\nint c;\n"));
+}
+
+// A no-break space that the agent replaces with a space is gone from the file, though the
+// editor's text does not tell the two apart.
+void AcpClientTest::testClientWriteTextFileReplacingANoBreakSpaceInTheOpenDocument()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int\u00a0x;\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(12, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "int x;\n"}}));
+
+    QVERIFY(!transport.lastSentMessage().contains("error"));
+    QCOMPARE(file.fileContents().value_or(QByteArray()), QByteArray("int x;\n"));
+}
+
+// A document that saves a model of its own instead of its text, as a form in Qt Designer.
+class ModelDocument final : public TextEditor::TextDocument
+{
+public:
+    QByteArray contents() const final { return "<model/>\n"; }
+    bool isModified() const final { return m_modified; }
+
+private:
+    Result<> saveImpl(const FilePath &filePath, SaveOption) final
+    {
+        m_modified = false;
+        const Result<qint64> written = filePath.writeFileContents(contents());
+        return written ? ResultOk : ResultError(written.error());
+    }
+
+    bool m_modified = true;
+};
+
+// A document that saves a model of its own, which is its text when it is opened, as a form in Qt
+// Designer without unsaved changes.
+class OpenedModelDocument final : public TextEditor::TextDocument
+{
+public:
+    Result<> open(const FilePath &filePath, const FilePath &realFilePath) final
+    {
+        const Result<> opened = TextDocument::open(filePath, realFilePath);
+        m_model = plainText().toUtf8();
+        return opened;
+    }
+    QByteArray contents() const final { return m_model; }
+
+private:
+    Result<> saveImpl(const FilePath &filePath, SaveOption) final
+    {
+        const Result<qint64> written = filePath.writeFileContents(m_model);
+        return written ? ResultOk : ResultError(written.error());
+    }
+
+    QByteArray m_model;
+};
+
+class TestEditorFactory final : public TextEditor::TextEditorFactory
+{
+public:
+    TestEditorFactory(Utils::Id id, const DocumentCreator &creator)
+    {
+        setId(id);
+        setDocumentCreator(creator);
+    }
+};
+
+// The unsaved changes of an open document that does not save its text are not saved by the
+// agent's write, so the user is still asked about them. The agent's content is on disk.
+void AcpClientTest::testClientWriteTextFileLeavesADocumentWithAModelOfItsOwnUnsaved()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "form.txt";
+    QVERIFY(file.writeFileContents("<old/>\n"));
+    TestEditorFactory factory("AcpClient.Test.ModelEditor", [] { return new ModelDocument; });
+    Core::IEditor *editor = Core::EditorManager::openEditor(file, factory.id());
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(13, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "<agent/>\n"}}));
+
+    QVERIFY(!transport.lastSentMessage().contains("error"));
+    QCOMPARE(file.fileContents().value_or(QByteArray()), QByteArray("<agent/>\n"));
+    QVERIFY(document->isModified());
+    QCOMPARE(document->plainText(), QString("<old/>\n"));
+}
+
+// An open document whose model is its text until the agent's update is left as it was, with
+// nothing to undo, and the agent's content is on disk.
+void AcpClientTest::testClientWriteTextFileLeavesADocumentWhoseModelIsItsTextAsItWas()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "form.txt";
+    QVERIFY(file.writeFileContents("<old/>\n"));
+    TestEditorFactory factory("AcpClient.Test.OpenedModelEditor",
+                              [] { return new OpenedModelDocument; });
+    Core::IEditor *editor = Core::EditorManager::openEditor(file, factory.id());
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(15, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "<agent/>\n"}}));
+
+    QVERIFY(!transport.lastSentMessage().contains("error"));
+    QCOMPARE(file.fileContents().value_or(QByteArray()), QByteArray("<agent/>\n"));
+    QCOMPARE(document->plainText(), QString("<old/>\n"));
+    QVERIFY(!document->document()->isUndoAvailable());
+}
+
+// A character that the open document's encoding lacks reaches the disk as the agent sent it, in
+// the locale's encoding.
+void AcpClientTest::testClientWriteTextFileWithACharacterTheOpenDocumentsEncodingLacks()
+{
+    // The disk write uses the locale's encoding for a file without a BOM.
+    const QByteArray localeEncoding = TextEncoding::encodingForLocale().name();
+    TextEncoding::setEncodingForLocale("UTF-8");
+    const auto restoreEncoding = qScopeGuard(
+        [localeEncoding] { TextEncoding::setEncodingForLocale(localeEncoding); });
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int main() {}\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    document->setEncoding(TextEncoding::Latin1);
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(14, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "// \u2192\n"}}));
+
+    QVERIFY(!transport.lastSentMessage().contains("error"));
+    QCOMPARE(file.fileContents().value_or(QByteArray()), QByteArray("// \u2192\n"));
+}
+
+// A write to a file that cannot be written is answered with an error and leaves the open document
+// as it was, with its marks.
+void AcpClientTest::testClientWriteTextFileThatCannotBeWrittenLeavesTheOpenDocument()
+{
+    QTemporaryDir dir;
+    const FilePath file = FilePath::fromUserInput(dir.path()) / "main.cpp";
+    QVERIFY(file.writeFileContents("int main() {}\n"));
+    Core::IEditor *editor = Core::EditorManager::openEditor(file);
+    QVERIFY(editor);
+    const auto close = qScopeGuard([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto document = TextEditor::TextDocument::textDocumentForFilePath(file);
+    QVERIFY(document);
+    QTextCursor(document->document()).insertText("// unsaved\n");
+    TextEditor::TextMark mark(document, 2, {"Test", Utils::Id("Test.Mark")});
+    QVERIFY(file.removeFile());
+    QVERIFY(file.createDir());
+    TestTransport transport;
+    AcpClientObject client(&transport);
+    AcpFilesystemHandler filesystem(&client);
+    transport.start();
+
+    transport.injectMessage(makeRequest(9, "fs/write_text_file",
+                                        QJsonObject{{"sessionId", "session-1"},
+                                                    {"path", file.path()},
+                                                    {"content", "// agent\n"}}));
+
+    QVERIFY(transport.lastSentMessage().contains("error"));
+    QCOMPARE(document->plainText(), QString("// unsaved\nint main() {}\n"));
+    QVERIFY(document->isModified());
+    QVERIFY(document->marks().contains(&mark));
 }
 
 // An agent request with invalid parameters emits no signal and is automatically

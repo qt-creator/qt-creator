@@ -50,6 +50,11 @@ Result<> ScxmlEditorDocument::open(const FilePath &filePath, const FilePath &rea
     return ResultOk;
 }
 
+QByteArray ScxmlEditorDocument::contents() const
+{
+    return designWidgetContents().toUtf8();
+}
+
 Result<> ScxmlEditorDocument::saveImpl(const FilePath &filePath, SaveOption option)
 {
     if (filePath.isEmpty())
