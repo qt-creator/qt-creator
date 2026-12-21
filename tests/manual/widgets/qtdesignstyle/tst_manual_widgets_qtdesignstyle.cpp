@@ -266,7 +266,7 @@ static QWidget *centralWidget()
         tabWidget->addTab(views(), "Views");
         tabWidget->addTab(icons(), "Icons");
         tabWidget->setTabsClosable(true);
-        tabWidget->tabBar()->setProperty("tabBarAutoHideCloseButtons", true);
+        tabWidget->tabBar()->setProperty("qtDesignTabBarAutoHideCloseButtons", true);
         auto groupBoxLayout = new QVBoxLayout(groupBox);
         groupBoxLayout->addWidget(tabWidget);
         groupBox->setEnabled(enabled);

@@ -1242,7 +1242,7 @@ static QWidget *componentsPage(BackgroundChoice *background)
     QList<Specimen> tabBars = tabBarSpecimens();
     tabBars.append({"Auto-hide close buttons", [] {
         QtcTabBar *closableTabBar = tabBar({.closable = true});
-        closableTabBar->setProperty("tabBarAutoHideCloseButtons", true);
+        closableTabBar->setProperty("qtDesignTabBarAutoHideCloseButtons", true);
         return closableTabBar;
     }});
     addPage("QtcTabBar", tabBars);

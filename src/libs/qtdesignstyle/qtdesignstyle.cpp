@@ -64,9 +64,9 @@ using namespace QtDesign::SizeTokens;
     environment variable names when the first instance of the style is
     created.
 
-    A QTabBar with the "tabBarAutoHideCloseButtons" property set to \c true
-    shows the close button only on the current tab and on the tab that the
-    pointer is over.
+    A QTabBar with the "qtDesignTabBarAutoHideCloseButtons" property set to
+    \c true shows the close button only on the current tab and on the tab
+    that the pointer is over.
 
     The Qt Design System has underlined and filled tabs. A QTabBar draws
     underlined ones, unless its "qtDesignTabBarType" property is set to
@@ -77,7 +77,7 @@ using namespace QtDesign::SizeTokens;
 */
 
 constexpr char sizeProperty[] = "qtDesignSize";
-constexpr char autoHideCloseButtonsProperty[] = "tabBarAutoHideCloseButtons";
+constexpr char autoHideCloseButtonsProperty[] = "qtDesignTabBarAutoHideCloseButtons";
 constexpr char tabBarTypeProperty[] = "qtDesignTabBarType";
 
 constexpr TextFormat tabBarTf {Token::Text_Muted, UiElementH5};
