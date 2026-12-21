@@ -90,7 +90,7 @@ void drawButtonBackground(QPainter *painter, const QRect &rect, ButtonKind kind,
         break;
     }
     case ButtonKind::List:
-        if (hovered || down || checked) {
+        if (checked || (enabled && (hovered || down))) {
             const QBrush fill(tokenColor(checked ? Token::Foreground_Muted
                                                  : Token::Foreground_Subtle));
             drawCardBg(painter, rect, fill);
@@ -283,6 +283,16 @@ void drawTabShape(QPainter *painter, const QStyleOptionTab *option, bool hovered
     painter->fillRect(highlightR, color);
 }
 
+// A filled tab looks like a list button that is checked while the tab is current.
+void drawFilledTabShape(QPainter *painter, const QRect &rect, QStyle::State state)
+{
+    if (state & QStyle::State_Selected)
+        state |= QStyle::State_On;
+    drawButtonBackground(painter, rect, ButtonKind::List, state);
+    if (state & QStyle::State_HasFocus)
+        drawFocusRect(painter, rect);
+}
+
 void drawTabBarBase(QPainter *painter, const QRect &rect, QStyle::State state)
 {
     QRectF borderR = rect.toRectF();
@@ -290,13 +300,6 @@ void drawTabBarBase(QPainter *painter, const QRect &rect, QStyle::State state)
     const QColor color = tokenColor(state & QStyle::State_Enabled ? Token::Stroke_Subtle
                                                                   : Token::Foreground_Subtle);
     painter->fillRect(borderR, color);
-}
-
-Token tabTextColor(QStyle::State state)
-{
-    if (!(state & QStyle::State_Enabled))
-        return Token::Text_Subtle;
-    return state & QStyle::State_Selected ? Token::Text_Default : Token::Text_Muted;
 }
 
 static QPixmap glyphPixmap(const QColor &color, qreal dpr,

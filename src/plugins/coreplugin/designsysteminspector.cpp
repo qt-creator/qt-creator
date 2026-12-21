@@ -1129,14 +1129,45 @@ static QtcIconButton *iconButton(bool checked)
     return iconButton;
 }
 
-static QtcTabBar *tabBar(bool closable)
+struct TabBarOptions
+{
+    bool filled = false;
+    bool small = false;
+    bool closable = false;
+};
+
+static QtcTabBar *tabBar(const TabBarOptions &options)
 {
     auto tabBar = new QtcTabBar;
+    if (options.filled)
+        tabBar->setProperty("qtDesignTabBarType", "filled");
+    if (options.small)
+        tabBar->setProperty("qtDesignSize", "small");
     tabBar->setExpanding(false);
-    tabBar->setTabsClosable(closable);
+    tabBar->setTabsClosable(options.closable);
     for (const QString &tab : QStringList{"Tab 1", "Tab 2", "Tab 3"})
         tabBar->addTab(tab);
     return tabBar;
+}
+
+static QList<Specimen> tabBarSpecimens()
+{
+    QList<Specimen> specimens;
+    for (const bool filled : {false, true}) {
+        for (const bool small : {false, true}) {
+            for (const bool closable : {false, true}) {
+                QString name = filled ? QString("Filled") : QString("Underlined");
+                if (small)
+                    name += ", small";
+                if (closable)
+                    name += ", closable";
+                specimens.append({name, [filled, small, closable] {
+                    return tabBar({.filled = filled, .small = small, .closable = closable});
+                }});
+            }
+        }
+    }
+    return specimens;
 }
 
 static QtcProgressBar *progressBar(int value)
@@ -1208,15 +1239,13 @@ static QWidget *componentsPage(BackgroundChoice *background)
         {"Unchecked", [] { return iconButton(false); }},
         {"Checked", [] { return iconButton(true); }},
     });
-    addPage("QtcTabBar", {
-        {"Tabs", [] { return tabBar(false); }},
-        {"Closable tabs", [] { return tabBar(true); }},
-        {"Auto-hide close buttons", [] {
-            QtcTabBar *closableTabBar = tabBar(true);
-            closableTabBar->setProperty("tabBarAutoHideCloseButtons", true);
-            return closableTabBar;
-        }},
-    });
+    QList<Specimen> tabBars = tabBarSpecimens();
+    tabBars.append({"Auto-hide close buttons", [] {
+        QtcTabBar *closableTabBar = tabBar({.closable = true});
+        closableTabBar->setProperty("tabBarAutoHideCloseButtons", true);
+        return closableTabBar;
+    }});
+    addPage("QtcTabBar", tabBars);
     addPage("QtcPageIndicator", {
         {"Five pages", [] { return new QtcPageIndicator; }},
     });

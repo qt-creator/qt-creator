@@ -202,6 +202,17 @@ static QWidget *views()
     westTabs->addTab(new QWidget, "West 1");
     westTabs->addTab(new QWidget, "West 2");
     layout->addWidget(westTabs);
+
+    for (const bool small : {false, true}) {
+        auto filledTabBar = new QTabBar;
+        filledTabBar->setProperty("qtDesignTabBarType", "filled");
+        if (small)
+            filledTabBar->setProperty("qtDesignSize", "small");
+        filledTabBar->setExpanding(false);
+        for (const QString &page : QStringList{"Page 1", "Page 2", "Page 3"})
+            filledTabBar->addTab(page);
+        layout->addWidget(filledTabBar);
+    }
     return widget;
 }
 

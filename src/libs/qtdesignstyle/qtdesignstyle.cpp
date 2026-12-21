@@ -67,13 +67,22 @@ using namespace QtDesign::SizeTokens;
     A QTabBar with the "tabBarAutoHideCloseButtons" property set to \c true
     shows the close button only on the current tab and on the tab that the
     pointer is over.
+
+    The Qt Design System has underlined and filled tabs. A QTabBar draws
+    underlined ones, unless its "qtDesignTabBarType" property is set to
+    "filled". Filled tabs look like a row of list buttons, of which the
+    current one is filled, and the tab bar draws no base. The gap after a
+    filled tab belongs to that tab, so the tab also reacts to the pointer
+    and to clicks in the gap.
 */
 
 constexpr char sizeProperty[] = "qtDesignSize";
 constexpr char autoHideCloseButtonsProperty[] = "tabBarAutoHideCloseButtons";
+constexpr char tabBarTypeProperty[] = "qtDesignTabBarType";
 
 constexpr TextFormat tabBarTf {Token::Text_Muted, UiElementH5};
 constexpr TextFormat smallTabBarTf {Token::Text_Muted, UiElementLabelMediumDefault};
+constexpr TextFormat filledTabTf {Token::Text_Default, UiElementIconStandard};
 constexpr TextFormat pushButtonTf {Token::Text_Default, UiElementButtonMedium};
 constexpr TextFormat smallPushButtonTf {Token::Text_Default, UiElementButtonSmall};
 constexpr TextFormat fieldTf {Token::Text_Default, UiElementBody2};
@@ -306,6 +315,43 @@ static bool isVerticalTab(QTabBar::Shape shape)
            || shape == QTabBar::TriangularWest || shape == QTabBar::TriangularEast;
 }
 
+static bool hasFilledTabs(const QWidget *widget)
+{
+    return qobject_cast<const QTabBar *>(widget)
+           && widget->property(tabBarTypeProperty).toString()
+                      .compare(QLatin1String("filled"), Qt::CaseInsensitive) == 0;
+}
+
+static const TextFormat &tabTextFormat(const QWidget *widget)
+{
+    if (hasFilledTabs(widget))
+        return filledTabTf;
+    return isSmall(widget) ? smallTabBarTf : tabBarTf;
+}
+
+// The text of the current tab has the default color.
+static QColor tabTextColor(const TextFormat &tf, QStyle::State state)
+{
+    if ((state & QStyle::State_Enabled) && (state & QStyle::State_Selected))
+        return tokenColor(Token::Text_Default);
+    return textColor(tf, state);
+}
+
+// Filled tabs are a gap apart. Every tab includes the gap after it, the last one too, so that
+// the size of a tab does not depend on its position: QTabBar::moveTab() does not lay out the
+// tabs again.
+static QMargins filledTabGap(const QStyleOptionTab *tab)
+{
+    return tabMargins(tab, 0, isVerticalTab(tab->shape) ? GapVM : GapHM);
+}
+
+static QStyleOptionTab withoutFilledTabGap(const QStyleOptionTab *tab)
+{
+    QStyleOptionTab result = *tab;
+    result.rect -= filledTabGap(tab);
+    return result;
+}
+
 // Tertiary and ghost buttons have no checked look of their own.
 static QStyle::State checkedAsSunken(QStyle::State state)
 {
@@ -443,7 +489,7 @@ static bool hasItemViewHighlight(QStyle::State state)
 */
 QtDesignStyle::QtDesignStyle()
 {
-    // Watches for changes of the size property.
+    // Watches for changes of the size and tab bar type properties.
     if (qApp)
         qApp->installEventFilter(this);
 
@@ -496,9 +542,10 @@ static void refreshWidgets(QWidget *widget)
 
 bool QtDesignStyle::eventFilter(QObject *watched, QEvent *event)
 {
-    if (event->type() == QEvent::DynamicPropertyChange && watched->isWidgetType()
-        && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == sizeProperty) {
-        refreshWidgets(static_cast<QWidget *>(watched));
+    if (event->type() == QEvent::DynamicPropertyChange && watched->isWidgetType()) {
+        const QByteArray name = static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName();
+        if (name == sizeProperty || name == tabBarTypeProperty)
+            refreshWidgets(static_cast<QWidget *>(watched));
     }
     return QCommonStyle::eventFilter(watched, event);
 }
@@ -759,6 +806,8 @@ void QtDesignStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
         }
         break;
     case PE_FrameTabBarBase: {
+        if (hasFilledTabs(widget))
+            return;
         const auto base = qstyleoption_cast<const QStyleOptionTabBarBase *>(option);
         if (base && !isNorthTab(base->shape))
             break;
@@ -929,15 +978,27 @@ void QtDesignStyle::drawControl(ControlElement element, const QStyleOption *opti
         }
         break;
     case CE_TabBarTabShape:
-        if (const auto tab = qstyleoption_cast<const QStyleOptionTab *>(option);
-            tab && isNorthTab(tab->shape)) {
-            drawTabShape(painter, tab, option->state & State_MouseOver);
-            return;
+        if (const auto tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
+            if (hasFilledTabs(widget)) {
+                drawFilledTabShape(painter, withoutFilledTabGap(tab).rect, tab->state);
+                return;
+            }
+            if (isNorthTab(tab->shape)) {
+                drawTabShape(painter, tab, option->state & State_MouseOver);
+                return;
+            }
         }
         break;
     case CE_TabBarTabLabel:
         if (const auto tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
+            const bool filled = hasFilledTabs(widget);
             QStyleOptionTab tabOption = *tab;
+            if (filled) {
+                tabOption = withoutFilledTabGap(tab);
+                // QCommonStyle takes the text rect of a moving tab from its rect instead of
+                // from subElementRect(), which would take the gap away again.
+                tabOption.position = QStyleOptionTab::Moving;
+            }
             // Keeps the color of QTabBar::setTabTextColor(), such as the VCS state of a file.
             const QPalette::ColorRole role = widget ? widget->foregroundRole()
                                                     : QPalette::WindowText;
@@ -945,12 +1006,13 @@ void QtDesignStyle::drawControl(ControlElement element, const QStyleOption *opti
                                          && tab->palette.color(role)
                                                 != widget->palette().color(role);
             if (!hasTabTextColor) {
-                const QColor color = tokenColor(tabTextColor(option->state));
+                const QColor color = tabTextColor(tabTextFormat(widget), option->state);
                 tabOption.palette.setColor(QPalette::WindowText, color);
                 tabOption.palette.setColor(QPalette::ButtonText, color);
             }
-            if (isNorthTab(tab->shape))
-                tabOption.state &= ~State_HasFocus; // drawTabShape() draws the focus rect
+            // drawFilledTabShape() and drawTabShape() draw the focus rect
+            if (filled || isNorthTab(tab->shape))
+                tabOption.state &= ~State_HasFocus;
             QCommonStyle::drawControl(element, &tabOption, painter, widget);
             return;
         }
@@ -1740,8 +1802,24 @@ QSize QtDesignStyle::sizeFromContents(ContentsType type, const QStyleOption *opt
     case CT_TabBarTab:
         if (const auto tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
             const bool small = isSmall(option, widget);
-            const int height = small ? PaddingVXs + smallTabBarTf.lineHeight() + PaddingVXs
-                                     : PaddingVM + tabBarTf.lineHeight() + PaddingVM;
+            const int paddingV = small ? PaddingVXs : PaddingVM;
+            const int lineHeight = tabTextFormat(widget).lineHeight();
+            if (hasFilledTabs(widget)) {
+                // Like a list button, the tab gives its text the line height of the text
+                // style, not the height of the font. The icon of a vertical tab turns with
+                // the text, its buttons do not.
+                const bool vertical = isVerticalTab(tab->shape);
+                int contents = lineHeight;
+                if (!tab->icon.isNull())
+                    contents = qMax(contents, tab->iconSize.height());
+                for (const QSize &button : {tab->leftButtonSize, tab->rightButtonSize})
+                    contents = qMax(contents, vertical ? button.width() : button.height());
+                const int height = paddingV + contents + paddingV;
+                const QSize tabSize = vertical ? QSize(height, size.height())
+                                               : QSize(size.width(), height);
+                return tabSize.grownBy(filledTabGap(tab));
+            }
+            const int height = paddingV + lineHeight + paddingV;
             const int minWidth = small ? smallTabMinWidth : tabMinWidth;
             if (isVerticalTab(tab->shape))
                 return size.expandedTo({height, minWidth});
@@ -1799,6 +1877,15 @@ QRect QtDesignStyle::subElementRect(SubElement element, const QStyleOption *opti
     case SE_CheckBoxFocusRect:
     case SE_RadioButtonFocusRect:
         return option->rect;
+    case SE_TabBarTabText:
+    case SE_TabBarTabLeftButton:
+    case SE_TabBarTabRightButton:
+        if (const auto tab = qstyleoption_cast<const QStyleOptionTab *>(option);
+            tab && hasFilledTabs(widget)) {
+            const QStyleOptionTab shapeOption = withoutFilledTabGap(tab);
+            return QCommonStyle::subElementRect(element, &shapeOption, widget);
+        }
+        break;
     case SE_LineEditContents:
         if (const auto frame = qstyleoption_cast<const QStyleOptionFrame *>(option)) {
             if (frame->lineWidth > 0)
@@ -2367,7 +2454,7 @@ void QtDesignStyle::polish(QWidget *widget)
         menu->setFont(menuItemTf.font());
 
     if (auto tabBar = qobject_cast<QTabBar *>(widget)) {
-        tabBar->setFont((isSmall(tabBar) ? smallTabBarTf : tabBarTf).font());
+        tabBar->setFont(tabTextFormat(tabBar).font());
         for (int i = 0, count = tabBar->count(); i < count; ++i) {
             for (const QTabBar::ButtonPosition position : {QTabBar::LeftSide, QTabBar::RightSide}) {
                 if (QWidget *tabButton = tabBar->tabButton(i, position)) {

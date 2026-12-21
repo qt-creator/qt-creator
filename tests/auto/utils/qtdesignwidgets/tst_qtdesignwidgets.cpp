@@ -17,6 +17,7 @@
 #include <QComboBox>
 #include <QCommonStyle>
 #include <QFile>
+#include <QIcon>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -26,6 +27,7 @@
 #include <QMenu>
 #include <QMetaEnum>
 #include <QPainter>
+#include <QPixmap>
 #include <QProxyStyle>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -98,6 +100,28 @@ public:
     mutable QList<QColor> textColors;
 };
 
+class TextRectRecorder : public QtDesignStyle
+{
+public:
+    struct Text
+    {
+        QString text;
+        QRect rect;
+        // The rect in the coordinates of the widget, after the painter's transform
+        QRect widgetRect;
+    };
+
+    void drawItemText(QPainter *painter, const QRect &rect, int flags, const QPalette &palette,
+                      bool enabled, const QString &text,
+                      QPalette::ColorRole textRole) const override
+    {
+        texts.append({text, rect, painter->transform().mapRect(rect)});
+        QtDesignStyle::drawItemText(painter, rect, flags, palette, enabled, text, textRole);
+    }
+
+    mutable QList<Text> texts;
+};
+
 class TabBar : public QTabBar
 {
 public:
@@ -155,7 +179,18 @@ private slots:
     void tabSizeFollowsDesign();
     void tabShapesKeepTheirGaps_data();
     void tabShapesKeepTheirGaps();
+    void tabKeepsItsTextColor_data();
     void tabKeepsItsTextColor();
+    void tabFitsItsIconAndButtons_data();
+    void tabFitsItsIconAndButtons();
+    void tabsKeepTheirSizesWhenMoved_data();
+    void tabsKeepTheirSizesWhenMoved();
+    void filledTabSizeFollowsDesign_data();
+    void filledTabSizeFollowsDesign();
+    void filledTabButtonsKeepTheirPadding_data();
+    void filledTabButtonsKeepTheirPadding();
+    void filledTabTextFitsItsShape_data();
+    void filledTabTextFitsItsShape();
     void detailsWidgetIsRounded();
     void scrollBarSubControls_data();
     void scrollBarSubControls();
@@ -177,7 +212,8 @@ private slots:
     void fallbackStyleTakesItsWidgets();
     void itemViewHighlightFollowsSelection();
     void transientScrollBarsReachProxiedWidgets();
-    void tabBarBaseDrawsItsLine();
+    void onlyUnderlinedTabBarsDrawABase_data();
+    void onlyUnderlinedTabBarsDrawABase();
     void radioButtonMarkIsHalfTheIndicator();
     void standardIconFollowsLayoutDirection_data();
     void standardIconFollowsLayoutDirection();
@@ -555,30 +591,37 @@ void tst_QtDesignWidgets::tabSizeFollowsDesign()
 
 void tst_QtDesignWidgets::tabShapesKeepTheirGaps_data()
 {
+    QTest::addColumn<bool>("filled");
     QTest::addColumn<Qt::LayoutDirection>("direction");
     QTest::addColumn<int>("count");
     QTest::addColumn<int>("index");
 
-    for (const Qt::LayoutDirection direction : {Qt::LeftToRight, Qt::RightToLeft}) {
-        const char *dir = direction == Qt::LeftToRight ? "ltr" : "rtl";
-        QTest::addRow("%s, first", dir) << direction << 3 << 0;
-        QTest::addRow("%s, middle", dir) << direction << 3 << 1;
-        QTest::addRow("%s, last", dir) << direction << 3 << 2;
-        QTest::addRow("%s, lone", dir) << direction << 1 << 0;
+    for (const bool filled : {false, true}) {
+        const char *type = filled ? "filled" : "underlined";
+        for (const Qt::LayoutDirection direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+            const char *dir = direction == Qt::LeftToRight ? "ltr" : "rtl";
+            QTest::addRow("%s, %s, first", type, dir) << filled << direction << 3 << 0;
+            QTest::addRow("%s, %s, middle", type, dir) << filled << direction << 3 << 1;
+            QTest::addRow("%s, %s, last", type, dir) << filled << direction << 3 << 2;
+            QTest::addRow("%s, %s, lone", type, dir) << filled << direction << 1 << 0;
+        }
     }
 }
 
 // The underline of a tab reaches the ends of the tab bar and keeps a gap to the underlines of
-// the tabs next to it.
+// the tabs next to it. The filled shape of a tab leaves the gap after the tab.
 void tst_QtDesignWidgets::tabShapesKeepTheirGaps()
 {
     using namespace QtDesign::SpacingTokens;
+    QFETCH(bool, filled);
     QFETCH(Qt::LayoutDirection, direction);
     QFETCH(int, count);
     QFETCH(int, index);
 
     TabBar tabBar;
     tabBar.setLayoutDirection(direction);
+    if (filled)
+        tabBar.setProperty("qtDesignTabBarType", "filled");
     tabBar.setExpanding(false);
     for (int i = 1; i <= count; ++i)
         tabBar.addTab(QString("Tab %1").arg(i));
@@ -600,7 +643,7 @@ void tst_QtDesignWidgets::tabShapesKeepTheirGaps()
         m_style->drawControl(QStyle::CE_TabBarTabShape, &option, &painter, &tabBar);
     }
 
-    // A selected tab draws only its underline.
+    // A selected tab draws only its shape: the underline, or the filled background.
     int left = image.width();
     int right = -1;
     for (int y = 0; y < image.height(); ++y) {
@@ -612,8 +655,12 @@ void tst_QtDesignWidgets::tabShapesKeepTheirGaps()
         }
     }
     const QRect r = option.rect;
-    const int leftGap = r.left() == tabs.left() ? 0 : PaddingHXxs;
-    const int rightGap = r.right() == tabs.right() ? 0 : PaddingHXxs;
+    int leftGap = r.left() == tabs.left() ? 0 : PaddingHXxs;
+    int rightGap = r.right() == tabs.right() ? 0 : PaddingHXxs;
+    if (filled) {
+        leftGap = direction == Qt::RightToLeft ? GapHM : 0;
+        rightGap = direction == Qt::RightToLeft ? 0 : GapHM;
+    }
     QCOMPARE(left, r.left() + leftGap);
     QCOMPARE(right, r.right() - rightGap);
 }
@@ -632,10 +679,22 @@ void tst_QtDesignWidgets::detailsWidgetIsRounded()
     QCOMPARE(image.pixelColor(image.width() / 2, image.height() / 2).alpha(), 255);
 }
 
+void tst_QtDesignWidgets::tabKeepsItsTextColor_data()
+{
+    QTest::addColumn<bool>("filled");
+
+    QTest::newRow("underlined") << false;
+    QTest::newRow("filled") << true;
+}
+
 void tst_QtDesignWidgets::tabKeepsItsTextColor()
 {
+    QFETCH(bool, filled);
+
     TextColorRecorder style;
     TabBar tabBar;
+    if (filled)
+        tabBar.setProperty("qtDesignTabBarType", "filled");
     tabBar.setStyle(&style);
     tabBar.addTab("Plain");
     tabBar.addTab("Modified");
@@ -646,6 +705,281 @@ void tst_QtDesignWidgets::tabKeepsItsTextColor()
     QCOMPARE(style.textColors.size(), 2);
     QVERIFY(style.textColors.contains(QColor(Qt::green)));
     QVERIFY(style.textColors.contains(QtDesign::tokenColor(QtDesign::Token::Text_Default)));
+}
+
+void tst_QtDesignWidgets::tabFitsItsIconAndButtons_data()
+{
+    QTest::addColumn<bool>("filled");
+    QTest::addColumn<QTabBar::Shape>("shape");
+    QTest::addColumn<bool>("withButton");
+    QTest::addColumn<int>("contents");
+
+    for (const bool filled : {false, true}) {
+        const char *type = filled ? "filled" : "underlined";
+        QTest::addRow("%s, north, icon", type) << filled << QTabBar::RoundedNorth << false << 32;
+        QTest::addRow("%s, north, button", type) << filled << QTabBar::RoundedNorth << true << 32;
+        QTest::addRow("%s, west, icon", type) << filled << QTabBar::RoundedWest << false << 32;
+        QTest::addRow("%s, west, button", type) << filled << QTabBar::RoundedWest << true << 40;
+    }
+}
+
+// A tab grows across to fit an icon or a button that is taller than its text. The icon of a
+// vertical tab turns with the text, its buttons do not.
+void tst_QtDesignWidgets::tabFitsItsIconAndButtons()
+{
+    using namespace QtDesign::SpacingTokens;
+    QFETCH(bool, filled);
+    QFETCH(QTabBar::Shape, shape);
+    QFETCH(bool, withButton);
+    QFETCH(int, contents);
+
+    const QSize contentSize(40, 32);
+    TabBar tabBar;
+    tabBar.setShape(shape);
+    if (filled)
+        tabBar.setProperty("qtDesignTabBarType", "filled");
+    tabBar.setProperty("qtDesignSize", "small");
+    const int index = tabBar.addTab("Tab");
+    if (withButton) {
+        auto button = new QWidget;
+        button->setFixedSize(contentSize);
+        tabBar.setTabButton(index, QTabBar::RightSide, button);
+    } else {
+        QPixmap pixmap(contentSize);
+        pixmap.fill(Qt::black);
+        tabBar.setIconSize(contentSize);
+        tabBar.setTabIcon(index, QIcon(pixmap));
+    }
+    tabBar.setStyle(m_style.get());
+    tabBar.ensurePolished();
+
+    const QSize size = tabBar.tabSizeHint(index);
+    const int across = shape == QTabBar::RoundedWest ? size.width() : size.height();
+    QCOMPARE(across, PaddingVXs + contents + PaddingVXs);
+}
+
+void tst_QtDesignWidgets::tabsKeepTheirSizesWhenMoved_data()
+{
+    QTest::addColumn<bool>("filled");
+    QTest::addColumn<QTabBar::Shape>("shape");
+    QTest::addColumn<Qt::LayoutDirection>("direction");
+
+    for (const bool filled : {false, true}) {
+        const char *type = filled ? "filled" : "underlined";
+        QTest::addRow("%s, north, ltr", type) << filled << QTabBar::RoundedNorth << Qt::LeftToRight;
+        QTest::addRow("%s, north, rtl", type) << filled << QTabBar::RoundedNorth << Qt::RightToLeft;
+        QTest::addRow("%s, west", type) << filled << QTabBar::RoundedWest << Qt::LeftToRight;
+    }
+}
+
+// QTabBar::moveTab() moves the rects of the tabs without laying them out again, and QTabBar
+// draws a dragged tab with the position Moving. Neither changes the size of a tab or the room
+// for its text.
+void tst_QtDesignWidgets::tabsKeepTheirSizesWhenMoved()
+{
+    QFETCH(bool, filled);
+    QFETCH(QTabBar::Shape, shape);
+    QFETCH(Qt::LayoutDirection, direction);
+
+    TabBar tabBar;
+    tabBar.setShape(shape);
+    tabBar.setLayoutDirection(direction);
+    if (filled)
+        tabBar.setProperty("qtDesignTabBarType", "filled");
+    tabBar.setElideMode(Qt::ElideRight);
+    tabBar.setExpanding(false);
+    for (const QString &text : QStringList{"First", "Second", "Third"})
+        tabBar.addTab(text);
+    tabBar.setTabsClosable(true);
+    tabBar.setStyle(m_style.get());
+    tabBar.ensurePolished();
+    tabBar.resize(tabBar.sizeHint());
+    tabBar.moveTab(2, 0);
+
+    for (int i = 0; i < tabBar.count(); ++i) {
+        QCOMPARE(tabBar.tabRect(i).size(), tabBar.tabSizeHint(i));
+        QStyleOptionTab option;
+        tabBar.initStyleOption(&option, i);
+        QCOMPARE(option.text, tabBar.tabText(i));
+        const QRect textRect = m_style->subElementRect(QStyle::SE_TabBarTabText, &option, &tabBar);
+        option.position = QStyleOptionTab::Moving;
+        QCOMPARE(m_style->subElementRect(QStyle::SE_TabBarTabText, &option, &tabBar), textRect);
+    }
+}
+
+void tst_QtDesignWidgets::filledTabSizeFollowsDesign_data()
+{
+    QTest::addColumn<bool>("small");
+
+    QTest::newRow("regular") << false;
+    QTest::newRow("small") << true;
+}
+
+// Filled tabs have the paddings of underlined tabs of the same size. Every tab includes the gap
+// after it.
+void tst_QtDesignWidgets::filledTabSizeFollowsDesign()
+{
+    using namespace QtDesign::SpacingTokens;
+    QFETCH(bool, small);
+
+    TabBar tabBar;
+    tabBar.setProperty("qtDesignTabBarType", "filled");
+    if (small)
+        tabBar.setProperty("qtDesignSize", "small");
+    const int first = tabBar.addTab("First");
+    const int last = tabBar.addTab("Last");
+    tabBar.setStyle(m_style.get());
+    tabBar.ensurePolished();
+
+    const int paddingH = small ? PaddingHM : PaddingHL;
+    const int paddingV = small ? PaddingVXs : PaddingVM;
+    const int height = paddingV + QtDesign::uiFontLineHeight(QtDesign::UiElementIconStandard)
+                       + paddingV;
+    const auto textWidth = [&](int index) {
+        return tabBar.fontMetrics().size(0, tabBar.tabText(index)).width();
+    };
+    QCOMPARE(tabBar.tabSizeHint(first),
+             QSize(paddingH + textWidth(first) + paddingH + GapHM, height));
+    QCOMPARE(tabBar.tabSizeHint(last),
+             QSize(paddingH + textWidth(last) + paddingH + GapHM, height));
+}
+
+void tst_QtDesignWidgets::filledTabButtonsKeepTheirPadding_data()
+{
+    QTest::addColumn<Qt::LayoutDirection>("direction");
+
+    QTest::newRow("ltr") << Qt::LeftToRight;
+    QTest::newRow("rtl") << Qt::RightToLeft;
+}
+
+// The rect of a filled tab includes the gap after it, the filled shape
+// does not. The close button keeps the same distance to the edge of the shape
+// on every tab.
+void tst_QtDesignWidgets::filledTabButtonsKeepTheirPadding()
+{
+    QFETCH(Qt::LayoutDirection, direction);
+
+    TabBar tabBar;
+    tabBar.setLayoutDirection(direction);
+    tabBar.setProperty("qtDesignTabBarType", "filled");
+    tabBar.addTab("A");
+    tabBar.addTab("B");
+    tabBar.setTabsClosable(true);
+    tabBar.setStyle(m_style.get());
+    tabBar.ensurePolished();
+
+    const int last = tabBar.count() - 1;
+    QList<int> paddings;
+    for (int i = 0; i <= last; ++i) {
+        const QWidget *closeButton = tabBar.tabButton(i, QTabBar::RightSide);
+        if (!closeButton)
+            closeButton = tabBar.tabButton(i, QTabBar::LeftSide);
+        QVERIFY(closeButton);
+        QRect shape = tabBar.tabRect(i);
+        const int gap = QtDesign::SpacingTokens::GapHM;
+        if (direction == Qt::LeftToRight)
+            shape.setRight(shape.right() - gap);
+        else
+            shape.setLeft(shape.left() + gap);
+        const QRect button = closeButton->geometry();
+        paddings.append(direction == Qt::LeftToRight ? shape.right() - button.right()
+                                                     : button.left() - shape.left());
+    }
+    QCOMPARE(paddings.first(), paddings.last());
+}
+
+void tst_QtDesignWidgets::filledTabTextFitsItsShape_data()
+{
+    QTest::addColumn<QTabBar::Shape>("shape");
+    QTest::addColumn<Qt::LayoutDirection>("direction");
+    QTest::addColumn<bool>("closable");
+    QTest::addColumn<bool>("small");
+
+    for (const bool small : {false, true}) {
+        for (const bool closable : {false, true}) {
+            const QByteArray tabs = QByteArray(closable ? ", closable" : "")
+                                    + (small ? ", small" : "");
+            const char *t = tabs.constData();
+            QTest::addRow("north, ltr%s", t)
+                << QTabBar::RoundedNorth << Qt::LeftToRight << closable << small;
+            QTest::addRow("north, rtl%s", t)
+                << QTabBar::RoundedNorth << Qt::RightToLeft << closable << small;
+            QTest::addRow("west%s", t)
+                << QTabBar::RoundedWest << Qt::LeftToRight << closable << small;
+            QTest::addRow("east%s", t)
+                << QTabBar::RoundedEast << Qt::LeftToRight << closable << small;
+        }
+    }
+}
+
+// QTabBar elides the text of a tab to the width of SE_TabBarTabText. The label draws
+// the text in a rect of that width in the filled shape, not in the gap: centered, or
+// next to the close button.
+void tst_QtDesignWidgets::filledTabTextFitsItsShape()
+{
+    QFETCH(QTabBar::Shape, shape);
+    QFETCH(Qt::LayoutDirection, direction);
+    QFETCH(bool, closable);
+    QFETCH(bool, small);
+
+    TextRectRecorder style;
+    TabBar tabBar;
+    tabBar.setShape(shape);
+    tabBar.setLayoutDirection(direction);
+    tabBar.setProperty("qtDesignTabBarType", "filled");
+    if (small)
+        tabBar.setProperty("qtDesignSize", "small");
+    tabBar.addTab("First");
+    tabBar.addTab("Second");
+    tabBar.setTabsClosable(closable);
+    tabBar.setStyle(&style);
+    tabBar.ensurePolished();
+    tabBar.resize(tabBar.sizeHint());
+    tabBar.grab();
+
+    const TextRectRecorder::Text *first = nullptr;
+    for (const TextRectRecorder::Text &text : std::as_const(style.texts)) {
+        if (text.text == "First")
+            first = &text;
+    }
+    QVERIFY(first);
+
+    QStyleOptionTab option;
+    tabBar.initStyleOption(&option, 0);
+    const QRect elideRect = style.subElementRect(QStyle::SE_TabBarTabText, &option, &tabBar);
+    QCOMPARE(first->rect.width(), elideRect.width());
+
+    const bool vertical = shape == QTabBar::RoundedWest || shape == QTabBar::RoundedEast;
+    QRect shapeRect = tabBar.tabRect(0);
+    if (vertical)
+        shapeRect.setBottom(shapeRect.bottom() - QtDesign::SpacingTokens::GapVM);
+    else if (direction == Qt::LeftToRight)
+        shapeRect.setRight(shapeRect.right() - QtDesign::SpacingTokens::GapHM);
+    else
+        shapeRect.setLeft(shapeRect.left() + QtDesign::SpacingTokens::GapHM);
+    const auto distanceFromEnd = [&](const QRect &rect) {
+        return vertical ? qMin(rect.top() - shapeRect.top(), shapeRect.bottom() - rect.bottom())
+                        : qMin(rect.left() - shapeRect.left(), shapeRect.right() - rect.right());
+    };
+    // The text is in the shape along the tab bar. Across it, QCommonStyle before Qt 6.10.2
+    // grows the text rect by PM_TabBarTabVSpace instead of shrinking it.
+    QCOMPARE_GE(distanceFromEnd(first->widgetRect), 0);
+    if (closable) {
+        const QWidget *closeButton = tabBar.tabButton(0, QTabBar::RightSide);
+        if (!closeButton)
+            closeButton = tabBar.tabButton(0, QTabBar::LeftSide);
+        QVERIFY(closeButton);
+        const QRect buttonRect = closeButton->geometry();
+        QVERIFY(shapeRect.contains(buttonRect));
+        QVERIFY(!first->widgetRect.intersects(buttonRect));
+        // The text is as far from the one end of the shape as the close button from the other.
+        QCOMPARE_LE(qAbs(distanceFromEnd(first->widgetRect) - distanceFromEnd(buttonRect)), 1);
+    } else {
+        const int textCenter = vertical ? first->widgetRect.center().y()
+                                        : first->widgetRect.center().x();
+        const int shapeCenter = vertical ? shapeRect.center().y() : shapeRect.center().x();
+        QCOMPARE_LE(qAbs(textCenter - shapeCenter), 1);
+    }
 }
 
 void tst_QtDesignWidgets::scrollBarSubControls_data()
@@ -1247,8 +1581,21 @@ void tst_QtDesignWidgets::transientScrollBarsReachProxiedWidgets()
     QVERIFY(area.viewport()->width() < area.width());
 }
 
-void tst_QtDesignWidgets::tabBarBaseDrawsItsLine()
+void tst_QtDesignWidgets::onlyUnderlinedTabBarsDrawABase_data()
 {
+    QTest::addColumn<bool>("filled");
+
+    QTest::newRow("underlined") << false;
+    QTest::newRow("filled") << true;
+}
+
+void tst_QtDesignWidgets::onlyUnderlinedTabBarsDrawABase()
+{
+    QFETCH(bool, filled);
+
+    QTabBar tabBar;
+    if (filled)
+        tabBar.setProperty("qtDesignTabBarType", "filled");
     QImage image(20, 10, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
     QStyleOptionTabBarBase option;
@@ -1256,11 +1603,15 @@ void tst_QtDesignWidgets::tabBarBaseDrawsItsLine()
     option.state = QStyle::State_Enabled;
     option.shape = QTabBar::RoundedNorth;
     QPainter painter(&image);
-    m_style->drawPrimitive(QStyle::PE_FrameTabBarBase, &option, &painter);
+    m_style->drawPrimitive(QStyle::PE_FrameTabBarBase, &option, &painter, &tabBar);
     painter.end();
 
     const int lastRow = image.height() - 1;
-    QCOMPARE(image.pixelColor(10, lastRow), QtDesign::tokenColor(QtDesign::Token::Stroke_Subtle));
+    const QColor base = image.pixelColor(10, lastRow);
+    if (filled)
+        QCOMPARE(base.alpha(), 0);
+    else
+        QCOMPARE(base, QtDesign::tokenColor(QtDesign::Token::Stroke_Subtle));
     QCOMPARE(image.pixelColor(10, lastRow - 1).alpha(), 0);
 }
 
