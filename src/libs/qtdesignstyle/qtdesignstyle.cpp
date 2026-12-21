@@ -83,6 +83,7 @@ constexpr TextFormat captionTf {Token::Text_Muted, UiElementCaption};
 
 static const int &glyphSize = IconSize;
 static const int &roundedFrameWidth = PrimitiveXxs;
+static const int &frameRadius = RadiusS;
 static const int &scrollBarExtent = PrimitiveM;
 static const int &smallScrollBarExtent = PrimitiveXs;
 static const int &scrollBarPadding = ScrollBarInset;
@@ -255,7 +256,7 @@ static void drawRoundedFrame(QPainter *painter, const QRect &rect)
     painter->save();
     painter->setRenderHint(QPainter::Antialiasing);
     drawCardBg(painter, rect, Qt::NoBrush, QPen(tokenColor(Token::Stroke_Subtle), StrokeWidth),
-               RadiusS);
+               frameRadius);
     painter->restore();
 }
 
@@ -800,7 +801,7 @@ void QtDesignStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *
     case PE_PanelMenu:
     case PE_PanelTipLabel:
         drawCardBg(painter, option->rect, tokenColor(Token::Background_Muted),
-                   tokenColor(Token::Stroke_Subtle));
+                   tokenColor(Token::Stroke_Subtle), frameRadius);
         return;
     case PE_PanelItemViewItem:
         if (const auto item = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
@@ -2067,12 +2068,12 @@ int QtDesignStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
     case PM_MenuPanelWidth:
         return 1;
     case PM_MenuHMargin:
-        return PaddingHM - 1;
+        return frameRadius - 1;
     case PM_MenuVMargin:
         // The popup of a combo box gets no horizontal margin, its items reach the frame.
         if (qobject_cast<const QComboBox *>(widget))
             return 0;
-        return PaddingVM - 1;
+        return frameRadius - 1;
     case PM_MenuDesktopFrameWidth:
         return 0;
     case PM_SubMenuOverlap:
