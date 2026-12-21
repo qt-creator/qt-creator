@@ -237,14 +237,35 @@ void drawBusyProgressTrack(QPainter *painter, const QRect &trackRect, qreal phas
     painter->restore();
 }
 
+// The margins of a tab with the space before and after it in the order of the tabs, on the sides
+// of its rect where they are on the screen.
+QMargins tabMargins(const QStyleOptionTab *tab, int before, int after)
+{
+    switch (tab->shape) {
+    case QTabBar::RoundedWest:
+    case QTabBar::RoundedEast:
+    case QTabBar::TriangularWest:
+    case QTabBar::TriangularEast:
+        return {0, before, 0, after};
+    default:
+        break;
+    }
+    // QTabBar mirrors the rects of horizontal tabs, but not their positions.
+    return tab->direction == Qt::RightToLeft ? QMargins(after, 0, before, 0)
+                                             : QMargins(before, 0, after, 0);
+}
+
 void drawTabShape(QPainter *painter, const QStyleOptionTab *option, bool hovered)
 {
     const bool selected = option->state & QStyle::State_Selected;
     const bool enabled = option->state & QStyle::State_Enabled;
     hovered = hovered && !selected;
-    const int paddingL = option->position == QStyleOptionTab::Beginning ? 0 : PaddingHXxs;
-    const int paddingR = option->position == QStyleOptionTab::End ? 0 : PaddingHXxs;
-    const QRect shapeR = option->rect.adjusted(paddingL, 0, -paddingR, 0);
+    const bool first = option->position == QStyleOptionTab::Beginning
+                       || option->position == QStyleOptionTab::OnlyOneTab;
+    const bool last = option->position == QStyleOptionTab::End
+                      || option->position == QStyleOptionTab::OnlyOneTab;
+    const QRect shapeR = option->rect
+                         - tabMargins(option, first ? 0 : PaddingHXxs, last ? 0 : PaddingHXxs);
     if (option->state & QStyle::State_HasFocus) // Drawn first to not overdraw the element
         drawFocusRect(painter, shapeR);
     if (!selected && !(hovered && enabled))

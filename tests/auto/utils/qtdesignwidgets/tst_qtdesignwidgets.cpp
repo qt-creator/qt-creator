@@ -102,6 +102,7 @@ class TabBar : public QTabBar
 {
 public:
     using QTabBar::QTabBar;
+    using QTabBar::initStyleOption;
     using QTabBar::tabSizeHint;
 };
 
@@ -152,6 +153,8 @@ private slots:
     void creatorToolTipIsTranslucent();
     void widgetToolTipIsOpaque();
     void tabSizeFollowsDesign();
+    void tabShapesKeepTheirGaps_data();
+    void tabShapesKeepTheirGaps();
     void tabKeepsItsTextColor();
     void detailsWidgetIsRounded();
     void scrollBarSubControls_data();
@@ -548,6 +551,71 @@ void tst_QtDesignWidgets::tabSizeFollowsDesign()
     tabBar.setTabsClosable(false);
     QCOMPARE(tabBar.tabSizeHint(shortTab), QSize(QtDesign::SizeTokens::TabMinWidth, tabHeight));
     QCOMPARE(tabBar.tabSizeHint(longTab), QSize(PaddingHL + longTextWidth + PaddingHL, tabHeight));
+}
+
+void tst_QtDesignWidgets::tabShapesKeepTheirGaps_data()
+{
+    QTest::addColumn<Qt::LayoutDirection>("direction");
+    QTest::addColumn<int>("count");
+    QTest::addColumn<int>("index");
+
+    for (const Qt::LayoutDirection direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        const char *dir = direction == Qt::LeftToRight ? "ltr" : "rtl";
+        QTest::addRow("%s, first", dir) << direction << 3 << 0;
+        QTest::addRow("%s, middle", dir) << direction << 3 << 1;
+        QTest::addRow("%s, last", dir) << direction << 3 << 2;
+        QTest::addRow("%s, lone", dir) << direction << 1 << 0;
+    }
+}
+
+// The underline of a tab reaches the ends of the tab bar and keeps a gap to the underlines of
+// the tabs next to it.
+void tst_QtDesignWidgets::tabShapesKeepTheirGaps()
+{
+    using namespace QtDesign::SpacingTokens;
+    QFETCH(Qt::LayoutDirection, direction);
+    QFETCH(int, count);
+    QFETCH(int, index);
+
+    TabBar tabBar;
+    tabBar.setLayoutDirection(direction);
+    tabBar.setExpanding(false);
+    for (int i = 1; i <= count; ++i)
+        tabBar.addTab(QString("Tab %1").arg(i));
+    tabBar.setStyle(m_style.get());
+    tabBar.ensurePolished();
+    tabBar.resize(tabBar.sizeHint());
+
+    QRect tabs;
+    for (int i = 0; i < count; ++i)
+        tabs |= tabBar.tabRect(i);
+    QStyleOptionTab option;
+    tabBar.initStyleOption(&option, index);
+    option.state |= QStyle::State_Selected;
+    option.state &= ~QStyle::State_HasFocus;
+    QImage image(tabBar.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter painter(&image);
+        m_style->drawControl(QStyle::CE_TabBarTabShape, &option, &painter, &tabBar);
+    }
+
+    // A selected tab draws only its underline.
+    int left = image.width();
+    int right = -1;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            if (image.pixelColor(x, y).alpha() > 0) {
+                left = qMin(left, x);
+                right = qMax(right, x);
+            }
+        }
+    }
+    const QRect r = option.rect;
+    const int leftGap = r.left() == tabs.left() ? 0 : PaddingHXxs;
+    const int rightGap = r.right() == tabs.right() ? 0 : PaddingHXxs;
+    QCOMPARE(left, r.left() + leftGap);
+    QCOMPARE(right, r.right() - rightGap);
 }
 
 void tst_QtDesignWidgets::detailsWidgetIsRounded()
