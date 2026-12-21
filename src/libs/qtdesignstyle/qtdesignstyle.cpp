@@ -2080,7 +2080,9 @@ int QtDesignStyle::pixelMetric(PixelMetric metric, const QStyleOption *option,
     case PM_MenuDesktopFrameWidth:
         return 0;
     case PM_SubMenuOverlap:
-        return -PaddingHXs;
+        // QMenu adds this to the right edge of the item, which lies inside the frame.
+        return proxy()->pixelMetric(PM_MenuPanelWidth, option, widget)
+               + proxy()->pixelMetric(PM_MenuHMargin, option, widget);
     case PM_ToolTipLabelFrameWidth:
         return PaddingVM - 1;
     case PM_TreeViewIndentation:
