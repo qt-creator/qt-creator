@@ -183,7 +183,23 @@ thing.
   the toolchain, packs it with the libraries the application needs, signs it
   with the signing material set in the preferences and installs it with `bm`,
   which `ohos.permission.ALLOW_USE_BM` allows (2-in-1 and PC, API 26, developer
-  mode). The template is for an application that links Qt Gui, Qt Widgets or
+  mode). In the sandbox of `ohos.permission.CUSTOM_SANDBOX`, `bm` refuses a
+  package in the private storage of Qt Creator (error 9568269) and takes one in
+  the user's folders. Qt Creator copies the signed package to a temporary folder
+  in the user's folders for every installation, and removes the folder
+  afterwards. Where no such folder can be created, it installs from the package
+  folder as before. A crash, or a removal that fails (Qt Creator reports it),
+  leaves the hidden folder `.qtcreator-install-` followed by random characters
+  in the user's folders, and the user has to delete it. While the copy exists,
+  the applications that can read the user's folders can read the key with
+  which the installed application proves itself to Qt Creator, and the
+  applications that can write there can replace the copy, which `bm` then
+  installs if its signature is valid. The key stays valid for the installed
+  build after the folder is gone. The application accepts a launch only from
+  Qt Creator, checked by the caller's user id, and the connection also needs
+  the token and port of the run, which are not in the package.
+
+  The template is for an application that links Qt Gui, Qt Widgets or
   Qt Quick and sets no HarmonyOS target property but its bundle name. The
   plugins of the QML modules it imports go to the libraries of the package,
   and the files of those modules and of its own QML modules (the directories

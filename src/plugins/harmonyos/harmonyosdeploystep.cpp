@@ -40,6 +40,7 @@
 #include <utils/qtcassert.h>
 #include <utils/store.h>
 #include <utils/stringutils.h>
+#include <utils/temporaryfile.h>
 
 #include <QtTaskTree/QBarrier>
 
@@ -3043,11 +3044,79 @@ private:
             return false;
         }
         m_hap = signedPackagePath(bc, buildKey);
-        processParameters()->setCommandLine(
-            {FilePath::fromString(Constants::HARMONYOS_BUNDLE_MANAGER),
-             {"install", "-p", m_hap.nativePath()}});
         processParameters()->setWorkingDirectory(packageDir(bc));
         return true;
+    }
+
+    bool readPackageInfo()
+    {
+        m_output.clear();
+        m_runInfo.clear();
+        m_debugInfo = packageDebugInfo(m_hap).fileContents().value_or(QByteArray());
+        const FilePath runInfo = packageRunInfo(m_hap);
+        if (!runInfo.exists())
+            return true;
+        const Result<QByteArray> contents = runInfo.fileContents();
+        if (!contents || !parseInstalledRunInfo(*contents)) {
+            emit addOutput(Tr::tr("The package has invalid launch information."),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        m_runInfo = *contents;
+        return true;
+    }
+
+    // In the sandbox of development tools, bm refuses with 9568269 a package in the private
+    // storage of the application, but takes one in the user's folders.
+    QtTaskTree::SetupResult setupStagingCopy(Async<Result<>> &task)
+    {
+        m_installPackage = m_hap;
+        const FilePath root = FilePath::fromString("/storage/Users/currentUser");
+        Result<std::unique_ptr<TemporaryFilePath>> staging = TemporaryFilePath::create(
+            root / ".qtcreator-install-XXXXXX", true);
+        if (!staging) {
+            emit addOutput(Tr::tr("Cannot create a folder in the user's folders to install "
+                                  "from (%1). Installing from the package folder of Qt "
+                                  "Creator.").arg(staging.error()),
+                           OutputFormat::NormalMessage);
+            return QtTaskTree::SetupResult::StopWithSuccess;
+        }
+        m_staging = std::move(*staging);
+        m_installPackage = m_staging->filePath().pathAppended(m_hap.fileName());
+        task.setConcurrentCallData(
+            [hap = m_hap, target = m_installPackage](QPromise<Result<>> &promise) {
+                promise.addResult(hap.copyFile(target));
+            });
+        // A cancel waits for the copy, so that the folder is not removed under it.
+        task.setFutureSynchronizer(nullptr);
+        return QtTaskTree::SetupResult::Continue;
+    }
+
+    bool finishStagingCopy(const Async<Result<>> &task)
+    {
+        if (!task.isResultAvailable())
+            return false;
+        const Result<> copied = task.result();
+        if (!copied) {
+            emit addOutput(Tr::tr("Cannot copy the package to the folder to install from: %1")
+                               .arg(copied.error()),
+                           OutputFormat::ErrorMessage);
+            return false;
+        }
+        return true;
+    }
+
+    void removeStaging()
+    {
+        if (!m_staging)
+            return;
+        const Result<> removed = m_staging->filePath().removeRecursively();
+        m_staging.reset();
+        if (!removed) {
+            emit addOutput(Tr::tr("Cannot remove the folder with the copy of the package: %1")
+                               .arg(removed.error()),
+                           OutputFormat::ErrorMessage);
+        }
     }
 
     QtTaskTree::GroupItem packagingRecipe() final
@@ -3055,21 +3124,9 @@ private:
         using namespace QtTaskTree;
 
         const auto onSetup = [this](Process &process) {
-            if (!hasBuilt(this, m_hap))
-                return SetupResult::StopWithError;
-            m_output.clear();
-            m_runInfo.clear();
-            m_debugInfo = packageDebugInfo(m_hap).fileContents().value_or(QByteArray());
-            const FilePath runInfo = packageRunInfo(m_hap);
-            if (runInfo.exists()) {
-                const Result<QByteArray> contents = runInfo.fileContents();
-                if (!contents || !parseInstalledRunInfo(*contents)) {
-                    emit addOutput(Tr::tr("The package has invalid launch information."),
-                                   OutputFormat::ErrorMessage);
-                    return SetupResult::StopWithError;
-                }
-                m_runInfo = *contents;
-            }
+            processParameters()->setCommandLine(
+                {FilePath::fromString(Constants::HARMONYOS_BUNDLE_MANAGER),
+                 {"install", "-p", m_installPackage.nativePath()}});
             if (!setupProcess(process))
                 return SetupResult::StopWithError;
             captureOutput(this, process, &m_output);
@@ -3090,10 +3147,19 @@ private:
             }
             return true;
         };
-        return ProcessTask(onSetup, onDone);
+        return Group {
+            QSyncTask([this] { return hasBuilt(this, m_hap) && readPackageInfo(); }),
+            AsyncTask<Result<>>(
+                [this](Async<Result<>> &task) { return setupStagingCopy(task); },
+                [this](const Async<Result<>> &task) { return finishStagingCopy(task); }),
+            ProcessTask(onSetup, onDone),
+            onGroupDone([this] { removeStaging(); })
+        };
     }
 
     FilePath m_hap;
+    FilePath m_installPackage;
+    std::unique_ptr<TemporaryFilePath> m_staging;
     QString m_output;
     QByteArray m_runInfo;
     QByteArray m_debugInfo;
