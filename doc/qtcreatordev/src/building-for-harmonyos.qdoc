@@ -110,8 +110,8 @@
         \li Reason
     \row
         \li \c ohos.permission.READ_WRITE_USER_FILE
-        \li Opening, building, and saving projects in the user's folders,
-            such as Documents, rather than only in the application sandbox.
+        \li Opening, building, and saving projects in the user's folders
+            rather than only in the application sandbox.
     \row
         \li \c ohos.permission.READ_PASTEBOARD
         \li Pasting text that was copied in another application into the
@@ -121,6 +121,10 @@
         \li Installing the applications that \QC packages on the device
             with \c bm. Without it, \QC cannot run or debug a Qt application
             on the device.
+    \row
+        \li \c ohos.permission.CUSTOM_SANDBOX
+        \li Running command-line tools that the default sandbox refuses, such
+            as a \c node that is installed in the user's folders.
     \endtable
 
     The Qt GUI module requests \c ohos.permission.READ_PASTEBOARD for every
@@ -140,7 +144,24 @@
     applications on PC/2-in-1 devices call the \c bm tool in developer mode,
     from API 26. The processes that \QC starts, such as the CMake
     configuration of a project, run with the permissions of \QC and can call
-    \c bm as well.
+    \c bm as well. With \c ohos.permission.CUSTOM_SANDBOX, they can also call
+    \c aa, which starts and ends other applications, and run programs from the
+    user's folders that are signed, if the device allows applications from
+    unknown sources. Open only projects that you trust.
+
+    According to the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/restricted-permissions}
+    {list of restricted permissions},
+    \c ohos.permission.CUSTOM_SANDBOX sets the sandbox type to the dynamic
+    sandbox. It is meant for development tools on PC/2-in-1 devices, such as
+    DevEco Studio, DevEco Testing, and command line terminals. Like the other
+    restricted permissions, it has to be listed in the ACLs of the profile.
+
+    The user's folders are shared with other applications. Those that can read
+    them can read what \QC runs from there, and those that can write there can
+    replace it, such as a package that \QC installs. What \QC runs from the
+    user's folders is therefore only as trusted as the applications that can
+    write there.
 
     For a release, the restricted permissions have to be applied for when you
     create the release profile. AppGallery Connect reviews them before it
@@ -148,6 +169,33 @@
     of the usage scenario. For more information, see the
     \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/declare-permissions-in-acl}
     {HarmonyOS documentation on restricted permissions}.
+
+    \section2 Permissions That the User Grants
+
+    In the dynamic sandbox, \c ohos.permission.READ_WRITE_USER_FILE does not
+    give access to the Documents and Download folders. \QC therefore also
+    requests these permissions:
+
+    \table
+    \header
+        \li Permission
+        \li Reason
+    \row
+        \li \c ohos.permission.READ_WRITE_DOCUMENTS_DIRECTORY
+        \li Opening, building, and saving projects in the Documents folder.
+    \row
+        \li \c ohos.permission.READ_WRITE_DOWNLOAD_DIRECTORY
+        \li Opening, building, and saving projects in the Download folder.
+    \endtable
+
+    According to the
+    \l {https://developer.huawei.com/consumer/en/doc/harmonyos-guides/permissions-for-all-user}
+    {list of permissions for all applications}, these permissions have the
+    level normal and are granted by the user. \QC requests them together with
+    \c ohos.permission.READ_PASTEBOARD when its window becomes active, and the
+    system asks the user. As long as the user has denied the folders, \QC shows
+    a notice at each start, and the folders are not available until the user
+    allows them in \uicontrol Settings > \uicontrol {Privacy & security}.
 
     \section2 Releasing to AppGallery
 

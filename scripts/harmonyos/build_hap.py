@@ -15,8 +15,8 @@ left for here is what harmonydeployqt cannot know:
 - The launch arguments that reconcile the layout Qt Creator expects with the
   flat one of a HAP, the bundle name the signing profile is for, the SDK
   version, and the reason a user_grant permission has to give.
-- The request for that permission, which Qt checks but never makes
-  (qtcpasteboard.ets).
+- The request for that permission and for those of the Documents and Download
+  folders, which nothing else makes (qtcpermissions.ets).
 - The native package qtctools.hnp, which is the only place the application
   may execute from. It carries the files the build names in its extras file
   and the toolchain build_device_toolchain.py lays out.
@@ -320,18 +320,18 @@ def adjust_project(project: Path, source: Path, bundle: str, arguments: list[str
             '                "when": "inuse"\n            }\n        }', 1)
     module.write_text(text)
 
-    # Qt checks the pasteboard permission but never requests it.
+    # Nothing else requests the permissions that the user grants.
     ability = project / ABILITY
-    shutil.copy2(source / "share/qtcreator/harmonyos/qtcpasteboard.ets", ability.parent)
+    shutil.copy2(source / "share/qtcreator/harmonyos/qtcpermissions.ets", ability.parent)
     text = ability.read_text()
-    if "qtcpasteboard" not in text:
+    if "qtcpermissions" not in text:
         call = "    qpa.handleAbilityOnWindowStageCreate(this, windowStage);\n"
         anchor = "import qpa from 'libqohos.so';\n"
         if text.count(call) != 1 or text.count(anchor) != 1:
-            raise SystemExit("Cannot add the pasteboard permission request to {}".format(ability))
-        text = text.replace(anchor, anchor + "import PasteboardPermission from "
-                                             "'./qtcpasteboard';\n")
-        text = text.replace(call, call + "    PasteboardPermission.requestWhenActive("
+            raise SystemExit("Cannot add the permission request to {}".format(ability))
+        text = text.replace(anchor, anchor + "import UserGrantedPermissions from "
+                                             "'./qtcpermissions';\n")
+        text = text.replace(call, call + "    UserGrantedPermissions.requestWhenActive("
                                          "this.context, windowStage);\n")
         ability.write_text(text)
 

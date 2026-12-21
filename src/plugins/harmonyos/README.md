@@ -259,6 +259,10 @@ Written and built, but never yet watched doing its job from within Qt Creator:
 
 ## What it needs
 
+- Access to the Documents and Download folders for Qt Creator on the device,
+  which the user grants. Only the packaging scripts add the request for it, so
+  a Qt Creator that the deploy step packaged cannot open the folders until the
+  user allows them in the settings of the device.
 - A provisioning profile for the application, set as "Provisioning profile" in
   Preferences > SDKs > HarmonyOS. The device installs a package only under the
   bundle name the profile is issued for, and only such a package may be
@@ -294,7 +298,9 @@ Written and built, but never yet watched doing its job from within Qt Creator:
   `execve` a file that was not installed with a package, whatever its location,
   mode or signature. That is why an application that Qt Creator builds on the
   device runs as an installed package, and why a plain executable goes through
-  `qtchost`.
+  `qtchost`. The one exception found is `execve` in the sandbox of
+  `ohos.permission.CUSTOM_SANDBOX`: it takes a signed file in the user's
+  folders when the device allows applications from unknown sources.
 
 ## What the SDK makes awkward
 

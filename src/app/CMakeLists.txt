@@ -74,6 +74,22 @@ if (OHOS)
   # an application may call with this permission. The profile has to allow it as well.
   qt_add_harmonyos_permission(qtcreator NAME ohos.permission.ALLOW_USE_BM)
 
+  # The default sandbox refuses some command-line tools, such as aa and those in the user's
+  # folders. The profile has to allow this permission as well.
+  qt_add_harmonyos_permission(qtcreator NAME ohos.permission.CUSTOM_SANDBOX)
+
+  # In that sandbox READ_WRITE_USER_FILE does not open Documents and Download.
+  qt_add_harmonyos_permission(qtcreator
+    NAME ohos.permission.READ_WRITE_DOCUMENTS_DIRECTORY
+    REASON "Open and save the files you work on in Documents"
+    USED_SCENE_WHEN always
+  )
+  qt_add_harmonyos_permission(qtcreator
+    NAME ohos.permission.READ_WRITE_DOWNLOAD_DIRECTORY
+    REASON "Open and save the files you work on in Download"
+    USED_SCENE_WHEN always
+  )
+
   qt_add_harmonyos_permission(qtcreator NAME ohos.permission.PRINT)
 
   # The device refuses to replace an installed package with one of a lower version code.
