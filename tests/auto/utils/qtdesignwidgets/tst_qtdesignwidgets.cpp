@@ -182,6 +182,8 @@ private slots:
     void standardIconColor();
     void standardIconFollowsColorScheme();
     void standardIconPixmapsAreCached();
+    void folderIconOpensInOnState_data();
+    void folderIconOpensInOnState();
 
 private:
     void resetTokens();
@@ -1350,6 +1352,40 @@ void tst_QtDesignWidgets::standardIconPixmapsAreCached()
     const QPixmap first = pixmap(1.0);
     QCOMPARE(pixmap(1.0).cacheKey(), first.cacheKey());
     QVERIFY(pixmap(2.0).cacheKey() != first.cacheKey());
+}
+
+// Like QCommonStyle, the style gives the folder icons their open icon in the QIcon::On state,
+// which item views paint for expanded items.
+void tst_QtDesignWidgets::folderIconOpensInOnState_data()
+{
+    QTest::addColumn<QStyle::StandardPixmap>("standardIcon");
+    QTest::addColumn<QStyle::StandardPixmap>("closedIcon");
+    QTest::addColumn<QStyle::StandardPixmap>("openIcon");
+
+    QTest::newRow("folder")
+        << QStyle::SP_DirIcon << QStyle::SP_DirClosedIcon << QStyle::SP_DirOpenIcon;
+    QTest::newRow("folder link")
+        << QStyle::SP_DirLinkIcon << QStyle::SP_DirLinkIcon << QStyle::SP_DirLinkOpenIcon;
+}
+
+void tst_QtDesignWidgets::folderIconOpensInOnState()
+{
+    QFETCH(QStyle::StandardPixmap, standardIcon);
+    QFETCH(QStyle::StandardPixmap, closedIcon);
+    QFETCH(QStyle::StandardPixmap, openIcon);
+
+    QtDesignStyle style;
+    const auto image = [&style](QStyle::StandardPixmap standardPixmap, QIcon::State state) {
+        return style.standardIcon(standardPixmap)
+            .pixmap(largeIconSize, 1.0, QIcon::Normal, state)
+            .toImage();
+    };
+    const QImage closed = image(closedIcon, QIcon::Off);
+    const QImage open = image(openIcon, QIcon::Off);
+    QVERIFY(!closed.isNull());
+    QVERIFY(closed != open);
+    QCOMPARE(image(standardIcon, QIcon::Off), closed);
+    QCOMPARE(image(standardIcon, QIcon::On), open);
 }
 
 QTEST_MAIN(tst_QtDesignWidgets)

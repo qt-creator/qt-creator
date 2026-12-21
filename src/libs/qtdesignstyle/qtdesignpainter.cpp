@@ -339,13 +339,15 @@ QIcon closeIcon()
 }
 
 // Paints an icon of QtDesignIcons at any size, tinted with the color of a token, and flipped in
-// the orientations of flips. Takes the color at each paint, so that new pixmaps follow a change of
-// the color scheme. Keeps the pixmaps in QPixmapCache, keyed by that color.
+// the orientations of flips. Paints the icon onId instead in the QIcon::On state, if there is one.
+// Takes the color at each paint, so that new pixmaps follow a change of the color scheme. Keeps the
+// pixmaps in QPixmapCache, keyed by that color.
 class TintedIconEngine final : public QIconEngine
 {
 public:
-    TintedIconEngine(const QString &id, Token color, Qt::Orientations flips)
+    TintedIconEngine(const QString &id, Token color, Qt::Orientations flips, const QString &onId)
         : m_id(id)
+        , m_onId(onId)
         , m_color(color)
         , m_flips(flips)
     {}
@@ -358,14 +360,14 @@ public:
         painter->drawPixmap(target, scaledPixmap(rect.size(), mode, state, scale));
     }
 
-    QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State) override
+    QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State state) override
     {
-        return QtDesignIcons::size(m_id).scaled(size, Qt::KeepAspectRatio).toSize();
+        return QtDesignIcons::size(id(state)).scaled(size, Qt::KeepAspectRatio).toSize();
     }
 
-    QList<QSize> availableSizes(QIcon::Mode, QIcon::State) override
+    QList<QSize> availableSizes(QIcon::Mode, QIcon::State state) override
     {
-        return {QtDesignIcons::size(m_id).toSize()};
+        return {QtDesignIcons::size(id(state)).toSize()};
     }
 
     QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override
@@ -379,10 +381,11 @@ public:
         const QSize actual = actualSize(size, mode, state);
         if (actual.isEmpty())
             return {};
+        const QString &iconId = id(state);
         const QColor color = tokenColor(mode == QIcon::Disabled ? Token::Text_Subtle : m_color);
         const QString cacheKey = QString::asprintf(
             "QtDesignTintedIcon_%ls_%x_%dx%d@%g_%d",
-            qUtf16Printable(m_id),
+            qUtf16Printable(iconId),
             color.rgba(),
             actual.width(),
             actual.height(),
@@ -395,14 +398,14 @@ public:
         pixmap.setDevicePixelRatio(scale);
         pixmap.fill(Qt::transparent);
         QPainter painter(&pixmap);
-        QRectF target(QPointF(), QtDesignIcons::size(m_id).scaled(actual, Qt::KeepAspectRatio));
+        QRectF target(QPointF(), QtDesignIcons::size(iconId).scaled(actual, Qt::KeepAspectRatio));
         target.moveCenter(QRectF(QPointF(), actual).center());
         if (m_flips) {
             painter.translate(target.center());
             painter.scale(m_flips & Qt::Horizontal ? -1 : 1, m_flips & Qt::Vertical ? -1 : 1);
             painter.translate(-target.center());
         }
-        QtDesignIcons::paint(&painter, m_id, target, color);
+        QtDesignIcons::paint(&painter, iconId, target, color);
         painter.end();
         QPixmapCache::insert(cacheKey, pixmap);
         return pixmap;
@@ -413,14 +416,20 @@ public:
     bool isNull() override { return !QtDesignIcons::contains(m_id); }
 
 private:
+    const QString &id(QIcon::State state) const
+    {
+        return state == QIcon::On && !m_onId.isEmpty() ? m_onId : m_id;
+    }
+
     const QString m_id;
+    const QString m_onId;
     const Token m_color;
     const Qt::Orientations m_flips;
 };
 
-QIcon tintedIcon(const QString &id, Token color, Qt::Orientations flips)
+QIcon tintedIcon(const QString &id, Token color, Qt::Orientations flips, const QString &onId)
 {
-    return QIcon(new TintedIconEngine(id, color, flips));
+    return QIcon(new TintedIconEngine(id, color, flips, onId));
 }
 
 } // namespace QtDesign

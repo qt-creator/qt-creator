@@ -1315,9 +1315,9 @@
     <use
        x="0"
        y="0"
-       xlink:href="#SP_DirOpenIcon"
+       xlink:href="#SP_DirClosedIcon"
        id="SP_DirIcon"
-       transform="translate(288,80)" />
+       transform="translate(192,80)" />
     <g
        id="SP_DialogOkButton">
       <use

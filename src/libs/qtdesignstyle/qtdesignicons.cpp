@@ -579,12 +579,6 @@ static constexpr Icon icons[] = {
         pen.setMiterLimit(4);
         painter->setPen(pen);
         drawStrokedPath(painter, path);
-        path = QPainterPath();
-        path.moveTo(1.5, 9.5);
-        path.lineTo(4, 7);
-        path.cubicTo(4, 7, 4.5, 6.5, 5.5, 6.5);
-        path.lineTo(14.5, 6.5);
-        drawStrokedPath(painter, path);
     }},
     {u"SP_DirLinkIcon", QSizeF(16, 16), [](QPainter *painter) {
         QPainterPath path;

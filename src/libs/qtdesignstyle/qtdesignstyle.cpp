@@ -2239,6 +2239,20 @@ static Qt::Orientations standardIconFlips(QStyle::StandardPixmap standardIcon,
     return {};
 }
 
+// Like in QCommonStyle, the folder icons are open in the QIcon::On state. Item views paint the
+// icons of expanded items in that state.
+static QString standardIconOnId(QStyle::StandardPixmap standardIcon, const QStyleOption *option)
+{
+    switch (standardIcon) {
+    case QStyle::SP_DirIcon:
+        return standardIconId(QStyle::SP_DirOpenIcon, option);
+    case QStyle::SP_DirLinkIcon:
+        return standardIconId(QStyle::SP_DirLinkOpenIcon, option);
+    default:
+        return {};
+    }
+}
+
 static Token standardIconColor(QStyle::StandardPixmap standardIcon)
 {
     switch (standardIcon) {
@@ -2266,7 +2280,8 @@ QIcon QtDesignStyle::standardIcon(StandardPixmap standardIcon, const QStyleOptio
     const QString id = standardIconId(standardIcon, option);
     if (QtDesignIcons::contains(id))
         return tintedIcon(id, standardIconColor(standardIcon),
-                          standardIconFlips(standardIcon, option));
+                          standardIconFlips(standardIcon, option),
+                          standardIconOnId(standardIcon, option));
     return QCommonStyle::standardIcon(standardIcon, option, widget);
 }
 

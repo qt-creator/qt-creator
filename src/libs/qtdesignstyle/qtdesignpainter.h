@@ -48,6 +48,7 @@ void drawTabBarBase(QPainter *painter, const QRect &rect, QStyle::State state);
 Token tabTextColor(QStyle::State state);
 QPixmap arrowPixmap(ArrowDirection direction, QStyle::State state);
 QIcon closeIcon();
-QIcon tintedIcon(const QString &id, Token color, Qt::Orientations flips = {});
+QIcon tintedIcon(const QString &id, Token color, Qt::Orientations flips = {},
+                 const QString &onId = {});
 
 } // namespace QtDesign
