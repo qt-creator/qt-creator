@@ -43,7 +43,9 @@
 #include <utils/temporarydirectory.h>
 
 #include <QDialog>
+#include <QDir>
 #include <QLoggingCategory>
+#include <QTimer>
 
 using namespace ProjectExplorer;
 using namespace Utils;
@@ -138,6 +140,64 @@ static void addNativePackageToEnvironment()
     Environment::modifySystemEnvironment(
         {{"PATH", bin.path(), EnvironmentItem::Append},
          {"LD_LIBRARY_PATH", lib.path(), EnvironmentItem::Append}});
+}
+
+// What the user's own shell puts on the path, such as the folders HarmonyBrew installs into,
+// is not set for other applications. Ask the shell for it instead of knowing the folders.
+// Appended for the same reason as the native package above.
+static const char shellPathMarker[] = "QTC_SHELL_PATH:";
+
+static QStringList pathEntriesFromShellOutput(const QString &output)
+{
+    for (const QString &line : output.split('\n')) {
+        if (line.startsWith(shellPathMarker))
+            return line.mid(qstrlen(shellPathMarker)).trimmed().split(':', Qt::SkipEmptyParts);
+    }
+    return {};
+}
+
+static void addUserShellPathToEnvironment()
+{
+    const FilePath shell = FilePath::fromString("/usr/bin/zsh");
+    if (!shell.isExecutableFile())
+        return;
+
+    // The history trap of the system's zshrc writes to the same output, hence the marker.
+    // The shell is interactive because that is the file the user's setup goes into.
+    Environment shellEnvironment = Environment::systemEnvironment();
+    shellEnvironment.set("ZDOTDIR", "/storage/Users/currentUser");
+
+    auto process = new Process(Core::ICore::instance());
+    process->setEnvironment(shellEnvironment);
+    process->setCommand({shell, {"-ic", QString("printf '\\n%1%s\\n' \"$PATH\"")
+                                             .arg(shellPathMarker)}});
+    QObject::connect(process, &Process::done, process, [process] {
+        if (process->result() != ProcessResult::FinishedWithSuccess) {
+            qCWarning(buildDeviceLog).noquote()
+                << "Could not read the path of the user's shell:" << process->exitMessage();
+        } else if (const QStringList entries = pathEntriesFromShellOutput(process->stdOut());
+                   entries.isEmpty()) {
+            qCWarning(buildDeviceLog).noquote()
+                << "The shell did not report its path:" << process->exitMessage();
+        } else {
+            EnvironmentItems additions;
+            FilePaths known = Environment::systemEnvironment().pathListValue("PATH");
+            for (const QString &entry : entries) {
+                if (!QDir::isAbsolutePath(entry))
+                    continue;
+                const FilePath folder = FilePath::fromString(entry);
+                if (known.contains(folder))
+                    continue;
+                known.append(folder);
+                additions.append({"PATH", folder.path(), EnvironmentItem::Append});
+            }
+            if (!additions.isEmpty())
+                Environment::modifySystemEnvironment(additions);
+        }
+        process->deleteLater();
+    });
+    QTimer::singleShot(10s, process, &Process::stop);
+    process->start();
 }
 
 // The string is what settings from before the toolchain moved into Qt Creator's own
@@ -437,6 +497,7 @@ void setupHarmonyOsBuildDevice()
         return;
 
     addNativePackageToEnvironment();
+    addUserShellPathToEnvironment();
     // Adding a device before the saved ones are restored loses it: the restore replaces
     // the list. By the time this plugin is initialized they may or may not be there yet.
     const auto whenRestored = [] {

@@ -206,6 +206,27 @@ thing.
   hit 5 of 5 times, about 12 seconds after Debug including the deployment,
   then locals, stepping, Break on Main, Restart, Detach with Stop, and Stop.
 
+- **Tools on the path of the user's shell.** At start-up Qt Creator asks
+  `/usr/bin/zsh -ic`, with `ZDOTDIR` set to the user's folder, for `$PATH` and
+  appends the entries it does not have, so that the Terminal pane finds what
+  the user's `~/.zshrc` puts there, such as the folders HarmonyBrew installs
+  into. The shell runs in the background, so the entries are there a few
+  seconds after the start and only for what Qt Creator starts after that. It
+  is asked to stop after 10 seconds, and nothing changes if it fails or
+  reports no path. Relative entries are ignored. A `ZDOTDIR` of the
+  environment of Qt Creator is replaced, because its own home is its sandbox.
+  An interactive zsh reads `~/.zshrc` at every start with the permissions of
+  Qt Creator, so whoever can write that file, which includes the applications
+  that can write the user's folders, runs code as Qt Creator and decides what
+  is added to the path. The entries are appended, so they do not shadow a tool
+  the system provides. Running the tools needs `ohos.permission.CUSTOM_SANDBOX`:
+  an application without it got "Permission denied" for the `node` of
+  HarmonyBrew. Watched on the same 2-in-1 with a
+  package that requests it: with only `~/.local/bin` in `~/.zshrc` the
+  Terminal pane gained that folder, and with the HarmonyBrew line
+  `eval "$(~/.harmonybrew/bin/brew shellenv)"` added, `node` and a tool from
+  `npm install -g` were found and `node -v` printed its version.
+
 ## Implemented but not confirmed
 
 Written and built, but never yet watched doing its job from within Qt Creator:
