@@ -454,10 +454,14 @@ QIcon directoryIcon(const QString &overlay)
     // Overlay the SP_DirIcon with the custom icons
     const QSize desiredSize = QSize(16, 16);
 
-    const QPixmap dirPixmap = dirIcon().pixmap(desiredSize);
     const QIcon overlayIcon(overlay);
     QIcon result;
-    result.addPixmap(FileIconProvider::overlayIcon(dirPixmap, overlayIcon));
+    for (const QIcon::State state : {QIcon::Off, QIcon::On}) {
+        const QPixmap dirPixmap = dirIcon().pixmap(desiredSize, QIcon::Normal, state);
+        result.addPixmap(FileIconProvider::overlayIcon(dirPixmap, overlayIcon),
+                         QIcon::Normal,
+                         state);
+    }
     return result;
 }
 

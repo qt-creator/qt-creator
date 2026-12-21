@@ -19,6 +19,7 @@ Project {
         "expected/expected.qbs",
         "fancytextedit/fancytextedit.qbs",
         "filedialog/filedialog.qbs",
+        "fileiconprovider/fileiconprovider.qbs",
         "filepath/filepath.qbs",
         "fileinprojectfinder/fileinprojectfinder.qbs",
         "filesystemmodel/filesystemmodel.qbs",
