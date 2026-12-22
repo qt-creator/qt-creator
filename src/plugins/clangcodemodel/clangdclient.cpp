@@ -773,10 +773,10 @@ QVersionNumber ClangdClient::versionNumber() const
     if (d->versionNumber)
         return *d->versionNumber;
 
-    static const QRegularExpression versionPattern("^clangd version (\\d+)\\.(\\d+)\\.(\\d+).*$");
+    static const QRegularExpression versionPattern("clangd version (\\d+)\\.(\\d+)\\.(\\d+)");
     QTC_CHECK(versionPattern.isValid());
     const QRegularExpressionMatch match = versionPattern.match(serverVersion());
-    if (match.isValid()) {
+    if (match.hasMatch()) {
         d->versionNumber.emplace({match.captured(1).toInt(), match.captured(2).toInt(),
                                  match.captured(3).toInt()});
     } else {
