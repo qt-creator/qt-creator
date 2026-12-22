@@ -12872,9 +12872,9 @@ void TextEditorWidget::insertFromMimeData(const QMimeData *source)
     }
 
     if (source->hasFormat(QLatin1String(kTextBlockMimeType))) {
-        text = QString::fromUtf8(source->data(QLatin1String(kTextBlockMimeType)));
-        if (text.isEmpty())
-            return;
+        const auto blockText = QString::fromUtf8(source->data(QLatin1String(kTextBlockMimeType)));
+        if (!blockText.isEmpty())
+            text = blockText;
     }
 
     MappedText mappedText(text, cursor);

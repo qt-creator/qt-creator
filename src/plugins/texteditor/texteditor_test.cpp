@@ -3402,6 +3402,8 @@ class PasteReindentTest final : public QObject
 private slots:
     void testPasteReindentsToContext_data();
     void testPasteReindentsToContext();
+    void testPasteBlockText_data();
+    void testPasteBlockText();
 };
 
 // Pasting reindents the pasted text to the surrounding context instead of
@@ -3457,6 +3459,61 @@ void PasteReindentTest::testPasteReindentsToContext()
     QVERIFY(lines.size() >= 2);
     // Reindented to the column-0 context: the source's leading tab/spaces are gone.
     QCOMPARE(lines.at(1), QString("x"));
+}
+
+void PasteReindentTest::testPasteBlockText_data()
+{
+    QTest::addColumn<bool>("withoutFormat");
+    QTest::addColumn<QString>("blockText");
+    QTest::addColumn<QString>("expected");
+
+    QTest::newRow("paste, empty block text")
+        << false << QString() << QString("first\nalpha\nbeta\n");
+    QTest::newRow("paste without formatting, empty block text")
+        << true << QString() << QString("first\nalpha\nbeta\n");
+    QTest::newRow("paste without formatting, block text")
+        << true << QString("    alpha\nbeta\n") << QString("first\n    alpha\nbeta\n");
+}
+
+void PasteReindentTest::testPasteBlockText()
+{
+    QFETCH(bool, withoutFormat);
+    QFETCH(QString, blockText);
+    QFETCH(QString, expected);
+
+    QString title = "paste_block_text.txt";
+    Core::IEditor *editor = Core::EditorManager::openEditorWithContents(
+        Core::Constants::K_DEFAULT_TEXT_EDITOR_ID, &title, QByteArray("first\n"));
+    QVERIFY(editor);
+    const QScopeGuard cleanup([editor] { Core::EditorManager::closeEditors({editor}, false); });
+    auto baseEditor = qobject_cast<BaseTextEditor *>(editor);
+    QVERIFY(baseEditor);
+    TextEditorWidget *editorWidget = baseEditor->editorWidget();
+    QVERIFY(editorWidget);
+    TextDocument *doc = editorWidget->textDocument();
+
+    TypingSettingsData typing = doc->typingSettings();
+    typing.m_autoIndent = true;
+    doc->setTypingSettings(typing);
+
+    QClipboard *clipboard = QApplication::clipboard();
+    const QString savedClipboard = clipboard->text();
+    const QScopeGuard restoreClipboard(
+        [clipboard, savedClipboard] { clipboard->setText(savedClipboard); });
+    auto mimeData = new QMimeData;
+    mimeData->setText("alpha\nbeta\n");
+    mimeData->setData("application/vnd.qtcreator.blocktext", blockText.toUtf8());
+    clipboard->setMimeData(mimeData);
+
+    QTextCursor cursor = editorWidget->textCursor();
+    cursor.movePosition(QTextCursor::End);
+    editorWidget->setTextCursor(cursor);
+    if (withoutFormat)
+        editorWidget->pasteWithoutFormat();
+    else
+        editorWidget->paste();
+
+    QCOMPARE(doc->plainText(), expected);
 }
 
 QObject *createPasteReindentTest()
