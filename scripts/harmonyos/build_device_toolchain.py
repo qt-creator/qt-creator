@@ -49,6 +49,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Callable
 
 from build_hap import DEVICE_TRIPLE, check_host_archiver, clang_version, lldb_server
 
@@ -112,17 +113,13 @@ exec "{clang}" --target={triple} --sysroot="{sysroot}" "$@"
 PYTHON_EXCLUDED = {"test", "idlelib", "lib2to3", "tkinter", "turtledemo", "ensurepip",
                    "pydoc_data"}
 
-LLDB_TARGET_ARGUMENTS = [
+LLVM_TARGET_ARGUMENTS = [
     "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_SYSTEM_NAME=Linux",
     "-DCMAKE_SYSTEM_PROCESSOR=aarch64",
-    "-DCMAKE_CXX_FLAGS=-include cstdint",
-    "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -Wl,-rpath,{}/lib".format(DEVICE_PREFIX),
-    "-DCMAKE_INSTALL_PREFIX={}".format(DEVICE_PREFIX),
     "-DLLVM_TARGETS_TO_BUILD=AArch64",
     "-DLLVM_DEFAULT_TARGET_TRIPLE={}".format(TRIPLE),
     "-DLLVM_HOST_TRIPLE=aarch64-unknown-linux-musl",
-    "-DLLVM_ENABLE_PROJECTS=clang;lldb",
     "-DLLVM_ENABLE_ASSERTIONS=OFF",
     "-DLLVM_INCLUDE_TESTS=OFF",
     "-DLLVM_INCLUDE_BENCHMARKS=OFF",
@@ -132,6 +129,13 @@ LLDB_TARGET_ARGUMENTS = [
     "-DLLVM_ENABLE_ZSTD=OFF",
     "-DLLVM_ENABLE_LIBXML2=OFF",
     "-DLLVM_ENABLE_LIBEDIT=OFF",
+]
+
+LLDB_TARGET_ARGUMENTS = [
+    "-DCMAKE_CXX_FLAGS=-include cstdint",
+    "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -Wl,-rpath,{}/lib".format(DEVICE_PREFIX),
+    "-DCMAKE_INSTALL_PREFIX={}".format(DEVICE_PREFIX),
+    "-DLLVM_ENABLE_PROJECTS=clang;lldb",
     "-DLLDB_ENABLE_CURSES=OFF",
     "-DLLDB_ENABLE_LIBEDIT=OFF",
     "-DLLDB_ENABLE_LZMA=OFF",
@@ -315,6 +319,49 @@ def given_sdk_root(device_sdk: Path) -> Path:
     raise SystemExit("No native SDK in {}. {}".format(device_sdk, GIVE_DEVICE_SDK))
 
 
+def unpack(archive: Path, target: Path, is_wanted: Callable[[str], bool],
+           files: list[str]) -> None:
+    """Unpack the wanted members. The files must be no links."""
+    print("Unpacking {}".format(archive), flush=True)
+    with tarfile.open(archive) as tar:
+        if any(".." in member.name.split("/") for member in tar):
+            raise SystemExit("{} has a member named with \"..\"".format(archive))
+        members = [member for member in tar if is_wanted(member.name) or member.name in files]
+        for member in members:
+            if member.islnk() or (member.name in files and not member.isreg()):
+                raise SystemExit("{} has {} as a link, not a file".format(archive, member.name))
+        # No link may point out of the tree: what it points at would go into the package.
+        try:
+            tar.extractall(target, members=members, filter="data")
+        except tarfile.FilterError as error:
+            raise SystemExit("{} has a member that leaves it: {}".format(archive, error))
+
+
+def unpack_once(tree: Path, sha256: str, archive: Callable[[], Path],
+                is_wanted: Callable[[str], bool], files: list[str], problem: Callable[[], str],
+                hint: str = "") -> Path | None:
+    """Unpack into "unpacked" in the tree unless it has the archive with that checksum.
+
+    Returns the archive if it was unpacked.
+    """
+    origin = tree / "origin"
+    if origin.is_file() and origin.read_text() == sha256 and not problem():
+        return None
+    # First, or a run killed below would leave it beside a part of the files.
+    origin.unlink(missing_ok=True)
+    if tree.exists():
+        shutil.rmtree(tree)
+    path = archive()
+    # Unpacked where it stays: a relative link that the filter found inside the tree
+    # would point elsewhere once the tree moved.
+    unpack(path, tree / "unpacked", is_wanted, files)
+    found = problem()
+    if found:
+        raise SystemExit("{}: {}{}".format(path, found, hint))
+    origin.write_text(sha256)
+    return path
+
+
 def device_sdk_root(device_sdk: Path | None, work: Path) -> Path:
     if device_sdk and not device_sdk.exists():
         raise SystemExit("{} does not exist".format(device_sdk))
@@ -325,46 +372,16 @@ def device_sdk_root(device_sdk: Path | None, work: Path) -> Path:
     # What is unpacked is reused only from an archive with the same content: its tools
     # go into the package that signs applications.
     sha256 = file_sha256(device_sdk) if device_sdk else DEVICE_SDK[1]
-    # Unpacked where it stays: a relative link that the filter found inside the tree
-    # would point elsewhere once the tree moved.
-    unpacked = work / "device-sdk" / "unpacked"
-    sdk_root = unpacked / DEVICE_OPENHARMONY
-    origin = work / "device-sdk" / "origin"
-    if (origin.is_file() and origin.read_text() == sha256
-            and not sdk_problem(sdk_root)):
-        return sdk_root
-    if unpacked.parent.exists():
-        shutil.rmtree(unpacked.parent)
-    downloaded = not device_sdk
-    if downloaded:
-        device_sdk = download(*DEVICE_SDK, work)
-    print("Unpacking {}".format(device_sdk), flush=True)
-    wanted = ["{}/{}".format(DEVICE_OPENHARMONY, path) for path in PACKAGING_TOOLS.values()]
-    with tarfile.open(device_sdk) as tar:
-        if any(".." in member.name.split("/") for member in tar):
-            raise SystemExit("{} has a member named with \"..\"".format(device_sdk))
-        members = [member for member in tar
-                   if (member.name + "/").startswith(DEVICE_NATIVE + "/")
-                   or member.name in wanted]
-        if not members:
-            raise SystemExit("{} has no {}. {}".format(device_sdk, DEVICE_NATIVE,
-                                                        GIVE_DEVICE_SDK))
-        for member in members:
-            if member.islnk() or (member.name in wanted and not member.isreg()):
-                raise SystemExit("{} has {} as a link, not a file".format(device_sdk,
-                                                                          member.name))
-        # No link may point out of the tree: what it points at would go into the package.
-        try:
-            tar.extractall(unpacked, members=members, filter="data")
-        except tarfile.FilterError as error:
-            raise SystemExit("{} has a member that leaves the SDK: {}".format(device_sdk, error))
-    problem = sdk_problem(sdk_root)
-    if problem:
-        raise SystemExit("{}: {}. {}".format(device_sdk, problem, GIVE_DEVICE_SDK))
-    origin.write_text(sha256)
+    tree = work / "device-sdk"
+    sdk_root = tree / "unpacked" / DEVICE_OPENHARMONY
+    archive = unpack_once(tree, sha256, lambda: device_sdk or download(*DEVICE_SDK, work),
+                          lambda name: (name + "/").startswith(DEVICE_NATIVE + "/"),
+                          ["{}/{}".format(DEVICE_OPENHARMONY, path)
+                           for path in PACKAGING_TOOLS.values()],
+                          lambda: sdk_problem(sdk_root), ". " + GIVE_DEVICE_SDK)
     # The rest of the tools are not needed.
-    if downloaded:
-        device_sdk.unlink()
+    if archive and not device_sdk:
+        archive.unlink()
     return sdk_root
 
 
@@ -483,28 +500,34 @@ def build_tablegen(work: Path, llvm: Path) -> Path:
     return build / "bin"
 
 
-def build_lldb(work: Path, llvm: Path, cc: Path, cxx: Path, llvm_bin: Path, tablegen: Path,
-               swig: Path, host_python: Path, python_prefix: Path) -> Path:
-    build = work / "build-target-llvm"
-    if (build / "bin" / "lldb").is_file():
-        return build
-    log = work / "target-lldb.log"
+def configure_for_device(llvm: Path, build: Path, cc: Path, cxx: Path, llvm_bin: Path,
+                         arguments: list[str], log: Path) -> None:
     # The archiver CMake finds on a macOS host writes no symbol index for ELF objects,
     # which leaves lld without the symbols of the static libraries.
     run(["cmake", "-S", llvm / "llvm", "-B", build, "-GNinja",
          "-DCMAKE_C_COMPILER={}".format(cc), "-DCMAKE_CXX_COMPILER={}".format(cxx),
          "-DCMAKE_AR={}".format(llvm_bin / "llvm-ar"),
          "-DCMAKE_RANLIB={}".format(llvm_bin / "llvm-ranlib"),
-         "-DCMAKE_NM={}".format(llvm_bin / "llvm-nm"),
-         "-DLLVM_TABLEGEN={}".format(tablegen / "llvm-tblgen"),
-         "-DCLANG_TABLEGEN={}".format(tablegen / "clang-tblgen"),
-         "-DLLDB_TABLEGEN={}".format(tablegen / "lldb-tblgen"),
-         "-DLLVM_CONFIG_PATH={}".format(tablegen / "llvm-config"),
-         "-DSWIG_EXECUTABLE={}".format(swig),
-         "-DPython3_EXECUTABLE={}".format(host_python),
-         "-DPython3_INCLUDE_DIR={}".format(python_prefix / "include" / PYTHON),
-         "-DPython3_LIBRARY={}".format(python_prefix / "lib" / "libpython3.10.so")]
-        + LLDB_TARGET_ARGUMENTS, log=log)
+         "-DCMAKE_NM={}".format(llvm_bin / "llvm-nm")]
+        + LLVM_TARGET_ARGUMENTS + arguments, log=log)
+
+
+def build_lldb(work: Path, llvm: Path, cc: Path, cxx: Path, llvm_bin: Path, tablegen: Path,
+               swig: Path, host_python: Path, python_prefix: Path) -> Path:
+    build = work / "build-target-llvm"
+    if (build / "bin" / "lldb").is_file():
+        return build
+    log = work / "target-lldb.log"
+    configure_for_device(llvm, build, cc, cxx, llvm_bin, [
+        "-DLLVM_TABLEGEN={}".format(tablegen / "llvm-tblgen"),
+        "-DCLANG_TABLEGEN={}".format(tablegen / "clang-tblgen"),
+        "-DLLDB_TABLEGEN={}".format(tablegen / "lldb-tblgen"),
+        "-DLLVM_CONFIG_PATH={}".format(tablegen / "llvm-config"),
+        "-DSWIG_EXECUTABLE={}".format(swig),
+        "-DPython3_EXECUTABLE={}".format(host_python),
+        "-DPython3_INCLUDE_DIR={}".format(python_prefix / "include" / PYTHON),
+        "-DPython3_LIBRARY={}".format(python_prefix / "lib" / "libpython3.10.so")]
+        + LLDB_TARGET_ARGUMENTS, log)
     run(["ninja", "-C", build, "lldb"], log=log)
     return build
 
