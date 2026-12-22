@@ -30,14 +30,15 @@ cross-built here with the clang of the SDK given as --sdk:
 
 clangd and its headers come from the LLVM that OpenHarmony builds for its
 devices. Its archive stays in the work path, so that a later run does not
-download it again.
+download it again. With --clangd-repository, clangd is cross-built from that
+llvm-project repository instead.
 
-All sources are pinned downloads. The work trees stay in --work-path and a
+All other sources are pinned downloads. The work trees stay in --work-path and a
 later run reuses whatever is already built. The toolchain goes into --path,
 which is replaced.
 
 Building needs cmake, ninja, patchelf, patch, a host C and C++ compiler and
-make.
+make, and git for --clangd-repository.
 """
 
 from __future__ import annotations
@@ -105,6 +106,11 @@ CLANGD_ARCHIVE = ("https://repo.huaweicloud.com/openharmony/compiler/clang/21-31
                   "de337895bcdefb1a3888d957b058aa3f0ca37ee932049355d90c3da726cd02f9")
 CLANGD_ARCHIVE_ROOT = "clang_ohos-arm64-313823-20261128"
 CLANGD_ARCHIVE_VERSION = 21
+# What the clangd in the archive is built from.
+CLANGD_REPOSITORY = "https://gitcode.com/openharmony/third_party_llvm-project.git"
+CLANGD_REVISION = "313823bbef7c3122a26c6a937fd380d4619d7309"
+# The oldest that Qt Creator uses.
+CLANGD_MINIMUM_VERSION = 17
 
 PYTHON = "python3.10"
 
@@ -162,6 +168,24 @@ LLDB_TARGET_ARGUMENTS = [
     "-DLLDB_PYTHON_EXT_SUFFIX=.so",
 ]
 
+# LLVM builds the table generators for the host itself, in a build tree of their own.
+# Those of LLVM 17 and 18 miss the header with GCC 15.
+CLANGD_TARGET_ARGUMENTS = [
+    "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++",
+    "-DLLVM_ENABLE_PROJECTS=clang;clang-tools-extra",
+    "-DCROSS_TOOLCHAIN_FLAGS_NATIVE=-DCMAKE_C_COMPILER=cc;-DCMAKE_CXX_COMPILER=c++;"
+    "-DCMAKE_CXX_FLAGS=-include cstdint",
+]
+
+RUNTIME_HEADERS = ["compiler-rt/include", "openmp/runtime/src/include"]
+# What the CMake files of LLVM's OpenMP set in the headers.
+OPENMP_VALUES = {
+    "LIBOMP_VERSION_MAJOR": "5",
+    "LIBOMP_VERSION_MINOR": "0",
+    "LIBOMP_VERSION_BUILD": "20140926",
+    "LIBOMP_BUILD_DATE": "No_Timestamp",
+}
+
 
 class Clangd(NamedTuple):
     executable: Path
@@ -172,6 +196,36 @@ class Clangd(NamedTuple):
 
 def absolute(path: str) -> Path:
     return Path(path).expanduser().resolve()
+
+
+def clangd_repository(value: str) -> str:
+    """For argparse: a repository in a directory, absolute, or an address without credentials."""
+    if value.startswith("https://") and "@" not in value:
+        return value
+    directory = absolute(value)
+    # Not the ".git" file of a linked worktree, whose repository is somewhere else.
+    for repository in [directory / ".git", directory]:
+        if (repository / "HEAD").is_file() and (repository / "objects").is_dir():
+            return str(directory)
+    # Without the value, which can have credentials.
+    raise argparse.ArgumentTypeError("neither the directory of a git repository, which a linked "
+                                     "worktree is not, nor an https address without credentials")
+
+
+def add_clangd_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--clangd-repository", type=clangd_repository,
+                        help="llvm-project repository to build clangd from, a directory or an "
+                             "address such as {}, instead of taking the one that OpenHarmony "
+                             "builds".format(CLANGD_REPOSITORY))
+    parser.add_argument("--clangd-revision",
+                        help="branch, tag or full commit hash in --clangd-repository "
+                             "(default: {}, the commit in the repository above that "
+                             "OpenHarmony builds its clangd from)".format(CLANGD_REVISION))
+
+
+def check_clangd_arguments(args: argparse.Namespace) -> None:
+    if args.clangd_revision and not args.clangd_repository:
+        raise SystemExit("--clangd-revision needs --clangd-repository")
 
 
 def run(command: list, cwd: Path | None = None, env: dict | None = None,
@@ -431,6 +485,88 @@ def prebuilt_clangd(work: Path) -> Clangd:
     return clangd
 
 
+def commit_of(checkout: Path) -> str:
+    """The commit that is checked out, empty if there is none."""
+    # Not from the file HEAD, which has no commit in every format of a repository.
+    result = subprocess.run(["git", "--git-dir", checkout / ".git", "rev-parse", "--verify", "-q",
+                             "HEAD"], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def clangd_source(work: Path, repository: str, revision: str) -> tuple[Path, int]:
+    """Fetch the revision alone, since llvm-project has gigabytes of history."""
+    checkout = work / "src" / "llvm-project-clangd"
+    # Not there after an interrupted run, which can leave a repository that git refuses.
+    fetched = work / "src" / "llvm-project-clangd.fetched"
+    current = commit_of(checkout) if fetched.is_file() else ""
+    if not current:
+        fetched.unlink(missing_ok=True)
+        shutil.rmtree(checkout, ignore_errors=True)
+        checkout.mkdir(parents=True)
+        run(["git", "init", "-q", "--object-format=sha1"], cwd=checkout)
+    fetched.unlink(missing_ok=True)
+    target = revision
+    if current != revision:
+        target = "FETCH_HEAD"
+        try:
+            run(["git", "fetch", "-q", "--depth", "1", "--", repository, revision], cwd=checkout)
+        except SystemExit:
+            # Without a lock git was not killed, and what was fetched before is still good.
+            if not list((checkout / ".git").glob("*.lock")):
+                fetched.touch()
+            raise
+    run(["git", "checkout", "-q", "--force", "--detach", target], cwd=checkout)
+    fetched.touch()
+
+    # Older versions have it in the second one.
+    for name in ["cmake/Modules/LLVMVersion.cmake", "llvm/CMakeLists.txt"]:
+        file = checkout / name
+        found = file.is_file() and re.search(r"set\(LLVM_VERSION_MAJOR (\d+)\)", file.read_text())
+        if found:
+            version = int(found[1])
+            if version < CLANGD_MINIMUM_VERSION:
+                raise SystemExit("{} of {} is clangd {}. Qt Creator needs {} or later".format(
+                    revision, repository, version, CLANGD_MINIMUM_VERSION))
+            for directory in RUNTIME_HEADERS:
+                problem = stray_link(checkout / directory)
+                if problem:
+                    raise SystemExit(problem)
+            return checkout, version
+    raise SystemExit("{} of {} is no llvm-project".format(revision, repository))
+
+
+def add_runtime_headers(llvm: Path, headers: Path) -> None:
+    """LLVM installs these with its runtime libraries, which are not built here."""
+    compiler_rt, openmp = [llvm / directory for directory in RUNTIME_HEADERS]
+    for name in ["fuzzer", "profile", "sanitizer"]:
+        shutil.copytree(compiler_rt / name, headers / name, dirs_exist_ok=True)
+    for template in openmp.glob("omp*.h.var"):
+        if template.name == "omp_lib.h.var":
+            continue
+        text = template.read_text()
+        for name, value in OPENMP_VALUES.items():
+            text = text.replace("@{}@".format(name), value)
+        (headers / template.stem).write_text(text)
+
+
+def build_clangd(work: Path, llvm: Path, version: int, cc: Path, cxx: Path, llvm_bin: Path,
+                 jobs: str) -> Clangd:
+    build = work / "build-target-clangd"
+    built = build / "qtc-commit"
+    commit = commit_of(llvm)
+    if not built.is_file() or built.read_text() != commit:
+        built.unlink(missing_ok=True)
+        shutil.rmtree(build, ignore_errors=True)
+        build.mkdir(parents=True)
+        built.write_text(commit)
+    log = work / "target-clangd.log"
+    configure_for_device(llvm, build, cc, cxx, llvm_bin, CLANGD_TARGET_ARGUMENTS, log)
+    run(["ninja", "-C", build, "-j", jobs, "clangd", "clang-resource-headers"], log=log)
+    headers = build / "lib/clang" / str(version) / "include"
+    add_runtime_headers(llvm, headers)
+    return Clangd(build / "bin/clangd", version, headers, llvm / "clang-tools-extra/LICENSE.TXT")
+
+
 def clang_wrappers(work: Path, sdk_native: Path) -> tuple[Path, Path]:
     bin = work / "bin"
     bin.mkdir(parents=True, exist_ok=True)
@@ -688,7 +824,7 @@ def main() -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sdk", type=absolute, required=True,
                         help="HarmonyOS SDK for the host, whose clang cross-builds bmake, "
-                             "Python and lldb")
+                             "Python, lldb and, with --clangd-repository, clangd")
     parser.add_argument("--clang-version",
                         help="version of the clang resource directory to take from the "
                              "device-hosted SDK (default: the newest). The lldb-server is "
@@ -702,12 +838,17 @@ def main() -> int:
     parser.add_argument("--work-path", type=absolute,
                         help="where to keep the sources and the build trees, \"<path>-work\" "
                              "by default. Reused by a later run")
+    add_clangd_arguments(parser)
     parser.add_argument("--jobs", type=int, default=os.cpu_count(),
                         help="parallel build jobs")
     args = parser.parse_args()
     check_host_archiver()
+    check_clangd_arguments(args)
 
-    for tool in ["cmake", "ninja", "patchelf", "patch", "make", "cc", "c++"]:
+    tools = ["cmake", "ninja", "patchelf", "patch", "make", "cc", "c++"]
+    if args.clangd_repository:
+        tools.append("git")
+    for tool in tools:
         if not shutil.which(tool):
             raise SystemExit("{} is missing on this host".format(tool))
 
@@ -720,8 +861,14 @@ def main() -> int:
     check_api_levels(native_api_level(sdk_native), native_api_level(device_root / "native"))
     server = lldb_server(host_root)
     version = clang_version(device_root / "native", args.clang_version)
-    clangd = prebuilt_clangd(work)
     cc, cxx = clang_wrappers(work, sdk_native)
+    if args.clangd_repository:
+        clangd_llvm, clangd_version = clangd_source(work, args.clangd_repository,
+                                                    args.clangd_revision or CLANGD_REVISION)
+        clangd = build_clangd(work, clangd_llvm, clangd_version, cc, cxx,
+                              sdk_native / "llvm" / "bin", jobs)
+    else:
+        clangd = prebuilt_clangd(work)
 
     bmake = build_bmake(work, cc, jobs)
     swig, host_python = build_host_tools(work, jobs)

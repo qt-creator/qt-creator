@@ -15,6 +15,8 @@ host tools only and is built locally. The inputs are mounted read-only:
 - optionally the device-hosted SDK, for the toolchain that lets the device
   build and package: the command-line tools for HarmonyOS hosts as a tarball
   or unpacked. Without it, the toolchain stage downloads a pinned version,
+- optionally an llvm-project repository to build clangd from, which is not
+  mounted if it is an address,
 - optionally the signing profile, certificate and keystore, and a file with
   the passphrase of the keystore,
 - this checkout, as the Qt Creator sources and the scripts.
@@ -49,6 +51,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -165,6 +168,7 @@ def main() -> int:
                         help="the device-hosted SDK, the tarball of the command-line "
                              "tools for HarmonyOS hosts or the directory it was unpacked "
                              "into. Downloaded by default")
+    build_device_toolchain.add_clangd_arguments(parser)
     parser.add_argument("--path", type=absolute, required=True,
                         help="directory for everything the stages produce and their work "
                              "trees")
@@ -196,6 +200,9 @@ def main() -> int:
     unknown = set(stages) - set(STAGES)
     if unknown:
         raise SystemExit("Unknown stages: {}".format(", ".join(sorted(unknown))))
+    build_device_toolchain.check_clangd_arguments(args)
+    if args.clangd_repository and "toolchain" not in stages:
+        raise SystemExit("--clangd-repository is for the toolchain stage, which does not run")
     if not (args.qt.parent / "sha1s.txt").is_file():
         raise SystemExit("No sha1s.txt beside {}".format(args.qt))
     check_linux_qt(args.qt)
@@ -235,6 +242,7 @@ def main() -> int:
                       sdk=sdk, tmp="/out/sdk-unpacking", archive=shlex.quote(archive))
     else:
         raise SystemExit("No command-line tools at {}".format(args.sdk))
+    lines = []
     commands = {
         "packages": ["/scripts/install_third_party.py", "--sdk", sdk,
                      "--path", "/out/packages"],
@@ -255,6 +263,30 @@ def main() -> int:
             else args.device_sdk.parent
         commands["toolchain"] += ["--device-sdk", "/device-sdk" if args.device_sdk.is_dir()
                                   else "/device-sdk/" + args.device_sdk.name]
+
+    if args.clangd_repository:
+        repository = args.clangd_repository
+        if Path(repository).is_dir():
+            mounts["/clangd-repository"] = Path(repository)
+            repository = "/clangd-repository"
+        commands["toolchain"] += ["--clangd-repository", repository]
+        revision = args.clangd_revision or build_device_toolchain.CLANGD_REVISION
+        commands["toolchain"] += ["--clangd-revision=" + revision]
+        # Before the hours the stages ahead take. An address cannot be asked for a commit.
+        check = []
+        if not re.fullmatch("[0-9a-f]{40}", revision):
+            check = ["git", "ls-remote", "--exit-code", "--", repository,
+                     "refs/heads/" + revision, "refs/tags/" + revision]
+            missing = "branch or tag {} in {}. A commit needs its full hash"
+        elif "/clangd-repository" in mounts:
+            check = ["git", "-C", repository, "cat-file", "-e", revision + "^{commit}"]
+            missing = "commit {} in {}. The default one is in " \
+                + build_device_toolchain.CLANGD_REPOSITORY
+        if check:
+            lines.append("{{ {} || {{ echo {} >&2; exit 1; }}; }}".format(
+                shlex.join(check),
+                shlex.quote("Cannot find the " + missing.format(revision,
+                                                                args.clangd_repository))))
 
     # Each file on its own, so that nothing else beside it becomes visible, and under
     # its own name, because the signing tool goes by the extension.
@@ -278,7 +310,6 @@ def main() -> int:
     run([args.docker, "build", "--platform", PLATFORM, "-t", IMAGE, HERE / "docker"])
 
     # Through the interpreter, since a checkout on Windows has no executable bits.
-    lines = []
     for stage in [stage for stage in STAGES if stage in stages]:
         line = shlex.join(["python3"] + commands[stage])
         # A toolchain from an earlier run, which may be inside the volume.

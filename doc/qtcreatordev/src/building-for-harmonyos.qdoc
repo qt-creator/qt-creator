@@ -211,6 +211,19 @@
         \li \c qtcreator.hap, or \c qtcreator-unsigned.hap.
     \endtable
 
+    The clangd in the toolchain is the one that OpenHarmony builds for its
+    devices. To build it from an llvm-project repository instead, for example
+    because the download is not available, use \c --clangd-repository with a
+    directory or an \c https address, and \c --clangd-revision with a branch,
+    tag, or full commit hash. The default revision is the commit of
+    \c {https://gitcode.com/openharmony/third_party_llvm-project.git} that
+    OpenHarmony builds its clangd from, so both ways give the same version.
+    A branch can change, so give a commit for a package that you distribute.
+    The build of that repository can read the files that you give for signing,
+    so use only a repository that you trust.
+    Building clangd needs about 4 GB more and, on a machine with 20 threads,
+    took about 20 minutes.
+
     The output directory needs about 22 GB, 6.4 GB of which are the
     command-line tools when \c --sdk is the zip file.
 
