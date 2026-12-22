@@ -22,6 +22,7 @@
 #include <qapplicationstatic.h>
 #include <QDateTime>
 #include <QLoggingCategory>
+#include <QPointer>
 #include <QThreadPool>
 #include <QTimer>
 
@@ -38,7 +39,7 @@ static Q_LOGGING_CATEGORY(log, "qtc.projectexplorer.extracompiler", QtWarningMsg
 class ExtraCompilerPrivate
 {
 public:
-    const Project *project = nullptr;
+    QPointer<const Project> project;
     FilePath source;
     FileNameToContentsHash contents;
     QDateTime compileTime;
@@ -65,8 +66,18 @@ ExtraCompiler::ExtraCompiler(const Project *project, const FilePath &source,
 
     connect(ProjectManager::instance(), &ProjectManager::projectRemoved,
             this, [this](Project *project) {
-        if (project == d->project)
-            deleteLater();
+        if (project != d->project)
+            return;
+        d->timer.stop();
+        d->m_taskTreeRunner.reset();
+        if (d->lastEditor) {
+            disconnect(d->lastEditor->document(), &IDocument::contentsChanged,
+                       this, &ExtraCompiler::setDirty);
+            d->lastEditor = nullptr;
+        }
+        d->dirty = false;
+        d->project = nullptr;
+        deleteLater();
     });
 
     EditorManager *editorManager = EditorManager::instance();
@@ -152,6 +163,8 @@ void ExtraCompiler::compileContent(const QByteArray &content)
 
 void ExtraCompiler::compileImpl(const ContentProvider &provider)
 {
+    if (!d->project)
+        return;
     d->m_taskTreeRunner.start({taskItemImpl(provider)});
 }
 
@@ -269,6 +282,8 @@ void ExtraCompiler::onEditorAboutToClose(IEditor *editor)
 
 Environment ExtraCompiler::buildEnvironment() const
 {
+    QTC_ASSERT(d->project, return {});
+
     if (BuildConfiguration *bc = project()->activeBuildConfiguration())
         return bc->environment();
 
@@ -315,10 +330,13 @@ ProcessExtraCompiler::ProcessExtraCompiler(const Project *project, const FilePat
 GroupItem ProcessExtraCompiler::taskItemImpl(const ContentProvider &provider)
 {
     const auto onSetup = [this, provider](Async<FileNameToContentsHash> &async) {
+        if (!project())
+            return SetupResult::StopWithError;
         async.setThreadPool(extraCompilerThreadPool());
         // The passed synchronizer has cancelOnWait set to true by default.
         async.setConcurrentCallData(
             &ProcessExtraCompiler::runInThread, parameters(), provider, buildEnvironment());
+        return SetupResult::Continue;
     };
     const auto onDone =
         [self = QPointer<ProcessExtraCompiler>(this)](const Async<FileNameToContentsHash> &async) {

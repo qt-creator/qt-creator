@@ -2628,11 +2628,7 @@ void ClangdTestMcpTools::testCallHierarchy()
                                    {"column", 5},
                                    {"direction", "outgoing"}};
     result = runMcpTool(&LanguageClient::lspCallHierarchy, outgoingArgs);
-    // The client reports version 0 for a clangd whose version line it cannot
-    // parse (Homebrew's says "Homebrew clangd version ..."), so only a known
-    // old one takes the error branch.
-    const QVersionNumber version = client()->versionNumber();
-    if (version.majorVersion() > 0 && version < QVersionNumber(20, 1)) {
+    if (client()->versionNumber() < QVersionNumber(20, 1)) {
         QVERIFY(!result);
         QVERIFY2(result.error().contains("outgoing"), qPrintable(result.error()));
     } else {
