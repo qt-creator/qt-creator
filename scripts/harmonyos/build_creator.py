@@ -29,6 +29,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from build_device_toolchain import DEVICE_CLANGD_BIN
 from build_hap import (absolute, clang_version, desktop_qt, openharmony_path,
                        qt_configure_arguments, run, sdk_version)
 
@@ -62,6 +63,8 @@ CONFIGURE_ARGUMENTS = [
     "-DBUILD_LIBRARY_SQLITE=OFF",
     "-DBUILD_LIBRARY_SQLITEINTERNAL=OFF",
     "-DBUILD_LIBRARY_ASTCHECK=OFF",
+    # Where Qt Creator looks for clangd, which the package carries.
+    "-DLLVM_TOOLS_BINARY_DIR={}".format(DEVICE_CLANGD_BIN),
 ] + ["-DBUILD_PLUGIN_{}=OFF".format(name.upper()) for name in UNSUPPORTED_PLUGINS]
 
 TOOLCHAIN = """\

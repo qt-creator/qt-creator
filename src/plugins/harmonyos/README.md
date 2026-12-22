@@ -126,8 +126,9 @@ thing.
   the compiler, CMake and ninja from the device-hosted SDK into a native
   package (about 145 MB), and skips that again while nothing changed.
   `scripts/harmonyos/build_creator_for_harmonyos.py` builds and packages Qt
-  Creator outside Qt Creator, with bmake and lldb in the native package as
-  well, which the device-hosted SDK does not have.
+  Creator outside Qt Creator, with bmake, lldb and clangd in the native
+  package as well. The device-hosted SDK does not have the first two, and its
+  clangd is too old for Qt Creator.
 
 ### On the device
 
@@ -139,6 +140,11 @@ thing.
   configures and builds with that kit. So does the Qt Quick application the
   new project wizard creates, unchanged, and it runs: its window showed, and
   the dark mode button switched it.
+- **Code model.** Qt Creator starts the clangd its package carries, with that
+  clangd's own headers, unless the tool detection found another clangd on the
+  path. Watched on a HarmonyOS 2-in-1 device running 7.0.0.130 (API 26) with
+  SDK 26.0.1: a file that includes all of QtCore and `<arm_neon.h>` showed no
+  problems.
 - **Running.** A run of a Qt application is a run of the package that "Install
   on this device" installed. Another deploy configuration is refused with a
   message that says so, and so is a build without the deployment settings of

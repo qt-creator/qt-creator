@@ -202,16 +202,16 @@
         \li \c toolchain
         \li \c build_device_toolchain.py
         \li The compiler, CMake, Ninja, and debugger that \QC builds and
-            debugs with on the device, and the tools that package what it
-            builds, in \c toolchain. Without this stage, \QC runs on the
-            device but cannot build there.
+            debugs with on the device, clangd for the code model, and the
+            tools that package what it builds, in \c toolchain. Without
+            this stage, \QC runs on the device but cannot build there.
     \row
         \li \c hap
         \li \c build_hap.py
         \li \c qtcreator.hap, or \c qtcreator-unsigned.hap.
     \endtable
 
-    The output directory needs about 21 GB, 6.4 GB of which are the
+    The output directory needs about 22 GB, 6.4 GB of which are the
     command-line tools when \c --sdk is the zip file.
 
     The first run takes a while. On a Linux machine with 8 cores and 32 GB

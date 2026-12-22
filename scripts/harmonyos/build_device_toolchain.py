@@ -9,7 +9,9 @@ in qtctools.hnp: clang, lld, cmake and ninja, the sysroot and the libc++ of
 the device-hosted native SDK, bmake as the make that runs qmake's Makefiles,
 and lldb with the Python it embeds, beside the lldb-server of the SDK given
 as --sdk, and es2abc, restool, the packing tool and the signer of the
-device-hosted SDK, which make an application package without hvigor.
+device-hosted SDK, which make an application package without hvigor. For the
+code model it brings clangd, which the SDKs have only in a version that is too
+old for Qt Creator.
 
 The device-hosted native SDK is the "native" directory of the command-line
 tools for HarmonyOS hosts. Without --device-sdk, those are downloaded in a
@@ -25,6 +27,10 @@ cross-built here with the clang of the SDK given as --sdk:
   platform plugin that answers only when asked for by name, and a fix for the
   Python file handles on musl. Its table generators and SWIG 4.0.2 are built
   for the host first.
+
+clangd and its headers come from the LLVM that OpenHarmony builds for its
+devices. Its archive stays in the work path, so that a later run does not
+download it again.
 
 All sources are pinned downloads. The work trees stay in --work-path and a
 later run reuses whatever is already built. The toolchain goes into --path,
@@ -49,13 +55,16 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Callable
+from typing import Callable, NamedTuple
 
 from build_hap import DEVICE_TRIPLE, check_host_archiver, clang_version, lldb_server
 
 HERE = Path(__file__).resolve().parent
 
 DEVICE_PREFIX = "/data/app/qtctools.org/qtctools_1.0"
+# Beside another clang, Qt Creator would give clangd the headers of that one.
+CLANGD_DIRECTORY = "clangd"
+DEVICE_CLANGD_BIN = "{}/{}/bin".format(DEVICE_PREFIX, CLANGD_DIRECTORY)
 TRIPLE = DEVICE_TRIPLE
 
 SOURCES = {
@@ -90,6 +99,12 @@ PACKAGING_TOOLS = {
     "ohos_packing_tool": "toolchains/lib/ohos_packing_tool",
     "hap-sign-tool": "toolchains/lib/hap-sign-tool",
 }
+
+CLANGD_ARCHIVE = ("https://repo.huaweicloud.com/openharmony/compiler/clang/21-313823/"
+                  "ohos_arm64/clang_ohos-arm64-313823-20261128.tar.gz",
+                  "de337895bcdefb1a3888d957b058aa3f0ca37ee932049355d90c3da726cd02f9")
+CLANGD_ARCHIVE_ROOT = "clang_ohos-arm64-313823-20261128"
+CLANGD_ARCHIVE_VERSION = 21
 
 PYTHON = "python3.10"
 
@@ -146,6 +161,13 @@ LLDB_TARGET_ARGUMENTS = [
     "-DLLDB_PYTHON_EXE_RELATIVE_PATH=bin/{}".format(PYTHON),
     "-DLLDB_PYTHON_EXT_SUFFIX=.so",
 ]
+
+
+class Clangd(NamedTuple):
+    executable: Path
+    version: int
+    headers: Path
+    license: Path
 
 
 def absolute(path: str) -> Path:
@@ -385,6 +407,30 @@ def device_sdk_root(device_sdk: Path | None, work: Path) -> Path:
     return sdk_root
 
 
+def clangd_problem(clangd: Clangd) -> str:
+    for file in [clangd.executable, clangd.license]:
+        if file.is_symlink() or not file.is_file():
+            return "{} is no file".format(file)
+    if not clangd.headers.is_dir():
+        return "{} is no directory".format(clangd.headers)
+    return stray_link(clangd.headers)
+
+
+def prebuilt_clangd(work: Path) -> Clangd:
+    url, sha256 = CLANGD_ARCHIVE
+    tree = work / "clangd"
+    root = tree / "unpacked" / CLANGD_ARCHIVE_ROOT
+    clangd = Clangd(root / "bin/clangd", CLANGD_ARCHIVE_VERSION,
+                    root / "lib/clang/{}/include".format(CLANGD_ARCHIVE_VERSION), root / "NOTICE")
+    headers = clangd.headers.relative_to(tree / "unpacked").as_posix() + "/"
+    unpack_once(tree, sha256, lambda: download(url, sha256, work),
+                lambda name: (name + "/").startswith(headers),
+                [file.relative_to(tree / "unpacked").as_posix()
+                 for file in [clangd.executable, clangd.license]],
+                lambda: clangd_problem(clangd))
+    return clangd
+
+
 def clang_wrappers(work: Path, sdk_native: Path) -> tuple[Path, Path]:
     bin = work / "bin"
     bin.mkdir(parents=True, exist_ok=True)
@@ -537,9 +583,9 @@ def copy_tree(source_dir: Path, target: Path, ignore=None) -> None:
 
 
 def lay_out(out: Path, sdk_root: Path, llvm_bin: Path, server: Path, version: str,
-            bmake: Path, lldb_build: Path, python_prefix: Path) -> None:
+            bmake: Path, lldb_build: Path, python_prefix: Path, clangd: Clangd) -> None:
     # Checked again, since hours of building passed since it was unpacked or given.
-    problem = sdk_problem(sdk_root)
+    problem = sdk_problem(sdk_root) or clangd_problem(clangd)
     if problem:
         raise SystemExit(problem)
     native = sdk_root / "native"
@@ -620,12 +666,18 @@ def lay_out(out: Path, sdk_root: Path, llvm_bin: Path, server: Path, version: st
     copy_tree(lldb_build / "lib" / PYTHON / "site-packages", out / "lib" / PYTHON / "site-packages",
               ignore=lambda directory, names: {"_lldb.so", "lldb-argdumper"} & set(names))
 
+    clangd_tree = out / CLANGD_DIRECTORY
+    (clangd_tree / "bin").mkdir(parents=True)
+    run([strip, "--strip-all", "-o", clangd_tree / "bin/clangd", clangd.executable])
+    copy_tree(clangd.headers, clangd_tree / "lib/clang" / str(clangd.version) / "include")
+    shutil.copy2(clangd.license, clangd_tree)
+
     # A link that stayed inside the SDK can leave the toolchain once its tree moved up.
     problem = stray_link(out)
     if problem:
         raise SystemExit(problem)
 
-    for directory in [bin, out / "lib"]:
+    for directory in [bin, out / "lib", clangd_tree / "bin"]:
         for entry in directory.iterdir():
             if not entry.is_symlink():
                 entry.chmod(0o755)
@@ -668,6 +720,7 @@ def main() -> int:
     check_api_levels(native_api_level(sdk_native), native_api_level(device_root / "native"))
     server = lldb_server(host_root)
     version = clang_version(device_root / "native", args.clang_version)
+    clangd = prebuilt_clangd(work)
     cc, cxx = clang_wrappers(work, sdk_native)
 
     bmake = build_bmake(work, cc, jobs)
@@ -679,7 +732,7 @@ def main() -> int:
                             host_python, python_prefix)
 
     lay_out(args.path, device_root, sdk_native / "llvm" / "bin", server, version, bmake,
-            lldb_build, python_prefix)
+            lldb_build, python_prefix, clangd)
     print("\nLaid out the device toolchain in {}".format(args.path))
     return 0
 
