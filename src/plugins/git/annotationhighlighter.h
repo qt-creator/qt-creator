@@ -20,6 +20,7 @@ class GitAnnotationHighlighter final : public VcsBase::BaseAnnotationHighlighter
                                        private KSyntaxHighlighting::AbstractHighlighter
 {
     Q_OBJECT
+    Q_INTERFACES(KSyntaxHighlighting::AbstractHighlighter)
 public:
     GitAnnotationHighlighter(const VcsBase::Annotation &annotation,
                              const Utils::FilePath &source, const QList<int> &sourceColumns,
