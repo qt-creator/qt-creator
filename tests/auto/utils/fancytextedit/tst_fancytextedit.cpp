@@ -38,6 +38,7 @@ private slots:
     void keysAreNotDroppedAfterReturnOnThePopup();
     void completingEmitsTextChangedOnce();
     void returnOnThePopupDoesNotReachTheDialog();
+    void escapeOnThePopupDoesNotTriggerApplicationShortcuts();
     void validationSeesAllLinesAndReportsChanges();
     void showsTheFocusRingAroundTheWholeField();
     void showsNoFocusRingWhenSwitchedOff();
@@ -311,6 +312,38 @@ void tst_FancyTextEdit::returnOnThePopupDoesNotReachTheDialog()
     QCOMPARE(clickedSpy.size(), 0);
     QVERIFY(!completer->popup()->isVisible());
     QCOMPARE(edit->text(), "foo\nbar");
+}
+
+void tst_FancyTextEdit::escapeOnThePopupDoesNotTriggerApplicationShortcuts()
+{
+    QDialog window;
+    auto layout = new QVBoxLayout(&window);
+    auto edit = new FancyTextEdit;
+    layout->addWidget(edit);
+    QCompleter *completer = historyCompleter(edit);
+    edit->setSpecialCompleter(completer);
+    QAction action;
+    action.setShortcut(QKeySequence(Qt::Key_Escape));
+    action.setShortcutContext(Qt::ApplicationShortcut);
+    window.addAction(&action);
+    int triggered = 0;
+    connect(&action, &QAction::triggered, &window, [&triggered] { ++triggered; });
+    window.show();
+    QVERIFY(QTest::qWaitForWindowActive(&window));
+    inputOf(*edit)->setFocus();
+    edit->setText("foo");
+    QTest::keyClick(inputOf(*edit), Qt::Key_Down);
+    QVERIFY(completer->popup()->isVisible());
+
+    QTest::keyClick(completer->popup()->windowHandle(), Qt::Key_Escape);
+
+    QCOMPARE(triggered, 0);
+    QVERIFY(!completer->popup()->isVisible());
+    QVERIFY(window.isVisible());
+    QVERIFY(inputOf(*edit)->hasFocus());
+
+    QTest::keyClick(window.windowHandle(), Qt::Key_Escape);
+    QCOMPARE(triggered, 1);
 }
 
 void tst_FancyTextEdit::validationSeesAllLinesAndReportsChanges()

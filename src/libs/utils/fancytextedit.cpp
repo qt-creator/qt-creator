@@ -565,6 +565,18 @@ QSize FancyTextEdit::minimumSizeHint() const
     return {d->sideMargin(Left) + d->sideMargin(Right) + 20, sizeHint().height()};
 }
 
+bool FancyTextEdit::event(QEvent *event)
+{
+    if (event->type() == QEvent::ShortcutOverride && d->completionPopupVisible()) {
+        auto ke = static_cast<QKeyEvent *>(event);
+        if (ke->key() == Qt::Key_Escape && !ke->modifiers()) {
+            ke->accept();
+            return true;
+        }
+    }
+    return QWidget::event(event);
+}
+
 void FancyTextEdit::paintEvent(QPaintEvent *)
 {
     QStylePainter painter(this);
