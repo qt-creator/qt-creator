@@ -341,17 +341,17 @@ private:
     QTreeView *m_view;
 };
 
-struct SetInContext
+struct BranchRefreshBlocker
 {
-    explicit SetInContext(BranchModel *model) : m_model(model)
+    explicit BranchRefreshBlocker(BranchModel *model) : m_model(model)
     {
         m_model->setRefreshBlocked(true);
     }
-    SetInContext(const SetInContext &) = delete;
-    SetInContext &operator=(const SetInContext &) = delete;
-    SetInContext(SetInContext &&) = delete;
-    SetInContext &operator=(SetInContext &&) = delete;
-    ~SetInContext() { if (m_model) m_model->setRefreshBlocked(false); }
+    BranchRefreshBlocker(const BranchRefreshBlocker &) = delete;
+    BranchRefreshBlocker &operator=(const BranchRefreshBlocker &) = delete;
+    BranchRefreshBlocker(BranchRefreshBlocker &&) = delete;
+    BranchRefreshBlocker &operator=(BranchRefreshBlocker &&) = delete;
+    ~BranchRefreshBlocker() { if (m_model) m_model->setRefreshBlocked(false); }
     QPointer<BranchModel> m_model;
 };
 
@@ -574,7 +574,7 @@ void BranchView::slotCustomContextMenu(const QPoint &point)
     QSingleTaskTreeRunner taskTreeRunner;
     QAction *mergeAction = nullptr;
 
-    SetInContext block(m_model);
+    BranchRefreshBlocker block(m_model);
     QMenu contextMenu;
     if (isLocal || hasActions)
         contextMenu.addAction(Tr::tr("&Add..."), this, &BranchView::add);
@@ -782,7 +782,7 @@ bool BranchView::add()
         return true;
     }
 
-    SetInContext block(m_model);
+    BranchRefreshBlocker block(m_model);
     QModelIndex trackedIndex = selectedIndex();
     QString trackedBranch = m_model->fullName(trackedIndex);
     if (trackedBranch.isEmpty()) {
@@ -818,7 +818,7 @@ bool BranchView::add()
             QMetaObject::invokeMethod(self, [self, repository, ref, hash, checkoutAfter] {
                 if (!self || self->m_model->repository() != repository)
                     return;
-                SetInContext block(self->m_model);
+                BranchRefreshBlocker block(self->m_model);
                 const QModelIndex index = findBranchIndex(self->m_model, ref, hash);
                 if (!index.isValid())
                     return;
@@ -843,7 +843,7 @@ bool BranchView::add()
 
 bool BranchView::checkout()
 {
-    SetInContext block(m_model);
+    BranchRefreshBlocker block(m_model);
     const FilePath workingDirectory = m_model->repository();
     if (!Core::DocumentManager::saveAllModifiedDocuments())
         return false;
@@ -972,7 +972,7 @@ bool BranchView::remove()
         QMetaObject::invokeMethod(self, [self, confirmDelete, merged] {
             if (!self)
                 return;
-            SetInContext block(self->m_model);
+            BranchRefreshBlocker block(self->m_model);
             confirmDelete(merged);
         }, Qt::QueuedConnection);
     };
@@ -1108,7 +1108,7 @@ void BranchView::log(const QModelIndex &idx)
     const QString branchName = m_model->fullName(idx, true);
     if (branchName.isEmpty())
         return;
-    SetInContext block(m_model);
+    BranchRefreshBlocker block(m_model);
     gitClient().log(m_model->repository(), QString(), false, {branchName});
 }
 
@@ -1117,7 +1117,7 @@ void BranchView::reflog(const QModelIndex &idx)
     const QString branchName = m_model->fullName(idx, true);
     if (branchName.isEmpty())
         return;
-    SetInContext block(m_model);
+    BranchRefreshBlocker block(m_model);
     gitClient().reflog(m_model->repository(), branchName);
 }
 

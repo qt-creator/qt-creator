@@ -388,14 +388,14 @@ private:
     bool m_graphVisible = true;
 };
 
-struct SetInContext
+struct GraphRefreshBlocker
 {
-    SetInContext(bool &block) : m_block(block)
+    GraphRefreshBlocker(bool &block) : m_block(block)
     {
         m_origValue = m_block;
         m_block = true;
     }
-    ~SetInContext() { m_block = m_origValue; }
+    ~GraphRefreshBlocker() { m_block = m_origValue; }
     bool &m_block;
     bool m_origValue;
 };
@@ -580,7 +580,7 @@ void GitGraphView::showCommit(const QModelIndex &index)
     if (commitIndex.row() < 0 || commitIndex.row() >= m_model->commitCount())
         return;
     {
-        SetInContext block(m_blockRefresh);
+        GraphRefreshBlocker block(m_blockRefresh);
         const CommitEntry &entry = m_model->entryAt(commitIndex.row());
         const QList<FileChange> &files = m_model->filesAt(commitIndex.row());
         // Show the whole commit for commit rows, and for files of parentless
@@ -617,7 +617,7 @@ void GitGraphView::slotCustomContextMenu(const QPoint &point)
     {
         // Scoped, so that a refresh postponed by one of the actions is not
         // blocked again when it is carried out below.
-        SetInContext block(m_blockRefresh);
+        GraphRefreshBlocker block(m_blockRefresh);
         QMenu contextMenu;
         const QString file = index.data(GitGraphModel::FilePathRole).toString();
         if (!file.isEmpty()) {
