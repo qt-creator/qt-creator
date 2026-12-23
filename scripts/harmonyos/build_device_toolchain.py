@@ -261,8 +261,12 @@ def retrieve(url: str, target: Path) -> None:
     """Download, waiting out rate limits and server errors.
 
     GitHub answers 429 to archive downloads when it gets too many, which would
-    otherwise end a run that has been building for an hour.
+    otherwise end a run that has been building for an hour. The mirror of
+    OpenHarmony answers 403 to the name that Python gives itself.
     """
+    opener = urllib.request.build_opener()
+    opener.addheaders = [("User-Agent", "qt-creator-build")]
+    urllib.request.install_opener(opener)
     attempts = 6
     for attempt in range(1, attempts + 1):
         try:
