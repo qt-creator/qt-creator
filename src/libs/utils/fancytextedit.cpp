@@ -112,6 +112,7 @@ public:
     bool m_hadText = false;
     bool m_isValid = true;
     bool m_forwardingKey = false;
+    bool m_forwardedKeyIgnored = false;
     const QKeyEvent *m_ignoredKeyEvent = nullptr;
 };
 
@@ -585,14 +586,22 @@ void FancyTextEdit::resizeEvent(QResizeEvent *)
 void FancyTextEdit::keyPressEvent(QKeyEvent *event)
 {
     // A key the edit ignores propagates back here.
-    if (d->m_forwardingKey || event == d->m_ignoredKeyEvent) {
+    if (d->m_forwardingKey) {
+        d->m_forwardedKeyIgnored = true;
+        event->accept();
+        return;
+    }
+    if (event == d->m_ignoredKeyEvent) {
         d->m_ignoredKeyEvent = nullptr;
         event->ignore();
         return;
     }
     d->m_forwardingKey = true;
+    d->m_forwardedKeyIgnored = false;
     QCoreApplication::sendEvent(d->m_edit, event);
     d->m_forwardingKey = false;
+    if (d->m_forwardedKeyIgnored)
+        event->ignore();
     d->m_ignoredKeyEvent = nullptr; // The event does not outlive its delivery
 }
 

@@ -7,9 +7,11 @@
 #include <QAbstractItemView>
 #include <QAction>
 #include <QCompleter>
+#include <QDialog>
 #include <QFocusFrame>
 #include <QLineEdit>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QSignalSpy>
 #include <QStringListModel>
 #include <QStyleFactory>
@@ -35,6 +37,7 @@ private slots:
     void returnWhileCompletingEmitsOnce();
     void keysAreNotDroppedAfterReturnOnThePopup();
     void completingEmitsTextChangedOnce();
+    void returnOnThePopupDoesNotReachTheDialog();
     void validationSeesAllLinesAndReportsChanges();
     void showsTheFocusRingAroundTheWholeField();
     void showsNoFocusRingWhenSwitchedOff();
@@ -282,6 +285,32 @@ void tst_FancyTextEdit::completingEmitsTextChangedOnce()
 
     QCOMPARE(edit.text(), "foo\nbar");
     QCOMPARE(textChangedSpy.size(), 1);
+}
+
+void tst_FancyTextEdit::returnOnThePopupDoesNotReachTheDialog()
+{
+    QDialog dialog;
+    auto layout = new QVBoxLayout(&dialog);
+    auto edit = new FancyTextEdit;
+    layout->addWidget(edit);
+    auto button = new QPushButton;
+    button->setDefault(true);
+    layout->addWidget(button);
+    QSignalSpy clickedSpy(button, &QPushButton::clicked);
+    QCompleter *completer = historyCompleter(edit);
+    edit->setSpecialCompleter(completer);
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    edit->setText("foo\n");
+    QTest::keyClick(inputOf(*edit), Qt::Key_Down);
+    QVERIFY(completer->popup()->isVisible());
+    QTest::keyClick(completer->popup(), Qt::Key_Down);
+
+    QTest::keyClick(completer->popup(), Qt::Key_Return);
+
+    QCOMPARE(clickedSpy.size(), 0);
+    QVERIFY(!completer->popup()->isVisible());
+    QCOMPARE(edit->text(), "foo\nbar");
 }
 
 void tst_FancyTextEdit::validationSeesAllLinesAndReportsChanges()

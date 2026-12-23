@@ -206,9 +206,8 @@ bool FindToolWindow::event(QEvent *event)
         auto ke = static_cast<QKeyEvent *>(event);
         if ((ke->key() == Qt::Key_Return || ke->key() == Qt::Key_Enter)
                 && (ke->modifiers() == Qt::NoModifier || ke->modifiers() == Qt::KeypadModifier)) {
-            // The search term handles its Return itself, see searchOnReturn(). An ignored
-            // key press from the completer propagates up to here, too. Ask the window rather
-            // than QApplication, which has no focus widget while the window is inactive.
+            // The search term handles its Return itself, see searchOnReturn(). Ask the window
+            // rather than QApplication, which has no focus widget while the window is inactive.
             if (m_searchTerm->isAncestorOf(window()->focusWidget()))
                 return QWidget::event(event);
             ke->accept();
