@@ -387,6 +387,33 @@ static QtSupport::QtVersion *createQtVersion(const FilePath &prefix, const FileP
     return version;
 }
 
+static FilePath qmakeIn(const FilePath &prefix)
+{
+    return (prefix / "bin" / "qmake").withExecutableSuffix();
+}
+
+static QtSupport::QtVersion *registeredQtVersion(const FilePath &prefix)
+{
+    return QtSupport::QtVersionManager::version(
+        [qmake = qmakeIn(prefix), &prefix](const QtSupport::QtVersion *version) {
+            return version->qmakeFilePath() == qmake || version->qtFilePath() == prefix;
+        });
+}
+
+static void registerQtVersion(const FilePath &prefix, ScanResult *result)
+{
+    if (QtSupport::QtVersion *known = registeredQtVersion(prefix)) {
+        if (known->type() != QLatin1String(Constants::HARMONYOS_QT_TYPE))
+            result->mistyped.append(known);
+        return;
+    }
+    QtSupport::QtVersion *version = createQtVersion(prefix, qmakeIn(prefix));
+    if (!version)
+        return;
+    QtSupport::QtVersionManager::addVersion(version);
+    result->added.append(version);
+}
+
 // Registers the Qt for HarmonyOS installations in root that are not known here yet.
 static ScanResult registerQtVersions(const FilePath &root)
 {
@@ -394,21 +421,7 @@ static ScanResult registerQtVersions(const FilePath &root)
     const DirFilterFlags dirs = DirFilterFlag::Dirs | DirFilterFlag::NoDotAndDotDot;
     for (const FilePath &versionDir : root.dirEntries({{"*"}, dirs})) {
         for (const FilePath &prefix : versionDir.dirEntries({{"harmonyos*"}, dirs})) {
-            const FilePath qmake = (prefix / "bin" / "qmake").withExecutableSuffix();
-            if (QtSupport::QtVersion *known = QtSupport::QtVersionManager::version(
-                    [&qmake, &prefix](const QtSupport::QtVersion *version) {
-                        return version->qmakeFilePath() == qmake
-                               || version->qtFilePath() == prefix;
-                    })) {
-                if (known->type() != QLatin1String(Constants::HARMONYOS_QT_TYPE))
-                    result.mistyped.append(known);
-                continue;
-            }
-            QtSupport::QtVersion *version = createQtVersion(prefix, qmake);
-            if (!version)
-                continue;
-            QtSupport::QtVersionManager::addVersion(version);
-            result.added.append(version);
+            registerQtVersion(prefix, &result);
         }
     }
     return result;
