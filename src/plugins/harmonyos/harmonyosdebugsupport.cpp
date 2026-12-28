@@ -1259,10 +1259,10 @@ static Group installedHoldRecipe(
         return true;
     };
 
-    const auto onApplicationEnded = [runControl, barrier, gateStorage, holdStorage] {
+    const auto onApplicationEnded = [runControl, gateStorage, holdStorage] {
         holdStorage->ended = true;
         if (gateStorage->ready || gateStorage->failed)
-            return;
+            return true;
         gateStorage->failed = true;
         if (!gateStorage->canceled) {
             const QString message
@@ -1271,7 +1271,7 @@ static Group installedHoldRecipe(
                       : Tr::tr("The application ended before it waited for the debugger.");
             runControl->postMessage(message, ErrorMessageFormat);
         }
-        barrier->stopWithResult(DoneResult::Error);
+        return false;
     };
 
     const auto onWaitTimedOut = [runControl, gateStorage] {
