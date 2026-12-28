@@ -334,11 +334,12 @@ std::optional<InstalledRunInfo> parseInstalledRunInfo(const QByteArray &contents
     if (!document.isObject())
         return {};
     const QJsonObject object = document.object();
-    const QString scheme = packageRunScheme(object.value("bundleName").toString());
+    const QString bundleName = object.value("bundleName").toString();
+    const QString scheme = packageRunScheme(bundleName);
     const QByteArray key = object.value("key").toString().toLatin1();
     if (scheme.isEmpty() || !isInstalledRunKey(key))
         return {};
-    return InstalledRunInfo{scheme, key};
+    return InstalledRunInfo{bundleName, scheme, key};
 }
 
 static QStringList permissionNames(const QJsonArray &permissions)
@@ -855,6 +856,7 @@ private slots:
         const QByteArray contents = installedRunInfoContents("com.example.hello", key);
         const std::optional<InstalledRunInfo> info = parseInstalledRunInfo(contents);
         QVERIFY(info);
+        QCOMPARE(info->bundleName, QString("com.example.hello"));
         QCOMPARE(info->key, key);
         QCOMPARE(info->scheme, packageRunScheme("com.example.hello"));
     }

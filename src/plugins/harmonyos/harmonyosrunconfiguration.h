@@ -123,7 +123,8 @@ HarmonyOsExtras harmonyOsExtras(const Utils::FilePath &buildDir, const QString &
 
 // Where the runner holds an application for a debugger, as it reported it: the libraries it
 // mapped itself, which the debugger cannot find by itself, each with its slide, whether the
-// debugger released the application, and whether the application ended.
+// debugger released the application, whether the application ended, and whether an installed
+// one was started and not ended by its run.
 class RunnerHold
 {
 public:
@@ -131,6 +132,7 @@ public:
     QList<std::pair<Utils::FilePath, QString>> slides;
     bool released = false;
     bool ended = false;
+    bool leftToEnd = false;
 };
 
 // A run through the runner that holds the application until a debugger has it, and
@@ -193,7 +195,10 @@ enum class InstalledRun { Plain, Debugged };
 // A run of the package installed on this device. A debugged run leaves reporting the start
 // to the debugger, and a paused application cannot answer a stop in time.
 QtTaskTree::Group installedRunRecipe(ProjectExplorer::RunControl *runControl,
-                                     InstalledRun run = InstalledRun::Plain);
+                                     InstalledRun run = InstalledRun::Plain,
+                                     const std::function<void(bool)> &setLeftToEnd = {});
+QtTaskTree::ExecutableItem endInstalledApplicationTask(
+    ProjectExplorer::RunControl *runControl, const QtTaskTree::Storage<QString> &bundle);
 
 // The device does not execute what it built, so a plain executable runs in qtchost.
 Utils::Result<> checkQtcHostAvailable();

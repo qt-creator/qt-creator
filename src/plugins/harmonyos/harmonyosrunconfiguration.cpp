@@ -31,7 +31,6 @@
 #include <QtTaskTree/qtasktree.h>
 
 #include <QCryptographicHash>
-#include <QDesktopServices>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -774,7 +773,7 @@ static QPointer<RunControl> &channelHolder()
 static auto stopEarlierRun(RunControl *runControl)
 {
     return [runControl](QBarrier &barrier) {
-        RunControl * const earlier = channelHolder();
+        RunControl * const earlier = std::exchange(channelHolder(), runControl);
         if (!earlier || earlier == runControl || earlier->isStopped())
             return SetupResult::StopWithSuccess;
         runControl->postMessage(Tr::tr("Stopping \"%1\" before starting this run.")
@@ -793,7 +792,7 @@ static auto stopEarlierRun(RunControl *runControl)
 
     An installed application cannot be started with output and Stop the way a process is:
     Qt Creator is a sandboxed application itself, so it opens a listener on the device's own
-    loopback and starts the package through the URI scheme it declares,
+    loopback and starts the package with \c{aa start -U} and a URI of the scheme it declares,
     \c{<scheme>://run/<port>/<token>}.
     The template's ability hands the URI and a key to a native helper, which connects to
     the port and answers with an HMAC-SHA256 proof over \c{app:<port>/<token>}. Qt Creator
@@ -811,9 +810,15 @@ class InstalledRunChannel final : public QTcpServer
     Q_OBJECT
 
 public:
+    static constexpr std::chrono::milliseconds defaultAuthenticationTimeout = 2s;
+    static constexpr std::chrono::milliseconds defaultStopTimeout = 3s;
+
     InstalledRunChannel(const QByteArray &key, const QByteArray &arguments,
-                        std::chrono::milliseconds authenticationTimeout = 2s)
+                        std::chrono::milliseconds authenticationTimeout
+                        = defaultAuthenticationTimeout,
+                        std::chrono::milliseconds stopTimeout = defaultStopTimeout)
         : m_key(key), m_arguments(arguments), m_authenticationTimeout(authenticationTimeout)
+        , m_stopTimeout(stopTimeout)
     {
         connect(this, &QTcpServer::newConnection, this, [this] {
             while (QTcpSocket *socket = nextPendingConnection())
@@ -858,7 +863,7 @@ public:
 
         m_peer->write(&stopCommand, sizeof(stopCommand));
         m_peer->flush();
-        QTimer::singleShot(stopTimeout, m_peer.data(), [this, peer = m_peer] {
+        QTimer::singleShot(m_stopTimeout, m_peer.data(), [this, peer = m_peer] {
             if (peer && peer->state() != QAbstractSocket::UnconnectedState) {
                 emit stopTimedOut();
                 peer->abort();
@@ -940,21 +945,106 @@ private:
             emit output(bytes);
     }
 
-    static constexpr auto stopTimeout = 3s;
     static constexpr char stopCommand = 'S';
     const QByteArray m_token = randomHex(16);
     const QByteArray m_key;
     const QByteArray m_arguments;
     const std::chrono::milliseconds m_authenticationTimeout;
+    const std::chrono::milliseconds m_stopTimeout;
     QPointer<QTcpSocket> m_peer;
     QList<QPointer<QTcpSocket>> m_unauthenticated;
     quint16 m_port = 0;
     bool m_ready = false;
 };
 
-Group installedRunRecipe(RunControl *runControl, InstalledRun run)
+class InstalledLaunch
+{
+public:
+    InstalledRunInfo info;
+    QByteArray argumentJson;
+};
+
+class InstalledRunSettings
+{
+public:
+    FilePath abilityAssistant = FilePath::fromString(Constants::HARMONYOS_ABILITY_ASSISTANT);
+    std::chrono::milliseconds forceStopTimeout = 5s;
+    std::chrono::milliseconds startTimeout = 10s;
+    std::chrono::milliseconds connectTimeout = 10s;
+    std::chrono::milliseconds authenticationTimeout
+        = InstalledRunChannel::defaultAuthenticationTimeout;
+    std::chrono::milliseconds stopTimeout = InstalledRunChannel::defaultStopTimeout;
+};
+
+static QStringList startAbilityArguments(const QString &bundle)
+{
+    return {"start",
+            "-a", Constants::HARMONYOS_ABILITY_NAME,
+            "-b", bundle,
+            "-m", Constants::HARMONYOS_MODULE_NAME};
+}
+
+static ExecutableItem localForceStopTask(const InstalledRunSettings &settings,
+                                         const std::function<QString()> &bundle,
+                                         const std::function<void()> &onFailed = {})
+{
+    const auto onSetup = [abilityAssistant = settings.abilityAssistant, bundle](Process &process) {
+        process.setCommand({abilityAssistant, {"force-stop", bundle()}});
+    };
+    const auto onDone = [onFailed](const Process &process, DoneWith result) {
+        // aa exits with 0 also when it reports an error.
+        if (result != DoneWith::Cancel && onFailed
+            && !process.allOutput().contains("force stop process successfully")) {
+            onFailed();
+        }
+        return DoneResult::Success;
+    };
+    return ProcessTask(onSetup, onDone).withTimeout(settings.forceStopTimeout, onFailed)
+           || successItem;
+}
+
+static void reportForceStopFailed(RunControl *runControl)
+{
+    runControl->postMessage(Tr::tr("Cannot end the application with \"aa force-stop\"."),
+                            ErrorMessageFormat);
+}
+
+ExecutableItem endInstalledApplicationTask(RunControl *runControl, const Storage<QString> &bundle)
+{
+    return localForceStopTask({}, [bundle] { return *bundle; },
+                              [runControl] { reportForceStopFailed(runControl); });
+}
+
+static Result<InstalledLaunch> installedLaunch(RunControl *runControl)
+{
+    BuildConfiguration *const current = runControl->buildConfiguration();
+    if (!current)
+        return ResultError(Tr::tr("The run has no build configuration."));
+    const Result<InstalledRunInfo> info = installedRunInfo(current);
+    if (!info)
+        return ResultError(info.error());
+    const QStringList arguments
+        = harmonyOsExtras(current->buildDirectory(), current->activeBuildKey()).launchArguments
+          + runControl->commandLine().splitArguments();
+    const QByteArray argumentJson
+        = QJsonDocument(QJsonArray::fromStringList(arguments)).toJson(QJsonDocument::Compact);
+    constexpr qsizetype maxArgumentBytes = 64 * 1024;
+    if (argumentJson.size() >= maxArgumentBytes)
+        return ResultError(Tr::tr("The application's launch arguments are too long."));
+    return InstalledLaunch{*info, argumentJson};
+}
+
+static Group assistedRunRecipe(RunControl *runControl, InstalledRun run,
+                               const std::function<Result<InstalledLaunch>()> &prepareLaunch,
+                               const InstalledRunSettings &settings,
+                               const std::function<void(bool)> &setLeftToEnd = {})
 {
     const bool debugged = run == InstalledRun::Debugged;
+    const Storage<InstalledRunInfo> launch;
+    const Storage<QUrl> startUrl;
+    const Storage<bool> startAttempted;
+    const Storage<bool> startFailed;
+    const Storage<bool> stopUnanswered;
     const Storage<std::unique_ptr<InstalledRunChannel>> channel;
     const Storage<QStringDecoder> decoder;
     const Storage<bool> canceled;
@@ -962,8 +1052,70 @@ Group installedRunRecipe(RunControl *runControl, InstalledRun run)
     const QStoredBarrier connected;
     const QStoredBarrier disconnected;
 
+    const auto bundle = [launch] { return launch->bundleName; };
+    const auto onStartSetup = [abilityAssistant = settings.abilityAssistant, launch, startUrl,
+                               startAttempted, setLeftToEnd](Process &process) {
+        *startAttempted = true;
+        if (setLeftToEnd)
+            setLeftToEnd(true);
+        process.setCommand({abilityAssistant, startAbilityArguments(launch->bundleName)
+                                                  + QStringList{"-U", startUrl->toString()}});
+    };
+    const auto onStartDone = [abilityAssistant = settings.abilityAssistant, runControl, canceled,
+                              startFailed](const Process &process, DoneWith result) {
+        if (result == DoneWith::Cancel || *canceled)
+            return DoneResult::Error;
+        const QString answer = process.allOutput().trimmed();
+        if (answer.contains("start ability successfully"))
+            return DoneResult::Success;
+        *startFailed = true;
+        const QString reason = answer.isEmpty()
+                                   ? process.exitMessage({abilityAssistant, {"start"}})
+                                   : answer;
+        runControl->postMessage(Tr::tr("\"aa start\" failed: %1").arg(reason),
+                                ErrorMessageFormat);
+        if (answer.isEmpty()) {
+            runControl->postMessage(
+                Tr::tr("Qt Creator may need ohos.permission.CUSTOM_SANDBOX to run aa."),
+                ErrorMessageFormat);
+        }
+        return DoneResult::Error;
+    };
+    const auto onStartTimedOut = [runControl, canceled, startFailed] {
+        if (*canceled)
+            return;
+        *startFailed = true;
+        runControl->postMessage(Tr::tr("\"aa start\" did not answer."), ErrorMessageFormat);
+    };
+
+    const auto onConnectDone = [runControl, canceled](DoneWith result) {
+        if (result != DoneWith::Error || *canceled)
+            return;
+        runControl->postMessage(
+            Tr::tr("The installed application did not connect. Check that the application starts "
+                   "on the device, and deploy it again if another package or another installation "
+                   "of Qt Creator replaced it on the device."), ErrorMessageFormat);
+    };
+    const auto onConnected = [runControl, channel, canceled, debugged] {
+        if (!(*channel)->ready()) {
+            if (!*canceled) {
+                runControl->postMessage(Tr::tr("The installed application could not start with "
+                                               "output and Stop enabled."), ErrorMessageFormat);
+            }
+            return SetupResult::StopWithError;
+        }
+        if (!*canceled && !debugged)
+            runControl->reportStarted();
+        return SetupResult::Continue;
+    };
+    const auto onForceStopFailed = [runControl, startFailed] {
+        if (!*startFailed)
+            reportForceStopFailed(runControl);
+    };
+
     return Group {
-        channel, decoder, canceled, cancelScope, connected, disconnected,
+        launch, startUrl, startAttempted, startFailed, stopUnanswered, channel, decoder,
+        canceled, cancelScope, connected, disconnected,
         onGroupSetup([=] {
             bool *const cancelRequested = canceled.activeStorage();
             auto *const server = channel.activeStorage();
@@ -985,33 +1137,15 @@ Group installedRunRecipe(RunControl *runControl, InstalledRun run)
                 return *canceled ? SetupResult::StopWithSuccess : SetupResult::Continue;
             }),
             QSyncTask([=] {
-                BuildConfiguration *const current = runControl->buildConfiguration();
-                if (!current) {
-                    runControl->postMessage(Tr::tr("The run has no build configuration."),
-                                            ErrorMessageFormat);
+                const Result<InstalledLaunch> prepared = prepareLaunch();
+                if (!prepared) {
+                    runControl->postMessage(prepared.error(), ErrorMessageFormat);
                     return false;
                 }
-                const Result<InstalledRunInfo> launch = installedRunInfo(current);
-                if (!launch) {
-                    runControl->postMessage(launch.error(), ErrorMessageFormat);
-                    return false;
-                }
-                const QStringList arguments
-                    = harmonyOsExtras(current->buildDirectory(), current->activeBuildKey())
-                          .launchArguments
-                      + runControl->commandLine().splitArguments();
-                const QByteArray argumentJson
-                    = QJsonDocument(QJsonArray::fromStringList(arguments))
-                          .toJson(QJsonDocument::Compact);
-
-                constexpr qsizetype maxArgumentBytes = 64 * 1024;
-                if (argumentJson.size() >= maxArgumentBytes) {
-                    runControl->postMessage(
-                        Tr::tr("The application's launch arguments are too long."),
-                        ErrorMessageFormat);
-                    return false;
-                }
-                auto server = std::make_unique<InstalledRunChannel>(launch->key, argumentJson);
+                *launch = prepared->info;
+                auto server = std::make_unique<InstalledRunChannel>(
+                    launch->key, prepared->argumentJson, settings.authenticationTimeout,
+                    settings.stopTimeout);
                 if (!server->listenOnLoopback()) {
                     runControl->postMessage(Tr::tr("Cannot listen for application output: %1.")
                                                 .arg(server->errorString()), ErrorMessageFormat);
@@ -1030,12 +1164,14 @@ Group installedRunRecipe(RunControl *runControl, InstalledRun run)
                         started->advance();
                 }, Qt::QueuedConnection);
                 QObject::connect(receiver, &InstalledRunChannel::stopTimedOut, receiver,
-                                 [runControl, debugged] {
+                                 [runControl, debugged,
+                                  unanswered = stopUnanswered.activeStorage()] {
+                    *unanswered = true;
                     if (debugged)
                         return;
                     runControl->postMessage(
-                        Tr::tr("The installed application did not stop in time."),
-                        ErrorMessageFormat);
+                        Tr::tr("The installed application did not stop in time. Ending it "
+                               "with aa."), NormalMessageFormat);
                 });
                 *decoder = QStringDecoder(QStringDecoder::Utf8);
                 auto *const outputDecoder = decoder.activeStorage();
@@ -1044,54 +1180,62 @@ Group installedRunRecipe(RunControl *runControl, InstalledRun run)
                     runControl->postMessage((*outputDecoder)(bytes), StdOutFormat, false);
                 });
 
-                QUrl url;
-                url.setScheme(launch->scheme);
-                url.setHost("run");
-                url.setPath(QString("/%1/%2").arg(server->port())
-                                .arg(QString::fromLatin1(server->token())));
+                startUrl->setScheme(launch->scheme);
+                startUrl->setHost("run");
+                startUrl->setPath(QString("/%1/%2").arg(server->port())
+                                      .arg(QString::fromLatin1(server->token())));
                 *channel = std::move(server);
-                channelHolder() = runControl;
-                if (!QDesktopServices::openUrl(url)) {
-                    runControl->postMessage(Tr::tr("The device did not accept \"%1://run\".")
-                                                .arg(launch->scheme), ErrorMessageFormat);
-                    return false;
-                }
                 return true;
             }),
             Group {
-                parallel,
-                stopOnSuccessOrError,
-                barrierAwaiterTask(connected),
-                timeoutTask(10s),
-                onGroupDone([runControl](DoneWith result) {
-                    if (result == DoneWith::Error) {
-                        runControl->postMessage(
-                            Tr::tr("The installed application did not connect. Close any running "
-                                   "instance, check that the application starts on the device, "
-                                   "and deploy it again if another package or another "
-                                   "installation of Qt Creator replaced it on the device."),
-                            ErrorMessageFormat);
+                stopOnSuccess,
+                Group {
+                    Group {
+                        parallel,
+                        stopOnSuccessOrError,
+                        barrierAwaiterTask(connected),
+                        Group {
+                            localForceStopTask(settings, bundle),
+                            ProcessTask(onStartSetup, onStartDone)
+                                .withTimeout(settings.startTimeout, onStartTimedOut),
+                            Group {
+                                timeoutTask(settings.connectTimeout),
+                                onGroupDone(onConnectDone)
+                            }
+                        }
+                    },
+                    Group {
+                        onGroupSetup(onConnected),
+                        barrierAwaiterTask(disconnected),
+                        QSyncTask([stopUnanswered, setLeftToEnd] {
+                            if (!*stopUnanswered && setLeftToEnd)
+                                setLeftToEnd(false);
+                            return !*stopUnanswered;
+                        })
                     }
-                })
-            },
-            Group {
-                onGroupSetup([=] {
-                    if (!(*channel)->ready()) {
-                        if (*canceled)
-                            return SetupResult::StopWithSuccess;
-                        runControl->postMessage(Tr::tr("The installed application could not start "
-                                                       "with output and Stop enabled."),
-                                                ErrorMessageFormat);
-                        return SetupResult::StopWithError;
-                    }
-                    if (!*canceled && !debugged)
-                        runControl->reportStarted();
-                    return SetupResult::Continue;
-                }),
-                barrierAwaiterTask(disconnected)
+                },
+                Group {
+                    onGroupSetup([canceled, startAttempted] {
+                        return *canceled && !*startAttempted ? SetupResult::StopWithSuccess
+                                                             : SetupResult::Continue;
+                    }),
+                    localForceStopTask(settings, bundle, onForceStopFailed),
+                    QSyncTask([canceled, setLeftToEnd] {
+                        if (setLeftToEnd)
+                            setLeftToEnd(false);
+                        return *canceled;
+                    })
+                }
             }
         }
     };
+}
+
+Group installedRunRecipe(RunControl *runControl, InstalledRun run,
+                         const std::function<void(bool)> &setLeftToEnd)
+{
+    return assistedRunRecipe(
+        runControl, run, [runControl] { return installedLaunch(runControl); }, {}, setLeftToEnd);
 }
 
 bool isPlainExecutable(const FilePath &library, const FilePath &target)
@@ -1539,10 +1683,7 @@ Group deviceRunRecipe(RunControl *runControl, const std::optional<RunnerDebuggin
         = harmonyOsExtras(bc->buildDirectory(), bc->activeBuildKey()).launchArguments;
 
     const auto onStartSetup = [command, bundle, launchArguments](Process &process) {
-        QStringList arguments{"shell", "aa", "start",
-                              "-a", Constants::HARMONYOS_ABILITY_NAME,
-                              "-b", bundle,
-                              "-m", Constants::HARMONYOS_MODULE_NAME};
+        QStringList arguments = QStringList{"shell", "aa"} + startAbilityArguments(bundle);
         if (!launchArguments.isEmpty()) {
             const QByteArray json = QJsonDocument(
                 QJsonArray::fromStringList(launchArguments)).toJson(QJsonDocument::Compact);
@@ -1652,6 +1793,42 @@ void setupHarmonyOsRunSupport()
 }
 
 #ifdef WITH_TESTS
+class QueuedRun
+{
+public:
+    QueuedRun()
+    {
+        const auto onRunSetup = [this](QBarrier &barrier) {
+            if (!canceledSpy.isEmpty())
+                return SetupResult::StopWithSuccess;
+            ++starts;
+            running = &barrier;
+            return SetupResult::Continue;
+        };
+        control.setRunRecipe({
+            QBarrierTask(stopEarlierRun(&control)),
+            QBarrierTask(onRunSetup)
+        });
+    }
+
+    void end() { running->advance(); }
+
+    RunControl control{ProjectExplorer::Constants::NORMAL_RUN_MODE};
+    QSignalSpy canceledSpy{&control, &RunControl::canceled};
+    QPointer<QBarrier> running;
+    int starts = 0;
+};
+
+enum class FakeApplication {
+    StaysAway,
+    DropsBeforeReady,
+    StoppedBeforeReady,
+    Ends,
+    EndsOnStop,
+    IgnoresStop
+};
+enum class StopDuring { Nothing, FirstForceStop, Start };
+
 class HarmonyOsInstalledRunTest final : public QObject
 {
     Q_OBJECT
@@ -1660,6 +1837,241 @@ private:
     static constexpr std::chrono::milliseconds slowAuthenticationTimeout = 1min;
 
 private slots:
+    void testAssistedRun_data()
+    {
+        QTest::addColumn<InstalledRun>("run");
+        QTest::addColumn<QByteArray>("onForceStop");
+        QTest::addColumn<QByteArray>("onStart");
+        QTest::addColumn<FakeApplication>("application");
+        QTest::addColumn<StopDuring>("stopDuring");
+        QTest::addColumn<InstalledRunSettings>("settings");
+        QTest::addColumn<DoneWith>("result");
+        QTest::addColumn<std::optional<int>>("forceStops");
+        QTest::addColumn<QStringList>("messages");
+
+        const InstalledRun plain = InstalledRun::Plain;
+        const InstalledRun debugged = InstalledRun::Debugged;
+        const QByteArray ended = "echo 'force stop process successfully.'";
+        const QByteArray started = "echo 'start ability successfully.'";
+        const QByteArray refused = "echo 'error: refused'";
+        const QByteArray hangs = "exec sleep 600";
+        const QByteArray firstHangs
+            = "[ $(wc -l < \"$calls\") -eq 1 ] && exec sleep 600\n" + refused;
+
+        InstalledRunSettings patient;
+        patient.forceStopTimeout = 1h;
+        patient.startTimeout = 1h;
+        patient.connectTimeout = 1h;
+        patient.authenticationTimeout = 1h;
+        patient.stopTimeout = 1h;
+        InstalledRunSettings shortStart = patient;
+        shortStart.startTimeout = 0ms;
+        InstalledRunSettings shortConnect = patient;
+        shortConnect.connectTimeout = 0ms;
+        InstalledRunSettings shortStop = patient;
+        shortStop.stopTimeout = 0ms;
+        InstalledRunSettings shortStops = shortStop;
+        shortStops.forceStopTimeout = 0ms;
+
+        const std::optional<int> once = 1;
+        const std::optional<int> twice = 2;
+        const std::optional<int> notCounted;
+
+        const QString notStopped = "did not stop in time";
+        const QString notEnded = "Cannot end the application";
+        const QString startFailed = "\"aa start\" failed: error: refused";
+
+        QTest::newRow("application answers Stop")
+            << plain << ended << started << FakeApplication::EndsOnStop << StopDuring::Nothing
+            << patient << DoneWith::Success << once << QStringList();
+        QTest::newRow("application ends")
+            << plain << ended << started << FakeApplication::Ends << StopDuring::Nothing
+            << patient << DoneWith::Success << once << QStringList();
+        QTest::newRow("Stop unanswered")
+            << plain << ended << started << FakeApplication::IgnoresStop << StopDuring::Nothing
+            << shortStop << DoneWith::Success << twice << QStringList{notStopped};
+        QTest::newRow("Stop unanswered, debugged")
+            << debugged << ended << started << FakeApplication::IgnoresStop << StopDuring::Nothing
+            << shortStop << DoneWith::Success << twice << QStringList();
+        QTest::newRow("Stop unanswered, force-stop refused")
+            << plain << refused << started << FakeApplication::IgnoresStop << StopDuring::Nothing
+            << shortStop << DoneWith::Success << twice << QStringList{notStopped, notEnded};
+        QTest::newRow("Stop unanswered, force-stop hangs")
+            << plain << hangs << started << FakeApplication::IgnoresStop << StopDuring::Nothing
+            << shortStops << DoneWith::Success << notCounted
+            << QStringList{notStopped, notEnded};
+        QTest::newRow("start refused")
+            << plain << ended << refused << FakeApplication::StaysAway << StopDuring::Nothing
+            << patient << DoneWith::Error << twice << QStringList{startFailed};
+        QTest::newRow("start and force-stop refused")
+            << plain << refused << refused << FakeApplication::StaysAway << StopDuring::Nothing
+            << patient << DoneWith::Error << twice << QStringList{startFailed};
+        QTest::newRow("start fails without output")
+            << plain << ended << QByteArray("exit 1") << FakeApplication::StaysAway
+            << StopDuring::Nothing << patient << DoneWith::Error << twice
+            << QStringList{"\"aa start\" failed: ", "ohos.permission.CUSTOM_SANDBOX"};
+        QTest::newRow("start does not answer")
+            << plain << ended << hangs << FakeApplication::StaysAway << StopDuring::Nothing
+            << shortStart << DoneWith::Error << twice
+            << QStringList{"\"aa start\" did not answer"};
+        QTest::newRow("start does not answer, force-stop refused")
+            << plain << refused << hangs << FakeApplication::StaysAway << StopDuring::Nothing
+            << shortStart << DoneWith::Error << twice
+            << QStringList{"\"aa start\" did not answer"};
+        QTest::newRow("application does not connect")
+            << plain << ended << started << FakeApplication::StaysAway << StopDuring::Nothing
+            << shortConnect << DoneWith::Error << twice << QStringList{"did not connect"};
+        QTest::newRow("application drops before it is ready")
+            << plain << ended << started << FakeApplication::DropsBeforeReady
+            << StopDuring::Nothing << patient << DoneWith::Error << twice
+            << QStringList{"could not start with output and Stop enabled"};
+        QTest::newRow("Stop during the first force-stop")
+            << plain << firstHangs << started << FakeApplication::StaysAway
+            << StopDuring::FirstForceStop << patient << DoneWith::Success << once << QStringList();
+        QTest::newRow("Stop during the start")
+            << plain << ended << hangs << FakeApplication::StaysAway << StopDuring::Start
+            << patient << DoneWith::Success << twice << QStringList();
+        QTest::newRow("Stop during the handshake")
+            << plain << ended << started << FakeApplication::StoppedBeforeReady
+            << StopDuring::Nothing << patient << DoneWith::Success << twice << QStringList();
+    }
+
+    void testAssistedRun()
+    {
+        if (HostOsInfo::isWindowsHost())
+            QSKIP("The stand-in for aa is a shell script.");
+
+        QFETCH(InstalledRun, run);
+        QFETCH(QByteArray, onForceStop);
+        QFETCH(QByteArray, onStart);
+        QFETCH(FakeApplication, application);
+        QFETCH(StopDuring, stopDuring);
+        QFETCH(InstalledRunSettings, settings);
+        QFETCH(DoneWith, result);
+        QFETCH(std::optional<int>, forceStops);
+        QFETCH(QStringList, messages);
+
+        TemporaryDirectory directory("harmonyos-assisted-run");
+        QVERIFY(directory.isValid());
+        const FilePath callsFile = directory.filePath("calls");
+        settings.abilityAssistant = directory.filePath("aa");
+        const Result<qint64> written = settings.abilityAssistant.writeFileContents(
+            "#!/bin/sh\n[ \"$1\" = probe ] && exit 0\n"
+            "calls='" + callsFile.path().toUtf8() + "'\necho \"$*\" >> \"$calls\"\n"
+            "case \"$1\" in\nforce-stop)\n" + onForceStop + "\n;;\nstart)\n" + onStart
+            + "\n;;\nesac\n");
+        if (!written)
+            QFAIL(qPrintable(written.error()));
+        QVERIFY(settings.abilityAssistant.setPermissions(QFile::ReadOwner | QFile::WriteOwner
+                                                         | QFile::ExeOwner));
+        const auto standInRuns = [&settings] {
+            Process process;
+            process.setCommand({settings.abilityAssistant, {"probe"}});
+            process.runBlocking();
+            return process.result() == ProcessResult::FinishedWithSuccess;
+        };
+        // A process forked by another thread can briefly hold the script open for writing.
+        QTRY_VERIFY(standInRuns());
+        const auto calls = [callsFile](const QByteArray &command) {
+            QByteArrayList lines = callsFile.fileContents().value_or(QByteArray()).split('\n');
+            lines.removeLast();
+            return Utils::filtered(lines, [command](const QByteArray &line) {
+                return line.split(' ').constFirst() == command;
+            });
+        };
+
+        const InstalledLaunch launch{{"com.example.hello", "example", "00ff"}, R"(["argument"])"};
+        RunControl runControl(ProjectExplorer::Constants::NORMAL_RUN_MODE);
+        QSignalSpy startedSpy(&runControl, &RunControl::started);
+        QString output;
+        QStringList posted;
+        connect(&runControl, &RunControl::appendMessage, &runControl,
+                [&](const QString &message, OutputFormat format) {
+            if (format == StdOutFormat)
+                output += message;
+            else
+                posted += message;
+        });
+
+        QTest::failOnWarning(QRegularExpression("Nested execution of handlers"));
+        std::optional<DoneWith> done;
+        QList<bool> leftToEndChanges;
+        QTaskTree taskTree(assistedRunRecipe(
+            &runControl, run, [launch] { return Result<InstalledLaunch>(launch); }, settings,
+            [&leftToEndChanges](bool left) { leftToEndChanges += left; }));
+        connect(&taskTree, &QTaskTree::done, &taskTree, [&done](DoneWith doneWith) {
+            done = doneWith;
+        });
+        taskTree.start();
+
+        if (stopDuring == StopDuring::FirstForceStop) {
+            QTRY_COMPARE(calls("force-stop").size(), 1);
+            runControl.initiateStop();
+        } else if (stopDuring == StopDuring::Start) {
+            QTRY_COMPARE(calls("start").size(), 1);
+            runControl.initiateStop();
+        }
+
+        QTcpSocket socket;
+        if (application != FakeApplication::StaysAway) {
+            QTRY_COMPARE(calls("start").size(), 1);
+            const QByteArray start = calls("start").constFirst();
+            const QByteArray prefix = QByteArray("start -a ") + Constants::HARMONYOS_ABILITY_NAME
+                                      + " -b com.example.hello -m "
+                                      + Constants::HARMONYOS_MODULE_NAME + " -U example://run/";
+            QVERIFY2(start.startsWith(prefix), start.constData());
+            const QByteArray challenge = start.sliced(prefix.size());
+            socket.connectToHost(QHostAddress::LocalHost,
+                                 challenge.left(challenge.indexOf('/')).toUShort());
+            QTRY_COMPARE(socket.state(), QAbstractSocket::ConnectedState);
+            socket.write(QMessageAuthenticationCode::hash(
+                QByteArray("app:" + challenge), QByteArray::fromHex(launch.info.key),
+                QCryptographicHash::Sha256));
+            const QByteArray argumentsFrame = launch.argumentJson + '\0';
+            QByteArray reply;
+            QTRY_VERIFY((reply += socket.readAll()).endsWith(argumentsFrame));
+
+            if (application == FakeApplication::DropsBeforeReady) {
+                socket.abort();
+            } else if (application == FakeApplication::StoppedBeforeReady) {
+                runControl.initiateStop();
+            } else {
+                socket.write("Rhello\n");
+                QTRY_COMPARE(output, QString("hello\n"));
+                if (run == InstalledRun::Plain)
+                    QTRY_COMPARE(startedSpy.size(), 1);
+                if (application == FakeApplication::Ends) {
+                    socket.disconnectFromHost();
+                } else {
+                    runControl.initiateStop();
+                    if (application == FakeApplication::EndsOnStop) {
+                        QTRY_VERIFY(socket.bytesAvailable() > 0);
+                        QCOMPARE(socket.readAll(), QByteArray("S"));
+                        socket.disconnectFromHost();
+                    }
+                }
+            }
+        }
+
+        QTRY_VERIFY(done);
+        QCOMPARE(*done, result);
+        QCOMPARE(posted.size(), messages.size());
+        for (qsizetype i = 0; i < messages.size(); ++i)
+            QVERIFY2(posted.at(i).contains(messages.at(i)), qPrintable(posted.at(i)));
+        const bool ready = !output.isEmpty();
+        QCOMPARE(startedSpy.size(), ready && run == InstalledRun::Plain ? 1 : 0);
+        if (forceStops) {
+            QCOMPARE(calls("force-stop"),
+                     QByteArrayList(*forceStops, "force-stop com.example.hello"));
+            QVERIFY(callsFile.fileContents().value_or(QByteArray()).startsWith("force-stop "));
+        }
+        if (stopDuring == StopDuring::FirstForceStop)
+            QVERIFY(calls("start").isEmpty());
+        const QList<bool> startedAndEnded{true, false};
+        QCOMPARE(leftToEndChanges,
+                 stopDuring == StopDuring::FirstForceStop ? QList<bool>() : startedAndEnded);
+    }
+
     void testPlainExecutable_data()
     {
         QTest::addColumn<FilePath>("library");
@@ -1679,6 +2091,43 @@ private slots:
         QFETCH(FilePath, target);
         QFETCH(bool, isPlain);
         QCOMPARE(isPlainExecutable(library, target), isPlain);
+    }
+
+    void testRunsDoNotOverlap()
+    {
+        QueuedRun first;
+        QueuedRun second;
+        QueuedRun third;
+        first.control.initiateStart();
+        QCOMPARE(first.starts, 1);
+
+        second.control.initiateStart();
+        third.control.initiateStart();
+        QTRY_COMPARE(first.canceledSpy.count(), 1);
+        QTRY_COMPARE(second.canceledSpy.count(), 1);
+        QVERIFY(second.control.isRunning());
+        QCOMPARE(third.starts, 0);
+
+        first.end();
+        QTRY_COMPARE(third.starts, 1);
+        QCOMPARE(second.starts, 0);
+        QVERIFY(second.control.isStopped());
+        third.end();
+    }
+
+    void testStopWhileWaitingForTheEarlierRun()
+    {
+        QueuedRun first;
+        QueuedRun second;
+        first.control.initiateStart();
+        second.control.initiateStart();
+        QTRY_COMPARE(first.canceledSpy.count(), 1);
+
+        second.control.initiateStop();
+        QVERIFY(second.control.isRunning());
+        first.end();
+        QTRY_VERIFY(second.control.isStopped());
+        QCOMPARE(second.starts, 0);
     }
 
     void testProofUsesTheRawKeyBytes()

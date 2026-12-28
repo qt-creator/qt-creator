@@ -38,9 +38,10 @@ them were measured on a consumer HAD-W32.
 * The device's own loopback is reachable from an application, and `hdc` can put
   a listener on it with a reverse forward (`hdc rport`). That is the only
   channel into a launch, and it is used twice, for two different questions.
-* From inside an application sandbox the `aa` command is not reachable, and the
-  only Want an application may send is an implicit one. So Qt Creator on the
-  device starts things by URI scheme, not by name.
+* From inside the default application sandbox the `aa` command is not reachable,
+  and the only Want an application may send is an implicit one. The sandbox of
+  `ohos.permission.CUSTOM_SANDBOX` has `aa`, so Qt Creator on the device
+  requests that permission.
 * A package may not `dlopen` a library that was not installed with it.
 * The system has its own debug start, the one DevEco Studio uses: `aa start -D`
   holds the application in its ArkTS runtime, and `aa process -D` starts a
@@ -158,13 +159,14 @@ a real installed package.
 
 `buildDeviceRunRecipe()` runs what the "Install on this device" deploy
 configuration installed: the run opens a listener on the device's own loopback
-and starts the package through the scheme the template declares, as described
-in `InstalledRunChannel` in `harmonyosrunconfiguration.cpp`. A build that
-produced an application module and was not installed that way is refused, and
-says which deploy configuration to select. `aa` is not reachable from an
-application sandbox, and force-stopping an ability is not something an
-application may do, which is why the package stops itself when Qt Creator sends
-the stop byte.
+and starts the package with `aa start -U` and a URI of the scheme the template
+declares, as described in `InstalledRunChannel` in
+`harmonyosrunconfiguration.cpp`. A build that produced an application module and
+was not installed that way is refused, and says which deploy configuration to
+select. A running instance is ended with `aa force-stop` before the start. The
+package stops itself when Qt Creator sends the stop byte. `aa force-stop` ends
+an application that does not, or that was started and has not connected yet,
+and the run ends only after it.
 
 ## Debugging an application on the device, from a host
 
@@ -403,7 +405,8 @@ the device:
    Detach the run stays with Stop. A server
    of a held application that was not released is ended by taking its one
    connection. A Stop before the debugger attached ends the run without an
-   error.
+   error. When the debugger ends first, as it can on Stop, the installed run is
+   canceled, and the recipe ends the application with `aa force-stop`.
 
 ## The loader
 

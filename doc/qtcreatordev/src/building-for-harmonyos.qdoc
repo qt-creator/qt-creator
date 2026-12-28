@@ -124,7 +124,8 @@
     \row
         \li \c ohos.permission.CUSTOM_SANDBOX
         \li Running command-line tools that the default sandbox refuses, such
-            as a \c node that is installed in the user's folders.
+            as a \c node that is installed in the user's folders, and starting
+            and ending installed applications with \c aa.
     \endtable
 
     The Qt GUI module requests \c ohos.permission.READ_PASTEBOARD for every
@@ -458,8 +459,11 @@
     \uicontrol {Application Output} also shows the messages that the
     application logs with Qt, except those logged before the run connects
     and those that a message handler of the application takes.
-    Close an instance of the application that you opened from the launcher
-    before you run it from \QC. \uicontrol Debug starts the installed
+    \QC ends a running instance of the application before it starts a new one
+    with \c aa. If the application does not stop when you press \uicontrol Stop,
+    \QC ends it with \c{aa force-stop}. \QC needs the
+    \c ohos.permission.CUSTOM_SANDBOX permission to run \c aa.
+    \uicontrol Debug starts the installed
     application in the same way and attaches the debugger before the
     application's own code runs.
 

@@ -1291,7 +1291,8 @@ static Group installedHoldRecipe(
         Group {
             parallel,
             Group {
-                installedRunRecipe(runControl, InstalledRun::Debugged),
+                installedRunRecipe(runControl, InstalledRun::Debugged,
+                                   [holdStorage](bool left) { holdStorage->leftToEnd = left; }),
                 QSyncTask(onApplicationEnded)
             },
             barrierAwaiterTask(barrier).withTimeout(30s, onWaitTimedOut)
@@ -1343,9 +1344,21 @@ static Group installedDebugRecipe(RunControl *runControl, const FilePath &librar
         bundle,
         hold,
         QSyncTask(onCheck),
-        When (kicker, WorkflowPolicy::StopOnSuccessOrError) >> Do {
-            debuggerRecipe(runControl, rp, modifier),
-            runOnAfterRelease(runControl, hold)
+        Group {
+            stopOnSuccess,
+            When (kicker, WorkflowPolicy::StopOnSuccessOrError) >> Do {
+                debuggerRecipe(runControl, rp, modifier),
+                runOnAfterRelease(runControl, hold)
+            },
+            // On Stop the debugger can end first, which cancels the installed run before it
+            // has ended the application.
+            Group {
+                onGroupSetup([hold] {
+                    return hold->leftToEnd ? SetupResult::Continue : SetupResult::StopWithError;
+                }),
+                endInstalledApplicationTask(runControl, bundle),
+                errorItem
+            }
         }
     };
 }

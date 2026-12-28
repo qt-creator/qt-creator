@@ -32,6 +32,7 @@ inline constexpr char HARMONYOS_DEBUG_PLUGIN[] = "qtcdebug";
 inline constexpr char HARMONYOS_USER_DOCUMENTS[] = "/storage/Users/currentUser/Documents";
 inline constexpr char HARMONYOS_NATIVE_PACKAGE_BIN[] = "/data/app/qtctools.org/qtctools_1.0/bin";
 inline constexpr char HARMONYOS_BUNDLE_MANAGER[] = "/bin/bm";
+inline constexpr char HARMONYOS_ABILITY_ASSISTANT[] = "/bin/aa";
 inline constexpr char HARMONYOS_DEBUG_SERVER_PATH[]
     = "/data/app/qtctools.org/qtctools_1.0/bin/lldb-server";
 // What hosts a binary built on the device in a process the debugger may trace. It reports

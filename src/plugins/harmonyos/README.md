@@ -162,18 +162,22 @@ thing.
   starts the installed application and shows its standard output and
   standard error together in Application Output; Stop ends it, and a new Run
   stops the current one. Qt Creator listens on the device's loopback and
-  opens the application through a URI scheme the package declares. The
-  application proves that it holds the key made at deployment before Qt
-  Creator hands over the arguments, and the ability checks the caller's user
-  id. Watched on a HarmonyOS 2-in-1 device running 7.0.0.130 (API 26) with
-  SDK 26.0.0: an argument passed, output shown, a second Run replacing the
-  first, Stop; a launch from `hdc shell`, with or without a forged caller id
-  and `io.qt` parameters, made no connection and ended the application.
+  opens the application with `aa start -U` and a URI of a scheme the package
+  declares. Qt Creator needs `ohos.permission.CUSTOM_SANDBOX` for `aa`:
+  without it `aa start` failed without output. The application proves that it
+  holds the key made at deployment before Qt Creator hands over the arguments,
+  and the ability checks the caller's user id. Watched on a HarmonyOS 2-in-1
+  device running 7.0.0.130 (API 26) with SDK 26.0.0, before Qt Creator used
+  `aa` for the start: an argument passed, output shown, a second Run replacing
+  the first, Stop; a launch from `hdc shell`, with or without a forged caller
+  id and `io.qt` parameters, made no connection and ended the application.
+  With the start by `aa`, watched on the same device: the caller check accepted
+  the launch, the output arrived, and Stop ended the application within a
+  second, also while its main thread was blocked.
   Qt for HarmonyOS writes Qt's messages only to hilog, so the template also
   copies them to standard error, except those logged before the run connects
   and those that a message handler of the application takes; watched with
   `console.log()` on the same device.
-  Close any instance opened outside Qt Creator before launching from the IDE.
   Standard output and standard error arrive on one stream and no exit code is
   reported, since the helper does not see how the application ends. The key
   is the main protection: another application can reach the loopback port and
@@ -203,7 +207,8 @@ thing.
   installs if its signature is valid. The key stays valid for the installed
   build after the folder is gone. The application accepts a launch only from
   Qt Creator, checked by the caller's user id, and the connection also needs
-  the token and port of the run, which are not in the package.
+  the token and port of the run, which are not in the package. They are in the
+  arguments of `aa` while it runs.
 
   The template is for an application that links Qt Gui, Qt Widgets or
   Qt Quick and sets no HarmonyOS target property but its bundle name. The
@@ -227,6 +232,11 @@ thing.
   application started. Watched on the same 2-in-1: a breakpoint in `main()`
   hit 5 of 5 times, about 12 seconds after Debug including the deployment,
   then locals, stepping, Break on Main, Restart, Detach with Stop, and Stop.
+  That was before Qt Creator started the application with `aa`. With `aa`,
+  watched on a 2-in-1 running 7.0.0.136: the breakpoint, Stop at it, Detach
+  with Stop, and Stop while the application starts or the debugger attaches.
+  One earlier session, the first after the installation of Qt Creator, ended by
+  itself before it reached the breakpoint; the cause is not known.
 
 - **Tools on the path of the user's shell.** At start-up Qt Creator asks
   `/usr/bin/zsh -ic`, with `ZDOTDIR` set to the user's folder, for `$PATH` and
@@ -256,6 +266,25 @@ Written and built, but never yet watched doing its job from within Qt Creator:
 - **Installing Qt through the maintenance tool.** Where there is one, the
   settings page installs Qt for HarmonyOS through it rather than from a Qt
   repository. Not run, because it changes the installation on the machine.
+
+- **Ending an application with `aa force-stop`.** Run ends a running
+  instance with `aa force-stop` before it starts the application. A Stop that
+  the application does not answer within 3 seconds, or that comes after the
+  start and before it has connected, ends it the same way, as does a start
+  that fails or does not connect. So does Debug when the debugger ends before
+  the application, except after Detach.
+  Called by hand from Qt Creator's process on a HarmonyOS 2-in-1 device
+  (API 26), `aa force-stop <bundle>` ended a running application and returned
+  once the process was gone. In Debug, a Stop while the debugger attached
+  stayed unanswered 3 of 3 times, and `aa force-stop` ended the application
+  about 4 seconds after the Stop. Not reached on a device: a Stop of Run that
+  stays unanswered or comes before the connection, a Stop while `aa start`
+  runs, a start that does not connect while the application runs, a start that
+  `aa` reports as failed or does not answer, and a Run that finds an instance
+  running, because the install of the new package ended it first. A desktop
+  test covers how a run reacts to these, with a script in place of `aa`. It
+  does not cover a running instance, a Stop after `aa start` has answered and
+  before the connection, and the end of a debugging session.
 
 ## What it needs
 

@@ -26,6 +26,7 @@ inline constexpr qsizetype installedRunKeyBytes = 32;
 class InstalledRunInfo
 {
 public:
+    QString bundleName;
     QString scheme;
     QByteArray key;
 };
